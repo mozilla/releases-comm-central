@@ -103,6 +103,8 @@ tags = ["foldernames"]
 
 ["test_imapIDNoParenGroup.js"]
 
+["test_imapIgnoreMozillaHeaders.js"]
+
 ["test_imapImportEml.js"]
 prefs = ["mail.server.default.autosync_offline_stores=false"]
 support-files = [
