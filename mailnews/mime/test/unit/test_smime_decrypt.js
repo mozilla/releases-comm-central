@@ -264,6 +264,7 @@ const gCertFranEc = "fran-ec@example.com";
  *             override an earlier decision.
  *             (An earlier bad status report cannot be overridden by a
  *              later report of a good status.)
+ * - sig_status: If set, the status we expect for a bad signature.
  * - extra: If set to a number > 0, we expect that nested processing of
  *          MIME parts will trigger the given number of additional
  *          status calls.
@@ -328,6 +329,34 @@ var gMessages = [
     enc: false,
     sig: true,
     sig_good: false,
+    sig_status: Ci.nsICMSMessageErrors.VERIFY_TIME_MISMATCH,
+  },
+  {
+    filename: "alice.baddatefirst.dsig.SHA256.multipart.eml",
+    enc: false,
+    sig: true,
+    sig_good: false,
+    sig_status: Ci.nsICMSMessageErrors.VERIFY_TIME_MISMATCH,
+  },
+  {
+    filename: "alice.baddatefirst.sig.SHA256.opaque.eml",
+    enc: false,
+    sig: true,
+    sig_good: false,
+    sig_status: Ci.nsICMSMessageErrors.VERIFY_TIME_MISMATCH,
+  },
+  {
+    filename: "alice.baddatesecond.dsig.SHA256.multipart.eml",
+    enc: false,
+    sig: true,
+    sig_good: true,
+  },
+  {
+    filename: "alice.splitdate.dsig.SHA256.multipart.eml",
+    enc: false,
+    sig: true,
+    sig_good: false,
+    sig_status: Ci.nsICMSMessageErrors.VERIFY_TIME_MISMATCH,
   },
   {
     filename: "alice.groupfrom.dsig.SHA256.multipart.eml",
@@ -915,6 +944,12 @@ add_task(async function check_smime_message() {
       }
       if (msg.sig_good) {
         Assert.equal(r[sigIndex].status, 0);
+      } else if ("sig_status" in msg) {
+        Assert.equal(
+          r[sigIndex].status,
+          msg.sig_status,
+          `signature status should be ${msg.sig_status} for ${msg.filename}`
+        );
       } else {
         Assert.notEqual(r[sigIndex].status, 0);
       }

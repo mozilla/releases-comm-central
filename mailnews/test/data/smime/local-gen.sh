@@ -28,6 +28,11 @@ then
   exit
 fi
 
+if [ "$(printf 'x\nx\n' | sed '0,/x/s/x/y/' 2>/dev/null)" != "$(printf 'y\nx')" ]; then
+  echo "Error: this sed does not support the '0,/regex/' address (GNU sed required)." >&2
+  exit 1
+fi
+
 MILLDIR="$(pwd)/../../../../mail/test/browser/smime/data"
 
 # When executing mochitests in the CI environment, the files from this
@@ -99,7 +104,23 @@ mv $MSG "$MILLDIR/multipart-alternative.eml"
 
 GOOD_DATE=$(grep ^Date "alice.dsig.SHA256.multipart.eml" | sed 's/^Date: //')
 FUTURE_DATE=$(date --utc --rfc-email --date="${GOOD_DATE} + 6 hours")
-sed "s/^Date: .*$/Date: ${FUTURE_DATE}/" "alice.dsig.SHA256.multipart.eml" > "alice.future.dsig.SHA256.multipart.eml"
+# Prefix "0,/^Date: /" is an address range, it tells sed to stop replacing
+# after the first occurrence of ^Date:
+sed "0,/^Date: /s/^Date: .*$/Date: ${FUTURE_DATE}/" "alice.dsig.SHA256.multipart.eml" > "alice.future.dsig.SHA256.multipart.eml"
+
+# Create messages that have the matching message date only in a second Date
+# header, after one that can't be parsed or only has part of the date, and one
+# that has it in the first Date header, followed by one that can't be parsed.
+# Only the first Date header must be used.
+
+# ${SRC#alice.} strips the leading text "alice." from the expanded variable.
+for SRC in alice.dsig.SHA256.multipart.eml alice.sig.SHA256.opaque.eml; do
+  sed "0,/^Date: /s/^\(Date: .*\)$/Date: this-is-not-a-date\r\n\1/" "$SRC" > "alice.baddatefirst.${SRC#alice.}"
+done
+sed "0,/^Date: /s/^\(Date: .*\)$/\1\nDate: this-is-not-a-date\r/" "alice.dsig.SHA256.multipart.eml" > "alice.baddatesecond.dsig.SHA256.multipart.eml"
+GOOD_TIME=$(LC_ALL=C date --utc --date="${GOOD_DATE}" "+%H:%M:%S +0000")
+GOOD_DAY=$(LC_ALL=C date --utc --date="${GOOD_DATE}" "+%a, %d %b %Y")
+sed "0,/^Date: /s/^Date: .*$/Date: ${GOOD_TIME}\r\nDate: ${GOOD_DAY}\r/" "alice.dsig.SHA256.multipart.eml" > "alice.splitdate.dsig.SHA256.multipart.eml"
 
 # Create messages with a Sender header. If Alice (the signer) is only the
 # Sender, the Sender header must be shown.
