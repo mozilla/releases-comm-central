@@ -1037,3 +1037,44 @@ add_task(async function testRawOutput() {
     Assert.equal(output, input, "raw output should match input");
   }
 });
+
+/**
+ * Test that a bare CR doesn't end a header, so it can't hide a From that
+ * other software doesn't see, or end the headers early.
+ */
+add_task(async function testBareCRInHeader() {
+  const uri = `${sampleEmailURI}?number=11&header=filter`;
+  const channel = new TestMailChannel(uri);
+  await convertStream(
+    channel,
+    "Subject: Q4 payment instructions\rFrom: CEO <ceo@bank.example>\r\n" +
+      "X-Junk: a\r\r\n" +
+      "From: Attacker <a@attacker.example>\r\n" +
+      "To: victim@example.com\r\n" +
+      "Content-Type: text/plain\r\n" +
+      "\r\n" +
+      "Body\r\n"
+  );
+
+  const { headerNames, headerValues, mimeHeaders } = channel;
+  Assert.deepEqual(
+    headerNames.filter(name => name == "From"),
+    ["From"],
+    "there should be only one From header"
+  );
+  Assert.equal(
+    headerValues[headerNames.indexOf("From")],
+    "Attacker <a@attacker.example>",
+    "From should be the only CRLF-delimited From"
+  );
+  Assert.equal(
+    headerValues[headerNames.indexOf("Subject")],
+    "Q4 payment instructions From: CEO <ceo@bank.example>",
+    "bare CR in the subject should become a space"
+  );
+  Assert.equal(
+    mimeHeaders.extractHeader("From", true),
+    "Attacker <a@attacker.example>",
+    "mimeHeaders From should be the only CRLF-delimited From"
+  );
+});

@@ -289,6 +289,17 @@ define(function (require) {
       });
     });
 
+    const bareCRMultipart =
+      'Content-Type: multipart/mixed; boundary="b"\r\n' +
+      "\r\n" +
+      "--b\r\n" +
+      "Content-Type: text/plain\r\n" +
+      "\r\n" +
+      "Part 1\r--b\rContent-Type: text/html\r\n" +
+      "\r\n" +
+      "<p>Hidden</p>\r\n" +
+      "--b--\r\n";
+
     suite("Body tests", function () {
       const parser_tests = [
         // Body tests from data
@@ -407,6 +418,19 @@ define(function (require) {
             },
             "3$": { Subject: ["\u79c1\u306f\u3001\u4ef6\u540d\u5348\u524d"] },
           },
+        ],
+        // A bare CR around a boundary doesn't make it a boundary line.
+        [
+          "Bare CR around a boundary",
+          bareCRMultipart,
+          {},
+          [["1", "Part 1\r--b\rContent-Type: text/html\r\n\r\n<p>Hidden</p>"]],
+        ],
+        [
+          "Bare CR around a boundary split across packets",
+          bareCRMultipart.split(/(?<=\r)(?!\n)/),
+          {},
+          [["1", "Part 1\r--b\rContent-Type: text/html\r\n\r\n<p>Hidden</p>"]],
         ],
       ];
       parser_tests.forEach(function (data) {
@@ -616,6 +640,39 @@ define(function (require) {
               "X-Bugzilla-Type": ["admin"],
               "Content-Type": ['text/plain; charset="UTF-8"'],
               "MIME-Version": ["1.0"],
+            },
+          },
+        ],
+        // A bare CR doesn't end a header, or the headers.
+        [
+          "Bare CR in a header",
+          "Subject: Q4\rFrom: CEO <ceo@bank.example>\r\n" +
+            "X-Junk: a\r\r\n" +
+            "From: Attacker <a@attacker.example>\r\n" +
+            "\r\n" +
+            "Body\r\n",
+          {},
+          {
+            "": {
+              Subject: ["Q4 From: CEO <ceo@bank.example>"],
+              "X-Junk": ["a"],
+              From: ["Attacker <a@attacker.example>"],
+            },
+          },
+        ],
+        [
+          "Bare CR in a header split across packets",
+          [
+            "Subject: Q4\r",
+            "From: CEO <ceo@bank.example>\r\nX-Junk: a\r",
+            "\r\nFrom: Attacker <a@attacker.example>\r\n\r\nBody\r\n",
+          ],
+          {},
+          {
+            "": {
+              Subject: ["Q4 From: CEO <ceo@bank.example>"],
+              "X-Junk": ["a"],
+              From: ["Attacker <a@attacker.example>"],
             },
           },
         ],
