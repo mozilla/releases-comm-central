@@ -138,6 +138,94 @@ add_task(async function test_asciiSearchWithSpecials() {
   await discoverFolders();
 });
 
+add_task(async function test_searchUrlNotRun() {
+  // The tab makes the url invalid, and the long value makes it too long.
+  for (const text of ["a\tb", "\u00e4".repeat(200000)]) {
+    await Assert.rejects(
+      searchText(text),
+      /./,
+      "a search whose url can't run should fail"
+    );
+    Assert.equal(searchArgs, null, "the server should not get the search");
+  }
+  await discoverFolders();
+});
+
+/**
+ * Creates a search session for a search whose url can't run, since the tab in
+ * the search value makes it invalid, and counts how often it is done.
+ *
+ * @param {nsIMsgFolder[]} folders - The folders to search.
+ * @returns {{searchSession: nsIMsgSearchSession, doneCount: Function}}
+ */
+function createInvalidSearch(folders) {
+  const searchSession = Cc[
+    "@mozilla.org/messenger/searchSession;1"
+  ].createInstance(Ci.nsIMsgSearchSession);
+  const term = searchSession.createTerm();
+  term.attrib = Ci.nsMsgSearchAttrib.Subject;
+  term.op = Ci.nsMsgSearchOp.Contains;
+  const value = term.value;
+  value.attrib = Ci.nsMsgSearchAttrib.Subject;
+  value.str = "a\tb";
+  term.value = value;
+  searchSession.appendTerm(term);
+  for (const folder of folders) {
+    searchSession.addScopeTerm(Ci.nsMsgSearchScope.onlineMail, folder);
+  }
+
+  let doneCount = 0;
+  searchSession.registerListener({
+    QueryInterface: ChromeUtils.generateQI(["nsIMsgSearchNotify"]),
+    onSearchHit() {},
+    onNewSearch() {},
+    onSearchDone() {
+      doneCount++;
+    },
+  });
+  return { searchSession, doneCount: () => doneCount };
+}
+
+add_task(async function test_searchUrlNotRunInSeveralFolders() {
+  const trash = incomingServer.rootFolder.getChildNamed("Trash");
+  const { searchSession, doneCount } = createInvalidSearch([
+    inbox,
+    trash,
+    inbox,
+  ]);
+  searchArgs = null;
+  const listener = new PromiseTestUtils.PromiseSearchNotify(searchSession);
+  searchSession.search(null);
+  await Assert.rejects(
+    listener.promise,
+    /./,
+    "a search whose url can't run in any folder should fail"
+  );
+  Assert.equal(searchArgs, null, "the server should not get the search");
+  await discoverFolders();
+  Assert.equal(doneCount(), 1, "the search should be done once");
+});
+
+add_task(async function test_searchUrlNotRunAfterRestart() {
+  const trash = incomingServer.rootFolder.getChildNamed("Trash");
+  const { searchSession, doneCount } = createInvalidSearch([inbox, trash]);
+  searchSession.search(null);
+  searchSession.interruptSearch();
+  const listener = new PromiseTestUtils.PromiseSearchNotify(searchSession);
+  searchSession.search(null);
+  await Assert.rejects(
+    listener.promise,
+    /./,
+    "the restarted search should fail"
+  );
+  await discoverFolders();
+  Assert.equal(
+    doneCount(),
+    1,
+    "the first search should not affect the restarted search"
+  );
+});
+
 add_task(async function test_rejectedLiteral() {
   rejectLiterals = true;
   searchArgs = null;

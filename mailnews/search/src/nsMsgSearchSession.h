@@ -68,6 +68,9 @@ class nsMsgSearchSession : public nsIMsgSearchSession,
   int32_t m_iListener;
 
   bool m_searchRunning;
+  // Incremented by each Search() call, to recognize work left over from an
+  // earlier search.
+  uint32_t m_searchGeneration = 0;
 
   void DestroyTermList();
   void DestroyScopeList();
