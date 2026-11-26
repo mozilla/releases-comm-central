@@ -373,7 +373,10 @@ nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
       nsAutoCString valueStr;
       nsresult rv = nsMsgI18NConvertFromUnicode(
           NS_LossyConvertUTF16toASCII(destCharset), searchTermValue, valueStr);
-      if (NS_SUCCEEDED(rv)) {
+      if (NS_SUCCEEDED(rv) && !NS_IsAscii(valueStr.get())) {
+        // EncodeImapValue() sends this as a literal, which isn't escaped.
+        value = ToNewCString(valueStr);
+      } else if (NS_SUCCEEDED(rv)) {
         const char* vptr = valueStr.get();
         // max escaped length is one extra character for every character in the
         // cmd.

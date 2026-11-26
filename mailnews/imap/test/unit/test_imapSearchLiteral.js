@@ -92,13 +92,24 @@ add_task(async function test_nonAsciiSearch() {
   await discoverFolders();
 });
 
-add_task(async function test_nonAsciiSearchWithSeparator() {
-  await searchSubject("a>\u00e4");
+add_task(async function test_nonAsciiSearchWithSpecials() {
+  await searchSubject('"a>\\\u00e4');
   Assert.ok(searchArgs, "the server should have received the search");
   Assert.equal(
     searchArgs.at(-1),
-    "a>\u00c3\u00a4",
-    "the whole literal should have been received as the search value"
+    '"a>\\\u00c3\u00a4',
+    "the literal should have been received unescaped as the search value"
+  );
+  await discoverFolders();
+});
+
+add_task(async function test_asciiSearchWithSpecials() {
+  await searchSubject('"a>\\');
+  Assert.ok(searchArgs, "the server should have received the search");
+  Assert.equal(
+    searchArgs.at(-1),
+    '"a>\\',
+    "the quoted string should have been received as the search value"
   );
   await discoverFolders();
 });
