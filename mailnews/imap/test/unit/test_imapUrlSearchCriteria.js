@@ -28,6 +28,17 @@ add_task(function test_validSearchCriteria() {
       "SEARCH%20CHARSET%20UTF-8%20OR%20SUBJECT%20%7B2%7D%0D%0A%C3%A4%20FROM%20%7B2%7D%0D%0A%C3%A4",
       "SEARCH CHARSET UTF-8 OR SUBJECT {2}\r\n\u00c3\u00a4 FROM {2}\r\n\u00c3\u00a4",
     ],
+    [
+      "SEARCH%20CHARSET%20UTF-8%20SUBJECT%20%7B4%7D%0D%0Aa%3E%C3%A4",
+      "SEARCH CHARSET UTF-8 SUBJECT {4}\r\na>\u00c3\u00a4",
+    ],
+    [
+      "SEARCH%20CHARSET%20UTF-8%20SUBJECT%20%7B3%7D%0D%0A%22%C3%A4%20FROM%20%22a%3Eb%22",
+      'SEARCH CHARSET UTF-8 SUBJECT {3}\r\n"\u00c3\u00a4 FROM "a>b"',
+    ],
+    ["SEARCH%20SUBJECT%20%22a%3Eb%22%3Eignored", 'SEARCH SUBJECT "a>b"'],
+    ["SEARCH%20SUBJECT%20%22a%5C%5C%22%3Eignored", 'SEARCH SUBJECT "a\\\\"'],
+    ["SEARCH%20SUBJECT%20x%7B1%7D%3Eignored", "SEARCH SUBJECT x{1}"],
   ]) {
     const url = imapUrl(criteria);
     Assert.ok(url.validUrl, `${criteria} should be a valid URL`);

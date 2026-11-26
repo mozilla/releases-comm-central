@@ -56,7 +56,12 @@ async function discoverFolders() {
   await listener.promise;
 }
 
-add_task(async function test_nonAsciiSearch() {
+/**
+ * Runs a server side search for messages with the given text in the subject.
+ *
+ * @param {string} text - The text to search for.
+ */
+async function searchSubject(text) {
   const searchSession = Cc[
     "@mozilla.org/messenger/searchSession;1"
   ].createInstance(Ci.nsIMsgSearchSession);
@@ -65,20 +70,35 @@ add_task(async function test_nonAsciiSearch() {
   term.op = Ci.nsMsgSearchOp.Contains;
   const value = term.value;
   value.attrib = Ci.nsMsgSearchAttrib.Subject;
-  value.str = "\u00e4";
+  value.str = text;
   term.value = value;
   searchSession.appendTerm(term);
   searchSession.addScopeTerm(Ci.nsMsgSearchScope.onlineMail, inbox);
 
+  searchArgs = null;
   const listener = new PromiseTestUtils.PromiseSearchNotify(searchSession);
   searchSession.search(null);
   await listener.promise;
+}
 
+add_task(async function test_nonAsciiSearch() {
+  await searchSubject("\u00e4");
   Assert.ok(searchArgs, "the server should have received the search");
   Assert.equal(
     searchArgs.at(-1),
     "\u00c3\u00a4",
     "the literal should have been received as the search value"
+  );
+  await discoverFolders();
+});
+
+add_task(async function test_nonAsciiSearchWithSeparator() {
+  await searchSubject("a>\u00e4");
+  Assert.ok(searchArgs, "the server should have received the search");
+  Assert.equal(
+    searchArgs.at(-1),
+    "a>\u00c3\u00a4",
+    "the whole literal should have been received as the search value"
   );
   await discoverFolders();
 });
