@@ -25,6 +25,7 @@
 #include "nsURLHelper.h"
 #include "mozilla/Logging.h"
 #include <algorithm>
+#include <charconv>
 
 using namespace mozilla;
 extern LazyLogModule IMAPCache;  // defined in nsImapProtocol.cpp
@@ -258,6 +259,56 @@ NS_IMETHODIMP nsImapUrl::CreateSearchCriteriaString(char** aResult) {
 
 static bool IsControlCharacter(unsigned char aChar) {
   return aChar < 0x20 || aChar == 0x7f;
+}
+
+/**
+ * Returns whether the search criteria can be sent to the server as part of a
+ * single SEARCH command. Control characters are only allowed as the CRLF
+ * ending a literal size prefix " {N}", which is followed by N octets of data
+ * (see nsMsgSearchAdapter::EncodeImapValue()).
+ */
+static bool IsValidSearchCriteria(const nsACString& aCriteria) {
+  const char* begin = aCriteria.BeginReading();
+  const char* end = aCriteria.EndReading();
+  const char* cur = begin;
+  bool quoted = false;
+  while (cur < end) {
+    unsigned char c = *cur++;
+    if (quoted) {
+      if (c == '\\' && cur < end) {
+        c = *cur++;
+      } else if (c == '"') {
+        quoted = false;
+      }
+      if (IsControlCharacter(c)) {
+        return false;
+      }
+      continue;
+    }
+    if (c == '"') {
+      quoted = true;
+      continue;
+    }
+    if (c == '{' && cur - begin >= 2 && cur[-2] == ' ') {
+      size_t length = 0;
+      auto [digitsEnd, error] = std::from_chars(cur, end, length);
+      if (digitsEnd == cur ||
+          !StringBeginsWith(Substring(digitsEnd, end), "}\r\n"_ns)) {
+        continue;
+      }
+      cur = digitsEnd + 3;
+      if (error != std::errc() || !length || length > size_t(end - cur) ||
+          std::any_of(cur, cur + length, IsControlCharacter)) {
+        return false;
+      }
+      cur += length;
+      continue;
+    }
+    if (IsControlCharacter(c)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 /**
@@ -1141,6 +1192,11 @@ void nsImapUrl::ParseSearchCriteriaString() {
       m_tokenPlaceHolder++;
     }
     m_searchCriteriaString = PL_strdup(saveTokenPlaceHolder);
+    // ParseUrl() already unescaped the criteria, and it is sent to the server
+    // as is.
+    if (!IsValidSearchCriteria(nsDependentCString(m_searchCriteriaString))) {
+      m_validUrl = false;
+    }
     if (*m_tokenPlaceHolder == '\0') m_tokenPlaceHolder = NULL;
 
     if (*m_searchCriteriaString == '\0') m_searchCriteriaString = (char*)NULL;
