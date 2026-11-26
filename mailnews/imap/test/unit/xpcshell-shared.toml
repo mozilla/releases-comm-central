@@ -157,6 +157,8 @@ prefs = ["mail.server.default.autosync_offline_stores=false"]
 
 ["test_imapSearch.js"]
 
+["test_imapSearchLiteral.js"]
+
 ["test_imapSelectFailedMyRights.js"]
 
 ["test_imapStartTLS.js"]
@@ -176,6 +178,8 @@ prefs = ["mail.server.default.autosync_offline_stores=false"]
 ["test_imapUrlFolderPath.js"]
 
 ["test_imapUrlMessageIds.js"]
+
+["test_imapUrlSearchCriteria.js"]
 
 ["test_imapVirtualFolderReuse.js"]
 
