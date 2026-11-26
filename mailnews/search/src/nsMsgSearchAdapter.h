@@ -41,8 +41,8 @@ class nsMsgSearchAdapter : public nsIMsgSearchAdapter {
       char** ppEncoding, nsTArray<RefPtr<nsIMsgSearchTerm>> const& searchTerms,
       const char16_t* srcCharset, const char16_t* destCharset);
 
-  static nsresult EncodeImapValue(char* encoding, const char* value,
-                                  bool useQuotes);
+  static nsresult EncodeImapValue(nsACString& aEncoding,
+                                  const nsACString& aValue, bool aUseQuotes);
 
   // This stuff lives in the base class because the IMAP search syntax
   // is used by the Dredd SEARCH command as well as IMAP itself
@@ -77,7 +77,8 @@ class nsMsgSearchAdapter : public nsIMsgSearchAdapter {
   virtual ~nsMsgSearchAdapter();
 
   static nsresult EncodeImapTerm(nsIMsgSearchTerm*, const char16_t* srcCharset,
-                                 const char16_t* destCharset, char** ppOutTerm);
+                                 const char16_t* destCharset,
+                                 nsACString& aOutTerm);
 };
 
 //-----------------------------------------------------------------------------

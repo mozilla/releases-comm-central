@@ -15,7 +15,7 @@
 #include "nsIIOService.h"
 #include "nsNetCID.h"
 #include "prprf.h"
-#include "mozilla/UniquePtr.h"
+#include "mozilla/TextUtils.h"
 #include "prmem.h"
 #include "MailNewsTypes.h"
 #include "nsComponentManagerUtils.h"
@@ -142,9 +142,9 @@ nsresult nsMsgSearchAdapter::GetSearchCharset(nsAString& dstCharset) {
 nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
                                             const char16_t* srcCharset,
                                             const char16_t* destCharset,
-                                            char** ppOutTerm) {
+                                            nsACString& aOutTerm) {
   NS_ENSURE_ARG_POINTER(term);
-  NS_ENSURE_ARG_POINTER(ppOutTerm);
+  aOutTerm.Truncate();
 
   nsresult err = NS_OK;
   bool useNot = false;
@@ -153,8 +153,6 @@ nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
   nsAutoCString arbitraryHeader;
   const char* whichMnemonic = nullptr;
   const char* orHeaderMnemonic = nullptr;
-
-  *ppOutTerm = nullptr;
 
   nsCOMPtr<nsIMsgSearchValue> searchValue;
   nsresult rv = term->GetValue(getter_AddRefs(searchValue));
@@ -302,11 +300,10 @@ nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
       }
   }
 
-  char* value = nullptr;
+  nsAutoCString value;
   char dateBuf[100];
   dateBuf[0] = '\0';
 
-  bool valueWasAllocated = false;
   if (attrib == nsMsgSearchAttrib::Date) {
     // note that there used to be code here that encoded an RFC822 date for imap
     // searches. The IMAP RFC 2060 is misleading to the point that it looks like
@@ -330,7 +327,7 @@ nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
     PR_FormatTimeUSEnglish(dateBuf, sizeof(dateBuf), "%d-%b-%Y", &exploded);
     //    strftime (dateBuf, sizeof(dateBuf), "%d-%b-%Y", localtime (/*
     //    &term->m_value.u.date */ &adjustedDate));
-    value = dateBuf;
+    value.Assign(dateBuf);
   } else {
     if (attrib == nsMsgSearchAttrib::AgeInDays) {
       // okay, take the current date, subtract off the age in days, then do an
@@ -347,10 +344,9 @@ nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
       PR_FormatTimeUSEnglish(dateBuf, sizeof(dateBuf), "%d-%b-%Y", &exploded);
       //      strftime (dateBuf, sizeof(dateBuf), "%d-%b-%Y", localtime
       //      (&matchDay));
-      value = dateBuf;
+      value.Assign(dateBuf);
     } else if (attrib == nsMsgSearchAttrib::Size) {
       uint32_t sizeValue;
-      nsAutoCString searchTermValue;
       searchValue->GetSize(&sizeValue);
 
       // Multiply by 1024 to get into kb resolution
@@ -360,10 +356,7 @@ nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
       // in kb resolution.
       if (op == nsMsgSearchOp::IsGreaterThan) sizeValue += 1024;
 
-      searchTermValue.AppendInt(sizeValue);
-
-      value = ToNewCString(searchTermValue);
-      valueWasAllocated = true;
+      value.AppendInt(sizeValue);
     } else if (IS_STRING_ATTRIBUTE(attrib)) {
       nsString searchTermValue;
       searchValue->GetStr(searchTermValue);
@@ -373,92 +366,61 @@ nsresult nsMsgSearchAdapter::EncodeImapTerm(nsIMsgSearchTerm* term,
       nsAutoCString valueStr;
       nsresult rv = nsMsgI18NConvertFromUnicode(
           NS_LossyConvertUTF16toASCII(destCharset), searchTermValue, valueStr);
-      if (NS_SUCCEEDED(rv) && !NS_IsAscii(valueStr.get())) {
+      if (NS_SUCCEEDED(rv) && !mozilla::IsAscii(valueStr)) {
         // EncodeImapValue() sends this as a literal, which isn't escaped.
-        value = ToNewCString(valueStr);
+        value = valueStr;
       } else if (NS_SUCCEEDED(rv)) {
-        const char* vptr = valueStr.get();
-        // max escaped length is one extra character for every character in the
-        // cmd.
-        mozilla::UniquePtr<char[]> newValue =
-            std::make_unique<char[]>(2 * strlen(vptr) + 1);
-        if (newValue) {
-          char* p = newValue.get();
-          while (1) {
-            char ch = *vptr++;
-            if (!ch) break;
-            if ((useQuotes ? ch == '"' : 0) || ch == '\\') *p++ = '\\';
-            *p++ = ch;
-          }
-          *p = '\0';
-          value = strdup(newValue.get());  // realloc down to smaller size
+        for (char ch : mozilla::Span(valueStr)) {
+          if ((useQuotes && ch == '"') || ch == '\\') value.Append('\\');
+          value.Append(ch);
         }
-      } else
-        value = strdup("");
-      valueWasAllocated = true;
+      }
     }
   }
 
-  // this should be rewritten to use nsCString
-  int subLen = (value ? strlen(value) : 0) + (useNot ? strlen(m_kImapNot) : 0) +
-               strlen(m_kImapHeader);
-  int len =
-      strlen(whichMnemonic) + subLen + (useQuotes ? 2 : 0) +
-      (orHeaderMnemonic
-           ? (subLen + strlen(m_kImapOr) + strlen(orHeaderMnemonic) + 2 /*""*/)
-           : 0) +
-      10;  // add slough for imap string literals
-  char* encoding = new char[len];
-  if (encoding) {
-    encoding[0] = '\0';
-    // Remember: if ToOrCC and useNot then the expression becomes NOT To AND Not
-    // CC as opposed to (NOT TO) || (NOT CC)
-    if (orHeaderMnemonic && !useNot) PL_strcat(encoding, m_kImapOr);
-    if (useNot) PL_strcat(encoding, m_kImapNot);
-    if (!arbitraryHeader.IsEmpty()) PL_strcat(encoding, m_kImapHeader);
-    PL_strcat(encoding, whichMnemonic);
-    if (!ignoreValue) err = EncodeImapValue(encoding, value, useQuotes);
+  // Remember: if ToOrCC and useNot then the expression becomes NOT To AND Not
+  // CC as opposed to (NOT TO) || (NOT CC)
+  if (orHeaderMnemonic && !useNot) aOutTerm.Append(m_kImapOr);
+  if (useNot) aOutTerm.Append(m_kImapNot);
+  if (!arbitraryHeader.IsEmpty()) aOutTerm.Append(m_kImapHeader);
+  aOutTerm.Append(whichMnemonic);
+  if (!ignoreValue) err = EncodeImapValue(aOutTerm, value, useQuotes);
 
-    if (orHeaderMnemonic) {
-      if (useNot) PL_strcat(encoding, m_kImapNot);
+  if (orHeaderMnemonic) {
+    if (useNot) aOutTerm.Append(m_kImapNot);
 
-      PL_strcat(encoding, m_kImapHeader);
+    aOutTerm.Append(m_kImapHeader);
 
-      PL_strcat(encoding, orHeaderMnemonic);
-      if (!ignoreValue) err = EncodeImapValue(encoding, value, useQuotes);
-    }
-
-    // kmcentee, don't let the encoding end with whitespace,
-    // this throws off later url STRCMP
-    if (*encoding && *(encoding + strlen(encoding) - 1) == ' ')
-      *(encoding + strlen(encoding) - 1) = '\0';
+    aOutTerm.Append(orHeaderMnemonic);
+    if (!ignoreValue) err = EncodeImapValue(aOutTerm, value, useQuotes);
   }
 
-  if (value && valueWasAllocated) free(value);
-
-  *ppOutTerm = encoding;
+  // A trailing space in a literal is part of its declared byte count.
+  if ((ignoreValue || mozilla::IsAscii(value)) &&
+      StringEndsWith(aOutTerm, " "_ns)) {
+    aOutTerm.Truncate(aOutTerm.Length() - 1);
+  }
 
   return err;
 }
 
-nsresult nsMsgSearchAdapter::EncodeImapValue(char* encoding, const char* value,
-                                             bool useQuotes) {
+nsresult nsMsgSearchAdapter::EncodeImapValue(nsACString& aEncoding,
+                                             const nsACString& aValue,
+                                             bool aUseQuotes) {
   // By IMAP RFC, SEARCH HEADER SUBJECT "" is illegal and will generate an
   // error from the server
-  if (!value || !value[0]) return NS_ERROR_NULL_POINTER;
+  if (aValue.IsEmpty()) return NS_ERROR_NULL_POINTER;
 
-  if (!NS_IsAscii(value)) {
-    nsAutoCString lengthStr;
-    PL_strcat(encoding, "{");
-    lengthStr.AppendInt((int32_t)strlen(value));
-    PL_strcat(encoding, lengthStr.get());
-    PL_strcat(encoding, "}" CRLF);
-    PL_strcat(encoding, value);
+  if (!mozilla::IsAscii(aValue)) {
+    aEncoding.Append('{');
+    aEncoding.AppendInt(aValue.Length());
+    aEncoding.AppendLiteral("}" CRLF);
+    aEncoding.Append(aValue);
     return NS_OK;
   }
-  if (useQuotes) PL_strcat(encoding, "\"");
-  PL_strcat(encoding, value);
-  if (useQuotes) PL_strcat(encoding, "\"");
+  if (aUseQuotes) aEncoding.Append('"');
+  aEncoding.Append(aValue);
+  if (aUseQuotes) aEncoding.Append('"');
 
   return NS_OK;
 }
@@ -481,16 +443,13 @@ nsresult nsMsgSearchAdapter::EncodeImap(
     bool matchAll;
     pTerm->GetMatchAll(&matchAll);
     if (matchAll) continue;
-    char* termEncoding;
-    err = EncodeImapTerm(pTerm, srcCharset, destCharset, &termEncoding);
-    if (NS_SUCCEEDED(err) && nullptr != termEncoding) {
-      expression = nsMsgSearchBoolExpression::AddSearchTerm(expression, pTerm,
-                                                            termEncoding);
-      delete[] termEncoding;
-    } else {
-      delete[] termEncoding;
+    nsAutoCString termEncoding;
+    err = EncodeImapTerm(pTerm, srcCharset, destCharset, termEncoding);
+    if (NS_FAILED(err)) {
       break;
     }
+    expression = nsMsgSearchBoolExpression::AddSearchTerm(
+        expression, pTerm, termEncoding.BeginWriting());
   }
 
   if (NS_SUCCEEDED(err)) {

@@ -57,19 +57,20 @@ async function discoverFolders() {
 }
 
 /**
- * Runs a server side search for messages with the given text in the subject.
+ * Runs a server side search for messages with the given text in a field.
  *
  * @param {string} text - The text to search for.
+ * @param {nsMsgSearchAttribValue} [attrib] - The field to search in.
  */
-async function searchSubject(text) {
+async function searchText(text, attrib = Ci.nsMsgSearchAttrib.Subject) {
   const searchSession = Cc[
     "@mozilla.org/messenger/searchSession;1"
   ].createInstance(Ci.nsIMsgSearchSession);
   const term = searchSession.createTerm();
-  term.attrib = Ci.nsMsgSearchAttrib.Subject;
+  term.attrib = attrib;
   term.op = Ci.nsMsgSearchOp.Contains;
   const value = term.value;
-  value.attrib = Ci.nsMsgSearchAttrib.Subject;
+  value.attrib = attrib;
   value.str = text;
   term.value = value;
   searchSession.appendTerm(term);
@@ -82,7 +83,7 @@ async function searchSubject(text) {
 }
 
 add_task(async function test_nonAsciiSearch() {
-  await searchSubject("\u00e4");
+  await searchText("\u00e4");
   Assert.ok(searchArgs, "the server should have received the search");
   Assert.equal(
     searchArgs.at(-1),
@@ -93,7 +94,7 @@ add_task(async function test_nonAsciiSearch() {
 });
 
 add_task(async function test_nonAsciiSearchWithSpecials() {
-  await searchSubject('"a>\\\u00e4');
+  await searchText('"a>\\\u00e4');
   Assert.ok(searchArgs, "the server should have received the search");
   Assert.equal(
     searchArgs.at(-1),
@@ -103,8 +104,31 @@ add_task(async function test_nonAsciiSearchWithSpecials() {
   await discoverFolders();
 });
 
+add_task(async function test_nonAsciiSearchWithTrailingSpace() {
+  await searchText("\u00e4 ");
+  Assert.ok(searchArgs, "the server should have received the search");
+  Assert.equal(
+    searchArgs.at(-1),
+    "\u00c3\u00a4 ",
+    "the literal should have been received with the trailing space"
+  );
+  await discoverFolders();
+});
+
+add_task(async function test_nonAsciiToOrCCSearch() {
+  await searchText("\u00e4\u00e4", Ci.nsMsgSearchAttrib.ToOrCC);
+  Assert.ok(searchArgs, "the server should have received the search");
+  const expected = "\u00c3\u00a4\u00c3\u00a4";
+  Assert.deepEqual(
+    searchArgs.slice(-6),
+    ["OR", "TO", expected, "HEADER", "CC", expected],
+    "both literals should have been received"
+  );
+  await discoverFolders();
+});
+
 add_task(async function test_asciiSearchWithSpecials() {
-  await searchSubject('"a>\\');
+  await searchText('"a>\\');
   Assert.ok(searchArgs, "the server should have received the search");
   Assert.equal(
     searchArgs.at(-1),
