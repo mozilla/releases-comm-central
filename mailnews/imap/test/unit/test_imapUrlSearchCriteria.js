@@ -37,6 +37,18 @@ add_task(function test_validSearchCriteria() {
   }
 });
 
+add_task(function test_emptySearchCriteria() {
+  for (const criteria of ["", "%3E", "%3E%3E"]) {
+    const url = imapUrl(criteria);
+    Assert.ok(!url.validUrl, `"${criteria}" should not be a valid URL`);
+    Assert.throws(
+      () => url.createSearchCriteriaString({}),
+      /./,
+      `"${criteria}" should have no search criteria`
+    );
+  }
+});
+
 add_task(function test_controlCharactersInSearchCriteria() {
   for (const criteria of [
     "SEARCH%20ALL%0D%0Az002%20LOGOUT",

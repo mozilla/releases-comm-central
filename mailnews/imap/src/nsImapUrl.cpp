@@ -1166,6 +1166,7 @@ void nsImapUrl::ParseFolderPath(char** resultingCanonicalPath) {
 }
 
 void nsImapUrl::ParseSearchCriteriaString() {
+  PR_FREEIF(m_searchCriteriaString);
   if (m_tokenPlaceHolder) {
     int quotedFlag = false;
 
@@ -1191,17 +1192,17 @@ void nsImapUrl::ParseSearchCriteriaString() {
       }
       m_tokenPlaceHolder++;
     }
-    m_searchCriteriaString = PL_strdup(saveTokenPlaceHolder);
-    // ParseUrl() already unescaped the criteria, and it is sent to the server
-    // as is.
-    if (!IsValidSearchCriteria(nsDependentCString(m_searchCriteriaString))) {
-      m_validUrl = false;
+    if (*saveTokenPlaceHolder) {
+      m_searchCriteriaString = PL_strdup(saveTokenPlaceHolder);
+      // ParseUrl() already unescaped the criteria, and it is sent to the
+      // server as is.
+      if (m_searchCriteriaString &&
+          !IsValidSearchCriteria(nsDependentCString(m_searchCriteriaString))) {
+        m_validUrl = false;
+      }
     }
     if (*m_tokenPlaceHolder == '\0') m_tokenPlaceHolder = NULL;
-
-    if (*m_searchCriteriaString == '\0') m_searchCriteriaString = (char*)NULL;
-  } else
-    m_searchCriteriaString = (char*)NULL;
+  }
   if (!m_searchCriteriaString) m_validUrl = false;
 }
 
