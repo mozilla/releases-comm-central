@@ -3,16 +3,16 @@
 #  file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 """
-Pick the upstream release tag a third party library should be updated to.
+Pick the upstream release (git tag or npm version) a third party library should be updated to.
 """
 
 import re
 from typing import Iterable, List, NamedTuple, Optional
 
-DEFAULT_TAG_PATTERN = r"v?(\d+)\.(\d+)(?:\.(\d+))?"
+DEFAULT_VERSION_PATTERN = r"v?(\d+)\.(\d+)(?:\.(\d+))?"
 
-# Libraries whose release tags don't match DEFAULT_TAG_PATTERN.
-CUSTOM_TAG_PATTERNS = {
+# Libraries whose release tags don't match DEFAULT_VERSION_PATTERN.
+CUSTOM_VERSION_PATTERNS = {
     # json-c-0.16-20220414
     "json-c": r"json-c-(\d+)\.(\d+)(?:\.(\d+))?-\d{8}",
 }
@@ -24,9 +24,9 @@ class Version(NamedTuple):
     patch: int
 
 
-def parse_tag(tag: str, pattern: str = DEFAULT_TAG_PATTERN) -> Optional[Version]:
-    """pattern must fully match the tag and capture major, minor and an optional patch."""
-    match = re.fullmatch(pattern, tag)
+def parse_version(version: str, pattern: str = DEFAULT_VERSION_PATTERN) -> Optional[Version]:
+    """pattern must fully match the version and capture major, minor and an optional patch."""
+    match = re.fullmatch(pattern, version)
     if not match:
         return None
     major, minor, patch = match.groups()
@@ -44,26 +44,27 @@ def parse_ls_remote(output: str) -> List[str]:
 
 
 def select_update(
-    current_tag: str,
-    tags: Iterable[str],
+    current_version: str,
+    versions: Iterable[str],
     stable: bool,
-    pattern: str = DEFAULT_TAG_PATTERN,
+    pattern: str = DEFAULT_VERSION_PATTERN,
 ) -> Optional[str]:
-    """Return the tag to update to, or None when there is nothing newer to take.
+    """Return the version to update to, or None when there is nothing newer to take.
 
+    versions: git tag names or npm version strings, matched against pattern.
     stable: only take patch releases of the current major.minor. Otherwise take
     the newest release of the current major, and move to the newest release of
     the next major only once the current major has nothing newer.
     """
-    current = parse_tag(current_tag, pattern)
+    current = parse_version(current_version, pattern)
     if current is None:
-        raise ValueError(f"Current revision {current_tag} does not match {pattern}")
+        raise ValueError(f"Current revision {current_version} does not match {pattern}")
 
     newer = {}
-    for tag in tags:
-        version = parse_tag(tag, pattern)
+    for name in versions:
+        version = parse_version(name, pattern)
         if version and version > current:
-            newer.setdefault(version, tag)
+            newer.setdefault(version, name)
 
     if stable:
         candidates = [v for v in newer if v[:2] == current[:2]]

@@ -22,6 +22,7 @@ import tempfile
 from pathlib import Path
 from typing import Iterator, List, NamedTuple, Optional, Tuple
 
+import requests
 import yaml
 
 from .constants import (
@@ -43,7 +44,12 @@ from .error import (
 )
 from .job import get_conduit, notify, prepare_environment, push_to_try
 from .support import fetch_indexed_artifact, log, run_cmd
-from .versions import CUSTOM_TAG_PATTERNS, DEFAULT_TAG_PATTERN, parse_ls_remote, select_update
+from .versions import (
+    CUSTOM_VERSION_PATTERNS,
+    DEFAULT_VERSION_PATTERN,
+    parse_ls_remote,
+    select_update,
+)
 
 STATE_ARTIFACT = "third_party_state.json"
 
@@ -60,8 +66,11 @@ class Library(NamedTuple):
     url: str
     # vendoring.tracking, "tag" or "commit"
     tracking: str
-    # CUSTOM_TAG_PATTERNS entry, or DEFAULT_TAG_PATTERN
-    tag_pattern: str
+    # CUSTOM_VERSION_PATTERNS entry, or DEFAULT_VERSION_PATTERN
+    version_pattern: str
+    # origin.npm-name, set for libraries released on npm. Their versions come
+    # from the npm registry instead of git tags.
+    npm_name: Optional[str] = None
 
 
 def last_line(output: Optional[str]) -> str:
@@ -90,7 +99,10 @@ def enabled_libraries() -> List[Library]:
                 url=data["vendoring"]["url"],
                 # mach vendor defaults to commit when tracking is unset
                 tracking=data["vendoring"].get("tracking", "commit"),
-                tag_pattern=CUSTOM_TAG_PATTERNS.get(manifest.parent.name, DEFAULT_TAG_PATTERN),
+                version_pattern=CUSTOM_VERSION_PATTERNS.get(
+                    manifest.parent.name, DEFAULT_VERSION_PATTERN
+                ),
+                npm_name=data["origin"].get("npm-name"),
             )
             # Stable branches only take patch releases, so skip tip commits.
             if lib.tracking != "tag" and STABLE_BRANCH:
@@ -102,23 +114,32 @@ def enabled_libraries() -> List[Library]:
     return libraries
 
 
+def npm_versions(package: str) -> List[str]:
+    """Every version of package published on the npm registry."""
+    response = requests.get(f"https://registry.npmjs.org/{package}")
+    response.raise_for_status()
+    return list(response.json()["versions"])
+
+
 def check_for_update(library: Library) -> Optional[str]:
     """Return the upstream revision to update to, or None when up to date."""
     log(f"Checking for update for {library.name}")
 
     try:
         if library.tracking == "tag":
-            tags = run_cmd(
-                ["git", "ls-remote", "--tags", "--refs", library.url],
-            )
-
-            parsed_tags = parse_ls_remote(tags.stdout)
+            if library.npm_name:
+                versions = npm_versions(library.npm_name)
+            else:
+                tags = run_cmd(
+                    ["git", "ls-remote", "--tags", "--refs", library.url],
+                )
+                versions = parse_ls_remote(tags.stdout)
 
             return select_update(
                 library.revision,
-                parsed_tags,
+                versions,
                 STABLE_BRANCH,
-                library.tag_pattern,
+                library.version_pattern,
             )
 
         mach = run_cmd(
@@ -134,7 +155,7 @@ def check_for_update(library: Library) -> Optional[str]:
         raise UpdateCheckException(
             f"Update check failed for {library.name}: {last_line(e.stderr) or last_line(e.stdout)}"
         ) from e
-    except ValueError as e:
+    except (ValueError, requests.RequestException) as e:
         raise UpdateCheckException(f"Update check failed for {library.name}: {e}") from e
 
     lines = [line for line in mach.stdout.splitlines() if line.strip()]

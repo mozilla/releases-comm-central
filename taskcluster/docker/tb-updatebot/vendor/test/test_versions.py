@@ -5,21 +5,21 @@
 import conftest  # noqa: F401
 import pytest
 from vendor.versions import (
-    CUSTOM_TAG_PATTERNS,
+    CUSTOM_VERSION_PATTERNS,
     Version,
     parse_ls_remote,
-    parse_tag,
+    parse_version,
     select_update,
 )
 
 TAGS = ["v1.2.13", "v1.3", "v1.3.1", "v1.3.2", "v1.4.0", "v1.4.1", "v2.0.0", "v2.1.0", "v3.0.0"]
 
 
-def test_parse_tag():
-    assert parse_tag("v1.3.1") == Version(1, 3, 1)
-    assert parse_tag("1.3") == Version(1, 3, 0)
-    assert parse_tag("v1.3.1-rc1") is None
-    assert parse_tag("latest") is None
+def test_parse_version():
+    assert parse_version("v1.3.1") == Version(1, 3, 1)
+    assert parse_version("1.3") == Version(1, 3, 0)
+    assert parse_version("v1.3.1-rc1") is None
+    assert parse_version("latest") is None
 
 
 def test_parse_ls_remote():
@@ -59,14 +59,14 @@ JSON_C_TAGS = ["json-c-0.16-20220414", "json-c-0.18-20240915", "json-c-0.19-2026
 
 
 def test_json_c_main_takes_latest_minor():
-    pattern = CUSTOM_TAG_PATTERNS["json-c"]
+    pattern = CUSTOM_VERSION_PATTERNS["json-c"]
     assert select_update("json-c-0.16-20220414", JSON_C_TAGS, False, pattern) == (
         "json-c-0.19-20260627"
     )
 
 
 def test_json_c_stable_has_no_patch_releases():
-    pattern = CUSTOM_TAG_PATTERNS["json-c"]
+    pattern = CUSTOM_VERSION_PATTERNS["json-c"]
     assert select_update("json-c-0.16-20220414", JSON_C_TAGS, True, pattern) is None
 
 

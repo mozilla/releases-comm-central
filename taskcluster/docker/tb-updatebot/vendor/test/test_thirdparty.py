@@ -7,9 +7,10 @@ from unittest.mock import patch
 
 import conftest  # noqa: F401
 import pytest
+import requests
 from vendor.error import UpdateCheckException, VendorException
 from vendor.thirdparty import Library, check_for_update, select_libraries, update_library
-from vendor.versions import DEFAULT_TAG_PATTERN
+from vendor.versions import DEFAULT_VERSION_PATTERN
 
 
 def make_library(name, tracking="tag"):
@@ -18,7 +19,7 @@ def make_library(name, tracking="tag"):
         revision="v1.3.1",
         url=f"https://example.com/{name}",
         tracking=tracking,
-        tag_pattern=DEFAULT_TAG_PATTERN,
+        version_pattern=DEFAULT_VERSION_PATTERN,
     )
 
 
@@ -146,6 +147,37 @@ def test_check_for_update_unexpected_output_raises(mock_run):
     mock_run.return_value = completed(stdout="one two three\n")
     with pytest.raises(UpdateCheckException):
         check_for_update(ICALJS)
+
+
+SQUIRE = Library(
+    name="squire",
+    revision="2.4.11",
+    url="https://www.npmjs.com/package/squire-rte",
+    tracking="tag",
+    version_pattern=DEFAULT_VERSION_PATTERN,
+    npm_name="squire-rte",
+)
+
+
+@patch("vendor.thirdparty.subprocess.run")
+@patch("vendor.thirdparty.requests.get")
+def test_npm_library_takes_versions_from_the_registry(mock_get, mock_run):
+    mock_get.return_value.json.return_value = {
+        "versions": {"2.4.11": {}, "2.4.12": {}, "2.5.0": {}, "3.0.0": {}, "2.6.0-beta.1": {}}
+    }
+    with patch("vendor.thirdparty.STABLE_BRANCH", False):
+        assert check_for_update(SQUIRE) == "2.5.0"
+    with patch("vendor.thirdparty.STABLE_BRANCH", True):
+        assert check_for_update(SQUIRE) == "2.4.12"
+    mock_get.assert_called_with("https://registry.npmjs.org/squire-rte")
+    mock_run.assert_not_called()
+
+
+@patch("vendor.thirdparty.requests.get")
+def test_npm_registry_failure_raises(mock_get):
+    mock_get.return_value.raise_for_status.side_effect = requests.HTTPError("404 Not Found")
+    with pytest.raises(UpdateCheckException, match="404 Not Found"):
+        check_for_update(SQUIRE)
 
 
 @patch("vendor.thirdparty.notify")
