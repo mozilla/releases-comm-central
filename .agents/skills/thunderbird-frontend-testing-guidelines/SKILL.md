@@ -275,6 +275,9 @@ EventUtils.synthesizeMouseAtCenter(button, {}, browser.contentWindow);
 const event = await update;
 ```
 
+Popup waits with `BrowserTestUtils.waitForPopupEvent()` are the exception; see
+[Selects, Popups, And Panels](#selects-popups-and-panels).
+
 Use deterministic waits:
 
 - `BrowserTestUtils.browserLoaded(browser)` for page load.
@@ -311,9 +314,28 @@ popup.activateItem(popup.querySelectorAll("menuitem")[2]);
 await BrowserTestUtils.waitForPopupEvent(popup, "hidden");
 ```
 
+For XUL popups, menus, and panels, trigger the action first, then directly
+await `BrowserTestUtils.waitForPopupEvent(popup, "shown")` or `"hidden"`:
+
+```js
+EventUtils.synthesizeMouseAtCenter(button, {}, window);
+await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+
+menu.activateItem(menu.querySelector("#menuItem"));
+await BrowserTestUtils.waitForPopupEvent(menu, "hidden");
+```
+
 Guidelines:
 
-- Create popup wait promises before opening popups.
+- `waitForPopupEvent()` checks `popup.state` and resolves immediately if the
+  popup is already open or closed, so do not register its promise before the
+  action.
+- Create the wait promise before the action for `waitForSelectPopupShown()` and
+  for plain `waitForEvent(popup, "popupshown")` or `"popuphidden"` waits, which
+  do not check the popup state.
+- `BrowserTestUtils.activateMenuItem(item)` activates an item in an open menu
+  and waits for it to close; `BrowserTestUtils.selectMenulistItem(item)` also
+  opens the item's menulist first.
 - Always wait for popups, panels, and dialogs to hide after selection or closing
   when later assertions depend on that state.
 - Use the chrome `window` for native select popup helpers and content globals
