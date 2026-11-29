@@ -71,7 +71,6 @@ const fileMenuData = {
   goOfflineMenuItem: {},
   menu_synchronizeOffline: {},
   menu_settingsOffline: { disabled: true },
-  menu_downloadFlagged: { disabled: true },
   menu_downloadSelected: { disabled: true },
   printMenuItem: { disabled: ["mail3PaneTab"] },
   menu_FileQuitItem: {},

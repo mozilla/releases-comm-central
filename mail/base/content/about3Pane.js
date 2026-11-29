@@ -6647,13 +6647,11 @@ commandController.registerCallback(
   () => !!gDBView
 );
 commandController.registerCallback(
-  "cmd_downloadFlagged",
-  () => gDBView.doCommand(Ci.nsMsgViewCommandType.downloadFlaggedForOffline),
-  () => gFolder && !gFolder.isServer && MailOfflineMgr.isOnline()
-);
-commandController.registerCallback(
   "cmd_downloadSelected",
-  () => gDBView.doCommand(Ci.nsMsgViewCommandType.downloadSelectedForOffline),
+  () =>
+    MailUtils.batchByFolder(gDBView.getSelectedMsgHdrs(), (folder, messages) =>
+      folder.downloadMessagesForOffline(messages, true)
+    ),
   () =>
     gFolder &&
     !gFolder.isServer &&

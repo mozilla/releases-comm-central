@@ -483,6 +483,9 @@ var mailContextMenu = {
       folder?.msgDatabase.isWatched(message?.messageKey)
     );
 
+    // FIXME: This shouldn't be here, it's overriding the `isCommandEnabled`
+    // call we've already made. But I wonder if we even want this item on the
+    // context menu any more. Bug 2099069.
     showItem(
       "mailContext-downloadSelected",
       window.threadTree && numSelectedMessages > 1

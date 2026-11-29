@@ -2062,10 +2062,6 @@ nsMsgDBView::DoCommand(nsMsgViewCommandTypeValue command) {
 
   nsresult rv = NS_OK;
   switch (command) {
-    case nsMsgViewCommandType::downloadSelectedForOffline:
-      return DownloadForOffline(mInteractive, selection);
-    case nsMsgViewCommandType::downloadFlaggedForOffline:
-      return DownloadFlaggedForOffline(mInteractive);
     case nsMsgViewCommandType::deleteMsg:
     case nsMsgViewCommandType::deleteNoTrash:
     case nsMsgViewCommandType::junk:
@@ -2162,16 +2158,12 @@ nsMsgDBView::GetCommandStatus(nsMsgViewCommandTypeValue command, bool* status) {
       *status = GetSize() && JunkControlsEnabled(nsMsgViewIndex_None);
       break;
     case nsMsgViewCommandType::toggleThreadWatched:
-    case nsMsgViewCommandType::downloadSelectedForOffline:
       *status = haveSelection;
       break;
     case nsMsgViewCommandType::junk:
     case nsMsgViewCommandType::unjunk:
       *status = haveSelection && !selection.IsEmpty() &&
                 JunkControlsEnabled(selection[0]);
-      break;
-    case nsMsgViewCommandType::downloadFlaggedForOffline:
-      *status = true;
       break;
     default:
       NS_ASSERTION(false, "invalid command type");
@@ -2451,50 +2443,6 @@ nsresult nsMsgDBView::DeleteMessages(bool interactive,
     m_deletingRows = false;
   }
 
-  return rv;
-}
-
-nsresult nsMsgDBView::DownloadForOffline(
-    bool interactive, nsTArray<nsMsgViewIndex> const& selection) {
-  nsTArray<RefPtr<nsIMsgDBHdr>> selectedMessages;
-  nsresult rv = GetHeadersFromSelection(selection, selectedMessages);
-  nsTArray<RefPtr<nsIMsgDBHdr>> messages;
-  if (NS_SUCCEEDED(rv)) {
-    std::copy_if(selectedMessages.cbegin(), selectedMessages.cend(),
-                 MakeBackInserter(messages), [](const auto& msgHdr) {
-                   uint32_t flags = 0;
-                   msgHdr->GetFlags(&flags);
-                   return !(flags & nsMsgMessageFlags::Offline);
-                 });
-  }
-
-  m_folder->DownloadMessagesForOffline(messages, interactive);
-  return rv;
-}
-
-nsresult nsMsgDBView::DownloadFlaggedForOffline(bool interactive) {
-  nsresult rv = NS_OK;
-  nsTArray<RefPtr<nsIMsgDBHdr>> messages;
-  nsCOMPtr<nsIMsgEnumerator> enumerator;
-  rv = GetMessageEnumerator(getter_AddRefs(enumerator));
-  if (NS_SUCCEEDED(rv) && enumerator) {
-    bool hasMore;
-    while (NS_SUCCEEDED(rv = enumerator->HasMoreElements(&hasMore)) &&
-           hasMore) {
-      nsCOMPtr<nsIMsgDBHdr> header;
-      rv = enumerator->GetNext(getter_AddRefs(header));
-      if (header && NS_SUCCEEDED(rv)) {
-        uint32_t flags;
-        header->GetFlags(&flags);
-        if ((flags & nsMsgMessageFlags::Marked) &&
-            !(flags & nsMsgMessageFlags::Offline)) {
-          messages.AppendElement(header);
-        }
-      }
-    }
-  }
-
-  m_folder->DownloadMessagesForOffline(messages, interactive);
   return rv;
 }
 

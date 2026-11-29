@@ -329,9 +329,6 @@ class nsMsgDBView : public nsIMsgDBView,
                             bool ignored);
   nsresult SetSubthreadKilled(nsIMsgDBHdr* header, nsMsgViewIndex msgIndex,
                               bool ignored);
-  nsresult DownloadForOffline(bool interactive,
-                              nsTArray<nsMsgViewIndex> const& selection);
-  nsresult DownloadFlaggedForOffline(bool interactive);
   nsMsgViewIndex GetThreadFromMsgIndex(nsMsgViewIndex index,
                                        nsIMsgThread** threadHdr);
   /// Should junk commands be enabled for the current message in the view?
