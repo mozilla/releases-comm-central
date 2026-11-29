@@ -413,7 +413,7 @@ nsresult nsMsgSearchAdapter::EncodeImapValue(nsACString& aEncoding,
 
   if (!mozilla::IsAscii(aValue)) {
     aEncoding.Append('{');
-    aEncoding.AppendInt(aValue.Length());
+    aEncoding.AppendInt(static_cast<uint64_t>(aValue.Length()));
     aEncoding.AppendLiteral("}" CRLF);
     aEncoding.Append(aValue);
     return NS_OK;
