@@ -36,6 +36,17 @@ interface nsIFile;
  * - For mbox, `storeToken` is the offset of a message within the
  *   mbox file.
  * - For maildir, it's the filename of the message.
+ *
+ * NOTE:
+ * Most uses of nsIMsgFolder in this interface should be considered
+ * as *identifiers* rather than active objects. There are still some methods
+ * which call nsIMsgFolder methods, but these are being phased out.
+ * Ultimately the intention is to replace nsIMsgFolder use here with strings
+ * uniquely identifying the folder within the store (e.g. "Inbox",
+ * "folder1/subfolderA"). If a store implementation is filesystem-based, the
+ * actual file names will be left to the store to decide, not dictated by
+ * nsIMsgFolder object.
+ * See https://bugzilla.mozilla.org/show_bug.cgi?id=1714472#c4
  */
 [scriptable, uuid(F732CE58-E540-4dc4-B803-9456056EBEFC)]
 interface nsIMsgPluggableStore : nsISupports {
