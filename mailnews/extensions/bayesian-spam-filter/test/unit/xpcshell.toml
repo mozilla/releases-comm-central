@@ -8,6 +8,8 @@ support-files = ["resources/*"]
 
 ["test_junkAsTraits.js"]
 
+["test_longPunctuationWord.js"]
+
 ["test_msgCorpus.js"]
 
 ["test_traitAliases.js"]

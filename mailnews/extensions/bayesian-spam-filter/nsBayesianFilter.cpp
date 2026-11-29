@@ -772,30 +772,43 @@ nsresult Tokenizer::ScannerNext(const char16_t* text, int32_t length,
     return NS_OK;
   }
 
+  const int32_t start = pos;
   mozilla::intl::WordBreakIteratorUtf16 breakIter(
-      mozilla::Span<const char16_t>(text + pos, length - pos));
-  Maybe<uint32_t> breakPt = breakIter.Next();
-  if (breakPt.isNothing()) {
-    // If we don't have enough text to make decision, return.
-    *begin = pos;
-    *end = isLastBuffer ? length : pos;
-    *_retval = isLastBuffer;
-    return NS_OK;
-  }
-  int32_t next = pos + (int32_t)breakPt.value();
-  // If what we got is space or punct, look at the next break.
-  if (char_class == WordBreakClass::kWbClassSpace ||
-      char_class == WordBreakClass::kWbClassPunct) {
-    // If the next "word" is not letters,
-    // call itself recursively with the new pos.
-    return ScannerNext(text, length, next, isLastBuffer, begin, end, _retval);
-  }
+      mozilla::Span<const char16_t>(text + start, length - start));
+  while (true) {
+    Maybe<uint32_t> breakPt = breakIter.Next();
+    if (breakPt.isNothing()) {
+      // If we don't have enough text to make decision, return.
+      *begin = pos;
+      *end = isLastBuffer ? length : pos;
+      *_retval = isLastBuffer;
+      return NS_OK;
+    }
+    int32_t next = start + (int32_t)breakPt.value();
+    if (char_class != WordBreakClass::kWbClassSpace &&
+        char_class != WordBreakClass::kWbClassPunct) {
+      *begin = pos;
+      *end = next;
+      *_retval = true;
+      return NS_OK;
+    }
 
-  // For the rest, return.
-  *begin = pos;
-  *end = next;
-  *_retval = true;
-  return NS_OK;
+    // What we got is space or punct, look at the next break.
+    pos = next;
+    if (pos >= length) {
+      *begin = pos;
+      *end = pos;
+      *_retval = false;
+      return NS_OK;
+    }
+    char_class = GetWordBreakClass(text[pos]);
+    if (WordBreakClass::kWbClassHanLetter == char_class) {
+      *begin = pos;
+      *end = pos + 1;
+      *_retval = true;
+      return NS_OK;
+    }
+  }
 }
 
 void Tokenizer::tokenize(const char* aText) {
