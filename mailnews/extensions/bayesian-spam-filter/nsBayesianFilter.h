@@ -28,6 +28,10 @@ class nsIUTF8StringEnumerator;
 struct BaseToken;
 struct CorpusToken;
 
+namespace mozilla::intl {
+class WordBreakIteratorUtf16;
+}
+
 /**
  * Helper class to enumerate Token objects in a PLDHashTable
  * safely and without copying (see bugzilla #174859). The
@@ -148,7 +152,13 @@ class Tokenizer : public TokenHash {
   nsresult stripHTML(const nsAString& inString, nsAString& outString);
   // helper function to escape \n, \t, etc from a CString
   void UnescapeCString(nsCString& aCString);
+  /**
+   * Finds the next unit to tokenize in text, starting at pos.
+   * breakIter must have been created over text and is only ever advanced,
+   * so pos must not decrease between calls sharing it.
+   */
   nsresult ScannerNext(const char16_t* text, int32_t length, int32_t pos,
+                       mozilla::intl::WordBreakIteratorUtf16& breakIter,
                        bool isLastBuffer, int32_t* begin, int32_t* end,
                        bool* _retval);
 };

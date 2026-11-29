@@ -748,9 +748,10 @@ WordBreakClass GetWordBreakClass(char16_t c) {
 }
 
 // Copied from nsSemanticUnitScanner.cpp which was removed in bug 1368418.
-nsresult Tokenizer::ScannerNext(const char16_t* text, int32_t length,
-                                int32_t pos, bool isLastBuffer, int32_t* begin,
-                                int32_t* end, bool* _retval) {
+nsresult Tokenizer::ScannerNext(
+    const char16_t* text, int32_t length, int32_t pos,
+    mozilla::intl::WordBreakIteratorUtf16& breakIter, bool isLastBuffer,
+    int32_t* begin, int32_t* end, bool* _retval) {
   // if we reach the end, just return
   if (pos >= length) {
     *begin = pos;
@@ -772,11 +773,8 @@ nsresult Tokenizer::ScannerNext(const char16_t* text, int32_t length,
     return NS_OK;
   }
 
-  const int32_t start = pos;
-  mozilla::intl::WordBreakIteratorUtf16 breakIter(
-      mozilla::Span<const char16_t>(text + start, length - start));
+  Maybe<uint32_t> breakPt = breakIter.Seek(pos);
   while (true) {
-    Maybe<uint32_t> breakPt = breakIter.Next();
     if (breakPt.isNothing()) {
       // If we don't have enough text to make decision, return.
       *begin = pos;
@@ -784,7 +782,7 @@ nsresult Tokenizer::ScannerNext(const char16_t* text, int32_t length,
       *_retval = isLastBuffer;
       return NS_OK;
     }
-    int32_t next = start + (int32_t)breakPt.value();
+    int32_t next = (int32_t)breakPt.value();
     if (char_class != WordBreakClass::kWbClassSpace &&
         char_class != WordBreakClass::kWbClassPunct) {
       *begin = pos;
@@ -808,6 +806,7 @@ nsresult Tokenizer::ScannerNext(const char16_t* text, int32_t length,
       *_retval = true;
       return NS_OK;
     }
+    breakPt = breakIter.Next();
   }
 }
 
@@ -863,10 +862,13 @@ void Tokenizer::tokenize(const char* aText) {
       ToLowerCase(uword);
       const char16_t* utext = uword.get();
       uint32_t len = uword.Length();
+      mozilla::intl::WordBreakIteratorUtf16 breakIter(
+          mozilla::Span<const char16_t>(utext, len));
       int32_t pos = 0, begin = 0, end = 0;
       bool gotUnit;
       while (pos < (int32_t)len) {
-        rv = ScannerNext(utext, len, pos, true, &begin, &end, &gotUnit);
+        rv = ScannerNext(utext, len, pos, breakIter, true, &begin, &end,
+                         &gotUnit);
         if (NS_SUCCEEDED(rv) && gotUnit) {
           if (begin < 0 || end < begin || end > (int32_t)len) {
             break;  // some invalid value... :-/
