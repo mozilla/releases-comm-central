@@ -45,6 +45,9 @@ class nsMsgXFVirtualFolderDBView : public nsMsgSearchDBView {
 
  protected:
   virtual nsresult GetMessageEnumerator(nsIMsgEnumerator** enumerator) override;
+  // Whether the header is already listed, including in collapsed threads and
+  // groups.
+  bool IsHdrInView(nsIMsgDBHdr* hdr);
 
   nsCOMArray<nsIMsgFolder> m_foldersSearchingOver;
   nsCOMArray<nsIMsgDBHdr> m_hdrHits;

@@ -568,6 +568,139 @@ add_task(
   }
 );
 
+/**
+ * Being told about a new header that is already listed in the view must not
+ * add it a second time.
+ */
+add_task(async function test_virtual_folder_new_header_already_listed() {
+  const viewWrapper = make_view_wrapper();
+
+  const [folders, fooOne] = await messageInjection.makeFoldersWithSets(2, [
+    { subject: "foo 1" },
+    {},
+  ]);
+  const virtFolder = messageInjection.makeVirtualFolder(folders, {
+    subject: "foo",
+  });
+  await view_open(viewWrapper, virtFolder);
+  viewWrapper.showUnthreaded = true;
+  verify_messages_in_view([fooOne], viewWrapper);
+
+  const changeListener = viewWrapper.dbView.QueryInterface(
+    Ci.nsIDBChangeListener
+  );
+  for (const msgHdr of fooOne.msgHdrs()) {
+    changeListener.onHdrAdded(msgHdr, 0xffffffff, 0, null);
+  }
+  verify_messages_in_view([fooOne], viewWrapper);
+  Assert.equal(
+    viewWrapper.dbView.QueryInterface(Ci.nsITreeView).rowCount,
+    fooOne.synMessages.length,
+    "a listed message should not be added again"
+  );
+  virtFolder.parent.propagateDelete(virtFolder, true);
+});
+
+/**
+ * Being told about a new header that is already in a collapsed thread must not
+ * add it to the thread a second time.
+ */
+add_task(async function test_virtual_folder_new_header_in_collapsed_thread() {
+  const viewWrapper = make_view_wrapper();
+  const count = 5;
+  const setThreadOne = new SyntheticMessageSet(
+    gMessageScenarioFactory.directReply(count)
+  );
+  const setThreadTwo = new SyntheticMessageSet(
+    gMessageScenarioFactory.directReply(count)
+  );
+  const folderOne = await messageInjection.makeEmptyFolder();
+  const folderTwo = await messageInjection.makeEmptyFolder();
+  await messageInjection.addSetsToFolders(
+    [folderOne, folderTwo],
+    [setThreadOne, setThreadTwo]
+  );
+  const virtFolder = messageInjection.makeVirtualFolder(
+    [folderOne, folderTwo],
+    {}
+  );
+  await view_open(viewWrapper, virtFolder);
+  viewWrapper.showThreaded = true;
+  const treeView = () => viewWrapper.dbView.QueryInterface(Ci.nsITreeView);
+  Assert.equal(treeView().rowCount, 2, "both threads should be collapsed");
+
+  const changeListener = viewWrapper.dbView.QueryInterface(
+    Ci.nsIDBChangeListener
+  );
+  for (const msgHdr of [...setThreadOne.msgHdrs(), ...setThreadTwo.msgHdrs()]) {
+    changeListener.onHdrAdded(msgHdr, 0xffffffff, 0, null);
+  }
+  Assert.equal(treeView().rowCount, 2, "no thread should be added");
+
+  for (let index = 0; index < 2; index++) {
+    Assert.equal(
+      viewWrapper.dbView.getThreadContainingIndex(index).numChildren,
+      count,
+      "each message should be in its thread only once"
+    );
+  }
+  virtFolder.parent.propagateDelete(virtFolder, true);
+});
+
+/**
+ * Being told about a new header that is already in a collapsed group must not
+ * add it to the group a second time.
+ */
+add_task(async function test_virtual_folder_new_header_in_collapsed_group() {
+  const viewWrapper = make_view_wrapper();
+  const setOne = new SyntheticMessageSet(
+    new MessageGenerator().makeMessages({ count: 5, age: { days: 2 } })
+  );
+  const setTwo = new SyntheticMessageSet(
+    new MessageGenerator().makeMessages({ count: 5, age: { days: 30 } })
+  );
+  const folderOne = await messageInjection.makeEmptyFolder();
+  const folderTwo = await messageInjection.makeEmptyFolder();
+  await messageInjection.addSetsToFolders(
+    [folderOne, folderTwo],
+    [setOne, setTwo]
+  );
+  const virtFolder = messageInjection.makeVirtualFolder(
+    [folderOne, folderTwo],
+    {}
+  );
+  await view_open(viewWrapper, virtFolder);
+  viewWrapper.beginViewUpdate();
+  viewWrapper.showGroupedBySort = true;
+  viewWrapper.sort("dateCol", Ci.nsMsgViewSortOrder.ascending);
+  viewWrapper.endViewUpdate();
+  const dbView = viewWrapper.dbView;
+  Assert.equal(
+    dbView.QueryInterface(Ci.nsITreeView).rowCount,
+    2,
+    "both groups should be collapsed"
+  );
+  const groupSizes = [0, 1].map(
+    index => dbView.getThreadContainingIndex(index).numChildren
+  );
+
+  const changeListener = dbView.QueryInterface(Ci.nsIDBChangeListener);
+  for (const msgHdr of [...setOne.msgHdrs(), ...setTwo.msgHdrs()]) {
+    changeListener.onHdrAdded(msgHdr, 0xffffffff, 0, null);
+  }
+  Assert.equal(
+    dbView.QueryInterface(Ci.nsITreeView).rowCount,
+    2,
+    "no group should be added"
+  );
+  Assert.deepEqual(
+    [0, 1].map(index => dbView.getThreadContainingIndex(index).numChildren),
+    groupSizes,
+    "each message should be in its group only once"
+  );
+  virtFolder.parent.propagateDelete(virtFolder, true);
+});
+
 // -- mail views
 
 add_task(
