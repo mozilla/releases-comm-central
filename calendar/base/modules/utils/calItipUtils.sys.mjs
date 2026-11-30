@@ -1806,7 +1806,7 @@ function refreshCalendarAndWait(calendar) {
 
 var ItipItemFinderFactory = {
   /**  Map to save finder instances for given ids */
-  _findMap: {},
+  _findMap: new Map(),
 
   /**
    * Create an item finder and track its progress. Be sure to clean up the
@@ -1819,7 +1819,7 @@ var ItipItemFinderFactory = {
   async findItem(aId, aItipItem, aOptionsFunc) {
     this.cleanup(aId);
     const finder = new ItipItemFinder(aId, aItipItem, aOptionsFunc);
-    this._findMap[aId] = finder;
+    this._findMap.set(aId, finder);
     return finder.findItem();
   },
 
@@ -1830,10 +1830,10 @@ var ItipItemFinderFactory = {
    * @param {string} aId - The item id to clean up for
    */
   cleanup(aId) {
-    if (aId in this._findMap) {
-      const finder = this._findMap[aId];
+    const finder = this._findMap.get(aId);
+    if (finder) {
       finder.destroy();
-      delete this._findMap[aId];
+      this._findMap.delete(aId);
     }
   },
 };
@@ -2434,7 +2434,7 @@ ItipItemFinder.prototype = {
           }
           break;
         case "CANCEL": {
-          const modifiedItems = {};
+          const modifiedItems = new Map();
           for (const itipItemItem of this.mItipItem.getItemList()) {
             for (const item of this.mFoundItems) {
               const rid = itipItemItem.recurrenceId; //  XXX todo support multiple
@@ -2442,10 +2442,10 @@ ItipItemFinder.prototype = {
                 // actually a CANCEL of occurrence(s)
                 if (item.recurrenceInfo) {
                   // collect all occurrence deletions into a single parent modification:
-                  let newItem = modifiedItems[item.id];
+                  let newItem = modifiedItems.get(item.id);
                   if (!newItem) {
                     newItem = item.clone();
-                    modifiedItems[item.id] = newItem;
+                    modifiedItems.set(item.id, newItem);
 
                     // Make sure the provider-specified properties are copied over
                     copyProviderProperties(this.mItipItem, itipItemItem, newItem);
