@@ -1610,7 +1610,12 @@ export class IMAP_RFC3501_handler {
       }
       response += "* " + ids[i] + " FETCH (FLAGS (";
       response += message.flags.join(" ");
-      response += "))\0";
+      response += ")";
+      // RFC 3501 requires the UID in FETCH responses caused by UID commands.
+      if (uid) {
+        response += " UID " + message.uid;
+      }
+      response += ")\0";
     }
     if (silent) {
       response = "";
