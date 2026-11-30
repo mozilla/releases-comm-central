@@ -12,9 +12,10 @@ const { XULStoreUtils } = ChromeUtils.importESModule(
   "resource:///modules/XULStoreUtils.sys.mjs"
 );
 
-var { be_in_folder } = ChromeUtils.importESModule(
-  "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
-);
+var { be_in_folder, collapse_folder, expand_folder } =
+  ChromeUtils.importESModule(
+    "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
+  );
 var { add_message_sets_to_folders, create_thread } = ChromeUtils.importESModule(
   "resource://testing-common/mail/MessageInjectionHelpers.sys.mjs"
 );
@@ -536,7 +537,8 @@ add_task(async function testTotalCountDefaultState() {
 });
 
 add_task(async function testTotalCountVisible() {
-  const totalCountBadge = about3Pane.document.querySelector(".total-count");
+  const totalCountBadge =
+    about3Pane.folderTree.getRowAtIndex(1).totalCountLabel;
   EventUtils.synthesizeMouseAtCenter(moreButton, {}, about3Pane);
   await BrowserTestUtils.waitForPopupEvent(moreContext, "shown");
 
@@ -567,6 +569,181 @@ add_task(async function testTotalCountVisible() {
   const row = about3Pane.folderTree.getRowAtIndex(1);
   await assertAriaLabel(row, "Inbox, 9 unread messages, 10 total messages");
   await assertColumns(row, 9, 10);
+});
+
+add_task(async function test_totalCountTransitions() {
+  rootFolder.createSubfolder("CountParent");
+  const parent = rootFolder.getChildNamed("CountParent");
+  let parentExists = true;
+  registerCleanupFunction(() => {
+    if (parentExists) {
+      rootFolder.propagateDelete(parent, true);
+    }
+  });
+  parent.createSubfolder("CountChild");
+  const child = parent.getChildNamed("CountChild");
+  await be_in_folder(child);
+
+  const getRow = folder => about3Pane.folderPane.getRowForFolder(folder, "all");
+  const rootRow = getRow(rootFolder);
+  const parentRow = getRow(parent);
+  const childRow = getRow(child);
+  const assertTotalShown = async (row, expectedLabel, expectedTotal) => {
+    await assertAriaLabel(row, expectedLabel);
+    Assert.equal(
+      row.title,
+      expectedLabel,
+      "The tooltip should match the label"
+    );
+    Assert.equal(
+      row.totalCount,
+      expectedTotal,
+      "The total count should be correct"
+    );
+    Assert.ok(
+      BrowserTestUtils.isVisible(row.totalCountLabel),
+      "The total badge should be visible"
+    );
+    Assert.equal(
+      row.totalCountLabel.textContent,
+      String(expectedTotal),
+      "The badge should show the total"
+    );
+  };
+  const assertTotalHidden = async (row, expectedLabel, expectedTotal) => {
+    await assertAriaLabel(row, expectedLabel);
+    Assert.equal(
+      row.title,
+      expectedLabel,
+      "The tooltip should match the label"
+    );
+    Assert.equal(
+      row.totalCount,
+      expectedTotal,
+      "The total count should be correct"
+    );
+    Assert.ok(
+      BrowserTestUtils.isHidden(row.totalCountLabel),
+      "The total badge should be hidden"
+    );
+  };
+
+  const rootName = rootRow.fullName;
+  const parentName = parentRow.fullName;
+  const childName = childRow.fullName;
+
+  await assertTotalHidden(rootRow, rootName, 0);
+  await assertTotalHidden(parentRow, parentName, 0);
+  await assertTotalHidden(childRow, childName, 0);
+  const freshRoot = about3Pane.folderPane._createServerRow(
+    "all",
+    rootFolder.server
+  );
+  Assert.ok(
+    freshRoot.totalCountLabel.hidden,
+    "A newly created expanded account should have no total badge"
+  );
+  await assertAriaLabel(freshRoot, freshRoot.fullName);
+  Assert.equal(
+    freshRoot.title,
+    freshRoot.fullName,
+    "The account tooltip should omit the total"
+  );
+
+  const rootUnreadCount = rootFolder.getNumUnread(true);
+  const rootTotalCount = rootFolder.getTotalMessages(true);
+  const collapsedRootLabel = `${rootName}, ${rootUnreadCount} unread messages, ${rootTotalCount} total messages`;
+  // Repeat the transitions to check that each expand hides the total again.
+  for (let i = 0; i < 2; i++) {
+    collapse_folder(parent);
+    await assertTotalHidden(parentRow, parentName, 0);
+    expand_folder(parent);
+    await assertTotalHidden(parentRow, parentName, 0);
+    collapse_folder(rootFolder);
+    await assertTotalShown(rootRow, collapsedRootLabel, rootTotalCount);
+    expand_folder(rootFolder);
+    await assertTotalHidden(rootRow, rootName, 0);
+  }
+
+  await add_message_sets_to_folders([child], [create_thread(2)]);
+  await TestUtils.waitForCondition(
+    () => childRow.totalCount == 2,
+    "The child count should update"
+  );
+  await assertTotalShown(
+    childRow,
+    `${childName}, 2 unread messages, 2 total messages`,
+    2
+  );
+  collapse_folder(parent);
+  await assertTotalShown(
+    parentRow,
+    `${parentName}, 2 unread messages, 2 total messages`,
+    2
+  );
+  expand_folder(parent);
+  await assertTotalHidden(parentRow, parentName, 0);
+
+  await add_message_sets_to_folders([child], [create_thread(1)]);
+  await TestUtils.waitForCondition(
+    () => childRow.totalCount == 3,
+    "The child count should increase"
+  );
+  await assertTotalShown(
+    childRow,
+    `${childName}, 3 unread messages, 3 total messages`,
+    3
+  );
+  childRow.totalCount = 4;
+  await assertTotalShown(
+    childRow,
+    `${childName}, 3 unread messages, 4 total messages`,
+    4
+  );
+  childRow.totalCount = -1;
+  await assertTotalHidden(childRow, `${childName}, 3 unread messages`, -1);
+  childRow.totalCount = 3;
+  await assertTotalShown(
+    childRow,
+    `${childName}, 3 unread messages, 3 total messages`,
+    3
+  );
+
+  const previousVisibility = XULStoreUtils.getValue(
+    "messenger",
+    "totalMsgCount",
+    "visible"
+  );
+  try {
+    XULStoreUtils.setValue("messenger", "totalMsgCount", "visible", false);
+    about3Pane.folderPane.toggleTotalCountBadge();
+    await assertTotalHidden(childRow, `${childName}, 3 unread messages`, 3);
+    await assertTotalHidden(parentRow, parentName, 0);
+  } finally {
+    XULStoreUtils.setValue(
+      "messenger",
+      "totalMsgCount",
+      "visible",
+      previousVisibility
+    );
+    about3Pane.folderPane.toggleTotalCountBadge();
+  }
+  await assertTotalShown(
+    childRow,
+    `${childName}, 3 unread messages, 3 total messages`,
+    3
+  );
+  await assertTotalHidden(parentRow, parentName, 0);
+
+  child.deleteMessages([...child.messages], true, false, false, null, false);
+  await TestUtils.waitForCondition(
+    () => childRow.totalCount == 0,
+    "The child count should reach zero"
+  );
+  await assertTotalHidden(childRow, childName, 0);
+  await be_in_folder(inbox);
+  rootFolder.propagateDelete(parent, true);
+  parentExists = false;
 });
 
 add_task(async function testFolderSizeDefaultState() {
@@ -659,7 +836,8 @@ add_task(async function testFolderSizeHidden() {
 });
 
 add_task(async function testTotalCountHidden() {
-  const totalCountBadge = about3Pane.document.querySelector(".total-count");
+  const totalCountBadge =
+    about3Pane.folderTree.getRowAtIndex(1).totalCountLabel;
   EventUtils.synthesizeMouseAtCenter(moreButton, {}, about3Pane);
   await BrowserTestUtils.waitForPopupEvent(moreContext, "shown");
 
@@ -734,7 +912,8 @@ add_task(async function testHideLocalFoldersXULStore() {
  * folders and modes change in the folder pane.
  */
 add_task(async function testBadgesPersistentState() {
-  const totalCountBadge = about3Pane.document.querySelector(".total-count");
+  const totalCountBadge =
+    about3Pane.folderTree.getRowAtIndex(1).totalCountLabel;
   const folderSizeBadge = about3Pane.document.querySelector(".folder-size");
   // Show total count.
   let toggleOnPromise = TestUtils.waitForCondition(
@@ -792,10 +971,9 @@ add_task(async function testBadgesPersistentState() {
     "NewlyCreatedTestFolder",
     "The correct folder should have been selected"
   );
-  // Badges shouldn't be hidden even if there's no content.
   Assert.ok(
-    !row.querySelector(".total-count").hidden,
-    "The total count badge of the newly created folder should be visible"
+    row.querySelector(".total-count").hidden,
+    "The empty folder's total count badge should be hidden"
   );
   Assert.ok(
     !row.querySelector(".folder-size").hidden,

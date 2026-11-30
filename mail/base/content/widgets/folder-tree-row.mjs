@@ -191,6 +191,7 @@ class FolderTreeRow extends HTMLLIElement {
       this.#totalCount = value;
       this.classList.toggle("total", value > 0);
       this.#updateTextNode(this.totalCountLabel, value);
+      this.#scheduleAriaLabelUpdate();
     }
 
     this.toggleTotalCountBadgeVisibility(
@@ -415,15 +416,18 @@ class FolderTreeRow extends HTMLLIElement {
   }
 
   /**
-   * Update the visibility of the total count badge.
+   * Sets the visibility of the total count badge.
+   * Hides the badge when `isHidden` is true or the total count is not positive.
+   * Schedules an ARIA label update when the badge visibility changes.
    *
-   * @param {boolean} isHidden
+   * @param {boolean} isHidden - True if the total count option is turned off.
    */
   toggleTotalCountBadgeVisibility(isHidden) {
-    if (this.totalCountLabel.hidden == isHidden) {
+    const isBadgeHidden = isHidden || this.#totalCount <= 0;
+    if (this.totalCountLabel.hidden == isBadgeHidden) {
       return;
     }
-    this.totalCountLabel.hidden = isHidden;
+    this.totalCountLabel.hidden = isBadgeHidden;
     this.#scheduleAriaLabelUpdate();
   }
 
@@ -557,7 +561,10 @@ class FolderTreeRow extends HTMLLIElement {
       );
     }
 
-    if (lazy.XULStoreUtils.isItemVisible("messenger", "totalMsgCount")) {
+    if (
+      this.#totalCount > 0 &&
+      lazy.XULStoreUtils.isItemVisible("messenger", "totalMsgCount")
+    ) {
       ariaLabelPromises.push(
         document.l10n.formatValue("folder-pane-total-aria-label", {
           count: this.#totalCount,
