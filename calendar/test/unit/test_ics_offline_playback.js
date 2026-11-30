@@ -684,6 +684,41 @@ add_task(async function testModifyVsServerDeleteDeclined() {
 });
 
 /**
+ * An offline modification of an event another client has deleted on the server,
+ * for events whose UIDs match built-in object property names: an event missing
+ * from the server must not be taken for one that is there.
+ */
+add_task(async function testModifyVsServerDeletePrototypeUids() {
+  for (const uid of ["__proto__", "constructor", "toString"]) {
+    MockConflictPrompt.reset(true);
+    await ICSServer.putICSInternal(
+      buildIcs(buildVEvent(UID_A, "A", "17"), buildVEvent(uid, "Original", "18"))
+    );
+    const calendar = await registerTestCalendar();
+    const item = await calendar.getItem(uid);
+    Assert.ok(item, `${uid} should be in the cache before going offline`);
+    await whileOffline(async () => {
+      const changed = item.clone();
+      changed.title = "Offline";
+      await calendar.modifyItem(changed, item);
+    });
+
+    await ICSServer.putICSInternal(buildIcs(buildVEvent(UID_A, "A", "17")));
+    await refreshAndWait(calendar);
+
+    Assert.deepEqual(
+      MockConflictPrompt.prompts,
+      [{ mode: "modify", id: uid, title: "Offline" }],
+      `should prompt about the deleted ${uid}`
+    );
+    Assert.ok(ICSServer.ics.includes(`UID:${uid}`), `the re-added ${uid} should reach the server`);
+    Assert.equal((await calendar.getItem(uid))?.title, "Offline", `the cache should hold ${uid}`);
+
+    cal.manager.unregisterCalendar(calendar);
+  }
+});
+
+/**
  * One item the cache refuses must not cost the whole refill: the other server
  * items still have to arrive, and the offline changes still have to reach the
  * server.

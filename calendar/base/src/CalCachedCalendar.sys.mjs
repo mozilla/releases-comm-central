@@ -343,7 +343,7 @@ calCachedCalendar.prototype = {
       return;
     }
 
-    const modifiedTimes = {};
+    const modifiedTimes = new Map();
     const pendingAdditions = [];
     this.mCachedCalendar.startBatch();
     try {
@@ -353,7 +353,7 @@ calCachedCalendar.prototype = {
         for (const item of items) {
           // Adding items recd from the Memory Calendar
           // These may be different than what the cache has
-          modifiedTimes[item.id] = item.lastModifiedTime;
+          modifiedTimes.set(item.id, item.lastModifiedTime);
           pendingAdditions.push(this.mCachedCalendar.addItem(item));
         }
       }
@@ -386,9 +386,9 @@ calCachedCalendar.prototype = {
             break;
           case Ci.calIChangeLog.OFFLINE_FLAG_MODIFIED_RECORD:
             // Two Cases Here:
-            if (item.id in modifiedTimes) {
+            if (modifiedTimes.has(item.id)) {
               // The item is still on the server, we just retrieved it in the listener above.
-              if (item.lastModifiedTime.compare(modifiedTimes[item.id]) < 0) {
+              if (item.lastModifiedTime.compare(modifiedTimes.get(item.id)) < 0) {
                 // The item on the server has been modified, ask to overwrite
                 lazy.log.warn(
                   "[calCachedCalendar] Item '" +
@@ -411,9 +411,9 @@ calCachedCalendar.prototype = {
             }
             break;
           case Ci.calIChangeLog.OFFLINE_FLAG_DELETED_RECORD:
-            if (item.id in modifiedTimes) {
+            if (modifiedTimes.has(item.id)) {
               // The item seems to exist on the server...
-              if (item.lastModifiedTime.compare(modifiedTimes[item.id]) < 0) {
+              if (item.lastModifiedTime.compare(modifiedTimes.get(item.id)) < 0) {
                 // ...and has been modified on the server. Ask to overwrite
                 lazy.log.warn(
                   "[calCachedCalendar] Item '" +
