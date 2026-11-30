@@ -206,7 +206,7 @@ add_setup(async function () {
     "test.test",
     "ews"
   );
-  accountG1.incomingServer.prettyName = "Bobby's Incoming Mail";
+  accountB1.incomingServer.prettyName = "Bobby's Incoming Mail";
   accountB1.incomingServer.setStringValue(
     "ews_url",
     "https://test.test/EWS/Exchange.asmx"

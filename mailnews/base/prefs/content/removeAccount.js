@@ -84,7 +84,7 @@ async function onLoad() {
     section.querySelector("description").textContent = formatter.format(
       Array.from(outgoingServers, o => o.description || o.username)
     );
-    section.collapsed = false;
+    section.hidden = false;
   }
   if (addressBooks.size) {
     const section = document.getElementById("removeAddressBooksPossibility");
@@ -96,7 +96,7 @@ async function onLoad() {
     section.querySelector("description").textContent = formatter.format(
       Array.from(addressBooks, b => b.dirName)
     );
-    section.collapsed = false;
+    section.hidden = false;
   }
   if (calendars.size) {
     const section = document.getElementById("removeCalendarsPossibility");
@@ -108,11 +108,11 @@ async function onLoad() {
     section.querySelector("description").textContent = formatter.format(
       Array.from(calendars, c => c.name)
     );
-    section.collapsed = false;
+    section.hidden = false;
   }
   if (logins.size) {
     const section = document.getElementById("removeLoginsPossibility");
-    section.collapsed = false;
+    section.hidden = false;
   }
 
   updateItems();
