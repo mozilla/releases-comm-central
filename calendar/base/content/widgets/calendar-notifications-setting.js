@@ -21,7 +21,9 @@
     }
 
     /**
-     * @type {string} A string in the form of "PT5M PT0M" to represent the notifications times.
+     * A string in the form of "PT5M PT0M" to represent the notifications times.
+     *
+     * @type {string}
      */
     get value() {
       return [...this._elList.children]
@@ -74,7 +76,9 @@
     }
 
     /**
-     * @type {boolean} If true, all form controls should be disabled.
+     * If true, all form controls should be disabled.
+     *
+     * @type {boolean}
      */
     set disabled(disabled) {
       this._disabled = disabled;

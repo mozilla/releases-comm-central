@@ -12,7 +12,7 @@ const { MailServices } = ChromeUtils.importESModule(
  * Map from the direction attribute value to the command the button executes on
  * click.
  *
- * @type {object} string -> string
+ * @type {Record<string, string>}
  */
 const COMMAND_FOR_DIRECTION = {
   forward: "cmd_goForward",

@@ -13,6 +13,7 @@ import html from "eslint-plugin-html";
 import { importX } from "eslint-plugin-import-x";
 import globals from "globals";
 import globalIgnores from "./eslint-ignores.config.mjs";
+import { jsdoc } from "eslint-plugin-jsdoc";
 
 function readFile(filePath) {
   return fs
@@ -299,7 +300,7 @@ export default [
       ],
     },
   },
-  {
+  jsdoc({
     name: "valid-jsdoc-with-custom-element-tags",
     files: wrapPathsWithAllExts(["**"]),
     ...mozilla.configs["flat/valid-jsdoc"],
@@ -312,6 +313,20 @@ export default [
         },
       },
     },
+    extraRuleDefinitions: {
+      forbid: {
+        "type-description": {
+          contexts: [
+            {
+              comment: 'JsdocBlock:has(JsdocTag[tag="type"][description!=""])',
+              contet: "any",
+              message: "@type should never have a description",
+            },
+          ],
+          description: "Forbids adding a description to @type tags.",
+        },
+      },
+    },
     rules: {
       ...mozilla.configs["flat/valid-jsdoc"].rules,
       "jsdoc/check-tag-names": [
@@ -320,8 +335,9 @@ export default [
           definedTags: ["attribute", "cssproperty", "part", "slot", "tagname"],
         },
       ],
+      "jsdoc/forbid-type-description": "error",
     },
-  },
+  }),
   // Local overrides
   {
     name: "comm-named-functions",

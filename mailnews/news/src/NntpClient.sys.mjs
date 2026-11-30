@@ -76,7 +76,9 @@ export class NntpClient {
   }
 
   /**
-   * @type {NntpAuthenticator} - An authentication helper.
+   * An authentication helper.
+   *
+   * @type {NntpAuthenticator}
    */
   get _authenticator() {
     if (!this._nntpAuthenticator) {

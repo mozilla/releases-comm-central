@@ -119,9 +119,9 @@
     });
 
     /**
-     * The time the activity occurred.
+     * The time the activity occurred in milliseconds since the epoch.
      *
-     * @type {number} - The time in milliseconds since the epoch.
+     * @type {number}
      */
     set dateTime(time) {
       const element = this.querySelector(".dateTime");

@@ -298,7 +298,11 @@ async function guessConfig(
  * this)
  */
 class HostTry {
-  /** @type {integer} - IMAP, POP or SMTP */
+  /**
+   * IMAP, POP or SMTP
+   *
+   * @type {integer}
+   */
   protocol = UNKNOWN;
   /** @type {string} */
   hostname = undefined;
@@ -306,9 +310,17 @@ class HostTry {
   port = undefined;
   /** @type {nsMsgSocketType} */
   socketType = UNKNOWN;
-  /** @type {string} - What to send to server. */
+  /**
+   * What to send to server.
+   *
+   * @type {string}
+   */
   commands = null;
-  /** @type {integer} - kNotTried, kOngoing, kFailed or kSuccess */
+  /**
+   * kNotTried, kOngoing, kFailed or kSuccess
+   *
+   * @type {integer}
+   */
   status = kNotTried;
 
   /** @type {?AbortSignal} */
@@ -321,11 +333,17 @@ class HostTry {
    */
   authMethods = null;
 
-  /** @type {boolean} - Whether the SSL cert is not from a proper CA. */
+  /**
+   * Whether the SSL cert is not from a proper CA.
+   *
+   * @type {boolean}
+   */
   selfSignedCert = false;
   /**
-   * @type {string} - If set, this is an SSL error. Which host the SSL cert
-   * is made for, if not hostname.
+   * If set, this is an SSL error. Which host the SSL cert is made for, if not
+   * hostname.
+   *
+   * @type {string}
    */
   targetSite = null;
 }

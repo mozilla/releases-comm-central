@@ -664,9 +664,10 @@ export var GenericAccountBuddyPrototype = {
    * Method called to start verification of the buddy. Same signature as
    * _startVerification of GenericSessionPrototype. If the property is not a
    * function, |canVerifyIdentity| is false.
+   * The function returns an object of the shape
+   * `{challenge: string, challengeDescription: string?, handleResult: (boolean) => void, cancel: () => void, cancelPromise: Promise}?}`.
    *
-   * @type {function():object} a function returning an object like
-   *   {challenge: string, challengeDescription: string?, handleResult: (boolean) => void, cancel: () => void, cancelPromise: Promise}?}
+   * @type {function():object}
    */
   _startVerification: null,
   async canVerifyIdentity() {
@@ -1450,9 +1451,10 @@ export var GenericConvChatBuddyPrototype = {
    * Method called to start verification of the buddy. Same signature as
    * _startVerification of GenericSessionPrototype. If the property is not a
    * function, |canVerifyIdentity| is false.
+   * The function returns an object in the shape of
+   * `{challenge: string, challengeDescription: string?, handleResult: (boolean) => void, cancel: () => void, cancelPromise: Promise}?}`.
    *
-   * @type {function():object} function returning an object like
-   *   {challenge: string, challengeDescription: string?, handleResult: (boolean) => void, cancel: () => void, cancelPromise: Promise}?}
+   * @type {function():object}
    */
   _startVerification: null,
   async canVerifyIdentity() {

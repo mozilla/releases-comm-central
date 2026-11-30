@@ -25,7 +25,11 @@ import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
  * @abstract
  */
 export class BaseProfileImporter {
-  /** @type {boolean} - Whether to allow importing from a user picked dir. */
+  /**
+   * Whether to allow importing from a user picked dir.
+   *
+   * @type {boolean}
+   */
   USE_FILE_PICKER = true;
 
   /** @type {ImportItems} */

@@ -29,7 +29,11 @@ import { storeObserver } from "moz-src:///comm/mail/base/content/state/store.mjs
  */
 export const calendarEventSessionRow = (superClass, createSelectors) =>
   class CalendarEventSessionRow extends storeObserver(superClass) {
-    /** @type {?string} The session key, fixed after the first binding. */
+    /**
+     * The session key, fixed after the first binding.
+     *
+     * @type {?string}
+     */
     #sessionKey = null;
 
     constructor(...args) {

@@ -16,14 +16,22 @@ class CsvFieldMap extends HTMLElement {
   /** Render the first two rows from the source CSV data. */
   DATA_ROWS_LIMIT = 2;
 
-  /** @type {string[]} - The indexes of target address book fields. */
+  /**
+   * The indexes of target address book fields.
+   *
+   * @type {string[]}
+   */
   get value() {
     return [...this._elTbody.querySelectorAll("select")].map(
       select => select.value
     );
   }
 
-  /** @type {string[][]} - An array of rows, each row is an array of columns. */
+  /**
+   * An array of rows, each row is an array of columns.
+   *
+   *  @type {string[][]}
+   */
   set data(rows) {
     this._init();
     this._rows = rows.slice(0, this.DATA_ROWS_LIMIT);

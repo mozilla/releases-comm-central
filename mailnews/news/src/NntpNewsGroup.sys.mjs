@@ -25,7 +25,9 @@ export class NntpNewsGroup {
   }
 
   /**
-   * @type {boolean} value - Whether to fetch old messages.
+   * Whether to fetch old messages.
+   *
+   * @type {boolean}
    */
   set getOldMessages(value) {
     this._getOldMessages = value;
@@ -35,8 +37,8 @@ export class NntpNewsGroup {
    * Get the articles range to fetch, depending on server setting and user
    * selection.
    *
-   * @type {number} firstPossible - The first article that can be fetched.
-   * @type {number} lastPossible - The last article that can be fetched.
+   * @param {number} firstPossible - The first article that can be fetched.
+   * @param {number} lastPossible - The last article that can be fetched.
    * @returns {[number, number]} A tuple of the first and last article to fetch.
    */
   getArticlesRangeToFetch(firstPossible, lastPossible) {

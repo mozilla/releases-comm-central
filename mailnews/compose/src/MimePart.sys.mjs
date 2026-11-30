@@ -39,28 +39,30 @@ export class MimePart {
   }
 
   /**
-   * @type {BinaryString} text - The string to use as body.
+   * The string to use as body.
+   *
+   * @type {BinaryString}
    */
   set bodyText(text) {
     this._bodyText = text.replaceAll("\r\n", "\n").replaceAll("\n", "\r\n");
   }
 
   /**
-   * @type {MimePart[]} - The child parts.
+   * The child parts.
+   *
+   * @type {MimePart[]}
    */
   get parts() {
     return this._parts;
   }
-
-  /**
-   * @type {MimePart[]} parts - The child parts.
-   */
   set parts(parts) {
     this._parts = parts;
   }
 
   /**
-   * @type {string} - The separator string.
+   * The separator string.
+   *
+   * @type {string}
    */
   get separator() {
     return this._separator;

@@ -1827,7 +1827,11 @@ class PromiseMsgOutgoingListener {
 export class MessageSendReport {
   QueryInterface = ChromeUtils.generateQI(["nsIMsgSendReport"]);
 
-  /** @type {integer} - see nsMsgDeliverMode in nsIMsgSend.idl for valid value */
+  /**
+   * See nsMsgDeliverMode in nsIMsgSend.idl for valid value.
+   *
+   * @type {integer}
+   */
   deliveryMode = 0;
 
   /** @type {string} */

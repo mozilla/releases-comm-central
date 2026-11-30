@@ -32,16 +32,32 @@ export class CalendarEventCategoryRow extends calendarEventSessionRow(
   CalendarDialogRow,
   forSession => ({ categoryViewModel: forSession(selectCategoryViewModel) })
 ) {
-  /** @type {?CalendarEventCategoryViewModel} The latest selected row values. */
+  /**
+   * The latest selected row values.
+   *
+   * @type {?CalendarEventCategoryViewModel}
+   */
   #categoryState = null;
 
-  /** @type {number} The current option load, invalidated when the route clears. */
+  /**
+   * The current option load, invalidated when the route clears.
+   *
+   * @type {number}
+   */
   #optionsLoadId = 0;
 
-  /** @type {Promise<void>} Completion of the current option load. */
+  /**
+   * Completion of the current option load.
+   *
+   * @type {Promise<void>}
+   */
   #optionsLoaded = Promise.resolve();
 
-  /** @type {?Error} The current option load error, reported by readiness waits. */
+  /**
+   * The current option load error, reported by readiness waits.
+   *
+   *  @type {?Error}
+   */
   #optionsError = null;
 
   /**

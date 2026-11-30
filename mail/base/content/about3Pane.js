@@ -242,7 +242,7 @@ var folderPaneContextMenu = {
   /**
    * Commands handled by commandController.
    *
-   * @type {object} - An object {Object.<string, string>}
+   * @type {Record<string, string>}
    */
   _commands: {
     "folderPaneContext-subscribe": "cmd_subscribe",
@@ -259,7 +259,7 @@ var folderPaneContextMenu = {
    * Current state of commandController commands. Set to null to invalidate
    * the states.
    *
-   * @type {object} - An object {Object.<string, boolean>|null}
+   * @type {Record<string, boolean>|null}
    */
   _commandStates: null,
 
