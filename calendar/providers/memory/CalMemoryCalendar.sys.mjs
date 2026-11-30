@@ -39,8 +39,8 @@ CalMemoryCalendar.prototype = {
 
   initMemoryCalendar() {
     this.mObservers = new cal.data.ObserverSet(Ci.calIObserver);
-    this.mItems = {};
-    this.mOfflineFlags = {};
+    this.mItems = new Map();
+    this.mOfflineFlags = new Map();
     this.mMetaData = new Map();
   },
 
@@ -58,7 +58,7 @@ CalMemoryCalendar.prototype = {
 
   async deleteCalendar(calendar) {
     calendar = calendar.wrappedJSObject;
-    calendar.mItems = {};
+    calendar.mItems = new Map();
     calendar.mMetaData = new Map();
   },
 
@@ -161,7 +161,7 @@ CalMemoryCalendar.prototype = {
     parentItem.calendar = this.superCalendar;
 
     parentItem.makeImmutable();
-    this.mItems[aItem.id] = parentItem;
+    this.mItems.set(aItem.id, parentItem);
 
     // notify observers
     this.mObservers.notify("onAddItem", [aItem]);
@@ -203,7 +203,7 @@ CalMemoryCalendar.prototype = {
     // Pick up the old item from our items array and use this as an old item
     // later on.
     if (!aOldItem) {
-      aOldItem = this.mItems[aNewItem.id];
+      aOldItem = this.mItems.get(aNewItem.id);
     }
 
     if (this.relaxedMode) {
@@ -214,7 +214,7 @@ CalMemoryCalendar.prototype = {
       }
       aOldItem = aOldItem.parentItem;
     } else if (!this.relaxedMode) {
-      if (!aOldItem || !this.mItems[aNewItem.id]) {
+      if (!aOldItem || !this.mItems.get(aNewItem.id)) {
         // no old item found?  should be using addItem, then.
         return reportError(
           "ID for modifyItem doesn't exist, is null, or is from different calendar"
@@ -227,7 +227,7 @@ CalMemoryCalendar.prototype = {
       }
 
       aOldItem = aOldItem.parentItem;
-      const storedOldItem = this.mItems[aOldItem.id];
+      const storedOldItem = this.mItems.get(aOldItem.id);
 
       // compareItems is not suitable here. See bug 418805.
       // Cannot compare here due to bug 380060
@@ -254,7 +254,7 @@ CalMemoryCalendar.prototype = {
     }
 
     modifiedItem.makeImmutable();
-    this.mItems[modifiedItem.id] = modifiedItem;
+    this.mItems.set(modifiedItem.id, modifiedItem);
 
     this.notifyOperationComplete(
       null,
@@ -294,13 +294,13 @@ CalMemoryCalendar.prototype = {
     if (this.relaxedMode) {
       oldItem = item;
     } else {
-      oldItem = this.mItems[item.id];
+      oldItem = this.mItems.get(item.id);
       if (oldItem.generation != item.generation) {
         return onError("generation mismatch in deleteItem", Cr.NS_ERROR_FAILURE);
       }
     }
 
-    delete this.mItems[item.id];
+    this.mItems.delete(item.id);
     this.mMetaData.delete(item.id);
 
     this.notifyOperationComplete(null, Cr.NS_OK, Ci.calIOperationListener.DELETE, item.id, item);
@@ -311,7 +311,7 @@ CalMemoryCalendar.prototype = {
 
   // Promise<calIItemBase|null> getItem(in string id);
   async getItem(aId) {
-    return this.mItems[aId] || null;
+    return this.mItems.get(aId) || null;
   },
 
   // ReadableStream<calIItemBase> getItems(in unsigned long itemFilter,
@@ -393,8 +393,8 @@ CalMemoryCalendar.prototype = {
         async start(controller) {
           return new Promise(resolve => {
             cal.iterate.forEach(
-              self.mItems,
-              ([, item]) => {
+              [...self.mItems.values()],
+              item => {
                 const isEvent_ = item.isEvent();
                 if (isEvent_) {
                   if (!wantEvents) {
@@ -404,8 +404,7 @@ CalMemoryCalendar.prototype = {
                   return cal.iterate.forEach.CONTINUE;
                 }
 
-                const hasItemFlag = item.id in self.mOfflineFlags;
-                const itemFlag = hasItemFlag ? self.mOfflineFlags[item.id] : 0;
+                const itemFlag = self.mOfflineFlags.get(item.id) ?? 0;
 
                 // If the offline flag doesn't match, skip the item
                 if (!matchOffline(itemFlag, requestedFlag)) {
@@ -459,16 +458,16 @@ CalMemoryCalendar.prototype = {
   // calIOfflineStorage interface
   //
   async addOfflineItem(aItem) {
-    this.mOfflineFlags[aItem.id] = Ci.calIChangeLog.OFFLINE_FLAG_CREATED_RECORD;
+    this.mOfflineFlags.set(aItem.id, Ci.calIChangeLog.OFFLINE_FLAG_CREATED_RECORD);
   },
 
   async modifyOfflineItem(aItem) {
-    const oldFlag = this.mOfflineFlags[aItem.id];
+    const oldFlag = this.mOfflineFlags.get(aItem.id);
     if (
       oldFlag != Ci.calIChangeLog.OFFLINE_FLAG_CREATED_RECORD &&
       oldFlag != Ci.calIChangeLog.OFFLINE_FLAG_DELETED_RECORD
     ) {
-      this.mOfflineFlags[aItem.id] = Ci.calIChangeLog.OFFLINE_FLAG_MODIFIED_RECORD;
+      this.mOfflineFlags.set(aItem.id, Ci.calIChangeLog.OFFLINE_FLAG_MODIFIED_RECORD);
     }
 
     this.notifyOperationComplete(null, Cr.NS_OK, Ci.calIOperationListener.MODIFY, aItem.id, aItem);
@@ -476,12 +475,12 @@ CalMemoryCalendar.prototype = {
   },
 
   async deleteOfflineItem(aItem) {
-    const oldFlag = this.mOfflineFlags[aItem.id];
+    const oldFlag = this.mOfflineFlags.get(aItem.id);
     if (oldFlag == Ci.calIChangeLog.OFFLINE_FLAG_CREATED_RECORD) {
-      delete this.mItems[aItem.id];
-      delete this.mOfflineFlags[aItem.id];
+      this.mItems.delete(aItem.id);
+      this.mOfflineFlags.delete(aItem.id);
     } else {
-      this.mOfflineFlags[aItem.id] = Ci.calIChangeLog.OFFLINE_FLAG_DELETED_RECORD;
+      this.mOfflineFlags.set(aItem.id, Ci.calIChangeLog.OFFLINE_FLAG_DELETED_RECORD);
     }
 
     // notify observers
@@ -489,11 +488,11 @@ CalMemoryCalendar.prototype = {
   },
 
   async getItemOfflineFlag(aItem) {
-    return aItem && aItem.id in this.mOfflineFlags ? this.mOfflineFlags[aItem.id] : null;
+    return (aItem && this.mOfflineFlags.get(aItem.id)) ?? null;
   },
 
   async resetItemOfflineFlag(aItem) {
-    delete this.mOfflineFlags[aItem.id];
+    this.mOfflineFlags.delete(aItem.id);
   },
 
   //
