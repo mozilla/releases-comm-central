@@ -144,6 +144,8 @@ tags = ["caldav"]
 
 ["test_lenient_parsing.js"]
 
+["test_memory_deleteCalendar.js"]
+
 ["test_memory_prototypeKeys.js"]
 
 ["test_multiple_usernames.js"]

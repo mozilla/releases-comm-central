@@ -59,6 +59,7 @@ CalMemoryCalendar.prototype = {
   async deleteCalendar(calendar) {
     calendar = calendar.wrappedJSObject;
     calendar.mItems = new Map();
+    calendar.mOfflineFlags = new Map();
     calendar.mMetaData = new Map();
   },
 
