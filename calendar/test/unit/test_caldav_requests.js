@@ -98,7 +98,7 @@ var gMockCalendar = {
   endBatch() {},
   addTargetCalendarItem() {},
   finalizeUpdatedItems() {},
-  mHrefIndex: [],
+  mHrefIndex: new Map(),
 };
 gMockCalendar.superCalendar = gMockCalendar;
 

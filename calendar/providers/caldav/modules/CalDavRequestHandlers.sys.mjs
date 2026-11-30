@@ -160,7 +160,7 @@ export class CalDavEtagsHandler extends XMLResponseHandler {
     this.baseUri = aBaseUri;
     this.changeLogListener = aChangeLogListener;
 
-    this.itemsReported = {};
+    this.itemsReported = new Map();
     this.itemsNeedFetching = [];
   }
 
@@ -234,8 +234,12 @@ export class CalDavEtagsHandler extends XMLResponseHandler {
 
     let needsRefresh = false;
     try {
-      for (const path in this.calendar.mHrefIndex) {
-        if (path in this.itemsReported || path.substr(0, this.baseUri.length) == this.baseUri) {
+      for (const path of [...this.calendar.mHrefIndex.keys()]) {
+        if (
+          !this.calendar.mHrefIndex.has(path) ||
+          this.itemsReported.has(path) ||
+          path.substr(0, this.baseUri.length) == this.baseUri
+        ) {
           // If the item is also on the server, check the next.
           continue;
         }
@@ -243,17 +247,17 @@ export class CalDavEtagsHandler extends XMLResponseHandler {
         // Since the target calendar's operations are synchronous, we can
         // safely set variables from this function.
         const foundItem = await this.calendar.mOfflineStorage.getItem(
-          this.calendar.mHrefIndex[path]
+          this.calendar.mHrefIndex.get(path)
         );
 
         if (foundItem) {
-          const wasInboxItem = this.calendar.mItemInfoCache[foundItem.id].isInboxItem;
+          const wasInboxItem = this.calendar.mItemInfoCache.get(foundItem.id).isInboxItem;
           if (
             (wasInboxItem && this.calendar.isInbox(this.baseUri.spec)) ||
             (wasInboxItem === false && !this.calendar.isInbox(this.baseUri.spec))
           ) {
             lazy.log.debug("Deleting local href: " + path);
-            delete this.calendar.mHrefIndex[path];
+            this.calendar.mHrefIndex.delete(path);
             await this.calendar.mOfflineStorage.deleteItem(foundItem);
             needsRefresh = true;
           }
@@ -367,10 +371,10 @@ export class CalDavEtagsHandler extends XMLResponseHandler {
           // Only handle calendar items
           if (resp.getcontenttype.substr(0, 13) == "text/calendar") {
             if (resp.href && resp.href.length) {
-              this.itemsReported[resp.href] = resp.getetag;
+              this.itemsReported.set(resp.href, resp.getetag);
 
-              const itemUid = this.calendar.mHrefIndex[resp.href];
-              if (!itemUid || resp.getetag != this.calendar.mItemInfoCache[itemUid].etag) {
+              const itemUid = this.calendar.mHrefIndex.get(resp.href);
+              if (!itemUid || resp.getetag != this.calendar.mItemInfoCache.get(itemUid).etag) {
                 this.itemsNeedFetching.push(resp.href);
               }
             }
@@ -411,7 +415,7 @@ export class CalDavWebDavSyncHandler extends XMLResponseHandler {
     this.baseUri = aBaseUri;
     this.changeLogListener = aChangeLogListener;
 
-    this.itemsReported = {};
+    this.itemsReported = new Map();
     this.itemsNeedFetching = [];
   }
 
@@ -601,8 +605,8 @@ export class CalDavWebDavSyncHandler extends XMLResponseHandler {
       // null token means reset or first refresh indicating we did
       // a full sync; remove local items that were not returned in this full
       // sync
-      for (const path in this.calendar.mHrefIndex) {
-        if (!this.itemsReported[path]) {
+      for (const path of [...this.calendar.mHrefIndex.keys()]) {
+        if (this.calendar.mHrefIndex.has(path) && !this.itemsReported.get(path)) {
           try {
             await this.calendar.deleteTargetCalendarItem(path);
           } catch (ex) {
@@ -704,7 +708,7 @@ export class CalDavWebDavSyncHandler extends XMLResponseHandler {
           resp.status.length &&
           resp.status.indexOf(" 404") > 0
         ) {
-          if (this.calendar.mHrefIndex[resp.href]) {
+          if (this.calendar.mHrefIndex.get(resp.href)) {
             try {
               await this.calendar.deleteTargetCalendarItem(resp.href);
             } catch (ex) {
@@ -729,9 +733,9 @@ export class CalDavWebDavSyncHandler extends XMLResponseHandler {
             resp.status.indexOf(" 201"))
         ) {
           // and status 201 and 204 the same
-          this.itemsReported[resp.href] = resp.getetag;
-          const itemId = this.calendar.mHrefIndex[resp.href];
-          const oldEtag = itemId && this.calendar.mItemInfoCache[itemId].etag;
+          this.itemsReported.set(resp.href, resp.getetag);
+          const itemId = this.calendar.mHrefIndex.get(resp.href);
+          const oldEtag = itemId && this.calendar.mItemInfoCache.get(itemId).etag;
 
           if (!oldEtag || oldEtag != resp.getetag) {
             // Etag mismatch, getting new/updated item.
@@ -1070,7 +1074,7 @@ export class CalDavMultigetSyncHandler extends XMLResponseHandler {
           resp.status.length &&
           resp.status.indexOf(" 404") > 0
         ) {
-          if (this.calendar.mHrefIndex[resp.href]) {
+          if (this.calendar.mHrefIndex.get(resp.href)) {
             try {
               await this.calendar.deleteTargetCalendarItem(resp.href);
             } catch (ex) {
@@ -1090,9 +1094,9 @@ export class CalDavMultigetSyncHandler extends XMLResponseHandler {
           resp.calendardata.length
         ) {
           let oldEtag;
-          const itemId = this.calendar.mHrefIndex[resp.href];
+          const itemId = this.calendar.mHrefIndex.get(resp.href);
           if (itemId) {
-            oldEtag = this.calendar.mItemInfoCache[itemId].etag;
+            oldEtag = this.calendar.mItemInfoCache.get(itemId).etag;
           } else {
             oldEtag = null;
           }

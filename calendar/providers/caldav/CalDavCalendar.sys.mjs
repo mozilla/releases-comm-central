@@ -44,7 +44,7 @@ export function CalDavCalendar() {
   this.initProviderBase();
   this.unmappedProperties = [];
   this.mUriParams = null;
-  this.mItemInfoCache = {};
+  this.mItemInfoCache = new Map();
   this.mDisabledByDavError = false;
   this.mCalHomeSet = null;
   this.mInboxUrl = null;
@@ -53,7 +53,7 @@ export function CalDavCalendar() {
   this.mCheckedServerInfo = null;
   this.mPrincipalUrl = null;
   this.mSenderAddress = null;
-  this.mHrefIndex = {};
+  this.mHrefIndex = new Map();
   this.mAuthScheme = null;
   this.mAuthRealm = null;
   this.mObserver = null;
@@ -153,9 +153,9 @@ CalDavCalendar.prototype = {
     if (this.isCached && this.mOfflineStorage) {
       this.mOfflineStorage.startBatch();
       try {
-        for (const itemId in this.mItemInfoCache) {
+        for (const itemId of this.mItemInfoCache.keys()) {
           this.mOfflineStorage.deleteMetaData(itemId);
-          delete this.mItemInfoCache[itemId];
+          this.mItemInfoCache.delete(itemId);
         }
       } finally {
         this.mOfflineStorage.endBatch();
@@ -254,16 +254,16 @@ CalDavCalendar.prototype = {
       )
     )) {
       for (const item of items) {
-        if (!(item.id in this.mItemInfoCache)) {
+        if (!this.mItemInfoCache.has(item.id)) {
           const path = this.getItemLocationPath(item);
           lazy.log.debug("Adding meta-data for cached item " + item.id);
-          this.mItemInfoCache[item.id] = {
+          this.mItemInfoCache.set(item.id, {
             etag: null,
             isNew: false,
             locationPath: path,
             isInboxItem: false,
-          };
-          this.mHrefIndex[this.mLocationPath + path] = item.id;
+          });
+          this.mHrefIndex.set(this.mLocationPath + path, item.id);
           refreshNeeded = true;
         }
       }
@@ -304,7 +304,7 @@ CalDavCalendar.prototype = {
         const resourcePath = itemDataArray[1];
         const isInboxItem = itemDataArray[2];
         if (itemDataArray.length == 3) {
-          this.mHrefIndex[resourcePath] = itemId;
+          this.mHrefIndex.set(resourcePath, itemId);
           const locationPath = resourcePath.substr(this.mLocationPath.length);
           const item = {
             etag,
@@ -312,7 +312,7 @@ CalDavCalendar.prototype = {
             locationPath,
             isInboxItem: isInboxItem == "true",
           };
-          this.mItemInfoCache[itemId] = item;
+          this.mItemInfoCache.set(itemId, item);
         }
       }
     }
@@ -467,9 +467,10 @@ CalDavCalendar.prototype = {
   },
 
   getItemLocationPath(aItem) {
-    if (aItem.id && aItem.id in this.mItemInfoCache && this.mItemInfoCache[aItem.id].locationPath) {
+    const locationPath = aItem.id && this.mItemInfoCache.get(aItem.id)?.locationPath;
+    if (locationPath) {
       // modifying items use the cached location path
-      return this.mItemInfoCache[aItem.id].locationPath;
+      return locationPath;
     }
     // New items just use id.ics
     return aItem.id.replaceAll(FORBIDDEN_PATH_CHARACTERS, "_") + ".ics";
@@ -636,7 +637,7 @@ CalDavCalendar.prototype = {
           const targetParts = response.uri.pathQueryRef.split("/");
           targetParts.splice(0, uriComponentParts - 1);
 
-          this.mItemInfoCache[parentItem.id] = { locationPath: targetParts.join("/") };
+          this.mItemInfoCache.set(parentItem.id, { locationPath: targetParts.join("/") });
           // TODO: onOpComplete adds the item to the cache, probably after getUpdatedItem!
 
           // Some CalDAV servers will modify items on PUT (add X-props,
@@ -742,7 +743,7 @@ CalDavCalendar.prototype = {
       return;
     }
 
-    const wasInboxItem = this.mItemInfoCache[aNewItem.id].isInboxItem;
+    const wasInboxItem = this.mItemInfoCache.get(aNewItem.id).isInboxItem;
 
     const newItem_ = aNewItem;
     aNewItem = aNewItem.parentItem.clone();
@@ -751,10 +752,10 @@ CalDavCalendar.prototype = {
     }
     aNewItem.generation += 1;
 
-    const eventUri = this.makeUri(this.mItemInfoCache[aNewItem.id].locationPath);
+    const eventUri = this.makeUri(this.mItemInfoCache.get(aNewItem.id).locationPath);
     const modifiedItemICS = this.getSerializedItem(aNewItem);
 
-    const sendEtag = aIgnoreEtag ? null : this.mItemInfoCache[aNewItem.id].etag;
+    const sendEtag = aIgnoreEtag ? null : this.mItemInfoCache.get(aNewItem.id).etag;
     const request = new CalDavItemRequest(this.session, this, eventUri, aNewItem, sendEtag);
 
     request.commit().then(
@@ -852,10 +853,10 @@ CalDavCalendar.prototype = {
     let eventUri;
     if (uri) {
       eventUri = uri;
-    } else if (fromInbox || this.mItemInfoCache[item.id].isInboxItem) {
-      eventUri = this.makeUri(this.mItemInfoCache[item.id].locationPath, this.mInboxUrl);
+    } else if (fromInbox || this.mItemInfoCache.get(item.id).isInboxItem) {
+      eventUri = this.makeUri(this.mItemInfoCache.get(item.id).locationPath, this.mInboxUrl);
     } else {
-      eventUri = this.makeUri(this.mItemInfoCache[item.id].locationPath);
+      eventUri = this.makeUri(this.mItemInfoCache.get(item.id).locationPath);
     }
 
     if (eventUri.pathQueryRef == this.calendarUri.pathQueryRef) {
@@ -867,7 +868,7 @@ CalDavCalendar.prototype = {
 
     lazy.log.debug("CalDAV: Deleting " + eventUri.spec);
 
-    const sendEtag = ignoreEtag ? null : this.mItemInfoCache[item.id].etag;
+    const sendEtag = ignoreEtag ? null : this.mItemInfoCache.get(item.id).etag;
     const request = new CalDavDeleteItemRequest(this.session, this, eventUri, sendEtag);
 
     let response;
@@ -880,8 +881,8 @@ CalDavCalendar.prototype = {
     if (response.ok) {
       if (!fromInbox) {
         const decodedPath = this.ensureDecodedPath(eventUri.pathQueryRef);
-        delete this.mHrefIndex[decodedPath];
-        delete this.mItemInfoCache[item.id];
+        this.mHrefIndex.delete(decodedPath);
+        this.mItemInfoCache.delete(item.id);
         lazy.log.debug("CalDAV: Item deleted successfully from calendar " + this.name);
 
         if (this.isCached) {
@@ -998,7 +999,7 @@ CalDavCalendar.prototype = {
     const locationPath = resPathComponents.join("/");
     const isInboxItem = this.isInbox(aUri.spec);
 
-    if (this.mHrefIndex[path] && !this.mItemInfoCache[item.id]) {
+    if (this.mHrefIndex.get(path) && !this.mItemInfoCache.get(item.id)) {
       try {
         // If we get here it means a meeting has kept the same filename
         // but changed its uid, which can happen server side.
@@ -1010,16 +1011,18 @@ CalDavCalendar.prototype = {
       }
     }
 
-    if (this.mItemInfoCache[item.id]) {
-      this.mItemInfoCache[item.id].isNew = false;
+    let itemInfo = this.mItemInfoCache.get(item.id);
+    if (itemInfo) {
+      itemInfo.isNew = false;
     } else {
-      this.mItemInfoCache[item.id] = { isNew: true };
+      itemInfo = { isNew: true };
+      this.mItemInfoCache.set(item.id, itemInfo);
     }
-    this.mItemInfoCache[item.id].locationPath = locationPath;
-    this.mItemInfoCache[item.id].isInboxItem = isInboxItem;
+    itemInfo.locationPath = locationPath;
+    itemInfo.isInboxItem = isInboxItem;
 
-    this.mHrefIndex[path] = item.id;
-    this.mItemInfoCache[item.id].etag = etag;
+    this.mHrefIndex.set(path, item.id);
+    itemInfo.etag = etag;
 
     if (this.isCached) {
       this.setMetaData(item.id, path, etag, isInboxItem);
@@ -1046,7 +1049,7 @@ CalDavCalendar.prototype = {
           };
 
           // In the cached case, notifying operation complete will add the item to the cache
-          if (this.mItemInfoCache[item.id].isNew) {
+          if (this.mItemInfoCache.get(item.id).isNew) {
             this.notifyOperationComplete(
               wrappedListener,
               Cr.NS_OK,
@@ -1070,7 +1073,7 @@ CalDavCalendar.prototype = {
 
     // Either there's no listener, or we're uncached.
 
-    if (this.mItemInfoCache[item.id].isNew) {
+    if (this.mItemInfoCache.get(item.id).isNew) {
       await this.mOfflineStorage.adoptItem(item).then(
         () =>
           aListener?.onOperationComplete(
@@ -1103,12 +1106,12 @@ CalDavCalendar.prototype = {
    * @param {string} path - Path of the item to delete, must not be encoded.
    */
   async deleteTargetCalendarItem(path) {
-    const foundItem = await this.mOfflineStorage.getItem(this.mHrefIndex[path]);
-    const wasInboxItem = this.mItemInfoCache[foundItem.id].isInboxItem;
+    const foundItem = await this.mOfflineStorage.getItem(this.mHrefIndex.get(path));
+    const wasInboxItem = this.mItemInfoCache.get(foundItem.id).isInboxItem;
     if ((wasInboxItem && this.isInbox(path)) || (wasInboxItem === false && !this.isInbox(path))) {
       lazy.log.debug("CalDAV: deleting item: " + path + ", uid: " + foundItem.id);
-      delete this.mHrefIndex[path];
-      delete this.mItemInfoCache[foundItem.id];
+      this.mHrefIndex.delete(path);
+      this.mItemInfoCache.delete(foundItem.id);
       if (this.isCached) {
         this.mOfflineStorage.deleteMetaData(foundItem.id);
       }
