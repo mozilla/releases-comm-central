@@ -257,7 +257,7 @@ export class calIcalComponent {
   constructor(innerObject) {
     this.innerObject = innerObject || new ICAL.Component();
     this.wrappedJSObject = this;
-    this.mReferencedZones = {};
+    this.mReferencedZones = new Map();
   }
 
   clone() {
@@ -560,19 +560,19 @@ export class calIcalComponent {
 
   addTimezoneReference(timezone) {
     if (timezone) {
-      if (!(timezone.tzid in this.mReferencedZones) && this.componentType == "VCALENDAR") {
+      if (!this.mReferencedZones.has(timezone.tzid) && this.componentType == "VCALENDAR") {
         const comp = timezone.icalComponent;
         if (comp) {
           this.addSubcomponent(comp);
         }
       }
 
-      this.mReferencedZones[timezone.tzid] = timezone;
+      this.mReferencedZones.set(timezone.tzid, timezone);
     }
   }
 
   getReferencedTimezones() {
-    return Object.keys(this.mReferencedZones).map(timezone => this.mReferencedZones[timezone]);
+    return [...this.mReferencedZones.values()];
   }
 
   serializeToICSStream() {

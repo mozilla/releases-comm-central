@@ -20,6 +20,7 @@ function run_test() {
   test_param();
   test_boolean_value_parameter();
   test_icalproperty();
+  test_timezone_reference_names();
 }
 
 function test_icalstring() {
@@ -298,5 +299,46 @@ function test_iterator() {
   params = ["X-ONE", "X-TWO"];
   for (let param = dtstart.getNextParameterName(); param; param = dtstart.getNextParameterName()) {
     equal(param, params.shift());
+  }
+}
+
+function test_timezone_reference_names() {
+  for (const tzid of ["__proto__", "constructor", "toString", "Custom/Zone"]) {
+    const parser = Cc["@mozilla.org/calendar/ics-parser;1"].createInstance(Ci.calIIcsParser);
+    parser.parseString(
+      [
+        "BEGIN:VCALENDAR",
+        "BEGIN:VTIMEZONE",
+        `TZID:${tzid}`,
+        "BEGIN:STANDARD",
+        "DTSTART:19700101T000000",
+        "TZOFFSETFROM:+0100",
+        "TZOFFSETTO:+0100",
+        "END:STANDARD",
+        "END:VTIMEZONE",
+        "BEGIN:VEVENT",
+        "UID:tz-reference",
+        `DTSTART;TZID=${tzid}:20260317T120000`,
+        `DTEND;TZID=${tzid}:20260317T130000`,
+        "END:VEVENT",
+        "END:VCALENDAR",
+      ].join("\r\n")
+    );
+    const items = parser.getItems();
+    equal(items.length, 1, `the event in ${tzid} should be parsed`);
+
+    const vcalendar = cal.icsService.createIcalComponent("VCALENDAR");
+    vcalendar.addSubcomponent(items[0].icalComponent);
+    deepEqual(
+      vcalendar.getReferencedTimezones().map(tz => tz.tzid),
+      [tzid],
+      `${tzid} should be referenced`
+    );
+    const vtimezones = [...cal.iterate.icalSubcomponent(vcalendar, "VTIMEZONE")];
+    deepEqual(
+      vtimezones.map(comp => comp.getFirstProperty("TZID").value),
+      [tzid],
+      `the VTIMEZONE for ${tzid} should be serialized`
+    );
   }
 }
