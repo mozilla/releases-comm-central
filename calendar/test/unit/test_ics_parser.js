@@ -12,6 +12,7 @@ function really_run_test() {
   test_async();
   test_failures();
   test_fake_parent();
+  test_prototype_named_uids();
   test_props_comps();
   test_timezone();
 }
@@ -107,6 +108,67 @@ function test_fake_parent() {
   equal(exc.startDate.icalString, "20120101T010102");
 
   equal(parser.getParentlessItems()[0], exc);
+}
+
+function test_prototype_named_uids() {
+  for (const uid of ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf"]) {
+    const parser = Cc["@mozilla.org/calendar/ics-parser;1"].createInstance(Ci.calIIcsParser);
+    const str = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      "UID:known-good-event",
+      "DTSTART:20120101T010101",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      "RECURRENCE-ID:20120101T010101",
+      "DTSTART:20120101T010102",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    parser.parseString(str);
+
+    const ids = parser
+      .getItems()
+      .map(item => item.id)
+      .sort();
+    deepEqual(ids, [uid, "known-good-event"].sort(), `all items should be parsed with UID ${uid}`);
+    const parent = parser.getItems().find(item => item.id == uid);
+    equal(parent.getProperty("X-MOZ-FAKED-MASTER"), "1", `${uid} should get a faked parent`);
+    equal(parser.getParentlessItems().length, 1, `${uid} exception should be parentless`);
+    equal(parser.getParentlessItems()[0].id, uid);
+  }
+
+  for (const uid of ["__proto__", "constructor", "toString", "hasOwnProperty", "valueOf"]) {
+    const parser = Cc["@mozilla.org/calendar/ics-parser;1"].createInstance(Ci.calIIcsParser);
+    const str = [
+      "BEGIN:VCALENDAR",
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      "DTSTART:20120101T010101",
+      "RRULE:FREQ=DAILY;COUNT=3",
+      "END:VEVENT",
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      "RECURRENCE-ID:20120102T010101",
+      "DTSTART:20120102T020202",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n");
+
+    parser.parseString(str);
+
+    const items = parser.getItems();
+    equal(items.length, 1, `recurring parent ${uid} should be the only item`);
+    const parent = items[0];
+    equal(parent.id, uid);
+    equal(parent.getProperty("X-MOZ-FAKED-MASTER"), null, `${uid} should not be a faked parent`);
+    equal(parent.recurrenceInfo.countRecurrenceItems(), 1, `${uid} should only have its RRULE`);
+    const exc = parent.recurrenceInfo.getExceptionFor(cal.createDateTime("20120102T010101"));
+    equal(exc?.startDate.icalString, "20120102T020202", `${uid} exception should be attached`);
+    equal(parser.getParentlessItems().length, 0, `${uid} exception should not be parentless`);
+  }
 }
 
 function test_async() {

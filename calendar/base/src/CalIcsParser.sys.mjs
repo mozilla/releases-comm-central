@@ -76,10 +76,10 @@ CalIcsParser.prototype = {
 
     // eslint-disable-next-line mozilla/use-returnValue
     state.join(() => {
-      const fakedParents = {};
+      const fakedParents = new Set();
       // tag "exceptions", i.e. items with rid:
       for (const item of state.excItems) {
-        let parent = state.uid2parent[item.id];
+        let parent = state.uid2parent.get(item.id);
 
         if (!parent) {
           // a parentless one, fake a master and override it's occurrence
@@ -88,11 +88,11 @@ CalIcsParser.prototype = {
           parent.setProperty("DTSTART", item.recurrenceId);
           parent.setProperty("X-MOZ-FAKED-MASTER", "1"); // this tag might be useful in the future
           parent.recurrenceInfo = new lazy.CalRecurrenceInfo(parent);
-          fakedParents[item.id] = true;
-          state.uid2parent[item.id] = parent;
+          fakedParents.add(item.id);
+          state.uid2parent.set(item.id, parent);
           state.items.push(parent);
         }
-        if (item.id in fakedParents) {
+        if (fakedParents.has(item.id)) {
           const rdate = cal.createRecurrenceDate();
           rdate.date = item.recurrenceId;
           parent.recurrenceInfo.appendRecurrenceItem(rdate);
@@ -209,7 +209,7 @@ function parserState(aParser, aListener) {
 
   this.extraComponents = [];
   this.items = [];
-  this.uid2parent = {};
+  this.uid2parent = new Map();
   this.excItems = [];
   this.tzErrors = {};
 }
@@ -304,7 +304,7 @@ parserState.prototype = {
           } else {
             self.items.push(item);
             if (item.recurrenceInfo) {
-              self.uid2parent[item.id] = item;
+              self.uid2parent.set(item.id, item);
             }
           }
         }
