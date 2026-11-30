@@ -727,13 +727,17 @@ async function waitForFluent(win, { forceTranslation = true } = {}) {
     await l10n.translateRoots();
   }
 
-  while (!forceTranslation && doc.hasPendingL10nMutations) {
-    await new Promise(resolve =>
-      doc.addEventListener("L10nMutationsFinished", resolve, { once: true })
-    );
-  }
+  // Elements inserted while waiting for the frame need another wait, since
+  // Fluent may only translate them later in that same refresh tick.
+  do {
+    while (!forceTranslation && doc.hasPendingL10nMutations) {
+      await new Promise(resolve =>
+        doc.addEventListener("L10nMutationsFinished", resolve, { once: true })
+      );
+    }
 
-  await new Promise(win.requestAnimationFrame);
+    await new Promise(win.requestAnimationFrame);
+  } while (!forceTranslation && doc.hasPendingL10nMutations);
 }
 
 /**
@@ -1489,13 +1493,21 @@ export async function startAxeMutationObserver(targetBrowser, options = {}) {
       }
 
       // Forcing translation would make this watcher trigger another check.
-      while (doc.hasPendingL10nMutations) {
-        await new Promise(resolve =>
-          doc.addEventListener("L10nMutationsFinished", resolve, { once: true })
-        );
-      }
+      // Elements inserted while waiting for the frame need another wait, since
+      // Fluent may only translate them later in that same refresh tick.
+      do {
+        while (doc.hasPendingL10nMutations) {
+          await new Promise(resolve =>
+            doc.addEventListener("L10nMutationsFinished", resolve, {
+              once: true,
+            })
+          );
+        }
 
-      await new Promise(resolve => win.requestAnimationFrame(() => resolve()));
+        await new Promise(resolve =>
+          win.requestAnimationFrame(() => resolve())
+        );
+      } while (doc.hasPendingL10nMutations);
     }
 
     let runContext = null;
