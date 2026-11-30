@@ -652,7 +652,7 @@ export var itip = {
       identities = MailServices.accounts.getIdentitiesForServer(aMsgHdr.folder.server);
     }
 
-    const emailMap = {};
+    const ownEmails = new Set();
     if (!identities || identities.length == 0) {
       let identity;
       // If we were not able to retrieve identities above, then we have no
@@ -673,18 +673,18 @@ export var itip = {
           return null;
         }
       }
-      emailMap[identity.email.toLowerCase()] = true;
+      ownEmails.add(identity.email.toLowerCase());
     } else {
       // Build a map of usable email addresses
       for (const identity of identities) {
-        emailMap[identity.email.toLowerCase()] = true;
+        ownEmails.add(identity.email.toLowerCase());
       }
     }
 
     // First check the recipient list
     const toList = MailServices.headerParser.makeFromDisplayAddress(aMsgHdr.recipients || "");
     for (const recipient of toList) {
-      if (recipient.email.toLowerCase() in emailMap) {
+      if (ownEmails.has(recipient.email.toLowerCase())) {
         // Return the first found recipient
         return recipient;
       }
@@ -693,7 +693,7 @@ export var itip = {
     // Maybe we are in the CC list?
     const ccList = MailServices.headerParser.makeFromDisplayAddress(aMsgHdr.ccList || "");
     for (const recipient of ccList) {
-      if (recipient.email.toLowerCase() in emailMap) {
+      if (ownEmails.has(recipient.email.toLowerCase())) {
         // Return the first found recipient
         return recipient;
       }

@@ -171,6 +171,28 @@ add_task(function test_getMessageSender() {
   }
 });
 
+add_task(function test_getMessageRecipientPrototypeNames() {
+  const account = MailServices.accounts.createAccount();
+  const identity = MailServices.accounts.createIdentity();
+  identity.email = "me@example.com";
+  account.addIdentity(identity);
+
+  try {
+    for (const bogus of ["constructor", "__proto__"]) {
+      for (const header of ["recipients", "ccList"]) {
+        const msgHdr = { accountKey: account.key, [header]: `<${bogus}>, Me <me@example.com>` };
+        equal(
+          cal.itip.getMessageRecipient(msgHdr)?.email,
+          "me@example.com",
+          `${bogus} in ${header} should not be taken for the user's address`
+        );
+      }
+    }
+  } finally {
+    MailServices.accounts.removeAccount(account);
+  }
+});
+
 add_task(function test_getSequence() {
   // assigning an empty string results in not having the property in the ics here
   const data = [
