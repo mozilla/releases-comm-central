@@ -266,25 +266,22 @@ export class CalItipMessageSender {
     const addedAttendees = [];
 
     if (itemAtt.length > 0 || originalAtt.length > 0) {
-      const attMap = {};
+      const attMap = new Map();
       for (const att of originalAtt) {
-        attMap[att.id.toLowerCase()] = att;
+        attMap.set(att.id.toLowerCase(), att);
       }
 
       for (const att of itemAtt) {
-        if (att.id.toLowerCase() in attMap) {
+        if (attMap.has(att.id.toLowerCase())) {
           // Attendee was in original item.
-          delete attMap[att.id.toLowerCase()];
+          attMap.delete(att.id.toLowerCase());
         } else {
           // Attendee only in new item
           addedAttendees.push(att);
         }
       }
 
-      for (const id in attMap) {
-        const cancAtt = attMap[id];
-        canceledAttendees.push(cancAtt);
-      }
+      canceledAttendees.push(...attMap.values());
     }
 
     // Check to see if some part of the item was updated, if so, re-send REQUEST

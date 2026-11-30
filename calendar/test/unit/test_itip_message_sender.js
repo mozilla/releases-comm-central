@@ -230,6 +230,60 @@ add_task(async function testAddAdditionalAttendee() {
   await calendar.deleteItem(modifiedItem);
 });
 
+/**
+ * Attendees whose ids match built-in object property names are invited when
+ * added and cancelled when removed, like any other attendee. Relies on
+ * calendar.itip.updateInvitationForNewAttendeesOnly, which xpcshell.toml sets.
+ */
+add_task(async function testPrototypeNamedAttendees() {
+  for (const attendeeId of ["constructor", "__proto__"]) {
+    const icalString = CalendarTestUtils.dedent`
+      BEGIN:VEVENT
+      CREATED:20210105T000000Z
+      DTSTAMP:20210501T000000Z
+      UID:prototype-named-attendees
+      SUMMARY:Test Event
+      DTSTART:20210105T000000Z
+      DTEND:20210105T100000Z
+      ORGANIZER;CN=${identityEmail}:${cal.email.prependMailTo(identityEmail)}
+      ATTENDEE;PARTSTAT=ACCEPTED:mailto:other@example.com
+      ATTENDEE;PARTSTAT=ACCEPTED:${cal.email.prependMailTo(identityEmail)}
+      X-MOZ-SEND-INVITATIONS:TRUE
+      END:VEVENT
+    `;
+    const savedItem = await calendar.addItem(new CalEvent(icalString));
+
+    const attendee = new CalAttendee();
+    attendee.id = attendeeId;
+    const withAttendee = savedItem.clone();
+    withAttendee.addAttendee(attendee);
+    const addedItem = await calendar.modifyItem(withAttendee, savedItem);
+
+    let sender = new CalItipMessageSender(savedItem, null);
+    sender.buildOutgoingMessages(Ci.calIOperationListener.MODIFY, addedItem);
+    Assert.deepEqual(
+      sender.pendingMessages.map(msg => [msg.method, msg.recipients.map(r => r.id)]),
+      [["REQUEST", [attendeeId]]],
+      `only the added attendee ${attendeeId} should be invited`
+    );
+
+    const withoutAttendee = addedItem.clone();
+    withoutAttendee.removeAttendee(withoutAttendee.getAttendeeById(attendeeId));
+    const removedItem = await calendar.modifyItem(withoutAttendee, addedItem);
+
+    sender = new CalItipMessageSender(addedItem, null);
+    sender.buildOutgoingMessages(Ci.calIOperationListener.MODIFY, removedItem);
+    const cancels = sender.pendingMessages.filter(msg => msg.method == "CANCEL");
+    Assert.deepEqual(
+      cancels.map(msg => msg.recipients.map(r => r.id)),
+      [[attendeeId]],
+      `only the removed attendee ${attendeeId} should be cancelled`
+    );
+
+    await calendar.deleteItem(removedItem);
+  }
+});
+
 add_task(async function testOccurrenceDeletedFromOwnEvent() {
   const icalString = CalendarTestUtils.dedent`
       BEGIN:VEVENT
