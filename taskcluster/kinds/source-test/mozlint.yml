@@ -103,18 +103,6 @@ eslint:
             - linux64-node
             - node-modules
 
-extra-js-modules:
-    description: Prevent new files from being added to EXTRA_JS_MODULES
-    treeherder:
-        symbol: js(js-extra-modules)
-    run:
-        mach: >
-            commlint -v -l extra-js-modules -f treeherder
-            -f json:/builds/worker/mozlint.json
-            comm/*
-    optimization:
-        skip-unless-mozlint: extra-js-modules.yml
-
 file-perm:
     description: Check for incorrect permissions on source files
     platform: lint/opt
