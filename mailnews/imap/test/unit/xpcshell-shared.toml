@@ -235,6 +235,8 @@ tags = ["compact"]
 
 ["test_saveImapDraft.js"]
 
+["test_saveImapDraftReplace.js"]
+
 ["test_starttlsFailure.js"]
 
 ["test_stopMovingToLocalFolder.js"]

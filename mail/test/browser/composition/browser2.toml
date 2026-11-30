@@ -62,6 +62,8 @@ run-if = [
 ]
 reason = "See bug 1413851."
 
+["browser_discardAutosave.js"]
+
 ["browser_drafts.js"]
 
 ["browser_emlActions.js"]

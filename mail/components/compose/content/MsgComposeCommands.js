@@ -8112,33 +8112,26 @@ function ComposeCanClose() {
 
 function RemoveDraft() {
   try {
-    var draftUri = gMsgCompose.compFields.draftId;
-    var msgKey = draftUri.substr(draftUri.indexOf("#") + 1);
+    const draftUri = gMsgCompose.compFields.draftId;
+    const msgKey = draftUri.substr(draftUri.indexOf("#") + 1);
     const folder = MailUtils.getExistingFolder(gMsgCompose.savedFolderURI);
-    if (!folder) {
+    // The key only identifies the draft in the folder it was saved to.
+    if (
+      !folder?.getFlag(Ci.nsMsgFolderFlags.Drafts) ||
+      folder.generateMessageURI(msgKey) != draftUri
+    ) {
       return;
     }
-    try {
-      if (folder.getFlag(Ci.nsMsgFolderFlags.Drafts)) {
-        const msgHdr = folder.getMsgHdr(msgKey);
-        if (!msgHdr) {
-          throw new Error(`No draft for key=${msgKey}`);
-        }
-        folder.deleteMessages([msgHdr], false, true, false, null, false);
-      }
-    } catch (ex) {
-      // couldn't find header - perhaps an imap folder.
-      var imapFolder = folder.QueryInterface(Ci.nsIMsgImapMailFolder);
-      if (imapFolder) {
-        imapFolder.storeImapFlags(
-          Ci.nsMsgFolderFlags.Expunged,
-          true,
-          [msgKey],
-          null
-        );
-      }
+    // The header may legitimately be missing, e.g. if an IMAP folder isn't
+    // up to date. Leave the draft alone then.
+    if (!folder.msgDatabase.containsKey(msgKey)) {
+      return;
     }
-  } catch (ex) {}
+    const msgHdr = folder.getMsgHdr(msgKey);
+    folder.deleteMessages([msgHdr], false, true, false, null, false);
+  } catch (ex) {
+    console.warn("Removing the autosaved draft failed", ex);
+  }
 }
 
 function SetContentAndBodyAsUnmodified() {

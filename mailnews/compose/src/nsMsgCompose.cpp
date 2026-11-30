@@ -3185,7 +3185,8 @@ nsresult nsMsgComposeSendListener::RemoveDraftOrTemplate(nsIMsgCompose* compObj,
   nsCOMPtr<nsIMsgFolder> msgFolder;
   nsCOMPtr<nsIMsgDBHdr> msgDBHdr;
   rv = GetMsgDBHdrFromURI(msgURI, getter_AddRefs(msgDBHdr));
-  NS_ASSERTION(
+  // Not fatal: the IMAP fallback below handles a header that isn't in the db.
+  NS_WARNING_ASSERTION(
       NS_SUCCEEDED(rv),
       "RemoveDraftOrTemplate can't get msg header DB interface pointer");
   if (NS_SUCCEEDED(rv) && msgDBHdr) {
@@ -3258,7 +3259,14 @@ nsresult nsMsgComposeSendListener::RemoveDraftOrTemplate(nsIMsgCompose* compObj,
           nsAutoCString srcStr(str + 1);
           nsresult err;
           nsMsgKey messageID = srcStr.ToInteger(&err);
-          if (messageID != nsMsgKey_None) {
+          // The folder is the one we just saved to. Only mark the message
+          // deleted if the previous version was saved there too, since the
+          // key means nothing in another folder.
+          nsAutoCString expectedURI;
+          if (NS_SUCCEEDED(err) && messageID != nsMsgKey_None &&
+              NS_SUCCEEDED(
+                  msgFolder->GenerateMessageURI(messageID, expectedURI)) &&
+              expectedURI.Equals(msgURI)) {
             rv = imapFolder->StoreImapFlags(kImapMsgDeletedFlag, true,
                                             {messageID}, nullptr);
           }
