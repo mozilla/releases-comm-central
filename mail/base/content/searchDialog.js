@@ -531,10 +531,8 @@ var nsSearchResultsController = {
         return true;
 
       case "cmd_selectAll":
-        // move the focus to the search results pane
+        threadTree.selectAll();
         threadTree.table.body.focus();
-        gFolderDisplay.doCommand(Ci.nsMsgViewCommandType.selectAll);
-        threadTree.dispatchEvent(new CustomEvent("select", { bubbles: true }));
         return true;
 
       default:
