@@ -73,3 +73,65 @@ add_task(async () => {
 
   await closePrefsTab();
 });
+
+add_task(async function test_searchInputFocusedOnOpen() {
+  const { prefsDocument } = await openNewPrefsTab("paneGeneral");
+
+  Assert.equal(
+    prefsDocument.activeElement,
+    prefsDocument.getElementById("searchInput"),
+    "The search input should be focused after the preferences tab opens"
+  );
+
+  await closePrefsTab();
+});
+
+add_task(async function test_subdialogKeepsFocusBeforeLoad() {
+  const tabmail = document.getElementById("tabmail");
+  Assert.equal(
+    tabmail.tabModes.preferencesTab.tabs.length,
+    0,
+    "No preferences tab should be open before the test"
+  );
+  const tabOpened = openPreferencesTab("paneGeneral");
+  registerCleanupOnce();
+
+  // Open a subdialog after DOMContentLoaded, while the preferences page is
+  // still loading. The subdialog delays the load event of the page.
+  const { browser } = tabmail.tabModes.preferencesTab.tabs[0];
+  await BrowserTestUtils.waitForEvent(
+    browser,
+    "DOMContentLoaded",
+    false,
+    event => event.target.documentURI.startsWith("about:preferences")
+  );
+  const prefsWindow = browser.contentWindow;
+  Assert.equal(
+    prefsWindow.document.readyState,
+    "interactive",
+    "The preferences page should still be loading"
+  );
+
+  const dialogURL = "chrome://messenger/content/preferences/connection.xhtml";
+  const dialogOpened = BrowserTestUtils.promiseAlertDialogOpen(
+    undefined,
+    dialogURL,
+    { isSubDialog: true }
+  );
+  const dialogShown = BrowserTestUtils.waitForEvent(prefsWindow, "dialogopen");
+  const pageLoaded = BrowserTestUtils.waitForEvent(prefsWindow, "load");
+  prefsWindow.gSubDialog.open(dialogURL);
+
+  const dialogWindow = await dialogOpened;
+  await dialogShown;
+  await pageLoaded;
+  await tabOpened;
+
+  Assert.equal(
+    Services.focus.focusedWindow,
+    dialogWindow,
+    "The subdialog should keep focus after the preferences page loads"
+  );
+
+  await closePrefsTab();
+});

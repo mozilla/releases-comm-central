@@ -38,9 +38,11 @@ var gSearchResultsPane = {
     this.searchInput = document.getElementById("searchInput");
     if (!this.searchInput.hidden) {
       this.searchInput.addEventListener("input", this);
-      window.addEventListener("load", () => {
-        this.searchInput.focus();
-      });
+      // Focus the search input now, not on the window `load` event. A
+      // subdialog that opens before `load` delays `load` until the subdialog
+      // has loaded. Focus from the `load` listener then moves away from the
+      // subdialog.
+      this.searchInput.focus();
       // Initialize other panes in an idle callback.
       window.requestIdleCallback(() => this.initializeCategories());
     }
