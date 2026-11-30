@@ -44,11 +44,18 @@ NS_IMETHODIMP Thread::GetNumChildren(uint32_t* aNumChildren) {
   return NS_OK;
 }
 NS_IMETHODIMP Thread::GetNumUnreadChildren(uint32_t* aNumUnreadChildren) {
-  *aNumUnreadChildren = 0;
+  uint64_t count;
+  nsresult rv = MessageDB().CountUnreadThreadKeys(mFolderId, mThreadId, &count);
+  NS_ENSURE_SUCCESS(rv, rv);
+  *aNumUnreadChildren = count;
   return NS_OK;
 }
 NS_IMETHODIMP Thread::GetNumNewChildren(uint32_t* aNumNewChildren) {
-  return NS_ERROR_NOT_IMPLEMENTED;
+  uint64_t count;
+  nsresult rv = MessageDB().CountNewThreadKeys(mFolderId, mThreadId, &count);
+  NS_ENSURE_SUCCESS(rv, rv);
+  *aNumNewChildren = count;
+  return NS_OK;
 }
 NS_IMETHODIMP Thread::AddChild(nsIMsgDBHdr* child, nsIMsgDBHdr* inReplyTo,
                                bool threadInThread,

@@ -123,6 +123,10 @@ class MessageDatabase : public nsIMessageDatabase {
                             uint64_t* maxDate);
   nsresult CountThreadKeys(uint64_t folderId, uint64_t threadId,
                            uint64_t* numMessages);
+  nsresult CountUnreadThreadKeys(uint64_t folderId, uint64_t threadId,
+                                 uint64_t* numUnreadMessages);
+  nsresult CountNewThreadKeys(uint64_t folderId, uint64_t threadId,
+                              uint64_t* numNewMessages);
   nsresult ListThreadChildKeys(uint64_t folderId, uint64_t parent,
                                nsTArray<nsMsgKey>& keys);
   nsresult GetMessage(nsMsgKey aKey, Message** aMessage);

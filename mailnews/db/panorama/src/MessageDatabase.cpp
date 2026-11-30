@@ -374,6 +374,50 @@ nsresult MessageDatabase::CountThreadKeys(uint64_t folderId, uint64_t threadId,
   return NS_OK;
 }
 
+nsresult MessageDatabase::CountUnreadThreadKeys(uint64_t folderId,
+                                                uint64_t threadId,
+                                                uint64_t* numUnreadMessages) {
+  nsCOMPtr<mozIStorageStatement> stmt;
+  nsresult rv = DatabaseCore::GetStatement(
+      "CountThreadKeys"_ns,
+      "SELECT COUNT(*) AS numUnreadMessages FROM messages WHERE folderId = :folderId AND threadId = :threadId AND flags & :flag = 0"_ns,
+      getter_AddRefs(stmt));
+  NS_ENSURE_SUCCESS(rv, rv);
+  mozStorageStatementScoper scoper(stmt);
+  stmt->BindInt64ByName("folderId"_ns, folderId);
+  stmt->BindInt64ByName("threadId"_ns, threadId);
+  stmt->BindInt64ByName("flag"_ns, nsMsgMessageFlags::Read);
+
+  *numUnreadMessages = 0;
+  bool hasResult;
+  if (NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
+    *numUnreadMessages = (uint64_t)stmt->AsInt64(0);
+  }
+  return NS_OK;
+}
+
+nsresult MessageDatabase::CountNewThreadKeys(uint64_t folderId,
+                                             uint64_t threadId,
+                                             uint64_t* numNewMessages) {
+  nsCOMPtr<mozIStorageStatement> stmt;
+  nsresult rv = DatabaseCore::GetStatement(
+      "CountThreadKeys"_ns,
+      "SELECT COUNT(*) AS numNewMessages FROM messages WHERE folderId = :folderId AND threadId = :threadId AND flags & :flag != 0"_ns,
+      getter_AddRefs(stmt));
+  NS_ENSURE_SUCCESS(rv, rv);
+  mozStorageStatementScoper scoper(stmt);
+  stmt->BindInt64ByName("folderId"_ns, folderId);
+  stmt->BindInt64ByName("threadId"_ns, threadId);
+  stmt->BindInt64ByName("flag"_ns, nsMsgMessageFlags::New);
+
+  *numNewMessages = 0;
+  bool hasResult;
+  if (NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
+    *numNewMessages = (uint64_t)stmt->AsInt64(0);
+  }
+  return NS_OK;
+}
+
 nsresult MessageDatabase::ListThreadChildKeys(uint64_t folderId,
                                               uint64_t parent,
                                               nsTArray<nsMsgKey>& keys) {
