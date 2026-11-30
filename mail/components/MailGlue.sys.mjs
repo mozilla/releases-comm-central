@@ -1575,7 +1575,6 @@ class PreferenceTelemetry {
     "mail.fixed_width_messages",
 
     // Colors
-    "browser.display.use_system_colors",
     "layout.css.always_underline_links",
 
     // Read receipts

@@ -177,7 +177,6 @@ mail:
       - app.update.service.enabled
       - browser.cache.disk.smart_size.enabled
       - browser.crashReports.unsubmittedCheck.autoSubmit2
-      - browser.display.use_system_colors
       - browser.safebrowsing.enabled
       - datareporting.healthreport.uploadEnabled
       - extensions.hasExperimentsInstalled

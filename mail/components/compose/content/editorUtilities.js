@@ -379,35 +379,12 @@ function SaveFilePickerDirectory(filePicker, fileType) {
 
 function GetDefaultBrowserColors() {
   var colors = {
-    TextColor: 0,
-    BackgroundColor: 0,
+    TextColor: "windowtext",
+    BackgroundColor: "window",
     LinkColor: 0,
     ActiveLinkColor: 0,
     VisitedLinkColor: 0,
   };
-  var useSysColors = Services.prefs.getBoolPref(
-    "browser.display.use_system_colors",
-    false
-  );
-
-  if (!useSysColors) {
-    colors.TextColor = Services.prefs.getCharPref(
-      "browser.display.foreground_color",
-      0
-    );
-    colors.BackgroundColor = Services.prefs.getCharPref(
-      "browser.display.background_color",
-      0
-    );
-  }
-  // Use OS colors for text and background if explicitly asked or pref is not set
-  if (!colors.TextColor) {
-    colors.TextColor = "windowtext";
-  }
-
-  if (!colors.BackgroundColor) {
-    colors.BackgroundColor = "window";
-  }
 
   colors.LinkColor = Services.prefs.getCharPref("browser.anchor_color");
   colors.ActiveLinkColor = Services.prefs.getCharPref("browser.active_color");
