@@ -16,9 +16,9 @@ git = "https://github.com/franziskuskiefer/cose-rust"
 rev = "43c22248d136c8b38fe42ea709d08da6355cf04b"
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/gfx-rs/wgpu?rev=4fe54b0207a2ec7e0d65af900b1218b3c1529699"]
+[source."git+https://github.com/gfx-rs/wgpu?rev=9450c94c1ff2c734f7c73db604ad87501eee1803"]
 git = "https://github.com/gfx-rs/wgpu"
-rev = "4fe54b0207a2ec7e0d65af900b1218b3c1529699"
+rev = "9450c94c1ff2c734f7c73db604ad87501eee1803"
 replace-with = "vendored-sources"
 
 [source."git+https://github.com/glandium/allocator-api2?rev=ad5f3d56a5a4519eff52af4ff85293431466ef5c"]
@@ -113,11 +113,6 @@ replace-with = "vendored-sources"
 
 [source."git+https://github.com/mozilla/nss-rs"]
 git = "https://github.com/mozilla/nss-rs"
-replace-with = "vendored-sources"
-
-[source."git+https://github.com/rust-minidump/minidump-writer.git?rev=d5ec275ce1276947f09f205a581fe2b3cf90178f"]
-git = "https://github.com/rust-minidump/minidump-writer.git"
-rev = "d5ec275ce1276947f09f205a581fe2b3cf90178f"
 replace-with = "vendored-sources"
 
 [source."git+https://github.com/servo/rust-cssparser?rev=f918ac231a8da7ff8c8e7d98a1b9488fa2bdac20"]
