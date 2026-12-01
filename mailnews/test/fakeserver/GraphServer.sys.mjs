@@ -813,11 +813,12 @@ export class GraphServer extends MockServer {
 
     this.#createdMessagesById.set(newItemId, message);
 
-    // Note: returning only the ID should be fine for now because that's the
-    // only bit of the message we actually use, but in the future we'll probably
-    // want to expand this response with more fields.
+    // Note: returning only the ID and parent ID should be fine for now because
+    // they're the only bits of the message we actually use, but in the future
+    // we'll probably want to expand this response with more fields.
     return {
       id: newItemId,
+      parentFolderId: draftFolder.id,
     };
   }
 

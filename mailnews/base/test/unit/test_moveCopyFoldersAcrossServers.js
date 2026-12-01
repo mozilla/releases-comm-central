@@ -18,6 +18,7 @@ const { TestUtils } = ChromeUtils.importESModule(
 const generator = new MessageGenerator();
 let imapSrcServer, imapDestServer;
 let ewsSrcServer, ewsDestServer;
+let graphSrcServer, graphDestServer;
 
 add_setup(async function () {
   imapSrcServer = await ServerTestUtils.createServer({
@@ -36,6 +37,14 @@ add_setup(async function () {
     type: "ews",
     options: { username: "ewsDest" },
   });
+  graphSrcServer = await ServerTestUtils.createServer({
+    type: "graph",
+    options: { username: "graphSrc" },
+  });
+  graphDestServer = await ServerTestUtils.createServer({
+    type: "graph",
+    options: { username: "graphDest" },
+  });
 
   const srcRoots = [];
   const destRoots = [];
@@ -48,6 +57,10 @@ add_setup(async function () {
   destRoots.push(await createServer("imapDest", "imap", imapDestServer.port));
   srcRoots.push(await createServer("ewsSrc", "ews", ewsSrcServer.port));
   destRoots.push(await createServer("ewsDest", "ews", ewsDestServer.port));
+  srcRoots.push(await createServer("graphSrc", "graph", graphSrcServer.port));
+  destRoots.push(
+    await createServer("graphDest", "graph", graphDestServer.port)
+  );
 
   for (const srcRoot of srcRoots) {
     for (const destRoot of destRoots) {
@@ -104,6 +117,15 @@ async function createServer(username, type, port) {
       `http://localhost:${port}/EWS/Exchange.asmx`
     );
     incomingServer.performExpand(false);
+    await TestUtils.waitForCondition(() =>
+      incomingServer.rootFolder.getFolderWithFlags(Ci.nsMsgFolderFlags.Inbox)
+    );
+  } else if (type == "graph") {
+    incomingServer.setStringValue("ews_url", `http://127.0.0.1:${port}/`);
+    incomingServer.performExpand(false);
+    await TestUtils.waitForCondition(() =>
+      incomingServer.rootFolder.getFolderWithFlags(Ci.nsMsgFolderFlags.Inbox)
+    );
   }
 
   const account = MailServices.accounts.createAccount();
@@ -126,8 +148,10 @@ async function addMessages(folder, count) {
   if (folder.server.type == "imap") {
     await imapSrcServer.addMessages(folder, messages);
   }
-  if (folder.server.type == "ews") {
-    ewsSrcServer.addMessages(folder.getStringProperty("ewsId"), messages);
+  if (["ews", "graph"].includes(folder.server.type)) {
+    const srcServer =
+      folder.server.type == "ews" ? ewsSrcServer : graphSrcServer;
+    srcServer.addMessages(folder.getStringProperty("ewsId"), messages);
     const listener = new PromiseTestUtils.PromiseUrlListener();
     folder.server.getNewMessages(folder, false, listener);
     await listener.promise;
@@ -141,16 +165,18 @@ async function addMessages(folder, count) {
  * @param {number} expectedCount
  */
 function checkMessagesOnServer(folder, expectedCount) {
-  if (folder?.server.type == "imap") {
+  if (folder.server.type == "imap") {
     Assert.equal(
       imapDestServer.getMessagesInFolder(folder).length,
       expectedCount,
       `there should be ${expectedCount} messages on the server`
     );
   }
-  if (folder?.server.type == "ews") {
+  if (["ews", "graph"].includes(folder.server.type)) {
+    const destServer =
+      folder.server.type == "ews" ? ewsDestServer : graphDestServer;
     Assert.equal(
-      ewsDestServer.getItemsInFolder(folder.getStringProperty("ewsId")).length,
+      destServer.getItemsInFolder(folder.getStringProperty("ewsId")).length,
       expectedCount,
       `there should be ${expectedCount} messages on the server`
     );

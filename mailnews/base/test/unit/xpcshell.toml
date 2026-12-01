@@ -126,6 +126,7 @@ tags = ["virtualfolders"]
 ["test_mimemaltdetach.js"]
 
 ["test_moveCopyFoldersAcrossServers.js"]
+requesttimeoutfactor = 2
 
 ["test_msgHdrProperties.js"]
 
