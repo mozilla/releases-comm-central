@@ -66,7 +66,6 @@ add_task(async function test_cidSubstitution() {
     messageURI,
     streamListener,
     null,
-    null,
     true,
     "filter",
     false
