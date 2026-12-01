@@ -8113,9 +8113,14 @@ function RemoveDraft() {
     const draftUri = gMsgCompose.compFields.draftId;
     const msgKey = draftUri.substr(draftUri.indexOf("#") + 1);
     const folder = MailUtils.getExistingFolder(gMsgCompose.savedFolderURI);
-    // The key only identifies the draft in the folder it was saved to.
+    // The key only identifies the draft in the folder it was saved to. The
+    // nearest Drafts or Templates folder decides whether it holds drafts.
     if (
-      !folder?.getFlag(Ci.nsMsgFolderFlags.Drafts) ||
+      !(
+        folder?.getNearestFlags(
+          Ci.nsMsgFolderFlags.Drafts | Ci.nsMsgFolderFlags.Templates
+        ) & Ci.nsMsgFolderFlags.Drafts
+      ) ||
       folder.generateMessageURI(msgKey) != draftUri
     ) {
       return;

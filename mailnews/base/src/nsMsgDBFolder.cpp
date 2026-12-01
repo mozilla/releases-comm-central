@@ -4228,6 +4228,27 @@ NS_IMETHODIMP nsMsgDBFolder::IsSpecialFolder(uint32_t aFlags,
   return NS_OK;
 }
 
+NS_IMETHODIMP nsMsgDBFolder::GetNearestFlags(uint32_t flags,
+                                             uint32_t* nearestFlags) {
+  NS_ENSURE_ARG_POINTER(nearestFlags);
+  *nearestFlags = 0;
+  nsCOMPtr<nsIMsgFolder> folder = static_cast<nsIMsgFolder*>(this);
+  while (folder) {
+    uint32_t folderFlags = 0;
+    nsresult rv = folder->GetFlags(&folderFlags);
+    NS_ENSURE_SUCCESS(rv, rv);
+    if (folderFlags & flags) {
+      *nearestFlags = folderFlags & flags;
+      return NS_OK;
+    }
+    nsCOMPtr<nsIMsgFolder> parent;
+    rv = folder->GetParent(getter_AddRefs(parent));
+    NS_ENSURE_SUCCESS(rv, rv);
+    folder = parent.forget();
+  }
+  return NS_OK;
+}
+
 NS_IMETHODIMP nsMsgDBFolder::GetDeletable(bool* deletable) {
   NS_ENSURE_ARG_POINTER(deletable);
   *deletable = false;

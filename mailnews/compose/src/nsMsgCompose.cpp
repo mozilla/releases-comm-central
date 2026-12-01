@@ -3188,6 +3188,21 @@ nsresult nsMsgComposeSendListener::GetMsgFolder(nsIMsgCompose* compObj,
   return GetOrCreateFolder(folderUri, msgFolder);
 }
 
+/**
+ * Return whether the nearest folder designated as Drafts or Templates, starting
+ * with `folder` and walking up, makes messages in `folder` drafts or templates
+ * that may be replaced. Unless a template is being saved, templates must be
+ * kept, which also applies to folders designated as both.
+ */
+static bool IsReplaceableDraftOrTemplate(nsIMsgFolder* folder,
+                                         bool isSaveTemplate) {
+  uint32_t role = 0;
+  nsresult rv = folder->GetNearestFlags(
+      nsMsgFolderFlags::Drafts | nsMsgFolderFlags::Templates, &role);
+  if (NS_FAILED(rv) || !role) return false;
+  return isSaveTemplate || !(role & nsMsgFolderFlags::Templates);
+}
+
 nsresult nsMsgComposeSendListener::RemoveDraftOrTemplate(nsIMsgCompose* compObj,
                                                          nsCString msgURI,
                                                          bool isSaveTemplate) {
@@ -3208,14 +3223,10 @@ nsresult nsMsgComposeSendListener::RemoveDraftOrTemplate(nsIMsgCompose* compObj,
           "RemoveDraftOrTemplate can't get msg folder interface pointer");
       if (NS_FAILED(rv) || !msgFolder) break;
 
-      // Only do this if it's a drafts or templates folder.
-      uint32_t flags;
-      msgFolder->GetFlags(&flags);
-      if (!(flags & (nsMsgFolderFlags::Drafts | nsMsgFolderFlags::Templates)))
-        break;
-      // Only delete a template when saving a new one, never delete a template
-      // when sending.
-      if (!isSaveTemplate && (flags & nsMsgFolderFlags::Templates)) break;
+      // Only do this if it's in a drafts or templates folder (or a subfolder
+      // of one). Only delete a template when saving a new one, never delete a
+      // template when sending.
+      if (!IsReplaceableDraftOrTemplate(msgFolder, isSaveTemplate)) break;
 
       // Only remove if the message is actually in the db. It might have only
       // been in the use cache.
@@ -3253,14 +3264,10 @@ nsresult nsMsgComposeSendListener::RemoveDraftOrTemplate(nsIMsgCompose* compObj,
                    "The draft folder MUST be an imap folder in order to mark "
                    "the msg delete!");
       if (NS_SUCCEEDED(rv) && imapFolder) {
-        // Only do this if it's a drafts or templates folder.
-        uint32_t flags;
-        msgFolder->GetFlags(&flags);
-        if (!(flags & (nsMsgFolderFlags::Drafts | nsMsgFolderFlags::Templates)))
-          return NS_OK;
-        // Only delete a template when saving a new one, never delete a template
-        // when sending.
-        if (!isSaveTemplate && (flags & nsMsgFolderFlags::Templates))
+        // Only do this if it's in a drafts or templates folder (or a subfolder
+        // of one). Only delete a template when saving a new one, never delete
+        // a template when sending.
+        if (!IsReplaceableDraftOrTemplate(msgFolder, isSaveTemplate))
           return NS_OK;
 
         const char* str = PL_strchr(msgURI.get(), '#');
@@ -3341,10 +3348,10 @@ nsresult nsMsgComposeSendListener::RemoveCurrentDraftMessage(
 
     // Reset draft (uid) url with the new uid.
     if (savedToFolder && newUid != nsMsgKey_None) {
-      uint32_t folderFlags;
-      savedToFolder->GetFlags(&folderFlags);
-      if (folderFlags &
-          (nsMsgFolderFlags::Drafts | nsMsgFolderFlags::Templates)) {
+      uint32_t role = 0;
+      if (NS_SUCCEEDED(savedToFolder->GetNearestFlags(
+              nsMsgFolderFlags::Drafts | nsMsgFolderFlags::Templates, &role)) &&
+          role) {
         nsCString newDraftIdURL;
         rv = savedToFolder->GenerateMessageURI(newUid, newDraftIdURL);
         NS_ENSURE_SUCCESS(rv, rv);

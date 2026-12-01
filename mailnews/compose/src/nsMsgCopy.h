@@ -63,15 +63,6 @@ class nsMsgCopy : public nsIMsgCopy {
                   nsIMsgDBHdr* aMsgToReplace, bool aIsDraft, uint32_t aMsgFlags,
                   bool interactive, nsIMsgSend* aMsgSendObj);
 
-  nsresult GetUnsentMessagesFolder(nsIMsgIdentity* userIdentity,
-                                   nsIMsgFolder** msgFolder);
-  nsresult GetDraftsFolder(nsIMsgIdentity* userIdentity,
-                           nsIMsgFolder** msgFolder);
-  nsresult GetTemplatesFolder(nsIMsgIdentity* userIdentity,
-                              nsIMsgFolder** msgFolder);
-  nsresult GetSentFolder(nsIMsgIdentity* userIdentity,
-                         nsIMsgFolder** msgFolder);
-
   //
   // Vars for implementation...
   //

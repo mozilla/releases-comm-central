@@ -33,6 +33,8 @@ run-if = [
 
 ["test_fccFailure.js"]
 
+["test_fccFolderFlags.js"]
+
 ["test_fccReply.js"]
 
 ["test_forwardInlineAllHeaders.js"]
@@ -68,6 +70,8 @@ run-if = [
 ["test_nsMsgOutgoingServerService1.js"]
 
 ["test_saveDraft.js"]
+
+["test_saveDraftSubfolder.js"]
 
 ["test_sendBackground.js"]
 

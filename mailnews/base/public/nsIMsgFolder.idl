@@ -551,6 +551,16 @@ interface nsIMsgFolder : nsISupports {
   boolean isSpecialFolder(in unsigned long flags,
                           [optional] in boolean checkAncestors);
 
+  /**
+   * Find the nearest folder, starting with this one and walking up through its
+   * ancestors, that has any of the given flags.
+   *
+   * @param flags  The flags to look for.
+   * @return       Those of `flags` that are set on the nearest such folder, or
+   *               0 if neither this folder nor any ancestor has any of them.
+   */
+  unsigned long getNearestFlags(in unsigned long flags);
+
   AUTF8String getUriForMsg(in nsIMsgDBHdr msgHdr);
 
   /**

@@ -1077,7 +1077,6 @@ export class MessageSend {
     // failure appear recoverable.
     this._folderUri = null;
     let folder;
-    let folderUri;
     if (fccHeader) {
       folder = lazy.MailUtils.getExistingFolder(fccHeader);
       if (!folder && createTarget) {
@@ -1102,36 +1101,55 @@ export class MessageSend {
         (this._deliverMode == Ci.nsIMsgSend.nsMsgSaveAsTemplate &&
           this._compFields.templateId)
       ) {
-        // Turn the draft/template ID into a folder URI string.
+        // Turn the draft/template ID into a folder.
+        let msgFolder;
         try {
           // This can fail if the user renames/removed/moved the folder.
           const uri =
             this._deliverMode == Ci.nsIMsgSend.nsMsgSaveAsDraft
               ? this._compFields.draftId
               : this._compFields.templateId;
-          folderUri =
-            MailServices.messageServiceFromURI(uri).messageURIToMsgHdr(uri)
-              .folder.URI;
+          msgFolder =
+            MailServices.messageServiceFromURI(uri).messageURIToMsgHdr(
+              uri
+            ).folder;
         } catch (ex) {
           console.warn(ex);
         }
-        // Only accept it if it's a subfolder of the identity's draft/template folder.
-        if (folderUri?.startsWith(this._folderUri)) {
-          this._folderUri = folderUri;
+        // Only accept it if it's a subfolder of the identity's draft/template
+        // folder, and the nearest designated folder has the same role.
+        const role =
+          this._deliverMode == Ci.nsIMsgSend.nsMsgSaveAsDraft
+            ? Ci.nsMsgFolderFlags.Drafts
+            : Ci.nsMsgFolderFlags.Templates;
+        const identityFolder = lazy.MailUtils.getExistingFolder(
+          this._folderUri
+        );
+        if (
+          msgFolder &&
+          identityFolder?.isAncestorOf(msgFolder) &&
+          msgFolder.getNearestFlags(
+            Ci.nsMsgFolderFlags.Drafts | Ci.nsMsgFolderFlags.Templates
+          ) & role
+        ) {
+          this._folderUri = msgFolder.URI;
         }
       }
     }
     folder = lazy.MailUtils.getExistingFolder(this._folderUri);
     if (
-      !folder &&
       this._folderUri != "anyfolder://" &&
       [
         Ci.nsIMsgSend.nsMsgQueueForLater,
         Ci.nsIMsgSend.nsMsgDeliverBackground,
       ].includes(deliverMode)
     ) {
-      folder = await this._createCopyFolder(this._folderUri);
-      this._folderUri = folder.URI;
+      if (!folder) {
+        folder = await this._createCopyFolder(this._folderUri);
+        this._folderUri = folder.URI;
+      }
+      // The configured Outbox has no identity to designate it.
+      folder.setFlag(Ci.nsMsgFolderFlags.Queue);
     }
     lazy.MsgUtils.sendLogger.debug(
       `Processing fcc; folderUri=${this._folderUri}`

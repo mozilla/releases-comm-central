@@ -132,31 +132,29 @@ nsMsgCopy::StartCopyOperation(nsIMsgIdentity* aUserIdentity, nsIFile* aFile,
   // QueueForLater (Outbox)
   if (aMode == nsIMsgSend::nsMsgQueueForLater ||
       aMode == nsIMsgSend::nsMsgDeliverBackground) {
-    rv = GetUnsentMessagesFolder(aUserIdentity, getter_AddRefs(dstFolder));
     isDraft = false;
     // Do not mark outgoing messages as read.
     msgFlags = 0;
   } else if (aMode == nsIMsgSend::nsMsgSaveAsDraft)  // SaveAsDraft (Drafts)
   {
-    rv = GetDraftsFolder(aUserIdentity, getter_AddRefs(dstFolder));
     isDraft = true;
     // Do not mark drafts as read.
     msgFlags = 0;
   } else if (aMode ==
              nsIMsgSend::nsMsgSaveAsTemplate)  // SaveAsTemplate (Templates)
   {
-    rv = GetTemplatesFolder(aUserIdentity, getter_AddRefs(dstFolder));
     // Mark saved templates as read.
     isDraft = false;
     msgFlags = nsMsgMessageFlags::Read;
   } else  // SaveInSentFolder (Sent) -  nsMsgDeliverNow or nsMsgSendUnsent
   {
-    rv = GetSentFolder(aUserIdentity, getter_AddRefs(dstFolder));
     // Mark send messages as read.
     isDraft = false;
     msgFlags = nsMsgMessageFlags::Read;
   }
 
+  rv = LocateMessageFolder(aUserIdentity, aMode, mSavePref,
+                           getter_AddRefs(dstFolder));
   NS_ENSURE_SUCCESS(rv, rv);
   NS_ENSURE_TRUE(dstFolder, NS_MSG_ERROR_FOLDER_MISSING);
 
@@ -227,44 +225,6 @@ nsMsgCopy::GetDstFolder(nsIMsgFolder** aDstFolder) {
   NS_ENSURE_ARG_POINTER(aDstFolder);
   NS_IF_ADDREF(*aDstFolder = mDstFolder);
   return NS_OK;
-}
-
-nsresult nsMsgCopy::GetUnsentMessagesFolder(nsIMsgIdentity* userIdentity,
-                                            nsIMsgFolder** folder) {
-  nsresult ret = LocateMessageFolder(
-      userIdentity, nsIMsgSend::nsMsgQueueForLater, mSavePref, folder);
-  if (*folder) (*folder)->SetFlag(nsMsgFolderFlags::Queue);
-  return ret;
-}
-
-nsresult nsMsgCopy::GetDraftsFolder(nsIMsgIdentity* userIdentity,
-                                    nsIMsgFolder** folder) {
-  nsresult ret = LocateMessageFolder(userIdentity, nsIMsgSend::nsMsgSaveAsDraft,
-                                     mSavePref, folder);
-  if (*folder) (*folder)->SetFlag(nsMsgFolderFlags::Drafts);
-  return ret;
-}
-
-nsresult nsMsgCopy::GetTemplatesFolder(nsIMsgIdentity* userIdentity,
-                                       nsIMsgFolder** folder) {
-  nsresult ret = LocateMessageFolder(
-      userIdentity, nsIMsgSend::nsMsgSaveAsTemplate, mSavePref, folder);
-  if (*folder) (*folder)->SetFlag(nsMsgFolderFlags::Templates);
-  return ret;
-}
-
-nsresult nsMsgCopy::GetSentFolder(nsIMsgIdentity* userIdentity,
-                                  nsIMsgFolder** folder) {
-  nsresult ret = LocateMessageFolder(userIdentity, nsIMsgSend::nsMsgDeliverNow,
-                                     mSavePref, folder);
-  if (*folder) {
-    // If mSavePref is the same as the identity's fcc folder, set the sent flag.
-    nsCString identityFccUri;
-    userIdentity->GetFccFolderURI(identityFccUri);
-    if (identityFccUri.Equals(mSavePref))
-      (*folder)->SetFlag(nsMsgFolderFlags::SentMail);
-  }
-  return ret;
 }
 
 ////////////////////////////////////////////////////////////////////////////////////

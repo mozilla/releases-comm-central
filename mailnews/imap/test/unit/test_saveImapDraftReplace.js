@@ -49,16 +49,17 @@ async function updateFolder(folder) {
 }
 
 /**
- * Add a message directly to the server's Drafts mailbox.
+ * Add a message directly to a mailbox on the server.
  *
+ * @param {string} [mailboxName]
  * @returns {integer} The message's UID.
  */
-function addServerDraft() {
+function addServerDraft(mailboxName = "Drafts") {
   const message = gMessageGenerator.makeMessage();
   const dataUri = Services.io.newURI(
     "data:text/plain;base64," + btoa(message.toMessageString())
   );
-  const mailbox = IMAPPump.daemon.getMailbox("Drafts");
+  const mailbox = IMAPPump.daemon.getMailbox(mailboxName);
   const uid = mailbox.uidnext++;
   mailbox.addMessage(new ImapMessage(dataUri.spec, uid, []));
   return uid;
@@ -68,7 +69,7 @@ function serverDraftUids() {
   return serverMessages("Drafts").map(message => message.uid);
 }
 
-async function saveDraft(draftId) {
+function initCompose(draftId) {
   const fields = Cc[
     "@mozilla.org/messengercompose/composefields;1"
   ].createInstance(Ci.nsIMsgCompFields);
@@ -80,8 +81,10 @@ async function saveDraft(draftId) {
   ].createInstance(Ci.nsIMsgComposeParams);
   params.composeFields = fields;
   params.identity = gIdentity;
-  const msgCompose = MailServices.compose.initCompose(params);
+  return MailServices.compose.initCompose(params);
+}
 
+async function save(msgCompose) {
   const progress = Cc["@mozilla.org/messenger/progress;1"].createInstance(
     Ci.nsIMsgProgress
   );
@@ -94,6 +97,10 @@ async function saveDraft(draftId) {
     progress
   );
   await progressListener.promise;
+}
+
+async function saveDraft(draftId) {
+  await save(initCompose(draftId));
 }
 
 /**
@@ -166,4 +173,52 @@ add_task(async function test_previousDraftInOtherFolder() {
 
   await saveDraft(IMAPPump.inbox.generateMessageURI(uid));
   await waitForDrafts(before, "the unrelated draft should be kept");
+});
+
+add_task(async function test_resaveDraftInSubfolder() {
+  gDrafts.createSubfolder("Project", null);
+  await PromiseTestUtils.promiseFolderAdded("Project");
+  const subfolder = gDrafts.getChildNamed("Project");
+  const mailboxName = `Drafts${subfolder.QueryInterface(Ci.nsIMsgImapMailFolder).hierarchyDelimiter}Project`;
+  const serverUids = () =>
+    serverMessages(mailboxName).map(message => message.uid);
+
+  const uid = addServerDraft(mailboxName);
+  await updateFolder(subfolder);
+  const msgCompose = initCompose(subfolder.generateMessageURI(uid));
+  const draftsBefore = serverDraftUids();
+
+  for (const pass of [1, 2, 3]) {
+    const previousId = msgCompose.compFields.draftId;
+    const previousUid = serverUids()[0];
+    await save(msgCompose);
+    await TestUtils.waitForCondition(() => {
+      const uids = serverUids();
+      return uids.length == 1 && uids[0] != previousUid;
+    }, `save ${pass}: the new draft should replace the previous one`);
+    await updateFolder(subfolder);
+
+    const draftId = msgCompose.compFields.draftId;
+    Assert.notEqual(draftId, previousId, `save ${pass}: draftId should change`);
+    Assert.equal(
+      draftId,
+      subfolder.generateMessageURI(serverUids()[0]),
+      `save ${pass}: draftId should point at the new draft in the subfolder`
+    );
+    Assert.ok(
+      !subfolder.getFlag(Ci.nsMsgFolderFlags.Drafts),
+      `save ${pass}: the subfolder should not become a Drafts folder`
+    );
+    Assert.ok(
+      !subfolder.getFlag(Ci.nsMsgFolderFlags.Templates),
+      `save ${pass}: the subfolder should not become a Templates folder`
+    );
+    Assert.ok(subfolder.deletable, `save ${pass}: should remain deletable`);
+    Assert.ok(subfolder.canRename, `save ${pass}: should remain renamable`);
+    Assert.deepEqual(
+      serverDraftUids(),
+      draftsBefore,
+      `save ${pass}: nothing should be saved to the Drafts folder itself`
+    );
+  }
 });
