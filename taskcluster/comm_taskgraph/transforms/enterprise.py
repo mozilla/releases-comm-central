@@ -164,6 +164,8 @@ def _firefox_enterprise_transforms(name):
 enterprise_oci_registry = _firefox_enterprise_transforms("enterprise_oci_registry")
 enterprise_release_definition = _firefox_enterprise_transforms("enterprise_release_definition")
 enterprise_repack_mar_signing = _firefox_enterprise_transforms("enterprise_repack_mar_signing")
+enterprise_repack_pkg_notarization = _firefox_enterprise_transforms("enterprise_repack_pkg_notarization")
+enterprise_repack_pkg_signing = _firefox_enterprise_transforms("enterprise_repack_pkg_signing")
 
 
 def _raw_prefix(repository, revision):

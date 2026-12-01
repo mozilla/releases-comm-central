@@ -96,8 +96,10 @@ treeherder:
         'MSI-Ent': "MSI Enterprise repacks"
         'MSIs-Ent': "MSI signed Enterprise repacks"
         'DEB-Ent': "Debian Enterprise repacks"
-        'BMS-Ent': "Mac signing for Enterprise repacks"
-        'BMN-Ent': "Mac notarization for Enterprise repacks"
+        'BMS-Ent': "Mac pkg signing for Enterprise repacks"
+        'BMN-Ent': "Mac pkg notarization for Enterprise repacks"
+        'BMSapp-Ent': "Mac app signing for Enterprise repacks"
+        'BMNapp-Ent': "Mac app notarization for Enterprise repacks"
         'MnEnt': 'Marionette tests Enterprise'
 
         'Searchfox': 'Searchfox builds'

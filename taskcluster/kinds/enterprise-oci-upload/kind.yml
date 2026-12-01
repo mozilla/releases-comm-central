@@ -10,7 +10,8 @@ kind-dependencies:
     - enterprise-repack-repackage-signing
     - repackage-signing-msi
     - repackage-deb
-    - enterprise-repack-mac-notarization
+    - enterprise-repack-repackage-pkg-notarization
+    - enterprise-repack-repackage-pkg-signing
     - toolchain
 
 reference-tasks:

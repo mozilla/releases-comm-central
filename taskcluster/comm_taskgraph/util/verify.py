@@ -484,6 +484,38 @@ def task_matcher_exception_generator(
         )
 
 
+# The treeherder group of each macOS enterprise repack signing kind. BMS-Ent
+# and BMN-Ent are the shipped .pkg (bug 1812480); the .app has its own groups.
+ENTERPRISE_MAC_REPACK_GROUPS = {
+    "enterprise-repack-mac-signing": "BMSapp-Ent",
+    "enterprise-repack-mac-notarization": "BMNapp-Ent",
+    "enterprise-repack-repackage-pkg-signing": "BMS-Ent",
+    "enterprise-repack-repackage-pkg-notarization": "BMN-Ent",
+}
+
+
+def _verify_enterprise_mac_repack_groups(task, group_symbol, symbol):
+    """Each of those kinds is `{group}({repack_config})`, and nothing else
+    shows up in, or as, one of their groups."""
+    expected = ENTERPRISE_MAC_REPACK_GROUPS.get(task.kind)
+    if expected is None:
+        groups = set(ENTERPRISE_MAC_REPACK_GROUPS.values())
+        if group_symbol in groups or symbol in groups:
+            raise Exception(
+                f"Enterprise job `{task.label}` of kind `{task.kind}` uses a group "
+                f"reserved for the macOS repack signing kinds: "
+                f"{group_symbol}({symbol})"
+            )
+        return
+
+    repack_config = task.task["extra"].get("repack_config")
+    if (group_symbol, symbol) != (expected, repack_config):
+        raise Exception(
+            f"Enterprise job `{task.label}` should be "
+            f"`{expected}({repack_config})`: {group_symbol}({symbol})"
+        )
+
+
 @verifications.add("full_task_graph")
 def verify_task_graph_symbol_enterprise(
     task, taskgraph, scratch_pad, graph_config, parameters
@@ -582,37 +614,7 @@ def verify_task_graph_symbol_enterprise(
                             )
 
                 if "macosx64" in task.label:
-                    if "enterprise-repack-mac-" in task.label:
-                        task_matcher_exception_generator(
-                            "repacks mac signing",
-                            task.label,
-                            "enterprise-repack-mac-signing",
-                            group_symbol=group_symbol,
-                            expected_group="BMS-Ent",
-                        )
-                        task_matcher_exception_generator(
-                            "repacks mac notarization",
-                            task.label,
-                            "enterprise-repack-mac-notarization",
-                            group_symbol=group_symbol,
-                            expected_group="BMN-Ent",
-                        )
-
-                        if "moz_sbxTb" in task.label:
-                            task_matcher_exception_generator(
-                                "repacks mac signing",
-                                task.label,
-                                "enterprise-repack-mac-signing",
-                                symbol=symbol,
-                                expected_symbol="moz/sbxTb",
-                            )
-                            task_matcher_exception_generator(
-                                "repacks mac notarization",
-                                task.label,
-                                "enterprise-repack-mac-notarization",
-                                symbol=symbol,
-                                expected_symbol="moz/sbxTb",
-                            )
+                    _verify_enterprise_mac_repack_groups(task, group_symbol, symbol)
 
                     """
                     if "build-mac-" in task.label:

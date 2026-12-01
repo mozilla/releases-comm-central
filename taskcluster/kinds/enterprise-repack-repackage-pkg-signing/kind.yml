@@ -1,0 +1,26 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+---
+loader: comm_taskgraph.loader.merge:loader
+only-for-project: enterprise-thunderbird
+reference-base-path: taskcluster/kinds
+
+kind-dependencies:
+    - enterprise-repack-repackage
+
+only-for-build-platforms:
+    - macosx64-enterprise-shippable/opt
+
+reference-tasks:
+    - enterprise-repack-repackage-pkg-signing
+
+transforms:
+    - taskgraph.transforms.from_deps
+    - comm_taskgraph.transforms.enterprise:rewrite_shipping_product
+    - comm_taskgraph.transforms.enterprise:rewrite_shipping_phase
+    - comm_taskgraph.transforms.enterprise:enterprise_repack_pkg_signing
+    - gecko_taskgraph.transforms.task
+
+task-defaults:
+    shipping-product: thunderbird-enterprise

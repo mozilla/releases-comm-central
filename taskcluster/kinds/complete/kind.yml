@@ -13,7 +13,7 @@ transforms:
 kind-dependencies:
     - repackage-deb
     - repackage-signing-msi
-    - enterprise-repack-mac-notarization
+    - enterprise-repack-repackage-pkg-notarization
 
 task-defaults:
     description: "Blocks until all {name} tasks are complete."
@@ -42,7 +42,7 @@ tasks:
             kinds:
                 - repackage-deb
                 - repackage-signing-msi
-                - enterprise-repack-mac-notarization
+                - enterprise-repack-repackage-pkg-notarization
             with-attributes:
                 shipping_product: thunderbird-enterprise
         index:
