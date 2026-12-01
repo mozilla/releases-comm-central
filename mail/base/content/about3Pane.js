@@ -4842,9 +4842,12 @@ var threadPane = {
     }
 
     const folder = gFolder || gDBView.hdrForFirstSelectedMessage.folder;
-    if (folder?.isSpecialFolder(Ci.nsMsgFolderFlags.Drafts, true)) {
+    const role = folder?.getNearestFlags(
+      Ci.nsMsgFolderFlags.Drafts | Ci.nsMsgFolderFlags.Templates
+    );
+    if (role & Ci.nsMsgFolderFlags.Drafts) {
       commandController.doCommand("cmd_editDraftMsg", event);
-    } else if (folder?.isSpecialFolder(Ci.nsMsgFolderFlags.Templates, true)) {
+    } else if (role & Ci.nsMsgFolderFlags.Templates) {
       commandController.doCommand("cmd_newMsgFromTemplate", event);
     } else {
       commandController.doCommand("cmd_openMessage", event);

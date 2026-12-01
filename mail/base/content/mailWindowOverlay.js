@@ -703,9 +703,15 @@ function showCommandInSpecialFolder(aCommandIds, aFolderFlag) {
     ({ displayedFolder: folder, selectedMessage: message } = tab.folderDisplay);
   }
 
-  const inSpecialFolder =
-    message?.folder?.isSpecialFolder(aFolderFlag, true) ||
-    (folder && folder.getFlag(aFolderFlag));
+  // The selected message's nearest Drafts or Templates folder decides. Only
+  // without a message does the displayed folder's own flag count.
+  const inSpecialFolder = message?.folder
+    ? !!(
+        message.folder.getNearestFlags(
+          Ci.nsMsgFolderFlags.Drafts | Ci.nsMsgFolderFlags.Templates
+        ) & aFolderFlag
+      )
+    : !!folder?.getFlag(aFolderFlag);
   if (typeof aCommandIds === "string") {
     aCommandIds = [aCommandIds];
   }

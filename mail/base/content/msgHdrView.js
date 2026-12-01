@@ -4190,7 +4190,11 @@ var gMessageNotificationBar = {
       return;
     }
 
-    if (gFolder.isSpecialFolder(Ci.nsMsgFolderFlags.Drafts, true)) {
+    if (
+      gFolder.getNearestFlags(
+        Ci.nsMsgFolderFlags.Drafts | Ci.nsMsgFolderFlags.Templates
+      ) & Ci.nsMsgFolderFlags.Drafts
+    ) {
       const draftMsgNote = this.stringBundle.getString("draftMessageMsg");
 
       const buttons = [

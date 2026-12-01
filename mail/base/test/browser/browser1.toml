@@ -41,6 +41,8 @@ tags = ["archive"]
 
 ["browser_contentTabRestore.js"]
 
+["browser_draftTemplateFolders.js"]
+
 ["browser_dragDropFolders.js"]
 run-if = [
   "os != 'linux'",

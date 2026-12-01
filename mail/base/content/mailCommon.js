@@ -752,13 +752,21 @@ var commandController = {
       case "cmd_editDraftMsg":
         return (
           numSelectedMessages >= 1 &&
-          folder()?.isSpecialFolder(Ci.nsMsgFolderFlags.Drafts, true)
+          !!(
+            folder()?.getNearestFlags(
+              Ci.nsMsgFolderFlags.Drafts | Ci.nsMsgFolderFlags.Templates
+            ) & Ci.nsMsgFolderFlags.Drafts
+          )
         );
       case "cmd_newMsgFromTemplate":
       case "cmd_editTemplateMsg":
         return (
           numSelectedMessages >= 1 &&
-          folder()?.isSpecialFolder(Ci.nsMsgFolderFlags.Templates, true)
+          !!(
+            folder()?.getNearestFlags(
+              Ci.nsMsgFolderFlags.Drafts | Ci.nsMsgFolderFlags.Templates
+            ) & Ci.nsMsgFolderFlags.Templates
+          )
         );
       case "cmd_replyGroup":
         return (
