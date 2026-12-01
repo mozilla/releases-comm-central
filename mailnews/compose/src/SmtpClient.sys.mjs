@@ -232,6 +232,18 @@ export class SmtpClient {
         this.logger.debug(`Closing connection to ${this._server.hostname}...`);
         this.socket.close();
       }
+    } else if (this.socket?.readyState === "connecting") {
+      // Stop the connection attempt. The socket doesn't reliably report its
+      // close in this state, so drop it and free the client now. A later send
+      // then connects anew. Before bug 2097852, the socket could also still
+      // switch to "open" afterwards.
+      this.logger.debug(`Aborting connection to ${this._server.hostname}`);
+      const socket = this.socket;
+      socket.onopen = null;
+      socket.onerror = null;
+      this.socket = false;
+      socket.closeImmediately();
+      this._free();
     } else {
       this.logger.debug(`Connection to ${this._server.hostname} closed`);
       this._free();

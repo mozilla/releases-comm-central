@@ -5,6 +5,9 @@
 var { MessageSend } = ChromeUtils.importESModule(
   "resource:///modules/MessageSend.sys.mjs"
 );
+var { PromiseTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/PromiseTestUtils.sys.mjs"
+);
 var { TestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/TestUtils.sys.mjs"
 );
@@ -204,4 +207,81 @@ add_task(async function test_smtp_cancel() {
     },
     "SMTP cancel"
   );
+});
+
+add_task(async function test_smtp_cancel_while_connecting() {
+  const server = setupServerDaemon();
+  server.start();
+  const smtpServer = getBasicSmtpServer(server.port);
+  const identity = getSmtpIdentity(sender, smtpServer);
+  const pool = smtpServer.wrappedJSObject;
+
+  const send = listener =>
+    smtpServer.sendMailMessage(
+      do_get_file("data/message1.eml"),
+      MailServices.headerParser.parseEncodedHeaderW(recipient),
+      [],
+      identity,
+      sender,
+      null,
+      null,
+      false,
+      Cc["@mozilla.org/messengercompose/computils;1"]
+        .createInstance(Ci.nsIMsgCompUtils)
+        .msgGenerateMessageId(identity, null),
+      listener
+    );
+
+  try {
+    let client;
+    let stateAtCancel;
+    const { promise: stopped, resolve: resolveStop } = Promise.withResolvers();
+    send({
+      QueryInterface: ChromeUtils.generateQI(["nsIMsgOutgoingListener"]),
+      onSendStart(request) {
+        // Cancel once the connection attempt has started.
+        Promise.resolve().then(() => {
+          client = pool._busyConnections[0];
+          stateAtCancel = client.socket.readyState;
+          request.cancel(Cr.NS_ERROR_ABORT);
+        });
+      },
+      onSendStop(serverURI, exitCode) {
+        resolveStop(exitCode);
+      },
+    });
+    Assert.equal(
+      await stopped,
+      Cr.NS_ERROR_ABORT,
+      "the send should have been canceled"
+    );
+    Assert.equal(
+      stateAtCancel,
+      "connecting",
+      "the send should have been canceled while connecting"
+    );
+    Assert.ok(
+      pool._freeConnections.includes(client),
+      "the client should be back in the pool"
+    );
+
+    await waitForTimeout(500);
+    Assert.deepEqual(
+      server._readers.flatMap(reader => reader.transaction.them),
+      [],
+      "the canceled connection attempt should not have continued"
+    );
+
+    const listener = new PromiseTestUtils.PromiseMsgOutgoingListener();
+    send(listener);
+    await listener.promise;
+    Assert.equal(
+      pool._freeConnections.length + pool._busyConnections.length,
+      1,
+      "the next send should have used the same client"
+    );
+  } finally {
+    server.stop();
+    MailServices.outgoingServer.deleteServer(smtpServer);
+  }
 });
