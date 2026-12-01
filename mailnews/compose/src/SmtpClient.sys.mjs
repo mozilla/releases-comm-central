@@ -159,14 +159,10 @@ export class SmtpClient {
       // Socket is not open OR connection is not to be reused. If the connection
       // is still open, probably because QUIT has not yet caused the connection
       // to be closed, then immediately close the old connection before making
-      // the new connection.
-      if (isSocketOpen) {
-        // Close the connection and skip calling _free() in _onClose to prevent
-        // an immediate call to connect() if another message is awaiting being
-        // sent.
-        this.socket.onclose = this._onClose(false); // Don't call _free()
-        this.close(true);
-      }
+      // the new connection. _dropSocket() also removes the handlers from a
+      // socket that is no longer open, so its late close or error event can't
+      // reach this client.
+      this._dropSocket();
       const hostname = this._server.hostname.toLowerCase();
       const port = this._server.port || (this.options.requireTLS ? 465 : 587);
       this.logger.debug(`Connecting to smtp://${hostname}:${port}`);
@@ -237,16 +233,45 @@ export class SmtpClient {
       // close in this state, so drop it and free the client now. A later send
       // then connects anew. Before bug 2097852, the socket could also still
       // switch to "open" afterwards.
-      this.logger.debug(`Aborting connection to ${this._server.hostname}`);
-      const socket = this.socket;
-      socket.onopen = null;
-      socket.onerror = null;
-      this.socket = false;
-      socket.closeImmediately();
+      this._dropSocket();
       this._free();
     } else {
       this.logger.debug(`Connection to ${this._server.hostname} closed`);
       this._free();
+    }
+  }
+
+  /**
+   * Removes the event handlers from `this.socket` and sets `this.socket` to
+   * `false`, then closes the old socket unless it is already closed. Later
+   * events from the old socket can't call `_free()` or `onerror`.
+   *
+   * @param {object} [options]
+   * @param {boolean} [options.graceful=false] - Send unsent data, such as a
+   *   just queued QUIT, before closing. Otherwise close immediately.
+   */
+  _dropSocket({ graceful = false } = {}) {
+    const socket = this.socket;
+    if (!socket) {
+      return;
+    }
+    this.socket = false;
+    socket.onopen = null;
+    socket.ondata = null;
+    socket.ondrain = null;
+    socket.onerror = null;
+    socket.onclose = null;
+    if (socket.readyState == "closed") {
+      return;
+    }
+    if (graceful) {
+      this.logger.debug(`Closing connection to ${this._server.hostname}...`);
+      socket.close();
+    } else {
+      this.logger.debug(
+        `Closing connection to ${this._server.hostname} immediately!`
+      );
+      socket.closeImmediately();
     }
   }
 
@@ -626,7 +651,8 @@ export class SmtpClient {
           this.logger.debug("Retry send on new connection.");
           this.quit();
           this.isRetry = true; // flag that we will retry on new connection
-          this.close(true);
+          // Let the old socket send the QUIT before it closes.
+          this._dropSocket({ graceful: true });
           this.connect();
           return; // return without reporting the error yet
         }
@@ -649,15 +675,11 @@ export class SmtpClient {
 
   /**
    * Callback from network signaling that the socket is now closed
-   *
-   * @param {boolean} [doFree = true] - Don't call _free when false.
    */
-  _onClose = (doFree = true) => {
+  _onClose = () => {
     this.logger.debug("Socket closed.");
     this._clearQuitCloseTimer();
-    if (doFree) {
-      this._free();
-    }
+    this._free();
     if (this._authenticating) {
       // In some cases, socket is closed for invalid username/password.
       this._onAuthFailed({ data: "Socket closed." });

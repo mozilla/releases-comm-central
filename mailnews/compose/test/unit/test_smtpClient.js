@@ -333,6 +333,77 @@ add_task(async function testTransientFailureRetryPerMessage() {
 });
 
 /**
+ * A 4xx retry must keep its client until the message is sent, even if another
+ * send is waiting for that client.
+ */
+add_task(async function testRetryWithQueuedSend() {
+  let rcptFailed = false;
+  const retryServer = setupServerDaemon(d => {
+    /**
+     * Answers the first RCPT with a temporary failure.
+     */
+    class Handler extends SMTP_RFC2821_handler {
+      RCPT(args) {
+        if (!rcptFailed) {
+          rcptFailed = true;
+          return "451 4.7.1 Try again later";
+        }
+        return super.RCPT(args);
+      }
+    }
+    return new Handler(d);
+  });
+  retryServer.start();
+  registerCleanupFunction(() => retryServer.stop());
+
+  const smtpServer = getBasicSmtpServer(retryServer.port);
+  const identity = getSmtpIdentity("sender@example.invalid", smtpServer);
+
+  const send = label => {
+    const { promise, resolve } = Promise.withResolvers();
+    smtpServer.sendMailMessage(
+      do_get_file("data/message1.eml"),
+      MailServices.headerParser.parseEncodedHeaderW(
+        "recipient@example.invalid"
+      ),
+      [],
+      identity,
+      "sender@example.invalid",
+      null,
+      null,
+      false,
+      `<${label}@example.invalid>`,
+      {
+        onSendStart() {},
+        onSendStop(uri, status) {
+          resolve({ label, status });
+        },
+      }
+    );
+    return promise;
+  };
+
+  const results = await Promise.all([send("first"), send("second")]);
+  Assert.deepEqual(
+    results,
+    [
+      { label: "first", status: Cr.NS_OK },
+      { label: "second", status: Cr.NS_OK },
+    ],
+    "both sends should succeed"
+  );
+  Assert.ok(rcptFailed, "the first send should have been retried");
+  Assert.equal(
+    [retryServer.playTransaction()]
+      .flat()
+      .flatMap(transaction => transaction.them)
+      .filter(command => command == "DATA").length,
+    2,
+    "the server should have received both messages"
+  );
+});
+
+/**
  * Test that AUTH LOGIN completes successfully with arbitrary challenge strings.
  */
 add_task(async function testAuthLoginChallenges() {
