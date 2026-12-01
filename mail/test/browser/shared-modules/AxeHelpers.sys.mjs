@@ -77,6 +77,7 @@ function getColorParent(element) {
  */
 function getDeclaredColor(element, property, inspector) {
   let value = "";
+  let hasUnresolvedBackground = false;
 
   // Matching declarations are ordered for the normal cascade. Do not infer
   // important, animation, or reset precedence from that order.
@@ -98,11 +99,11 @@ function getDeclaredColor(element, property, inspector) {
       property == "background-color"
         ? style.getPropertyValue("background")
         : "";
-    const hasUnresolvedBackground =
-      Boolean(backgroundShorthand) && !declaration;
-
-    if (hasUnresolvedBackground) {
-      return null;
+    // A shorthand with variables leaves its longhands unreadable. Later
+    // declarations can still override it, as primary buttons do.
+    if (backgroundShorthand && !declaration) {
+      hasUnresolvedBackground = true;
+      continue;
     }
 
     if (!declaration) {
@@ -125,10 +126,15 @@ function getDeclaredColor(element, property, inspector) {
       declaration;
 
     value = substitutedValue.trim().toLowerCase();
+    hasUnresolvedBackground = false;
 
     if (!value || ["revert", "revert-layer"].includes(value)) {
       return null;
     }
+  }
+
+  if (hasUnresolvedBackground) {
+    return null;
   }
 
   const isInheritedProperty = ["color", "-webkit-text-fill-color"].includes(

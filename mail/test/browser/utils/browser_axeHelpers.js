@@ -122,6 +122,7 @@ async function checkSystemColors(inContent) {
   for (const id of [
     "system-direct",
     "system-variable",
+    "system-shorthand-override",
     "system-inherited",
     "shadow-text",
   ]) {
@@ -137,6 +138,7 @@ async function checkSystemColors(inContent) {
     "literal-background",
     "mixed-text",
     "text-fill",
+    "unresolved-shorthand",
   ]) {
     Assert.ok(
       targets.some(target => target.endsWith(`#${id}`)),

@@ -39,6 +39,14 @@
         color: color-mix(in srgb, AccentColorText 100%, black);
       }
 
+      .variable-shorthand {
+        background: var(--native-background);
+      }
+
+      .variable-shorthand.system-background {
+        background-color: AccentColor;
+      }
+
 
 
       .authored-fill {
@@ -76,6 +84,15 @@
       <div class="contrast-fixture">
         <p id="system-direct" class="system-pair">System colors</p>
         <p id="system-variable" class="variable-pair">System variables</p>
+        <p
+          id="system-shorthand-override"
+          class="system-pair variable-shorthand system-background"
+        >
+          System background after a variable shorthand
+        </p>
+        <p id="unresolved-shorthand" class="system-pair variable-shorthand">
+          Variable background shorthand
+        </p>
         <div class="system-pair">
           <span id="system-inherited">Inherited system colors</span>
         </div>
