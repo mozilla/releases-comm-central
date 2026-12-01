@@ -8,10 +8,27 @@ prefs = [
   "test.storeType=mbox",
 ]
 support-files = [
+  "db/ews.sql",
+  "db/graph.sql",
   "db/pop3.sql",
+  "head_exchange.js",
+  "head_exchangeExisting.js",
+  "head_exchangeNew.js",
   "head_pop3.js",
 ]
 tags = ["panorama", "mbox"]
+
+["test_ewsExisting.js"]
+head = "head.js head_exchange.js head_exchangeExisting.js"
+
+["test_ewsNew.js"]
+head = "head.js head_exchange.js head_exchangeNew.js"
+
+["test_graphExisting.js"]
+head = "head.js head_exchange.js head_exchangeExisting.js"
+
+["test_graphNew.js"]
+head = "head.js head_exchange.js head_exchangeNew.js"
 
 ["test_pop3Existing.js"]
 head = "head.js head_pop3.js"

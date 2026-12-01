@@ -709,9 +709,7 @@ NS_IMETHODIMP PerFolderDatabase::GetFilterEnumerator(
     nsIMsgEnumerator** aRetVal) {
   return NS_ERROR_NOT_IMPLEMENTED;
 }
-NS_IMETHODIMP PerFolderDatabase::SyncCounts() {
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
+NS_IMETHODIMP PerFolderDatabase::SyncCounts() { return NS_OK; }
 NS_IMETHODIMP PerFolderDatabase::GetThreadContainingMsgHdr(
     nsIMsgDBHdr* msgHdr, nsIMsgThread** thread) {
   NS_ENSURE_ARG(msgHdr);

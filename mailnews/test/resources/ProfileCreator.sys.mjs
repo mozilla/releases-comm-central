@@ -253,8 +253,10 @@ class ProfileMailFolder {
    * @returns {string} result.storeToken - The storeToken value pointing to
    *   the message.
    */
-  async addMessage(message) {
-    message = `X-Mozilla-Status: 0000${LINE_ENDING}X-Mozilla-Status2: 00000000${LINE_ENDING}${message}`;
+  async addMessage(message, addXMozillaStatus = true) {
+    if (addXMozillaStatus) {
+      message = `X-Mozilla-Status: 0000${LINE_ENDING}X-Mozilla-Status2: 00000000${LINE_ENDING}${message}`;
+    }
 
     let storeToken;
     if (this.server.isMaildirStore) {

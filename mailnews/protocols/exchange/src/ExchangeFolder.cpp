@@ -406,7 +406,7 @@ NS_IMETHODIMP ExchangeFolder::GetSubFolders(
     nsTArray<RefPtr<nsIMsgFolder>>& aSubFolders) {
   // Lazy discovery of child folders. Should do this up front when root folder
   // is created!
-  if (!mHasLoadedSubfolders) {
+  if (!mHasLoadedSubfolders && !mail_panorama_enabled_AtStartup()) {
     nsresult rv = CreateChildrenFromStore();
     NS_ENSURE_SUCCESS(rv, rv);
   }
