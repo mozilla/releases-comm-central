@@ -12,6 +12,7 @@ origin:
   name: axe-core
   description: Accessibility engine for automated Web UI testing
   url: https://www.deque.com/axe/
+  npm-name: axe-core
 
   release: 4.12.1 (2026-06-10T10:27:03.257Z).
   revision: 4.12.1
@@ -19,10 +20,18 @@ origin:
   license: MPL-2.0
   license-file: LICENSE
 
+updatebot:
+  maintainer-bz: ebaginski@thunderbird.net
+  maintainer-phab: "#thunderbird-reviewers"
+  tasks:
+    - type: vendoring
+      enabled: true
+
 vendoring:
   url: https://www.npmjs.com/package/axe-core
   source-hosting: yaml-dir
   source-host-path: axe_core_vendor.AxeCoreNpmHost
+  tracking: tag
 
   # The published npm package contains the browser bundle we need.
   skip-vendoring-steps:
