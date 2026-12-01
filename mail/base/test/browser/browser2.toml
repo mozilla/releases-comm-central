@@ -22,6 +22,8 @@ support-files = [
 
 ["browser_feedBodyScroll.js"]
 
+["browser_feedLegacyWebPageMarker.js"]
+
 ["browser_findbar.js"]
 
 ["browser_folderColorPersistence.js"]
