@@ -144,7 +144,13 @@ export class CalIcalProperty {
   }
   setParameter(name, value) {
     if (name != "VALUE") {
-      this.innerObject.setParameter(name.toLowerCase(), value);
+      const paramName = name.toLowerCase();
+
+      if (paramName == "feature" && typeof value == "string") {
+        value = value.split(",");
+      }
+
+      this.innerObject.setParameter(paramName, value);
 
       return;
     }
@@ -620,7 +626,12 @@ export const CalICSService = new (class {
   }
 
   createIcalProperty(kind) {
-    return new CalIcalProperty(new ICAL.Property(kind.toLowerCase()));
+    const name = kind.toLowerCase();
+    const property = new CalIcalProperty(new ICAL.Property(name));
+    if (name == "conference") {
+      property.setParameter("VALUE", "URI");
+    }
+    return property;
   }
 
   /**

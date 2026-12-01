@@ -269,6 +269,177 @@ add_task(async function testDeleteCalendarKeepsOfflineFlagsReadable() {
   );
 });
 
+add_task(async function testConferenceRoundTrip() {
+  const storage = getStorageCal();
+  const getConferences = item => item.getIcalProperties("CONFERENCE");
+  const expectedUris = ["https://example.test/room", "tel:+15550100;ext=42"];
+  const createItems = [
+    ["VEVENT", createEventFromIcalString],
+    ["VTODO", createTodoFromIcalString],
+  ];
+
+  for (const [component, createItem] of createItems) {
+    const item = createItem(
+      [
+        `BEGIN:${component}`,
+        `UID:conference-${component}`,
+        "DTSTART:20250101T010101Z",
+        "CONFERENCE;VALUE=URI;FEATURE=AUDIO,VIDEO;LABEL=Web:https://example.test/room",
+        "CONFERENCE;VALUE=URI;FEATURE=PHONE:tel:+15550100;ext=42",
+        `END:${component}`,
+      ].join("\r\n")
+    );
+
+    const clonedProperties = getConferences(item.clone());
+    deepEqual(
+      clonedProperties.map(property => property.value),
+      expectedUris,
+      "Both conference URIs should survive import and clone"
+    );
+
+    const properties = getConferences(item);
+    properties[0].setParameter("LABEL", "Meeting");
+    equal(
+      getConferences(item)[0].getParameter("LABEL"),
+      "Web",
+      "Editing a returned property should leave the item unchanged"
+    );
+
+    item.setIcalProperties("CONFERENCE", properties);
+
+    const saved = await storage.addItem(item);
+    storage.wrappedJSObject.mItemModel.itemCache.delete(saved.id);
+    const reloaded = await storage.getItem(saved.id);
+
+    const conferences = getConferences(reloaded);
+    deepEqual(
+      conferences.map(property => property.value),
+      expectedUris,
+      "Both conference URIs should survive storage in order"
+    );
+    deepEqual(
+      conferences.map(property => property.getParameter("LABEL") || null),
+      ["Meeting", null],
+      "Each conference should retain only its own label"
+    );
+    ok(
+      conferences[0].icalString.includes("FEATURE=AUDIO,VIDEO"),
+      "Export should write FEATURE as separate tokens"
+    );
+    ok(
+      conferences.every(property => property.getParameter("VALUE") == "URI"),
+      "Export should include VALUE=URI on each conference"
+    );
+    deepEqual(
+      [...cal.iterate.icalProperty(reloaded.icalComponent, "CONFERENCE")].map(
+        property => property.value
+      ),
+      expectedUris,
+      "The exported item should include both conference URIs"
+    );
+  }
+});
+
+add_task(async function testConferenceOnRecurringException() {
+  const storage = getStorageCal();
+  const getConferences = item => item.getIcalProperties("CONFERENCE");
+  const setConferences = (item, properties) => item.setIcalProperties("CONFERENCE", properties);
+  const item = createEventFromIcalString(
+    [
+      "BEGIN:VEVENT",
+      "UID:recurring-conference",
+      "DTSTART:20250101T010101Z",
+      "RRULE:FREQ=DAILY;COUNT=3",
+      "CONFERENCE;VALUE=URI:https://example.test/series",
+      "END:VEVENT",
+    ].join("\r\n")
+  );
+  const changedDate = cal.createDateTime("20250102T010101Z");
+  const clearedDate = cal.createDateTime("20250103T010101Z");
+  const changed = item.recurrenceInfo.getOccurrenceFor(changedDate).clone();
+  const cleared = item.recurrenceInfo.getOccurrenceFor(clearedDate).clone();
+
+  equal(
+    getConferences(changed)[0].value,
+    "https://example.test/series",
+    "An occurrence should inherit the series conference"
+  );
+
+  const conference = cal.icsService.createIcalProperty("CONFERENCE");
+  conference.value = "https://example.test/exception";
+  setConferences(changed, [conference]);
+  setConferences(cleared, []);
+  item.recurrenceInfo.modifyException(changed, true);
+  item.recurrenceInfo.modifyException(cleared, true);
+
+  const saved = await storage.addItem(item);
+  storage.wrappedJSObject.mItemModel.itemCache.delete(saved.id);
+  const reloaded = await storage.getItem(saved.id);
+
+  equal(
+    getConferences(reloaded)[0].value,
+    "https://example.test/series",
+    "The series should keep its conference after storage reload"
+  );
+  equal(
+    getConferences(reloaded.recurrenceInfo.getExceptionFor(changedDate))[0].value,
+    "https://example.test/exception",
+    "The modified occurrence should keep its own conference after storage reload"
+  );
+  equal(
+    getConferences(reloaded.recurrenceInfo.getExceptionFor(clearedDate)).length,
+    0,
+    "The cleared occurrence should have no conference after storage reload"
+  );
+});
+
+add_task(function testPrivateModeratorConference() {
+  const { CalItipOutgoingMessage } = ChromeUtils.importESModule(
+    "resource:///modules/CalItipOutgoingMessage.sys.mjs"
+  );
+  const item = createEventFromIcalString(
+    [
+      "BEGIN:VEVENT",
+      "UID:private-conference",
+      "DTSTART:20250101T010101Z",
+      "DTSTAMP:20250101T010101Z",
+      "LAST-MODIFIED:20250101T010101Z",
+      "ATTENDEE:mailto:attendee@example.test",
+      "CONFERENCE;VALUE=URI;FEATURE=PHONE,MODERATOR:tel:+15550101",
+      "CONFERENCE;VALUE=URI;FEATURE=PHONE:tel:+15550100",
+      "END:VEVENT",
+    ].join("\r\n")
+  );
+  const message = new CalItipOutgoingMessage("REQUEST", item.getAttendees(), item, null, {
+    mode: Ci.calIItipItem.AUTO,
+  });
+
+  const transport = {
+    sendItems(recipients, invitation) {
+      const [sentItem] = invitation.getItemList();
+      const conferences = [...cal.iterate.icalProperty(sentItem.icalComponent, "CONFERENCE")];
+      deepEqual(
+        conferences.map(property => property.value),
+        ["tel:+15550100"],
+        "The invitation should contain only the public conference"
+      );
+      equal(
+        sentItem.stampTime.icalString,
+        item.stampTime.icalString,
+        "Removing private data should preserve the scheduling timestamp"
+      );
+      return true;
+    },
+  };
+
+  ok(message.send(transport), "The invitation should be passed to the transport");
+  equal(
+    item.getIcalProperties("CONFERENCE").length,
+    2,
+    "Both entries should stay on the organizer's item"
+  );
+});
+
 add_task(async function testRepeatableExtensionProperty() {
   const storage = getStorageCal();
   const item = createEventFromIcalString(

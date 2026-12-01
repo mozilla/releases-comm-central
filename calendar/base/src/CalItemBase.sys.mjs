@@ -1215,7 +1215,7 @@ calItemBase.prototype = {
     }
 
     for (const [name, lines] of propertyLists) {
-      if (lines.length > 1) {
+      if (lines.length > 1 || name == "CONFERENCE") {
         const properties = lines.map(line =>
           cal.icsService.createIcalPropertyFromString(line, true)
         );

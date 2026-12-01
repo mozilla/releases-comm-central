@@ -6650,6 +6650,7 @@ let icalParams = {
     values: ["8BIT", "BASE64"]
   },
   // "FMTTYPE": { ... }, // See ALTREP
+  "feature": { multiValue: "," },
   "fbtype": {
     values: ["FREE", "BUSY", "BUSY-UNAVAILABLE", "BUSY-TENTATIVE"],
     allowXName: true,
@@ -6967,6 +6968,7 @@ let icalProperties = extend(commonProperties, {
   "class": DEFAULT_TYPE_TEXT,
   "comment": DEFAULT_TYPE_TEXT,
   "completed": DEFAULT_TYPE_DATETIME,
+  "conference": { defaultType: "unknown", detectType: () => "uri" },
   "contact": DEFAULT_TYPE_TEXT,
   "created": DEFAULT_TYPE_DATETIME,
   "description": DEFAULT_TYPE_TEXT,

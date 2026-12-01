@@ -56,7 +56,24 @@ export class CalItipOutgoingMessage {
     const { method, sender, autoResponse } = this;
     const _sendItem = function (aSendToList, aSendItem) {
       const itipItem = Cc["@mozilla.org/calendar/itip-item;1"].createInstance(Ci.calIItipItem);
-      itipItem.init(cal.item.serialize(aSendItem));
+      const sendItem = aSendItem.clone();
+      // Private moderator links stay on the organizer's item (RFC 7986, section 7).
+      for (const item of cal.iterate.items([sendItem])) {
+        const conferences = item.getIcalProperties("CONFERENCE");
+        const publicConferences = conferences.filter(property => {
+          const features = String(property.getParameter("FEATURE") ?? "").split(",");
+          return !features.some(feature => feature.toUpperCase() == "MODERATOR");
+        });
+        if (publicConferences.length != conferences.length) {
+          const stamp = item.stampTime;
+          const lastModified = item.lastModifiedTime;
+
+          item.setIcalProperties("CONFERENCE", publicConferences);
+          item.setProperty("DTSTAMP", stamp);
+          item.setProperty("LAST-MODIFIED", lastModified);
+        }
+      }
+      itipItem.init(cal.item.serialize(sendItem));
       itipItem.responseMethod = method;
       itipItem.targetCalendar = aSendItem.calendar;
       itipItem.autoResponse = autoResponse.mode;
