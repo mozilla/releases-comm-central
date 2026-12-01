@@ -145,8 +145,8 @@ async function subtest_advance_on_spacebar_browser(
   // Check that message focus changes if `shouldAdvance` is true.
   const newMessage = get_about_message().gMessage;
   shouldAdvance
-    ? Assert.notEqual(oldMessage, newMessage)
-    : Assert.equal(oldMessage, newMessage);
+    ? Assert.ok(!oldMessage.equals(newMessage))
+    : Assert.ok(oldMessage.equals(newMessage));
 }
 
 /**
@@ -242,9 +242,8 @@ add_task(async function test_scrollWithMessageListFocused() {
       previousScrollY,
       "Shift+Space should scroll the message up"
     );
-    Assert.equal(
-      get_about_message().gMessage,
-      message,
+    Assert.ok(
+      get_about_message().gMessage.equals(message),
       "Scrolling within the message should keep the same message selected"
     );
     await SpecialPowers.popPrefEnv();

@@ -117,7 +117,7 @@ add_task(async function testTabs() {
     firstMessageBrowser.contentWindow,
     "currentAboutMessage should have a value with a message selected"
   );
-  Assert.equal(firstTab.message, messagesA[0]);
+  Assert.ok(firstTab.message.equals(messagesA[0]));
   Assert.equal(firstTab.browser, firstMessagePane);
   Assert.equal(firstTab.linkedBrowser, firstMessagePane);
   Assert.ok(
@@ -408,7 +408,7 @@ add_task(async function testTabs() {
   );
 
   Assert.equal(thirdTab.folder, folderB);
-  Assert.equal(thirdTab.message, messagesB[0]);
+  Assert.ok(thirdTab.message.equals(messagesB[0]));
 
   Assert.equal(thirdChromeBrowser.contentWindow.tabOrWindow, thirdTab);
 
@@ -428,7 +428,7 @@ add_task(async function testTabs() {
   Assert.equal(fourthTab.browser, fourthMessagePane);
   Assert.equal(fourthTab.linkedBrowser, fourthMessagePane);
   Assert.equal(fourthTab.folder, folderB);
-  Assert.equal(fourthTab.message, messagesB[1]);
+  Assert.ok(fourthTab.message.equals(messagesB[1]));
 
   Assert.ok(
     !fourthMessagePane.docShellIsActive,

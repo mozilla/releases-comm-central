@@ -101,9 +101,8 @@ async function addMsgToFolder(targetFolder) {
   // select the newly created message
   gMsgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  Assert.equal(
-    msgDbHdr,
-    gMsgHdr,
+  Assert.ok(
+    msgDbHdr.equals(gMsgHdr),
     "Should have selected the same message header as the generated header"
   );
 

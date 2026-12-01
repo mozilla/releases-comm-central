@@ -15,6 +15,27 @@ namespace mozilla::mailnews {
 
 NS_IMPL_ISUPPORTS(Message, nsIMsgDBHdr)
 
+NS_IMETHODIMP Message::Equals(nsIMsgDBHdr* other, bool* equal) {
+  if (!other) {
+    *equal = false;
+    return NS_OK;
+  }
+
+  nsMsgKey otherKey;
+  MOZ_TRY(other->GetMessageKey(&otherKey));
+  if (mKey != otherKey) {
+    *equal = false;
+    return NS_OK;
+  }
+
+  uint64_t otherFolderId;
+  MOZ_TRY(MessageDB().GetMessageFolderId(otherKey, otherFolderId));
+  uint64_t thisFolderId;
+  MOZ_TRY(MessageDB().GetMessageFolderId(mKey, thisFolderId));
+  *equal = thisFolderId == otherFolderId;
+  return NS_OK;
+}
+
 // LiveViewFilter::Match() currently needs this because it doesn't access DB.
 // But we should ditch this.
 uint64_t Message::FolderId() {

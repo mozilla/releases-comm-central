@@ -34,6 +34,11 @@ nsMsgFileHdr::nsMsgFileHdr(const nsACString& aUri) {
 
 nsMsgFileHdr::~nsMsgFileHdr() {}
 
+NS_IMETHODIMP nsMsgFileHdr::Equals(nsIMsgDBHdr* other, bool* equal) {
+  *equal = false;
+  return NS_OK;
+}
+
 nsresult nsMsgFileHdr::ReadFile() {
   if (mFile) {
     return NS_OK;

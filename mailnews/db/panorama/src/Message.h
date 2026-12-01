@@ -21,6 +21,9 @@ class Message : public nsIMsgDBHdr {
 
   NS_DECL_ISUPPORTS
   NS_DECL_NSIMSGDBHDR
+
+  bool operator==(const Message& other) const { return mKey == other.mKey; }
+
  protected:
   virtual ~Message() {};
 

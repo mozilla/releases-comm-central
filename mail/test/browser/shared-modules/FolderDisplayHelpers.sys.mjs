@@ -1807,9 +1807,8 @@ async function _internal_assert_displayed(
     }
 
     const desiredMessage = get_db_view(troller).getMsgHdrAt(desiredIndices[0]);
-    Assert.equal(
-      aboutMessage.gMessage,
-      desiredMessage,
+    Assert.ok(
+      aboutMessage.gMessage.equals(desiredMessage),
       "about:message should have the right gMessage"
     );
 

@@ -95,6 +95,27 @@ nsMsgHdr::~nsMsgHdr() {
   NS_IF_RELEASE(m_mdb);
 }
 
+NS_IMETHODIMP nsMsgHdr::Equals(nsIMsgDBHdr* other, bool* equal) {
+  if (!other) {
+    *equal = false;
+    return NS_OK;
+  }
+
+  nsMsgKey otherKey;
+  MOZ_TRY(other->GetMessageKey(&otherKey));
+  if (m_messageKey != otherKey) {
+    *equal = false;
+    return NS_OK;
+  }
+
+  nsCOMPtr<nsIMsgFolder> otherFolder;
+  MOZ_TRY(other->GetFolder(getter_AddRefs(otherFolder)));
+  nsCOMPtr<nsIMsgFolder> thisFolder;
+  MOZ_TRY(GetFolder(getter_AddRefs(thisFolder)));
+  *equal = thisFolder == otherFolder;
+  return NS_OK;
+}
+
 NS_IMETHODIMP nsMsgHdr::GetMessageKey(nsMsgKey* result) {
   if (m_messageKey == nsMsgKey_None && m_mdbRow != NULL) {
     mdbOid outOid;

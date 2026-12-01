@@ -170,9 +170,8 @@ add_task(async function testJsInMail() {
   // select the newly created message
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  Assert.equal(
-    msgDbHdr,
-    msgHdr,
+  Assert.ok(
+    msgDbHdr.equals(msgHdr),
     "selected message header should be the same as generated header"
   );
 
@@ -223,9 +222,8 @@ add_task(async function testJsInMailAgain() {
   // select the newly created message
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  Assert.equal(
-    msgDbHdr,
-    msgHdr,
+  Assert.ok(
+    msgDbHdr.equals(msgHdr),
     "selected message header should be the same as generated header"
   );
 
@@ -268,9 +266,8 @@ add_task(async function testJsInMailReply() {
   // select the newly created message
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  Assert.equal(
-    msgDbHdr,
-    msgHdr,
+  Assert.ok(
+    msgDbHdr.equals(msgHdr),
     "selected message header should be the same as generated header"
   );
 

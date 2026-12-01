@@ -192,7 +192,7 @@ add_task(async function testArchive() {
   const [isMove, srcMessages, destFolder] = await movePromise;
   Assert.ok(isMove);
   Assert.equal(srcMessages.length, 1);
-  Assert.equal(srcMessages[0], testMessages[0]);
+  Assert.ok(srcMessages[0].equals(testMessages[0]));
   Assert.equal(destFolder.name, "2001");
   Assert.equal(destFolder.parent, archiveFolder);
 
@@ -223,7 +223,7 @@ add_task(async function testDelete() {
   const [isMove, srcMessages, destFolder] = await movePromise;
   Assert.ok(isMove);
   Assert.equal(srcMessages.length, 1);
-  Assert.equal(srcMessages[0], testMessages[0]);
+  Assert.ok(srcMessages[0].equals(testMessages[0]));
   Assert.equal(destFolder, trashFolder);
 
   // We removed a message, update the array.

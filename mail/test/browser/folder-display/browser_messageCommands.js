@@ -511,14 +511,14 @@ add_task(async function test_shift_delete_prompt() {
   EventUtils.synthesizeKey("KEY_Delete", { shiftKey: true });
   await dialogPromise;
   // Make sure we didn't actually delete the message.
-  Assert.equal(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   // Second, try shift-deleting and then accepting the deletion.
   dialogPromise = promise_and_check_alert_dialog("accept", warning);
   await press_delete(window, { shiftKey: true });
   await dialogPromise;
   // Make sure we really did delete the message.
-  Assert.notEqual(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(!curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   // Third, focus the message pane, then try shift-deleting and accepting
   // the deletion.
@@ -527,7 +527,7 @@ add_task(async function test_shift_delete_prompt() {
   await press_delete(window, { shiftKey: true });
   await dialogPromise;
   // Make sure we really did delete the message.
-  Assert.notEqual(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(!curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   // Finally, try shift-deleting when we turned off the prompt.
   await SpecialPowers.popPrefEnv();
@@ -538,7 +538,7 @@ add_task(async function test_shift_delete_prompt() {
   await press_delete(window, { shiftKey: true });
 
   // Make sure we really did delete the message.
-  Assert.notEqual(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(!curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   await SpecialPowers.popPrefEnv();
 });
@@ -562,14 +562,14 @@ add_task(async function test_thread_delete_prompt() {
   EventUtils.synthesizeKey("KEY_Delete");
   await dialogPromise;
   // Make sure we didn't actually delete the message.
-  Assert.equal(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   // Second, try deleting and then accepting the deletion.
   dialogPromise = promise_and_check_alert_dialog("accept", warning);
   await press_delete(window);
   await dialogPromise;
   // Make sure we really did delete the message.
-  Assert.notEqual(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(!curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   // Finally, try deleting when we turned off the prompt.
   await SpecialPowers.popPrefEnv();
@@ -580,7 +580,7 @@ add_task(async function test_thread_delete_prompt() {
   await press_delete(window);
 
   // Make sure we really did delete the message.
-  Assert.notEqual(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(!curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   await SpecialPowers.popPrefEnv();
 });
@@ -611,9 +611,8 @@ add_task(async function test_delete_from_trash_prompt() {
   EventUtils.synthesizeKey("KEY_Delete");
   await dialogPromise;
   // Make sure we didn't actually delete the message.
-  Assert.equal(
-    curMessage,
-    await selectFirstMessage(),
+  Assert.ok(
+    curMessage.equals(await selectFirstMessage()),
     "Canceling the prompt should keep the message in Trash"
   );
 
@@ -622,9 +621,8 @@ add_task(async function test_delete_from_trash_prompt() {
   await press_delete(window);
   await dialogPromise;
   // Make sure we really did delete the message.
-  Assert.notEqual(
-    curMessage,
-    await selectFirstMessage(),
+  Assert.ok(
+    !curMessage.equals(await selectFirstMessage()),
     "Accepting the prompt should delete the message from Trash"
   );
 
@@ -637,9 +635,8 @@ add_task(async function test_delete_from_trash_prompt() {
   await press_delete(window);
 
   // Make sure we really did delete the message.
-  Assert.notEqual(
-    curMessage,
-    await selectFirstMessage(),
+  Assert.ok(
+    !curMessage.equals(await selectFirstMessage()),
     "Delete should remove the message from Trash when the prompt is disabled"
   );
 
@@ -663,14 +660,14 @@ add_task(async function test_delete_from_newsgroup_prompt() {
   EventUtils.synthesizeKey("KEY_Delete");
   await dialogPromise;
   // Make sure we didn't actually delete the message.
-  Assert.equal(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   // Second, try deleting and then accepting the deletion.
   dialogPromise = promise_and_check_alert_dialog("accept", warning);
   await press_delete(window);
   await dialogPromise;
   // Make sure we really did delete the message.
-  Assert.notEqual(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(!curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   // Finally, try deleting when we turned off the prompt.
   await SpecialPowers.popPrefEnv();
@@ -681,7 +678,7 @@ add_task(async function test_delete_from_newsgroup_prompt() {
   await press_delete(window);
 
   // Make sure we really did delete the message.
-  Assert.notEqual(curMessage, await select_click_row(0, AccessibilityUtils));
+  Assert.ok(!curMessage.equals(await select_click_row(0, AccessibilityUtils)));
 
   await SpecialPowers.popPrefEnv();
 });

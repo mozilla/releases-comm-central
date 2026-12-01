@@ -231,7 +231,7 @@ class FolderDBListener {
   /** @implements {nsIDBChangeListener} */
   onHdrFlagsChanged(hdrChanged, oldFlags, newFlags) {
     // Bail out if the changed message isn't the one currently displayed.
-    if (hdrChanged != gMessage) {
+    if (!hdrChanged.equals(gMessage)) {
       return;
     }
 
@@ -262,7 +262,7 @@ class FolderDBListener {
   onHdrPropertyChanged(hdrToChange, property, preChange) {
     // Not interested before a change, or if the message isn't the one displayed,
     // or an .eml file from disk or an attachment.
-    if (preChange || gMessage != hdrToChange) {
+    if (preChange || !gMessage.equals(hdrToChange)) {
       return;
     }
     switch (property) {
@@ -2096,7 +2096,7 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
       return;
     }
 
-    if (attachmentInfo.message != gMessage) {
+    if (!attachmentInfo.message.equals(gMessage)) {
       // The user changed messages while fetching, reset the bar and exit;
       // the listitems are torn down/rebuilt on each message load.
       attachmentIcon.setAttribute(
@@ -2528,7 +2528,7 @@ function HandleMultipleAttachments(attachments, action) {
  */
 async function saveLinkAttachmentsToFile(aAttachmentInfoArray) {
   for (const attachment of aAttachmentInfoArray) {
-    if (!attachment.hasFile || attachment.message != gMessage) {
+    if (!attachment.hasFile || !attachment.message.equals(gMessage)) {
       continue;
     }
 

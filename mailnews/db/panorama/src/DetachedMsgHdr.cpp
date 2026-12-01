@@ -15,6 +15,11 @@ namespace mozilla::mailnews {
 
 NS_IMPL_ISUPPORTS(DetachedMsgHdr, nsIMsgDBHdr)
 
+NS_IMETHODIMP DetachedMsgHdr::Equals(nsIMsgDBHdr* other, bool* equal) {
+  *equal = false;
+  return NS_OK;
+}
+
 NS_IMETHODIMP DetachedMsgHdr::GetStringProperty(const char* propertyName,
                                                 nsACString& propertyValue) {
   nsDependentCString name(propertyName);

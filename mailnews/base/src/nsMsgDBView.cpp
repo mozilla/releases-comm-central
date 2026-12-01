@@ -1088,8 +1088,7 @@ nsMsgDBView::GetRowProperties(int32_t index, nsAString& properties) {
   bool isNew = flags & nsMsgMessageFlags::New;
   if (isNew) properties.AppendLiteral(" new");
 
-  if (m_flags[index] & nsMsgMessageFlags::Marked)
-    properties.AppendLiteral(" flagged");
+  if (flags & nsMsgMessageFlags::Marked) properties.AppendLiteral(" flagged");
 
   // Give the custom column handlers a chance to style the row.
   for (int i = 0; i < m_customColumnHandlers.Count(); i++) {
@@ -3674,7 +3673,9 @@ nsMsgViewIndex nsMsgDBView::FindHdr(nsIMsgDBHdr* msgHdr,
   if (viewIndex != nsMsgViewIndex_None) {
     nsCOMPtr<nsIMsgDBHdr> foundMsgHdr;
     nsresult rv = GetMsgHdrForViewIndex(viewIndex, getter_AddRefs(foundMsgHdr));
-    if (NS_FAILED(rv) || foundMsgHdr != msgHdr) {
+    bool equal;
+    foundMsgHdr->Equals(msgHdr, &equal);
+    if (NS_FAILED(rv) || !equal) {
       viewIndex = nsMsgViewIndex_None;
     }
   }

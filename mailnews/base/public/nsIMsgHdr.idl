@@ -12,6 +12,9 @@ interface nsIMsgFolder;
 [scriptable, uuid(3c11ddbe-c805-40c5-b9c9-d065fad5d0be)]
 interface nsIMsgDBHdr : nsISupports
 {
+    // Is this nsIMsgDBHdr for the same message as another nsIMsgDBHdr?
+    boolean equals(in nsIMsgDBHdr other);
+
     void setStringProperty(in string propertyName, in AUTF8String propertyValue);
     AUTF8String getStringProperty(in string propertyName);
     unsigned long getUint32Property(in string propertyName);

@@ -136,7 +136,7 @@ add_task(async function test_blockSenderWhenGlobalAllow() {
 
   // Select and display the message.
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
-  Assert.equal(msgDbHdr, msgHdr, "selected msg should match created msg");
+  Assert.ok(msgDbHdr.equals(msgHdr), "selected msg should match created msg");
   await assert_selected_and_displayed(gMsgNo);
 
   // The remote image should be BLOCKED because of the sender Block exception.
@@ -178,7 +178,7 @@ add_task(async function test_allowWhenGlobalAllowNoExceptions() {
 
   // Select and display the message.
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
-  Assert.equal(msgDbHdr, msgHdr, "selected msg should match created msg");
+  Assert.ok(msgDbHdr.equals(msgHdr), "selected msg should match created msg");
   await assert_selected_and_displayed(gMsgNo);
 
   // The remote image should be ALLOWED because global allow is on and there
@@ -222,7 +222,7 @@ add_task(async function test_blockContentURLWhenGlobalAllow() {
 
   // Select and display the message.
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
-  Assert.equal(msgDbHdr, msgHdr, "selected msg should match created msg");
+  Assert.ok(msgDbHdr.equals(msgHdr), "selected msg should match created msg");
   await assert_selected_and_displayed(gMsgNo);
 
   // The remote image should be BLOCKED because of the content URL Block exception.

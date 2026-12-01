@@ -80,7 +80,7 @@ async function displayMessage(subject, importURL) {
   await be_in_folder(folder);
   const msgDbHdr = addToFolder(subject, filterMessageBody(importURL));
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
-  Assert.equal(msgDbHdr, msgHdr, "selected message should be the new one");
+  Assert.ok(msgDbHdr.equals(msgHdr), "selected message should be the new one");
   await assert_selected_and_displayed(gMsgNo);
 }
 

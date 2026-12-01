@@ -115,11 +115,10 @@ async function addMsgToFolderAndCheckContent(loadAllowed) {
   // select the newly created message
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  if (msgDbHdr != msgHdr) {
-    throw new Error(
-      "Selected Message Header is not the same as generated header"
-    );
-  }
+  Assert.ok(
+    msgDbHdr.equals(msgHdr),
+    "Selected Message Header should be the same as generated header"
+  );
 
   await assert_selected_and_displayed(gMsgNo);
 

@@ -285,11 +285,10 @@ async function addMsgToFolderAndCheckContent(targetFolder, test) {
   // select the newly created message
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  if (msgDbHdr != msgHdr) {
-    throw new Error(
-      "Selected Message Header is not the same as generated header"
-    );
-  }
+  Assert.ok(
+    msgDbHdr.equals(msgHdr),
+    "Selected Message Header should be the same as generated header"
+  );
 
   await assert_selected_and_displayed(gMsgNo);
 
@@ -567,7 +566,7 @@ async function checkAllowFeedMsg(test) {
   // select the newly created message
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  Assert.equal(msgDbHdr, msgHdr);
+  Assert.ok(msgDbHdr.equals(msgHdr));
   await assert_selected_and_displayed(gMsgNo);
 
   // Now check that the content hasn't been blocked
@@ -609,7 +608,7 @@ async function checkAllowForSenderWithPerms(test) {
   // select the newly created message
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  Assert.equal(msgDbHdr, msgHdr);
+  Assert.ok(msgDbHdr.equals(msgHdr));
   await assert_selected_and_displayed(gMsgNo);
 
   // Now check that the content hasn't been blocked
@@ -643,7 +642,7 @@ async function checkAllowForHostsWithPerms(test) {
 
   // Select the newly created message.
   let msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
-  Assert.equal(msgDbHdr, msgHdr);
+  Assert.ok(msgDbHdr.equals(msgHdr));
   await assert_selected_and_displayed(gMsgNo);
 
   const aboutMessage = get_about_message();
@@ -663,7 +662,7 @@ async function checkAllowForHostsWithPerms(test) {
   await select_click_row(gMsgNo - 1, AccessibilityUtils);
   // Select the newly created message.
   msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
-  Assert.equal(msgDbHdr, msgHdr);
+  Assert.ok(msgDbHdr.equals(msgHdr));
   await assert_selected_and_displayed(gMsgNo);
 
   // Now check that the content hasn't been blocked.
@@ -875,11 +874,10 @@ async function subtest_insertImageIntoReplyForward(aReplyType) {
   await be_in_folder(folder);
   const msgHdr = await select_click_row(gMsgNo, AccessibilityUtils);
 
-  if (msgDbHdr != msgHdr) {
-    throw new Error(
-      "Selected Message Header is not the same as generated header"
-    );
-  }
+  Assert.ok(
+    msgDbHdr.equals(msgHdr),
+    "Selected Message Header should be the same as generated header"
+  );
 
   await assert_selected_and_displayed(gMsgNo);
 
