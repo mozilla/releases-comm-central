@@ -37,6 +37,8 @@ tags = [
   "smime",
 ]
 
+["test_multipart_related_cid.js"]
+
 ["test_multipart_related_start.js"]
 
 ["test_multipart_related_svg.js"]
