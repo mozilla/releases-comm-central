@@ -66,7 +66,7 @@ export class SmtpClient {
       requireTLS: server.socketType == Ci.nsMsgSocketType.SSL,
     };
 
-    this.socket = false; // Downstream TCP socket to the SMTP server, created with TCPSocket
+    this.socket = null; // Downstream TCP socket to the SMTP server, created with TCPSocket
     this.waitDrain = false; // Keeps track if the downstream socket is currently full and a drain event should be waited for or not
 
     // Private properties
@@ -243,7 +243,7 @@ export class SmtpClient {
 
   /**
    * Removes the event handlers from `this.socket` and sets `this.socket` to
-   * `false`, then closes the old socket unless it is already closed. Later
+   * `null`, then closes the old socket unless it is already closed. Later
    * events from the old socket can't call `_free()` or `onerror`.
    *
    * @param {object} [options]
@@ -255,7 +255,7 @@ export class SmtpClient {
     if (!socket) {
       return;
     }
-    this.socket = false;
+    this.socket = null;
     socket.onopen = null;
     socket.ondata = null;
     socket.ondrain = null;
@@ -777,10 +777,10 @@ export class SmtpClient {
    *   so that debugging auth problems is easier.
    */
   _sendCommand(str, suppressLogging = false) {
-    if (this.socket.readyState !== "open") {
+    if (this.socket?.readyState !== "open") {
       if (str != "QUIT") {
         this.logger.warn(
-          `Failed to send "${str}" because socket state is ${this.socket.readyState}`
+          `Failed to send "${str}" because socket state is ${this.socket?.readyState}`
         );
       }
       return;
