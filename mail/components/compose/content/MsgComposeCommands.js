@@ -11041,47 +11041,29 @@ var gAttachmentNotifier = {
     ).data;
     const mailBody = getBrowser().contentDocument.querySelector("body");
 
-    // We use a new document and import the body into it. We do that to avoid
-    // loading images that were previously blocked. Content policy of the newly
-    // created data document will block the loads. Details: Bug 1409458 comment #22.
-    const newDoc = getBrowser().contentDocument.implementation.createDocument(
-      "",
-      "",
-      null
+    // We collect the text of the body without copying or modifying it.
+    // Don't check quoted text from reply (<span _moz_quote="true"> in
+    // plaintext composition) or the signature (html compose mode).
+    const walker = mailBody.ownerDocument.createTreeWalker(
+      mailBody,
+      NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
+      node =>
+        node.matches?.("blockquote, span[_moz_quote], .moz-signature")
+          ? NodeFilter.FILTER_REJECT
+          : NodeFilter.FILTER_ACCEPT
     );
-    const mailBodyNode = newDoc.importNode(mailBody, true);
-
-    // Don't check quoted text from reply.
-    const blockquotes = mailBodyNode.getElementsByTagName("blockquote");
-    for (let i = blockquotes.length - 1; i >= 0; i--) {
-      blockquotes[i].remove();
-    }
-
-    // For plaintext composition the quotes we need to find and exclude are
-    // <span _moz_quote="true">.
-    const spans = mailBodyNode.querySelectorAll("span[_moz_quote]");
-    for (let i = spans.length - 1; i >= 0; i--) {
-      spans[i].remove();
-    }
-
-    // Ignore signature (html compose mode).
-    const sigs = mailBodyNode.getElementsByClassName("moz-signature");
-    for (let i = sigs.length - 1; i >= 0; i--) {
-      sigs[i].remove();
-    }
-
-    // Replace brs with line breaks so node.textContent won't pull foo<br>bar
-    // together to foobar.
-    const brs = mailBodyNode.getElementsByTagName("br");
-    for (let i = brs.length - 1; i >= 0; i--) {
-      brs[i].parentNode.replaceChild(
-        mailBodyNode.ownerDocument.createTextNode("\n"),
-        brs[i]
-      );
+    let mailData = "";
+    while (walker.nextNode()) {
+      const node = walker.currentNode;
+      if (node.nodeType == Node.TEXT_NODE) {
+        mailData += node.data;
+      } else if (node.localName == "br") {
+        // Replace brs with line breaks so foo<br>bar isn't pulled together.
+        mailData += "\n";
+      }
     }
 
     // Ignore signature (plain text compose mode).
-    let mailData = mailBodyNode.textContent;
     const sigIndex = mailData.indexOf("-- \n");
     if (sigIndex > 0) {
       mailData = mailData.substring(0, sigIndex);

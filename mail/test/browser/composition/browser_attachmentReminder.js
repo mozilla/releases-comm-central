@@ -12,6 +12,7 @@ var {
   add_attachments,
   close_compose_window,
   compose_window_ready,
+  get_compose_body,
   open_compose_new_mail,
   save_compose_message,
   send_later,
@@ -263,6 +264,27 @@ add_task(async function test_customized_message_separators() {
     await close_compose_window(cwc);
     await SpecialPowers.popPrefEnv();
   }
+});
+
+/**
+ * Test that quotes and the signature are excluded from the attachment
+ * reminder check, and that a <br> separates words.
+ */
+add_task(async function test_quotes_and_signature_excluded() {
+  const cwc = await open_compose_new_mail();
+  get_compose_body(cwc).innerHTML =
+    `<p>See the attachment<br>Thanks</p>` +
+    `<blockquote type="cite"><p>I attached it</p></blockquote>` +
+    `<span _moz_quote="true">I am attaching it<br></span>` +
+    `<div class="moz-signature">Files enclosed</div>`;
+
+  Assert.deepEqual(
+    await cwc.gAttachmentNotifier.checkForAttachmentKeywords(),
+    ["attachment"],
+    "Only the text outside quotes and signature should be checked"
+  );
+
+  await close_compose_window(cwc);
 });
 
 /**
