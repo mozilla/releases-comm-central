@@ -440,7 +440,7 @@ static int MimeMultCMS_sig_hash(const char* buf, int32_t size,
 
 static int MimeMultCMS_sig_eof(MimeClosure crypto_closure, bool abort_p) {
   if (!crypto_closure) {
-    return -1;
+    return 0;
   }
 
   MimeMultCMSdata* data = crypto_closure.AsMimeMultCMSData();

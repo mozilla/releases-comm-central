@@ -113,7 +113,7 @@ static int MimeMultipartMixed_parse_eof(MimeObject* obj, bool abort_p) {
 
   if (obj->closed_p) return 0;
 
-  if (!abort_p && mix->cpp->isTopPart == Some(true)) {
+  if (!abort_p && mix->cpp && mix->cpp->isTopPart == Some(true)) {
     if (mix->childCounter == 1 && mix->cpp->sigs.Length() >= 1 &&
         obj->options->stream_closure) {
       mime_stream_data* msd =
