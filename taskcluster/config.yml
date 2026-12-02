@@ -359,7 +359,6 @@ mac-signing:
                   entitlements: public/build/security/security-module-helper.xml
                   globs:
                       - "/Contents/MacOS/security-module-helper.app"
-                  only-if-milestone-is-nightly: true
 
                 - deep: false
                   runtime: true
@@ -418,7 +417,6 @@ mac-signing:
                   entitlements: public/build/security/security-module-helper.xml
                   globs:
                       - "/Contents/MacOS/security-module-helper.app"
-                  only-if-milestone-is-nightly: true
 
                 - deep: false
                   runtime: true
