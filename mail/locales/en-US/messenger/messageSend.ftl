@@ -31,6 +31,8 @@ send-error-smtp-request-refused = The message could not be sent because connecti
 # $hostname - outgoing server hostname
 send-error-smtp-interrupted = The message could not be sent because the connection to Outgoing server (SMTP) { $hostname } was lost in the middle of the transaction. Try again.
 
+smtp-delivery-unconfirmed = The connection closed before the outgoing server confirmed that it accepted your message. Sending it again could deliver a duplicate.
+
 # Variables:
 # $hostname - outgoing server hostname
 send-error-smtp-timeout = The message could not be sent because the connection to Outgoing server (SMTP) { $hostname } timed out. Try again.

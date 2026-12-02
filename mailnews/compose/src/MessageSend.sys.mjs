@@ -691,7 +691,9 @@ export class MessageSend {
       let errorMsg;
       if (!isNSSError) {
         const errorName = lazy.MsgUtils.getErrorStringName(exitCode);
-        if (exitCode == Cr.NS_ERROR_FAILURE) {
+        // The transport may have a more specific explanation, e.g. that
+        // the connection was lost while awaiting final SMTP acceptance.
+        if (errMsg || exitCode == Cr.NS_ERROR_FAILURE) {
           errorMsg = errMsg;
         } else if (
           [
@@ -709,10 +711,6 @@ export class MessageSend {
             lazy.l10n,
             errorName
           );
-        } else if (errMsg) {
-          // errMsg is an already localized message, usually combined with the
-          // error message from SMTP server.
-          errorMsg = errMsg;
         } else {
           // May be the default ID "send-error-failed". Should be an error that
           //  does require the server name to be encoded.

@@ -97,7 +97,6 @@ export class SmtpClient {
     // A list of capabilities detected from the EHLO response.
     this._capabilities = [];
 
-    this._dataMode = false; // If true, accepts data from the upstream to be passed directly to the downstream socket. Used after the DATA command
     this._lastDataBytes = ""; // Keep track of the last bytes to see how the terminating dot should be placed
     this._envelope = null; // Envelope object for tracking who is sending mail to whom
     this._currentAction = null; // Stores the function that should be run after a response has been received from the server
@@ -126,9 +125,8 @@ export class SmtpClient {
     this._reuseConnection = true;
 
     // Event placeholders
-    this.onerror = () => {}; // Will be run when an error occurs. The `onclose` event will fire subsequently.
+    this.onerror = () => {}; // The server or transport reported a failure.
     this.ondrain = () => {}; // More data can be buffered in the socket.
-    this.onclose = () => {}; // The connection to the server has been closed
     this.onidle = () => {}; // The connection is established and idle, you can send mail now
     this.onready = () => {}; // Waiting for mail body, lists addresses that were not accepted as recipients
     this.ondone = () => {}; // The mail has been sent. Wait for `onidle` next. Indicates if the message was queued by the server.
@@ -218,6 +216,10 @@ export class SmtpClient {
    *   unsent data.
    */
   close(immediately) {
+    // This close is deliberate (e.g. cancellation or an SMTP rejection).
+    // The ensuing socket close should only release the connection.
+    this._currentAction = null;
+    this._authenticating = false;
     if (this.socket && this.socket.readyState === "open") {
       if (immediately) {
         this.logger.debug(
@@ -409,7 +411,7 @@ export class SmtpClient {
    */
   send(chunk) {
     // works only in data mode
-    if (!this._dataMode) {
+    if (this._currentAction != this._actionBody) {
       // this line should never be reached but if it does,
       // act like everything's normal.
       return true;
@@ -429,7 +431,7 @@ export class SmtpClient {
    */
   end(chunk) {
     // works only in data mode
-    if (!this._dataMode) {
+    if (this._currentAction != this._actionBody) {
       // this line should never be reached but if it does,
       // act like everything's normal.
       return true;
@@ -455,9 +457,6 @@ export class SmtpClient {
         new Uint8Array([0x0d, 0x0a, 0x2e, 0x0d, 0x0a]).buffer
       ); // \r\n.\r\n
     }
-
-    // End data mode.
-    this._dataMode = false;
 
     return this.waitDrain;
   }
@@ -572,11 +571,24 @@ export class SmtpClient {
     // "S: " to denote that this is data from the Server.
     this.logger.debug(`S: ${stringPayload}`);
 
-    // Prevent blocking the main thread, otherwise onclose/onerror may not be
-    // called in time. test_smtpPasswordFailure3 is such a case, the server
-    // rejects AUTH PLAIN then closes the connection, the client then sends AUTH
-    // LOGIN. This line guarantees onclose is called before sending AUTH LOGIN.
-    await new Promise(resolve => setTimeout(resolve));
+    // During setup, give the transport a turn for TLS and authentication
+    // events (e.g. a server closing after rejecting AUTH). Once delivering,
+    // process server replies before a close can interrupt the request.
+    if (
+      ![
+        this._actionMAIL,
+        this._actionRCPT,
+        this._actionDATA,
+        this._actionBody,
+        this._actionStream,
+      ].includes(this._currentAction)
+    ) {
+      await new Promise(resolve => setTimeout(resolve));
+    }
+    // The connection may have been replaced while a setup reply was deferred.
+    if (evt.target != this.socket) {
+      return;
+    }
     if (receivedInPlaintext && this._secureTransport) {
       // Data received before the STARTTLS upgrade could have been injected.
       this.logger.warn("Discarding data received before the TLS handshake");
@@ -600,17 +612,26 @@ export class SmtpClient {
    */
   _onError = async event => {
     this.logger.error(`${event.name}: a ${event.message} error occurred`);
-    if (this._freed) {
-      // Ignore socket errors if already freed.
+    const ownsSocket = () => event.target == this.socket && !this._freed;
+    if (!ownsSocket()) {
+      // Ignore socket errors from an obsolete connection.
       return;
     }
 
+    // The error handler reports the specific failure and releases the client.
+    // A subsequent close must not complete the same request first.
+    this.socket.onclose = null;
+    const errorMessage = this._deliveryUnconfirmedMessage;
     let nsError = Cr.NS_ERROR_FAILURE;
     let secInfo = null;
     if (TCPSocketErrorEvent.isInstance(event)) {
       nsError = event.errorCode;
       secInfo =
         await event.target.transport?.tlsSocketControl?.asyncGetSecurityInfo();
+      // Cancellation can release this client while security info is pending.
+      if (!ownsSocket()) {
+        return;
+      }
       if (secInfo) {
         this.logger.error(`SecurityError info: ${secInfo.errorCodeString}`);
         if (secInfo.handshakeCertificates.length) {
@@ -625,8 +646,10 @@ export class SmtpClient {
 
     // Use nsresult to integrate with other parts of sending process, e.g.
     // MessageSend.sys.mjs will show an error message depending on the nsresult.
-    await this.onerror(nsError, "", secInfo);
-    this._free(true); // true => call quit() before freeing.
+    await this.onerror(nsError, errorMessage, secInfo);
+    if (ownsSocket()) {
+      this._free(true);
+    }
   };
 
   /**
@@ -674,11 +697,25 @@ export class SmtpClient {
   }
 
   /**
+   * @returns {string} A warning if the connection was lost while waiting for
+   *   final acceptance. The server may already have queued the message.
+   */
+  get _deliveryUnconfirmedMessage() {
+    return this._currentAction == this._actionStream
+      ? lazy.l10n.formatValueSync("smtp-delivery-unconfirmed")
+      : "";
+  }
+
+  /**
    * Callback from network signaling that the socket is now closed
    */
   _onClose = () => {
     this.logger.debug("Socket closed.");
     this._clearQuitCloseTimer();
+    if (!this._freed && !this._authenticating && this._currentAction) {
+      // A clean EOF is still a delivery failure while awaiting a reply.
+      this.onerror(Cr.NS_ERROR_NET_INTERRUPT, this._deliveryUnconfirmedMessage);
+    }
     this._free();
     if (this._authenticating) {
       // In some cases, socket is closed for invalid username/password.
@@ -1529,9 +1566,18 @@ export class SmtpClient {
       return;
     }
 
-    this._dataMode = true;
-    this._currentAction = this._actionIdle;
+    this._currentAction = this._actionBody;
     this.onready(this._envelope.rcptFailed);
+  }
+
+  /**
+   * Any reply before the end of the upload interrupts DATA. Preserve the
+   * server's explanation, including a 421 followed immediately by EOF.
+   *
+   * @param {object} command - Parsed SMTP reply.
+   */
+  _actionBody(command) {
+    this._onNsError("smtp-error-sending-message", command.data);
   }
 
   /**

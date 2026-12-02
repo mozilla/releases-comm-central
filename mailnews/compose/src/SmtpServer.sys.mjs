@@ -649,9 +649,12 @@ export class SmtpServer {
     listener
   ) {
     const client = await this._getNextClient();
+    // A pooled client may have disconnected during the previous send's retry.
+    client.isRetry = false;
     const { resolve, promise } = Promise.withResolvers();
     let requestCancelled = false;
     let stopNotified = false;
+    let socketOnDrain;
     // Cancellation may close the client while SMTP callbacks are still pending.
     // Report one terminal status and ignore later events from that client.
     const notifyStop = async (status, secInfo = null, errorMessage = null) => {
@@ -659,6 +662,8 @@ export class SmtpServer {
         return;
       }
       stopNotified = true;
+      // Release an upload waiting for a drain event that may never arrive.
+      socketOnDrain?.();
       // Await so the returned promise settles only after the listener has
       // finished processing the terminal status.
       await listener?.onSendStop(this.serverURI, status, secInfo, errorMessage);
@@ -678,7 +683,6 @@ export class SmtpServer {
       this.password = password;
     }
 
-    let socketOnDrain;
     const request = {
       async cancel(status = Cr.NS_ERROR_ABORT) {
         if (requestCancelled) {
@@ -686,8 +690,6 @@ export class SmtpServer {
         }
         requestCancelled = true;
         client.close(true);
-        // Unblock a message upload waiting for the socket buffer to drain.
-        socketOnDrain?.();
         await notifyStop(status);
       },
     };
@@ -756,7 +758,7 @@ export class SmtpServer {
             // Socket buffer is full, wait for the ondrain event.
             await new Promise(res => (socketOnDrain = res));
             socketOnDrain = null;
-            if (requestCancelled) {
+            if (stopNotified || requestCancelled) {
               break;
             }
           }
@@ -777,7 +779,7 @@ export class SmtpServer {
         fstream.close();
       }
 
-      if (requestCancelled) {
+      if (stopNotified || requestCancelled) {
         return;
       }
       client.end();

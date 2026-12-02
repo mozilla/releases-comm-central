@@ -108,6 +108,8 @@ requesttimeoutfactor = 2
 
 ["test_smtpClient.js"]
 
+["test_smtpDisconnect.js"]
+
 ["test_smtpPassword.js"]
 
 ["test_smtpPassword2.js"]
