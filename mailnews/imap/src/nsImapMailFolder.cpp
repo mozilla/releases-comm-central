@@ -9,6 +9,7 @@
 #include "ErrorList.h"
 #include "ImapTypes.h"
 #include "mozilla/RefPtr.h"
+#include "mozilla/TextUtils.h"
 #include "msgCore.h"
 #include "CopyMessageStreamListener.h"
 #include "nsDebug.h"
@@ -29,6 +30,7 @@
 #include "nsImapUrl.h"
 #include "nsMsgUtils.h"
 #include "nsIMsgMailSession.h"
+#include "nsIMsgTagService.h"
 #include "nsITransactionManager.h"
 #include "nsIMsgTransactionService.h"
 #include "../public/nsIImapHostSessionList.h"
@@ -4571,6 +4573,47 @@ nsresult nsImapMailFolder::HandleCustomFlags(nsMsgKey msgKey,
                                              nsCString& keywords) {
   nsresult rv = GetDatabase();
   NS_ENSURE_SUCCESS(rv, rv);
+
+  // IMAP user-defined keywords can be created by other clients or server-side
+  // rules. Make them available as Thunderbird tags instead of requiring a
+  // matching local tag definition to already exist. Keep the server spelling
+  // as the user-visible tag name before normalizing message keywords below.
+  nsTArray<nsCString> serverKeywords;
+  ParseString(keywords, ' ', serverKeywords);
+  nsCOMPtr<nsIMsgTagService> tagService = mozilla::components::Tag::Service();
+  for (const auto& keyword : serverKeywords) {
+    if (keyword.IsEmpty() || keyword.First() == '$' ||
+        keyword.Equals("Junk", nsCaseInsensitiveCStringComparator) ||
+        keyword.Equals("NonJunk", nsCaseInsensitiveCStringComparator) ||
+        keyword.Equals("NotJunk", nsCaseInsensitiveCStringComparator)) {
+      continue;
+    }
+
+    // Only expose keywords as editable tags if StoreCustomKeywords can send
+    // them back to the server. Keep the server's keyword untouched in the
+    // message database, even when it cannot be represented as an editable tag.
+    bool canStoreKeyword = true;
+    for (uint32_t i = 0; i < keyword.Length(); i++) {
+      unsigned char c = keyword.CharAt(i);
+      if (mozilla::IsAsciiAlphanumeric(c)) {
+        continue;
+      }
+      if (c <= 0x20 || c >= 0x7F || strchr("()[]{}%*\"\\<>;", c)) {
+        canStoreKeyword = false;
+        break;
+      }
+    }
+    if (!canStoreKeyword) {
+      continue;
+    }
+
+    nsAutoString tagName;
+    if (NS_FAILED(tagService->GetTagForKey(keyword, tagName)) ||
+        tagName.IsEmpty()) {
+      tagService->AddTagForKey(keyword, NS_ConvertUTF8toUTF16(keyword),
+                               EmptyCString(), EmptyCString());
+    }
+  }
 
   ToLowerCase(keywords);
   bool messageClassified = true;

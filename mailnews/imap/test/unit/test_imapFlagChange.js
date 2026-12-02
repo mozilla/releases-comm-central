@@ -153,9 +153,35 @@ add_task(async function checkTagSet() {
   );
   const keywords = msgHdr.getStringProperty("keywords");
   Assert.ok(keywords.includes("randomtag"));
+  Assert.equal(
+    MailServices.tags.getTagForKey("randomtag"),
+    "randomtag",
+    "A user-defined IMAP keyword should be imported as a local tag"
+  );
   const listener = new PromiseTestUtils.PromiseUrlListener();
   gSecondFolder.updateFolderWithListener(false, listener);
   await listener.promise;
+});
+
+add_task(async function test_importOnlyWritableKeywords() {
+  // The IMAP backend cannot send this keyword in a STORE command. It must
+  // remain in the message keywords, but must not become an editable tag.
+  gMessage.setFlag("A;B");
+  const listener = new PromiseTestUtils.PromiseUrlListener();
+  IMAPPump.inbox.updateFolderWithListener(false, listener);
+  await listener.promise;
+
+  const msgHdr = IMAPPump.inbox.msgDatabase.getMsgHdrForMessageID(
+    gSynthMessage.messageId
+  );
+  Assert.ok(msgHdr.getStringProperty("keywords").includes("a;b"));
+  Assert.ok(
+    !MailServices.tags.getAllTags().some(tag => tag.key == "a;b"),
+    "A keyword rejected by outgoing IMAP STORE should not become an editable tag"
+  );
+  const switchListener = new PromiseTestUtils.PromiseUrlListener();
+  gSecondFolder.updateFolderWithListener(false, switchListener);
+  await switchListener.promise;
 });
 
 /** Test that the NonJunk tag from the server is noticed. */

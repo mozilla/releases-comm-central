@@ -128,10 +128,7 @@ add_task(
                 };
               }
 
-              if (
-                reportIndividualEvents ||
-                seenEvents[msg.id].events.length == 0
-              ) {
+              if (reportIndividualEvents || !seenEvents[msg.id].events.length) {
                 seenEvents[msg.id].events.push({
                   newProps: {},
                   oldProps: {},
@@ -172,7 +169,11 @@ add_task(
         browser.test.assertFalse(message.read);
         browser.test.assertFalse(message.junk);
         browser.test.assertEq(0, message.junkScore);
-        browser.test.assertEq(0, message.tags.length);
+        const expectedTagCount = data.isImap ? 1 : 0;
+        browser.test.assertEq(expectedTagCount, message.tags.length);
+        if (data.isImap) {
+          browser.test.assertEq("testkeyword", message.tags[0]);
+        }
         browser.test.assertEq(data.messageSize, message.size);
         browser.test.assertEq("0@made.up.invalid", message.headerMessageId);
 
@@ -244,8 +245,14 @@ add_task(
           { strict: true }
         );
         browser.test.assertEq(message.id, updateInfo.msg.id);
-        window.assertDeepEqual({ tags: [tags[0].key] }, updateInfo.newProps);
-        window.assertDeepEqual({ tags: [] }, updateInfo.oldProps);
+        const expectedNewProps = data.isImap
+          ? { tags: [] }
+          : { tags: [tags[0].key] };
+        const expectedOldProps = data.isImap
+          ? { tags: ["testkeyword"] }
+          : { tags: [] };
+        window.assertDeepEqual(expectedNewProps, updateInfo.newProps);
+        window.assertDeepEqual(expectedOldProps, updateInfo.oldProps);
 
         await window.sendMessage("tags1");
 
@@ -384,8 +391,7 @@ add_task(
       if (IS_IMAP) {
         // Only IMAP sets the junk/nonjunk keyword.
         await TestUtils.waitForCondition(
-          () =>
-            message.getStringProperty("keywords") == "testkeyword junk $label1"
+          () => message.getStringProperty("keywords") == "junk $label1"
         );
       } else {
         await TestUtils.waitForCondition(
@@ -398,9 +404,7 @@ add_task(
     extension.onMessage("tags2", async () => {
       if (IS_IMAP) {
         await TestUtils.waitForCondition(
-          () =>
-            message.getStringProperty("keywords") ==
-            "testkeyword junk $label2 $label3"
+          () => message.getStringProperty("keywords") == "junk $label2 $label3"
         );
       } else {
         await TestUtils.waitForCondition(
@@ -417,9 +421,7 @@ add_task(
       await TestUtils.waitForCondition(() => message.isRead);
       if (IS_IMAP) {
         await TestUtils.waitForCondition(
-          () =>
-            message.getStringProperty("keywords") ==
-            "testkeyword junk $label2 $label3"
+          () => message.getStringProperty("keywords") == "junk $label2 $label3"
         );
       } else {
         await TestUtils.waitForCondition(
@@ -439,7 +441,7 @@ add_task(
       );
       if (IS_IMAP) {
         await TestUtils.waitForCondition(
-          () => message.getStringProperty("keywords") == "testkeyword nonjunk"
+          () => message.getStringProperty("keywords") == "nonjunk"
         );
       } else {
         await TestUtils.waitForCondition(
@@ -453,6 +455,7 @@ add_task(
       extension.sendMessage({
         folderName: "test0",
         messageSize: message.messageSize,
+        isImap: IS_IMAP,
       });
     });
 

@@ -457,7 +457,7 @@ export class ImapMessage {
     this.uid = uid;
     this.size = 0;
     this.flags = [];
-    for (const flag in flags) {
+    for (const flag of flags ?? []) {
       this.flags.push(flag);
     }
     this.recent = false;
