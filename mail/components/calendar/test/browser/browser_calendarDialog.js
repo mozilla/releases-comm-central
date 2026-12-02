@@ -1710,6 +1710,97 @@ add_task(async function test_userAttendanceResponse() {
   resetDialog();
 });
 
+add_task(async function test_userAttendanceResponsePreservesOrganizer() {
+  // We set the calendar organizer as the same email as the attendee below.
+  calendar.setProperty(
+    "organizerId",
+    cal.email.prependMailTo("john@example.com")
+  );
+
+  const acceptanceWidget = dialog.querySelector("calendar-dialog-acceptance");
+  let statusPromise = BrowserTestUtils.waitForAttribute(
+    "status",
+    acceptanceWidget
+  );
+
+  const organizer = new CalAttendee();
+  organizer.id = "mailto:organizer@example.com";
+
+  const calendarEventData = {
+    name: "Physical location",
+    calendar,
+    organizer,
+    attendees: [
+      {
+        commonName: "",
+        id: "mailto:john@example.com",
+        role: "REQ-PARTICIPANT",
+        participationStatus: "ACCEPTED",
+        isOrganizer: false,
+      },
+    ],
+    isEvent: () => true,
+  };
+
+  const calEvent = await createEvent(calendarEventData);
+  dialog.setCalendarEvent(calEvent);
+  await dialog.show();
+  await statusPromise;
+
+  // Acceptance widget should have "going" checked.
+  Assert.equal(
+    acceptanceWidget.shadowRoot.querySelector("input:checked").value,
+    "ACCEPTED",
+    "Going should be checked in the acceptance widget"
+  );
+
+  browser.contentWindow.doTransaction = async (
+    action,
+    newEvent,
+    targetCalendar,
+    oldEvent,
+    listeners
+  ) => {
+    Assert.equal(action, "modify", "Transaction should be of the correct type");
+    listeners.onTransactionComplete(newEvent.clone());
+  };
+
+  // Clicking "maybe" should fire setEventResponse and update the status attribute of
+  // the acceptance widget.
+  const setEventReponseEvent = BrowserTestUtils.waitForEvent(
+    acceptanceWidget,
+    "setEventResponse"
+  );
+  statusPromise = BrowserTestUtils.waitForAttribute("status", acceptanceWidget);
+  await new Promise(resolve => setTimeout(resolve));
+  const maybeLabel =
+    acceptanceWidget.shadowRoot.querySelector('label[for="maybe"]');
+  maybeLabel.scrollIntoView({ block: "nearest", behavior: "instant" });
+  EventUtils.synthesizeMouseAtCenter(maybeLabel, {}, browser.contentWindow);
+  await setEventReponseEvent;
+  await statusPromise;
+  Assert.equal(
+    acceptanceWidget.getAttribute("status"),
+    "TENTATIVE",
+    "Acceptance widget should have TENTATIVE as status attribute value"
+  );
+
+  const attendeesRow = dialog.querySelector("calendar-dialog-attendees-row");
+  await TestUtils.waitForTick();
+
+  Assert.equal(
+    attendeesRow.querySelectorAll(".attendees-list li").length,
+    2,
+    "Should still have two attendees"
+  );
+
+  delete browser.contentWindow.doTransaction;
+
+  // Clean up.
+  calendar.setProperty("organizerId", "");
+  resetDialog();
+});
+
 add_task(async function test_calendarDialogMenu() {
   const title = dialog.querySelector(".calendar-dialog-title");
   const menu = dialog.querySelector("menupopup");

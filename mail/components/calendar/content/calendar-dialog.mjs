@@ -62,6 +62,35 @@ ChromeUtils.defineESModuleGetters(lazy, {
 export class CalendarDialog extends CalendarEventDialogSourceMixin(
   PositionedDialog
 ) {
+  /**
+   * Make sure the organizer is included in the attendees list and marked as
+   * such. Modifies the attendees array in place.
+   *
+   * @param {calIAttendee[]} attendees - The attendees of an event. Modified in
+   *   place.
+   * @param {calIAttendee} organizer - The organizer of an event.
+   * @returns {calIAttendee[]} The updated attendees list.
+   */
+  static normalizeAttendees(attendees, organizer) {
+    if (!organizer) {
+      return attendees;
+    }
+    const organizerAttendee = attendees.find(
+      attendee => attendee.id.toLowerCase() == organizer.id.toLowerCase()
+    );
+
+    if (organizerAttendee) {
+      const organizerDisplay = organizerAttendee.clone();
+      organizerDisplay.isOrganizer = true;
+      attendees[attendees.indexOf(organizerAttendee)] = organizerDisplay;
+    } else {
+      const organizerDisplay = organizer.clone();
+      organizerDisplay.participationStatus = "";
+      attendees.push(organizerDisplay);
+    }
+    return attendees;
+  }
+
   #subviewManager = null;
 
   #sourceEvent = null;
@@ -398,21 +427,7 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
     const attendees = event.getAttendees();
     const organizer = event.organizer;
 
-    if (organizer) {
-      const organizerAttendee = attendees.find(
-        attendee => attendee.id.toLowerCase() == organizer.id.toLowerCase()
-      );
-
-      if (organizerAttendee) {
-        const organizerDisplay = organizerAttendee.clone();
-        organizerDisplay.isOrganizer = true;
-        attendees[attendees.indexOf(organizerAttendee)] = organizerDisplay;
-      } else {
-        const organizerDisplay = organizer.clone();
-        organizerDisplay.participationStatus = "";
-        attendees.push(organizerDisplay);
-      }
-    }
+    CalendarDialog.normalizeAttendees(attendees, organizer);
 
     for (const attendeeView of this.querySelectorAll(
       "calendar-dialog-attendees-row"
@@ -612,6 +627,7 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
     }
 
     const attendees = this.#event.getAttendees();
+    CalendarDialog.normalizeAttendees(attendees, this.#event.organizer);
     for (const attendeeView of this.querySelectorAll(
       "calendar-dialog-attendees-row"
     )) {
