@@ -723,14 +723,10 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
    * occurrences (the whole event), as well as delete a standalone event.
    */
   async #deleteEvent() {
-    const calendar = cal.manager.getCalendarById(
-      this.getAttribute("calendar-id")
-    );
-    const event = await calendar.getItem(this.getAttribute("event-id"));
     const isRecurring =
       this.hasAttribute("recurrence-id") &&
-      !!event.recurrenceInfo &&
-      countOccurrences(event) != 1;
+      !!this.#event.parentItem.recurrenceInfo &&
+      countOccurrences(this.#event) != 1;
     const extResponse = { responseMode: Ci.calIItipItem.USER };
 
     const CANCEL = 0;
@@ -757,12 +753,19 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
       response = returnValue.value;
     }
 
+    const event = this.#event;
     this.close();
 
     switch (response) {
       case DELETE_ALL:
-        // eslint-disable-next-line no-undef
-        doTransaction("delete", event, calendar, null, null, extResponse);
+        window.doTransaction(
+          "delete",
+          event.parentItem,
+          event.calendar,
+          null,
+          null,
+          extResponse
+        );
         break;
       case DELETE_FOLLOWING:
         // TODO: Add functionality to only delete all following events.
@@ -770,13 +773,10 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
       case DELETE_OCCURRENCE:
         if (isRecurring) {
           const eventCopy = event.parentItem.clone();
-          const recurrenceId = cal.createDateTime();
-          recurrenceId.nativeTime = this.getAttribute("recurrence-id");
 
-          eventCopy.recurrenceInfo.removeOccurrenceAt(recurrenceId);
+          eventCopy.recurrenceInfo.removeOccurrenceAt(event.recurrenceId);
 
-          // eslint-disable-next-line no-undef
-          doTransaction(
+          window.doTransaction(
             "modify",
             eventCopy,
             eventCopy.calendar,
@@ -787,8 +787,14 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
           break;
         }
 
-        // eslint-disable-next-line no-undef
-        doTransaction("delete", event, calendar, null, null, extResponse);
+        window.doTransaction(
+          "delete",
+          event,
+          event.calendar,
+          null,
+          null,
+          extResponse
+        );
         break;
       case CANCEL:
         break;
@@ -803,14 +809,10 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
    * calendar.event.createEditDialog.enabled pref is true.
    */
   async #editEvent() {
-    const calendar = cal.manager.getCalendarById(
-      this.getAttribute("calendar-id")
-    );
-    let event = await calendar.getItem(this.getAttribute("event-id"));
     const isRecurring =
       this.hasAttribute("recurrence-id") &&
-      !!event.recurrenceInfo &&
-      countOccurrences(event) != 1;
+      !!this.#event.parentItem.recurrenceInfo &&
+      countOccurrences(this.#event) != 1;
 
     const CANCEL = 0;
     const EDIT_OCCURRENCE = 1;
@@ -830,24 +832,18 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
       response = returnValue.value;
     }
 
+    const event = this.#event;
     this.close();
 
     switch (response) {
       case EDIT_ALL:
-        // eslint-disable-next-line no-undef
-        modifyEventWithDialog(event, false);
+        window.modifyEventWithDialog(event.parentItem, false);
         break;
       case EDIT_FOLLOWING:
         // TODO: Add functionality to only edit all following events.
         break;
       case EDIT_OCCURRENCE: {
-        // Get the occurrence that will be edited.
-        const recurrenceId = cal.createDateTime();
-        recurrenceId.nativeTime = this.getAttribute("recurrence-id");
-        event = event.recurrenceInfo.getOccurrenceFor(recurrenceId);
-
-        // eslint-disable-next-line no-undef
-        modifyEventWithDialog(event, false);
+        window.modifyEventWithDialog(event, false);
         break;
       }
       case CANCEL:

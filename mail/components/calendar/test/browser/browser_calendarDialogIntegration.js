@@ -381,6 +381,7 @@ add_task(async function test_resizeWindow() {
 
   await cleanUp(dialog, eventBox);
   style.remove();
+  await resizeWindow({});
 });
 
 add_task(async function test_attachmentLinkClick() {
@@ -1323,9 +1324,13 @@ async function subtestDeleteEventPrompt(promptPromise, eventBoxDay) {
   );
 
   menu.activateItem(menu.querySelector("#deleteEvent"));
+  info("Waiting for delete event command...");
   await deleteEventPromise;
+  info("Waiting for prompt to open...");
   await promptPromise;
+  info("Waiting for promtp to close...");
   await dialogClose;
+  info("Waiting for the event to be removed...");
   await eventBoxRemovalPromise;
 }
 
