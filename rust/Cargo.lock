@@ -1852,11 +1852,9 @@ version = "0.1.0"
 dependencies = [
  "env_logger",
  "error-support-macros",
- "glean",
- "glean-build",
- "glean-sym",
  "lazy_static",
  "log",
+ "metrics-support",
  "parking_lot",
  "tracing-support",
  "uniffi",
@@ -2838,6 +2836,7 @@ dependencies = [
  "fxcontainers",
  "init_rust_components",
  "logins",
+ "metrics-support",
  "rc_crypto",
  "relevancy",
  "search",
@@ -4007,6 +4006,7 @@ dependencies = [
  "interrupt-support",
  "jwcrypto",
  "lazy_static",
+ "metrics-support",
  "nss-as",
  "parking_lot",
  "rusqlite",
@@ -4184,6 +4184,16 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5a634b1c61a95585bd15607c6ab0c4e5b226e695ff2800ba0cdccddf208c406c"
 dependencies = [
  "autocfg",
+]
+
+[[package]]
+name = "metrics-support"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "glean",
+ "glean-build",
+ "glean-sym",
 ]
 
 [[package]]
