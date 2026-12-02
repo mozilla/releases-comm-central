@@ -14,7 +14,7 @@
   }
 }
 
-@media (forced-colors: active) {
+@media (forced-colors) {
   :root {
     --felt-background: image-set(url("chrome://branding/content/felt-background-dark@2x.png") 2x);
   }

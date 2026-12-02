@@ -649,7 +649,7 @@ li[is="calendar-dialog-attachment"] {
     color: var(--category-chip-foreground);
     background-color: var(--category-chip-background);
 
-    @media (forced-colors: active) {
+    @media (forced-colors) {
       outline: 1px solid CanvasText;
       outline-offset: -1px;
     }
@@ -698,7 +698,7 @@ li[is="calendar-dialog-attachment"] {
     }
 
     /* TODO: Share these forced-colors styles across labels and categories. */
-    @media (forced-colors: active) {
+    @media (forced-colors) {
       --button-hover-text-color: ButtonText;
 
       &:enabled:hover,

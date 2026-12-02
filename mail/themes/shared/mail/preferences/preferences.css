@@ -271,7 +271,7 @@ menulist::part(dropmarker-icon) {
     forced-color-adjust: none;
   }
 
-  @media (forced-colors: active) {
+  @media (forced-colors) {
     &::before {
       border-block-start-color: CanvasText;
     }
