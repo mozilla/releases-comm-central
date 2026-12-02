@@ -695,6 +695,14 @@ var openpgpSink = {
     );
 
     if (verifyStatus) {
+      if (
+        fromAddr &&
+        mimePartNumber != Enigmail.hdrView.ignoreStatusFromMimePart &&
+        EnigmailFuncs.isCurrentMessage(gMessageURI, uri.spec) &&
+        this.displaySubPart(mimePartNumber, uri.spec)
+      ) {
+        showSenderIfSigner([fromAddr]);
+      }
       this.updateSecurityStatus(
         verifyStatus.exitCode,
         verifyStatus.statusFlags,

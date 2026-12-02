@@ -750,6 +750,12 @@ var messageProgressListener = {
       gViewAllHeaders = false;
     }
 
+    if (gExpandedHeaderView.sender) {
+      gExpandedHeaderView.sender.hidden = !Services.prefs.getBoolPref(
+        "mailnews.headers.showSender"
+      );
+    }
+
     document.title = "";
     gBuiltExpandedView = false;
     gBuildAttachmentsForCurrentMsg = false;
@@ -1234,6 +1240,37 @@ function OnTagsChange() {
       gMessageHeader.syncLabelsColumnWidths();
     }
   }
+}
+
+/**
+ * Force showing the Sender header if the message was signed by Sender, and
+ * not by someone in From. That way the signer is always visible.
+ *
+ * @param {string[]} signerAddresses - The email addresses of the signer.
+ */
+function showSenderIfSigner(signerAddresses) {
+  const entry = gExpandedHeaderView.sender;
+  if (!entry?.hidden || !("sender" in currentHeaderData)) {
+    // Already shown, or no Sender (or same as From, so no longer present).
+    return;
+  }
+
+  const signers = signerAddresses.map(a => a.toLowerCase());
+  const isSigner = header =>
+    MailServices.headerParser
+      .extractHeaderAddressMailboxes(header.headerValue)
+      .split(",")
+      .some(m => signers.includes(m.trim().toLowerCase()));
+  if (
+    (currentHeaderData.from && isSigner(currentHeaderData.from)) ||
+    !isSigner(currentHeaderData.sender)
+  ) {
+    return;
+  }
+
+  entry.hidden = false;
+  UpdateExpandedMessageHeaders();
+  gMessageHeader.syncLabelsColumnWidths();
 }
 
 /**

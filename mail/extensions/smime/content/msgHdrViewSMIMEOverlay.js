@@ -329,49 +329,16 @@ var smimeSink = {
 
       refreshSmimeMessageEncryptionStatus(aOriginMimePartNumber);
 
-      const signed = smimeSignedStateToString(aSignatureStatus);
-      if (signed == "unknown" || signed == "mismatch") {
-        this.showSenderIfSigner();
+      if (aSignerCert) {
+        showSenderIfSigner(
+          Cc["@mozilla.org/nsCMSSecureMessage;1"]
+            .getService(Ci.nsICMSSecureMessage)
+            .getIdentityEmailAddresses(aSignerCert)
+        );
       }
     }
 
     maybeDispatchSmimeProcessed();
-  },
-
-  /**
-   * Force showing Sender if we have a Sender and it's not signed by From.
-   * For a valid cert that means the Sender signed it - and the signed mismatch
-   * mark is shown. To understand why it's not a confirmed signing it's useful
-   * to have the Sender header showing.
-   */
-  showSenderIfSigner() {
-    if (!("sender" in currentHeaderData)) {
-      // Sender not set, or same as From (so no longer present).
-      return;
-    }
-
-    if (Services.prefs.getBoolPref("mailnews.headers.showSender")) {
-      // Sender header will be show due to pref - nothing more to do.
-      return;
-    }
-
-    const certAddresses = Cc["@mozilla.org/nsCMSSecureMessage;1"]
-      .getService(Ci.nsICMSSecureMessage)
-      .getIdentityEmailAddresses(gSignerCert);
-    const fromMailboxes = MailServices.headerParser
-      .extractHeaderAddressMailboxes(currentHeaderData.from.headerValue)
-      .split(",");
-    if (
-      fromMailboxes.some(mailbox =>
-        certAddresses.includes(mailbox.trim().toLowerCase())
-      )
-    ) {
-      return; // It's signed by a From. Nothing more to do
-    }
-
-    const entry = gExpandedHeaderList.find(h => h.name == "sender");
-    entry.hidden = false;
-    UpdateExpandedMessageHeaders();
   },
 
   /**
@@ -526,19 +493,6 @@ function onSmartCardChange() {
   }
 }
 
-function onSMIMEBeforeShowHeaderPane() {
-  // For signed messages with differing Sender as signer we force showing Sender.
-  // If we're now in a different message, hide the (old) sender row and remove
-  // it from the header view, so that Sender normally isn't shown.
-  if (
-    "sender" in gExpandedHeaderView &&
-    !Services.prefs.getBoolPref("mailnews.headers.showSender")
-  ) {
-    gExpandedHeaderView.sender.enclosingRow.hidden = true;
-    delete gExpandedHeaderView.sender;
-  }
-}
-
 function msgHdrViewSMIMEOnLoad() {
   window.crypto.enableSmartCardEvents = true;
   document.addEventListener("smartcard-insert", onSmartCardChange);
@@ -554,7 +508,6 @@ function msgHdrViewSMIMEOnLoad() {
   var listener = {};
   listener.onStartHeaders = onSMIMEStartHeaders;
   listener.onEndHeaders = onSMIMEEndHeaders;
-  listener.onBeforeShowHeaderPane = onSMIMEBeforeShowHeaderPane;
   gMessageListeners.push(listener);
 }
 
