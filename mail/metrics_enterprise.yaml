@@ -30,8 +30,10 @@ mail.enterprise:
         type: string
       result:
         description: >
-          Included only for completed exports. complete means no file
-          additions failed; partial means at least one file addition failed.
+          Included only for completed exports, and always complete: an
+          export now fails if any file cannot be added. Exports from
+          versions before bug 2068292 may record partial, meaning at least
+          one file addition failed.
         type: string
     no_lint:
       - UNKNOWN_PING_REFERENCED  # Bug 2097441
