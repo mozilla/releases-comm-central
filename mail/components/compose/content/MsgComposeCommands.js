@@ -4139,7 +4139,10 @@ var attachmentWorker = new Worker(
 // run yet so we don't know.
 attachmentWorker.lastMessage = null;
 
+attachmentWorker.pendingRequests = [];
+
 attachmentWorker.onerror = function (event) {
+  attachmentWorker.pendingRequests.shift()?.([]);
   console.error(`Attachment Worker error: ${event.message}`, event);
 };
 
@@ -4150,6 +4153,7 @@ attachmentWorker.onerror = function (event) {
  *   an array of found keywords.
  */
 attachmentWorker.onmessage = function (event) {
+  attachmentWorker.pendingRequests.shift()?.(event.data);
   // Exit if keywords haven't changed.
   if (
     attachmentWorker.lastMessage &&
@@ -4170,13 +4174,7 @@ attachmentWorker.onmessage = function (event) {
  */
 attachmentWorker.findAttachmentKeywords = (data, keywordsInCsv) =>
   new Promise(resolve => {
-    attachmentWorker.addEventListener(
-      "message",
-      event => {
-        resolve(event.data);
-      },
-      { once: true }
-    );
+    attachmentWorker.pendingRequests.push(resolve);
     attachmentWorker.postMessage([data, keywordsInCsv]);
   });
 
