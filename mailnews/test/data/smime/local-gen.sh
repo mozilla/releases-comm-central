@@ -101,6 +101,15 @@ GOOD_DATE=$(grep ^Date "alice.dsig.SHA256.multipart.eml" | sed 's/^Date: //')
 FUTURE_DATE=$(date --utc --rfc-email --date="${GOOD_DATE} + 6 hours")
 sed "s/^Date: .*$/Date: ${FUTURE_DATE}/" "alice.dsig.SHA256.multipart.eml" > "alice.future.dsig.SHA256.multipart.eml"
 
+# Create messages with a Sender header. If Alice (the signer) is only the
+# Sender, the Sender header must be shown.
+SIGNED="alice.dsig.SHA256.multipart.eml"
+sed 's/^From: \([^\r]*\)\r$/From: "\1":;\r\nSender: \1\r/' "$SIGNED" > "alice.groupfrom.dsig.SHA256.multipart.eml"
+sed 's/^From: \([^\r]*\)\r$/From: Bob@example.com\r\nSender: \1\r/' "$SIGNED" > "alice.bobfrom.dsig.SHA256.multipart.eml"
+sed 's/^From: \([^\r]*\)\r$/From: \1\r\nSender: Bob@example.com\r/' "$SIGNED" > "alice.bobsender.dsig.SHA256.multipart.eml"
+sed 's/^From: \([^\r]*\)\r$/From: Bob@example.com\r\nSender: Carol@example.com\r/' "$SIGNED" > "alice.bobfrom.carolsender.dsig.SHA256.multipart.eml"
+cp -v alice.groupfrom.dsig.SHA256.multipart.eml alice.bobfrom.dsig.SHA256.multipart.eml alice.bobsender.dsig.SHA256.multipart.eml alice.bobfrom.carolsender.dsig.SHA256.multipart.eml "$MILLDIR"
+
 # Refresh the hand-crafted files in ../smime-manual (see its readme.txt). Their
 # structure is stable across a data refresh; only the Date header and the inner
 # enveloped payload need to be replaced with the current values from a generated

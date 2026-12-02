@@ -30,3 +30,5 @@ support-files = ["data/**"]
 ["browser_remoteContent.js"]
 
 ["browser_smimeSignedPartDispatch.js"]
+
+["browser_viewMessageSender.js"]

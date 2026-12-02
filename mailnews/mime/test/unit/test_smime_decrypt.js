@@ -330,6 +330,30 @@ var gMessages = [
     sig_good: false,
   },
   {
+    filename: "alice.groupfrom.dsig.SHA256.multipart.eml",
+    enc: false,
+    sig: true,
+    sig_good: true,
+  },
+  {
+    filename: "alice.bobfrom.dsig.SHA256.multipart.eml",
+    enc: false,
+    sig: true,
+    sig_good: false,
+  },
+  {
+    filename: "alice.bobsender.dsig.SHA256.multipart.eml",
+    enc: false,
+    sig: true,
+    sig_good: true,
+  },
+  {
+    filename: "alice.bobfrom.carolsender.dsig.SHA256.multipart.eml",
+    enc: false,
+    sig: true,
+    sig_good: false,
+  },
+  {
     filename: "alice.dsig.SHA256.multipart.env.eml",
     enc: true,
     sig: true,
