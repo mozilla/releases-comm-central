@@ -15,7 +15,6 @@ const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   EnigmailConstants: "chrome://openpgp/content/modules/constants.sys.mjs",
   EnigmailData: "chrome://openpgp/content/modules/data.sys.mjs",
-  EnigmailDecryption: "chrome://openpgp/content/modules/decryption.sys.mjs",
   EnigmailFuncs: "chrome://openpgp/content/modules/funcs.sys.mjs",
   EnigmailMime: "chrome://openpgp/content/modules/mime.sys.mjs",
   EnigmailURIs: "chrome://openpgp/content/modules/uris.sys.mjs",
@@ -455,12 +454,6 @@ MimeDecryptHandler.prototype = {
         );
         options.msgDate = new Date(
           headerValues.find((v, i) => headerNames[i].toLowerCase() == "date")
-        );
-      }
-
-      if (!options.fromAddr) {
-        options.fromAddr = lazy.EnigmailDecryption.getFromAddr(
-          Services.wm.getMostRecentWindow(null)
         );
       }
 

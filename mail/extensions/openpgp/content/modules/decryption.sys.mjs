@@ -68,11 +68,15 @@ function newStatusObject() {
 }
 
 export var EnigmailDecryption = {
+  /**
+   * Get the address of the first From header of the message displayed in
+   * the given window, the same one the message header pane shows.
+   *
+   * @param {?Window} win - An about:message window.
+   * @returns {string|false|undefined}
+   */
   getFromAddr(win) {
-    var fromAddr;
-    if (win?.gMessage) {
-      fromAddr = win.gMessage.author;
-    }
+    let fromAddr = win?.currentHeaderData?.from?.headerValue;
     if (fromAddr) {
       try {
         fromAddr = lazy.EnigmailFuncs.stripEmail(fromAddr);
