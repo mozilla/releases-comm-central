@@ -2164,3 +2164,56 @@ add_task(async function test_editButtonDisabledState() {
     calendar.setProperty("capabilities.events.supported", originalCapability);
   }
 });
+
+add_task(async function test_updateRemindersFailure() {
+  let resolvers = Promise.withResolvers();
+
+  const event = await createEvent({
+    name: "Test updating reminders",
+    calendar,
+    alarms: [createAlarmFromDuration("-PT1H")],
+  });
+  dialog.setCalendarEvent(event, async () => {
+    resolvers.resolve();
+    throw new Error("This transaction shall not succeed");
+  });
+
+  await dialog.show();
+
+  const remindersRow = dialog.querySelector("calendar-dialog-reminders-row");
+
+  info("Try to clear reminders...");
+  const updateEvent = new CustomEvent("update-reminders", {
+    bubbles: true,
+    detail: {
+      reminders: [],
+    },
+  });
+  dialog.dispatchEvent(updateEvent);
+
+  await resolvers.promise;
+  // Let the throw actually happen.
+  await TestUtils.waitForTick();
+
+  Assert.equal(
+    remindersRow.querySelectorAll("li").length,
+    1,
+    "Should be showing one reminder"
+  );
+
+  resolvers = Promise.withResolvers();
+  info("Trying once is never, so try again...");
+  dialog.dispatchEvent(updateEvent);
+
+  await resolvers.promise;
+  // Once again, the actual throw needs to propagate.
+  await TestUtils.waitForTick();
+
+  Assert.equal(
+    remindersRow.querySelectorAll("li").length,
+    1,
+    "Should still be showing one reminder"
+  );
+
+  resetDialog();
+});

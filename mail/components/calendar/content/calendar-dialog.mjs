@@ -68,7 +68,7 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
    *
    * @param {calIAttendee[]} attendees - The attendees of an event. Modified in
    *   place.
-   * @param {calIAttendee} organizer - The organizer of an event.
+   * @param {?calIAttendee} organizer - The organizer of an event, if set.
    * @returns {calIAttendee[]} The updated attendees list.
    */
   static normalizeAttendees(attendees, organizer) {
@@ -865,9 +865,15 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
     });
 
     try {
-      await this.#applyNewEvent(newEvent);
+      if (
+        !(await this.#applyNewEvent(newEvent)) ||
+        this.#event?.hashId !== newEvent.hashId
+      ) {
+        // Displayed event changed during the transaction.
+        return;
+      }
       this.#reminders = reminders;
-    } catch (error) {
+    } catch {
       // Reset reminders to original list of reminders in case of error.
       this.querySelector("calendar-dialog-reminders-row").setReminders(
         this.#reminders
