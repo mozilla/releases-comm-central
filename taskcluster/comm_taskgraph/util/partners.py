@@ -9,12 +9,20 @@ from gecko_taskgraph.util.partners import (
 
 
 def get_release_partners(parameters):
-    if parameters["project"] not in ("enterprise-thunderbird", "enterprise-firefox-try"):
+    if parameters["project"] not in (
+        "enterprise-thunderbird",
+        "enterprise-thunderbird-try",
+        "enterprise-firefox-try",
+    ):
         return []
     return get_enterprise_partner_subset(parameters)
 
 
 def get_release_partner_config(parameters, graph_config):
-    if parameters["project"] not in ("enterprise-thunderbird", "enterprise-firefox-try"):
+    if parameters["project"] not in (
+        "enterprise-thunderbird",
+        "enterprise-thunderbird-try",
+        "enterprise-firefox-try",
+    ):
         return {}
     return get_enterprise_partner_configs(parameters, graph_config)

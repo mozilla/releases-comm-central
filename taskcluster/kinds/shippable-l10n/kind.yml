@@ -38,6 +38,7 @@ tasks:
         locales-file:
             by-project:
                 enterprise-thunderbird: comm/mail/locales/all-locales-enterprise
+                enterprise-thunderbird-try: comm/mail/locales/all-locales-enterprise
                 default:
                     by-release-level:
                         production:

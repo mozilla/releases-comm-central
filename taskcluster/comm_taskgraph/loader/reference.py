@@ -66,7 +66,9 @@ def loader(kind, path, config, params, loaded_tasks, write_artifacts):
     sub_path = os.path.join(base_path, kind)
 
     project_limit = config.pop("only-for-project", None)
-    if project_limit and params["project"] != project_limit:
+    if isinstance(project_limit, str):
+        project_limit = [project_limit]
+    if project_limit and params["project"] not in project_limit:
         return []
 
     logger.debug("Reference loader: load tasks from {}".format(sub_path))
