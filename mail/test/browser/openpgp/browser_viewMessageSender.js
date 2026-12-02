@@ -3,8 +3,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /**
- * Tests that the Sender header is shown for OpenPGP signed messages, when it
- * was Sender and not From who signed the message.
+ * Tests that the Sender header is shown for OpenPGP signed messages, when the
+ * signer isn't in From.
  */
 
 "use strict";
@@ -38,11 +38,21 @@ add_setup(async function () {
     )
   );
 
+  await OpenPGPTestUtils.importPublicKey(
+    window,
+    new FileUtils.File(
+      getTestFilePath(
+        "data/keys/alice@openpgp.example-0xf231550c4f47e38e-pub.asc"
+      )
+    )
+  );
+
   gInbox = await get_special_folder(Ci.nsMsgFolderFlags.Inbox, true);
   await be_in_folder(gInbox);
 
   registerCleanupFunction(async function () {
     await OpenPGPTestUtils.removeKeyById("0x3099ff1238852b9f");
+    await OpenPGPTestUtils.removeKeyById("0xf231550c4f47e38e");
     gInbox.deleteMessages([...gInbox.messages], null, true, false, null, false);
   });
 });
@@ -53,8 +63,9 @@ add_setup(async function () {
  *
  * @param {object[]} messages
  * @param {string} messages[].file - Path of the message file.
- * @param {?string} messages[].signed - The expected signed icon state, or
- *   null if no signed icon is shown.
+ * @param {string} messages[].signed - The expected OpenPGP signed state. For
+ *   "notok", "mismatch" and "unknown" no signed icon is shown, otherwise the
+ *   icon for that state is.
  * @param {?string} messages[].sender - The Sender address expected to be
  *   shown, or null if the Sender header should be hidden.
  */
@@ -85,10 +96,18 @@ async function checkSenderShown(messages) {
       about3Pane.gDBView.findIndexOfMsgHdr(hdr, true),
       AccessibilityUtils
     );
-    if (signed) {
-      await TestUtils.waitForCondition(
-        () =>
-          OpenPGPTestUtils.hasSignedIconState(aboutMessage.document, signed),
+    await TestUtils.waitForCondition(
+      () => aboutMessage.Enigmail.hdrView.msgSignedStateString == signed,
+      `${file}: the signed state should be ${signed}`
+    );
+    if (["notok", "mismatch", "unknown"].includes(signed)) {
+      Assert.ok(
+        OpenPGPTestUtils.hasNoSignedIconState(aboutMessage.document),
+        `${file}: signed icon should be hidden`
+      );
+    } else {
+      Assert.ok(
+        OpenPGPTestUtils.hasSignedIconState(aboutMessage.document, signed),
         `${file}: signed icon should be ${signed}`
       );
     }
@@ -103,12 +122,6 @@ async function checkSenderShown(messages) {
         sender,
         `${file}: the Sender header should show the signer`
       );
-      if (!signed) {
-        Assert.ok(
-          OpenPGPTestUtils.hasNoSignedIconState(aboutMessage.document),
-          `${file}: signed icon should be hidden`
-        );
-      }
     } else {
       Assert.ok(
         BrowserTestUtils.isHidden(senderRow),
@@ -127,6 +140,41 @@ add_task(async function testOpenPGPUnobtrusiveSignedBySender() {
     },
     {
       file: "data/eml/unob-signed-with-other-sender.eml",
+      signed: "verified",
+      sender: null,
+    },
+  ]);
+});
+
+add_task(async function testOpenPGPMimeSignedBySender() {
+  await checkSenderShown([
+    {
+      file: "data/eml/signed-by-0x3099ff1238852b9f-from-bob-with-sender.eml",
+      signed: "mismatch",
+      sender: "carol@example.com",
+    },
+    {
+      file: "data/eml/signed-by-0x3099ff1238852b9f-with-other-sender.eml",
+      signed: "verified",
+      sender: null,
+    },
+    {
+      file: "data/eml/signed-by-0x3099ff1238852b9f-from-bob-with-other-sender.eml",
+      signed: "mismatch",
+      sender: null,
+    },
+  ]);
+});
+
+add_task(async function testOpenPGPInlineSignedBySender() {
+  await checkSenderShown([
+    {
+      file: "data/eml/alice-signed-from-bob-with-sender.eml",
+      signed: "mismatch",
+      sender: "alice@openpgp.example",
+    },
+    {
+      file: "data/eml/alice-signed-with-other-sender.eml",
       signed: "verified",
       sender: null,
     },

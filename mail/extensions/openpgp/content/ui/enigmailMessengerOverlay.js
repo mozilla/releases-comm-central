@@ -520,7 +520,7 @@ Enigmail.msg = {
       0,
       "",
       "",
-      "",
+      null,
       "",
       "",
       uri.spec,

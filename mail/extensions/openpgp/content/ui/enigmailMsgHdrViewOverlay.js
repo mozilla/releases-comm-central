@@ -93,6 +93,25 @@ Enigmail.hdrView = {
     }
   },
 
+  /**
+   * Update the message security status in the message header and
+   * the message security info for the displayed message.
+   *
+   * @param {integer} exitCode - Exit code of the decryption/verification.
+   * @param {integer} statusFlags - Status flags, see EnigmailConstants.
+   * @param {integer} extStatusFlags - Extended status flags, see
+   *   EnigmailConstants.EXT_*.
+   * @param {string} keyId - ID of the signing key.
+   * @param {string} userId - User ID of the signing key.
+   * @param {?object} sigDetails - Signature details.
+   * @param {?Date} sigDetails.sigDate - Creation date of the signature.
+   * @param {string} errorMsg - Error message, if any.
+   * @param {?string} blockSeparation - Unused, not set with RNP.
+   * @param {?string} extraDetails - JSON with encryptedTo (recipient key
+   *   details) and packetDump.
+   * @param {string} [mimePartNumber] - The MIME part that triggered this
+   *   status report.
+   */
   updatePgpStatus(
     exitCode,
     statusFlags,
@@ -146,6 +165,16 @@ Enigmail.hdrView = {
     // - signing and hash alg
 
     this.msgSignatureKeyId = keyId;
+
+    const signerKey = msgSigned ? EnigmailKeyRing.getKeyById(keyId) : null;
+    if (signerKey) {
+      showSenderIfSigner(
+        signerKey.userIds
+          .filter(uid => uid.type == "uid")
+          .map(uid => EnigmailFuncs.getEmailFromUserID(uid.userId))
+          .filter(Boolean)
+      );
+    }
 
     if (extraDetails) {
       const o = JSON.parse(extraDetails);
@@ -604,6 +633,26 @@ var openpgpSink = {
     }
   },
 
+  /**
+   * Called with the result of decrypting or verifying an OpenPGP message
+   * part. Ignored unless it is for the displayed message and part.
+   *
+   * @param {integer} exitCode - Exit code of the decryption/verification.
+   * @param {integer} statusFlags - Status flags, see EnigmailConstants.
+   * @param {integer} extStatusFlags - Extended status flags, see
+   *   EnigmailConstants.EXT_*.
+   * @param {string} keyId - ID of the signing key.
+   * @param {string} userId - User ID of the signing key.
+   * @param {?object} sigDetails - Signature details.
+   * @param {?Date} sigDetails.sigDate - Creation date of the signature.
+   * @param {string} errorMsg - Error message, if any.
+   * @param {?string} blockSeparation - Unused, not set with RNP.
+   * @param {string} uri - The URI spec of the processed message.
+   * @param {?string} extraDetails - JSON with encryptedTo (recipient key
+   *   details) and packetDump.
+   * @param {string} [mimePartNumber] - The MIME part that triggered this
+   *   status report.
+   */
   async updateSecurityStatus(
     exitCode,
     statusFlags,
@@ -695,14 +744,6 @@ var openpgpSink = {
     );
 
     if (verifyStatus) {
-      if (
-        fromAddr &&
-        mimePartNumber != Enigmail.hdrView.ignoreStatusFromMimePart &&
-        EnigmailFuncs.isCurrentMessage(gMessageURI, uri.spec) &&
-        this.displaySubPart(mimePartNumber, uri.spec)
-      ) {
-        showSenderIfSigner([fromAddr]);
-      }
       this.updateSecurityStatus(
         verifyStatus.exitCode,
         verifyStatus.statusFlags,
