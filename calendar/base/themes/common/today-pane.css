@@ -122,6 +122,10 @@
   background-color: var(--sidebar-background);
 }
 
+#agenda-panel {
+  min-block-size: 145px;
+}
+
 #today-minimonth-box {
   background-color: var(--layout-background-1);
 }
