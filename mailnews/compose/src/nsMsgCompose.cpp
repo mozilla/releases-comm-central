@@ -73,6 +73,7 @@
 #include "nsStreamUtils.h"
 #include "nsIFileURL.h"
 #include "nsTextNode.h"  // from dom/base
+#include "nsURLHelper.h"
 #include "nsIParserUtils.h"
 #include "nsPIDOMWindowInlines.h"  // For nsPIDOMWindowOuter::GetDocShell - see bug 2046012
 #include "nsWeakReference.h"
@@ -246,17 +247,10 @@ nsresult GetNodeLocation(nsINode* inChild, nsCOMPtr<nsINode>* outParent,
   return result;
 }
 
-bool nsMsgCompose::IsEmbeddedObjectSafe(const char* originalScheme,
-                                        const char* originalHost,
-                                        const char* originalPath,
-                                        Element* element) {
-  nsresult rv;
+bool nsMsgCompose::IsEmbeddedObjectSafe(nsIURI* originalUrl, Element* element) {
+  if (!originalUrl) return false;
 
   nsAutoCString objURL;
-
-  if (!originalScheme || !originalPath)  // Having a null host is OK.
-    return false;
-
   RefPtr<HTMLImageElement> image = HTMLImageElement::FromNode(element);
   RefPtr<HTMLAnchorElement> anchor = HTMLAnchorElement::FromNode(element);
 
@@ -270,46 +264,63 @@ bool nsMsgCompose::IsEmbeddedObjectSafe(const char* originalScheme,
     return false;
   }
 
-  if (!objURL.IsEmpty()) {
-    nsCOMPtr<nsIURI> uri;
-    rv = NS_NewURI(getter_AddRefs(uri), objURL);
-    if (NS_SUCCEEDED(rv) && uri) {
-      nsAutoCString scheme;
-      rv = uri->GetScheme(scheme);
-      if (NS_SUCCEEDED(rv) &&
-          scheme.Equals(originalScheme, nsCaseInsensitiveCStringComparator)) {
-        nsAutoCString host;
-        rv = uri->GetAsciiHost(host);
-        // mailbox url don't have a host therefore don't be too strict.
-        if (NS_SUCCEEDED(rv) &&
-            (host.IsEmpty() || originalHost ||
-             host.Equals(originalHost, nsCaseInsensitiveCStringComparator))) {
-          nsAutoCString path;
-          rv = uri->GetPathQueryRef(path);
-          if (NS_SUCCEEDED(rv)) {
-            nsAutoCString orgPath(originalPath);
-            MsgRemoveQueryPart(orgPath);
-            MsgRemoveQueryPart(path);
-            // mailbox: and JS Account URLs have a message number in
-            // the query part of "path query ref". We removed this so
-            // we're not comparing down to the message but down to the folder.
-            // Code in the frontend (in the "error" event listener in
-            // MsgComposeCommands.js that deals with unblocking images) will
-            // prompt if a part of another message is referenced.
-            // A saved message opened for reply or forwarding has a
-            // mailbox: URL.
-            // imap: URLs don't have the message number in the query, so we do
-            // compare it here.
-            // news: URLs use group and key in the query, but it's OK to compare
-            // without them.
-            return path.Equals(orgPath, nsCaseInsensitiveCStringComparator);
-          }
-        }
-      }
+  if (objURL.IsEmpty()) return false;
+
+  nsCOMPtr<nsIURI> uri;
+  nsresult rv = NS_NewURI(getter_AddRefs(uri), objURL);
+  if (NS_FAILED(rv) || !uri) return false;
+
+  nsAutoCString prePath;
+  nsAutoCString originalPrePath;
+  if (NS_FAILED(uri->GetPrePath(prePath)) ||
+      NS_FAILED(originalUrl->GetPrePath(originalPrePath)) ||
+      !prePath.Equals(originalPrePath, nsCaseInsensitiveCStringComparator)) {
+    return false;
+  }
+
+  nsAutoCString path;
+  nsAutoCString orgPath;
+  if (NS_FAILED(uri->GetPathQueryRef(path)) ||
+      NS_FAILED(originalUrl->GetPathQueryRef(orgPath))) {
+    return false;
+  }
+  MsgRemoveQueryPart(orgPath);
+  MsgRemoveQueryPart(path);
+  // mailbox: and JS Account URLs have a message number in
+  // the query part of "path query ref". We removed this so
+  // we're not comparing down to the message but down to the folder.
+  // Code in the frontend (in the "error" event listener in
+  // MsgComposeCommands.js that deals with unblocking images) will
+  // prompt if a part of another message is referenced.
+  // A saved message opened for reply or forwarding has a
+  // mailbox: URL.
+  // imap: URLs don't have the message number in the query, so we do
+  // compare it here.
+  if (!path.Equals(orgPath, nsCaseInsensitiveCStringComparator)) return false;
+
+  // news: URLs select the article by the group and key in the query.
+  if (originalUrl->SchemeIs("news") || originalUrl->SchemeIs("snews")) {
+    nsAutoCString query;
+    nsAutoCString originalQuery;
+    if (NS_FAILED(uri->GetQuery(query)) ||
+        NS_FAILED(originalUrl->GetQuery(originalQuery))) {
+      return false;
+    }
+    URLParams params;
+    URLParams originalParams;
+    params.ParseInput(query);
+    originalParams.ParseInput(originalQuery);
+    for (const auto& name : {"group"_ns, "key"_ns}) {
+      nsAutoCString value;
+      nsAutoCString originalValue;
+      if (params.Has(name) != originalParams.Has(name)) return false;
+      params.Get(name, value);
+      originalParams.Get(name, originalValue);
+      if (!value.Equals(originalValue)) return false;
     }
   }
 
-  return false;
+  return true;
 }
 
 /* The purpose of this function is to mark any embedded object that wasn't a
@@ -320,7 +331,6 @@ bool nsMsgCompose::IsEmbeddedObjectSafe(const char* originalScheme,
 nsresult nsMsgCompose::TagEmbeddedObjects(nsIEditor* aEditor) {
   nsresult rv = NS_OK;
   uint32_t count;
-  uint32_t i;
 
   if (!aEditor) return NS_ERROR_FAILURE;
 
@@ -333,32 +343,24 @@ nsresult nsMsgCompose::TagEmbeddedObjects(nsIEditor* aEditor) {
   if (NS_FAILED(aNodeList->GetLength(&count))) return NS_ERROR_FAILURE;
 
   nsCOMPtr<nsIURI> originalUrl;
-  nsCString originalScheme;
-  nsCString originalHost;
-  nsCString originalPath;
 
-  // first, convert the rdf original msg uri into a url that represents the
-  // message...
+  // Convert the original message URI, such as
+  // mailbox-message://nobody@Local%20Folders/Inbox#<key>, to the URL that
+  // loads the message, such as mailbox:///<folder path>?number=<key>.
   nsCOMPtr<nsIMsgMessageService> msgService;
   rv = GetMessageServiceFromURI(mOriginalMsgURI, getter_AddRefs(msgService));
   if (NS_SUCCEEDED(rv)) {
-    rv = msgService->GetUrlForUri(mOriginalMsgURI, false,
-                                  getter_AddRefs(originalUrl));
-    if (NS_SUCCEEDED(rv) && originalUrl) {
-      originalUrl->GetScheme(originalScheme);
-      originalUrl->GetAsciiHost(originalHost);
-      originalUrl->GetPathQueryRef(originalPath);
-    }
+    msgService->GetUrlForUri(mOriginalMsgURI, false,
+                             getter_AddRefs(originalUrl));
   }
 
   // Then compare the url of each embedded objects with the original message.
   // If they a not coming from the original message, they should not be sent
   // with the message.
-  for (i = 0; i < count; i++) {
+  for (uint32_t i = 0; i < count; i++) {
     nsCOMPtr<Element> domElement = do_QueryElementAt(aNodeList, i);
     if (!domElement) continue;
-    if (IsEmbeddedObjectSafe(originalScheme.get(), originalHost.get(),
-                             originalPath.get(), domElement))
+    if (IsEmbeddedObjectSafe(originalUrl, domElement))
       continue;  // Don't need to tag this object, it's safe to send it.
 
     // The source of this object should not be sent with the message.

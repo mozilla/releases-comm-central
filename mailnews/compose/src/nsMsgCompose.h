@@ -49,8 +49,7 @@ class nsMsgCompose : public nsIMsgCompose, public nsSupportsWeakReference {
   nsresult SetQuotingToFollow(bool aVal);
   nsresult ConvertHTMLToText(nsIFile* aSigFile, nsString& aSigData);
   nsresult ConvertTextToHTML(nsIFile* aSigFile, nsString& aSigData);
-  bool IsEmbeddedObjectSafe(const char* originalScheme,
-                            const char* originalHost, const char* originalPath,
+  bool IsEmbeddedObjectSafe(nsIURI* originalUrl,
                             mozilla::dom::Element* element);
   nsresult TagEmbeddedObjects(nsIEditor* aEditor);
 
