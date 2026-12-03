@@ -426,7 +426,8 @@ nsresult nsParseMailMessageState::ParseHeaders() {
         if (m_ignoreMozillaHeaders &&
             (headerStr.EqualsIgnoreCase(X_MOZILLA_STATUS) ||
              headerStr.EqualsIgnoreCase(X_MOZILLA_STATUS2) ||
-             headerStr.EqualsIgnoreCase(HEADER_X_MOZILLA_KEYWORDS))) {
+             headerStr.EqualsIgnoreCase(HEADER_X_MOZILLA_KEYWORDS) ||
+             headerStr.EqualsIgnoreCase(HEADER_X_MOZILLA_ACCOUNT_KEY))) {
           break;
         }
         if (headerStr.EqualsIgnoreCase(X_MOZILLA_STATUS2) &&

@@ -1,6 +1,8 @@
 [DEFAULT]
 head = "head_mdn.js"
 
+["test_accountKeyHeader.js"]
+
 ["test_askuser.js"]
 
 ["test_mdnFlags.js"]

@@ -2249,6 +2249,19 @@ nsMsgLocalMailFolder::EndCopy(bool aCopySucceeded) {
       // after OnCopyCompleted.
       mCopyState->m_newHdr = newHdr;
       if (NS_SUCCEEDED(result) && newHdr) {
+        // The parsed X-Account-Key header may have been written by the
+        // sender. Only keep an account key recorded on a local source message.
+        nsCString accountKey;
+        if (mCopyState->m_message) {
+          nsCOMPtr<nsIMsgFolder> srcFolder;
+          mCopyState->m_message->GetFolder(getter_AddRefs(srcFolder));
+          nsCOMPtr<nsIMsgLocalMailFolder> srcLocalFolder =
+              do_QueryInterface(srcFolder);
+          if (srcLocalFolder) {
+            mCopyState->m_message->GetAccountKey(accountKey);
+          }
+        }
+        newHdr->SetAccountKey(accountKey);
         // Copy message metadata.
         uint32_t newFlags;
         newHdr->GetFlags(&newFlags);

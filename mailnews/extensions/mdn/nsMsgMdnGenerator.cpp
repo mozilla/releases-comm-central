@@ -7,6 +7,8 @@
 #include "nsIMsgHeaderParser.h"
 #include "nsImapCore.h"
 #include "nsIMsgImapMailFolder.h"
+#include "nsIMsgHdr.h"
+#include "nsIMsgLocalMailFolder.h"
 #include "nsIMsgAccountManager.h"
 #include "nsMimeTypes.h"
 #include "prprf.h"
@@ -788,8 +790,16 @@ nsresult nsMsgMdnGenerator::InitAndProcess(bool* needToAskUser) {
     if (!m_identity) {
       // check if this is a message delivered to the global inbox,
       // in which case we find the originating account's identity.
+      // Use the account key recorded at delivery time, not the message's
+      // X-Account-Key header, which the sender may have written.
       nsCString accountKey;
-      m_headers->ExtractHeader(HEADER_X_MOZILLA_ACCOUNT_KEY, false, accountKey);
+      nsCOMPtr<nsIMsgLocalMailFolder> localFolder = do_QueryInterface(m_folder);
+      nsCOMPtr<nsIMsgDBHdr> msgHdr;
+      if (localFolder &&
+          NS_SUCCEEDED(
+              m_folder->GetMsgHdr(m_key, getter_AddRefs(msgHdr)))) {
+        msgHdr->GetAccountKey(accountKey);
+      }
       nsCOMPtr<nsIMsgAccount> account;
       if (!accountKey.IsEmpty()) {
         accountManager->GetAccount(accountKey, getter_AddRefs(account));
