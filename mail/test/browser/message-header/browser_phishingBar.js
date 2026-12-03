@@ -220,7 +220,7 @@ add_task(async function test_ignore_phishing_warning_from_eml_attachment() {
   aboutMessage.document
     .getElementById("attachmentList")
     .getItemAtIndex(0)
-    .attachment.open();
+    .attachment.open(aboutMessage.browsingContext);
   const msgc2 = await newWindowPromise;
   await wait_for_message_display_completion(msgc2, true);
 
@@ -233,7 +233,7 @@ add_task(async function test_ignore_phishing_warning_from_eml_attachment() {
 
   await BrowserTestUtils.closeWindow(msgc2);
   await BrowserTestUtils.closeWindow(msgc);
-}).skip(); // TODO: fix broken feature. Disabled in bug 1787094
+});
 
 /**
  * Test that when viewing a message with an auto-linked ip address, we don't
