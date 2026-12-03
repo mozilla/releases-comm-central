@@ -284,6 +284,56 @@ add_task(async function testRemovedSourceFailsCreate() {
   );
 });
 
+add_task(async function testAbortCreate() {
+  const sources = await writeSourceFiles();
+  const archivePath = PathUtils.join(tmpDir, "aborted.zip");
+
+  const controller = new AbortController();
+  const creating = ZipArchive.create(archivePath, sources, null, {
+    signal: controller.signal,
+  });
+  controller.abort();
+  await Assert.rejects(
+    creating,
+    e => e.name == "AbortError",
+    "Aborting while the archive is being created should stop it"
+  );
+
+  await Assert.rejects(
+    ZipArchive.create(archivePath, sources, null, {
+      signal: controller.signal,
+    }),
+    e => e.name == "AbortError",
+    "Already aborted signal should stop the archive before it starts"
+  );
+});
+
+add_task(async function testAbortWhileListingFiles() {
+  const sources = await writeSourceFiles();
+  const archivePath = PathUtils.join(tmpDir, "aborted-listing.zip");
+  // Without an abort, the missing file fails the archive once listing
+  // reaches it, before any entry is added.
+  const missing = {
+    name: "missing",
+    path: PathUtils.join(tmpDir, "missing"),
+  };
+
+  const controller = new AbortController();
+  const creating = ZipArchive.create(archivePath, [...sources, missing], null, {
+    signal: controller.signal,
+  });
+  controller.abort();
+  await Assert.rejects(
+    creating,
+    e => e.name == "AbortError",
+    "Aborting while the files are being listed should stop at once"
+  );
+  Assert.ok(
+    !(await IOUtils.exists(archivePath)),
+    "Archive should not have been started"
+  );
+});
+
 add_task(async function testTruncatedArchive() {
   const archivePath = PathUtils.join(tmpDir, "truncated.zip");
   await writeTruncatedZip(archivePath, "prefs.js");
