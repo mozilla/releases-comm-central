@@ -10,6 +10,7 @@ support-files = [
   "nodelist_test.xml",
   "data/*",
 ]
+tags = ["notpanorama"]
 
 ["include:xpcshell-shared.toml"]
 

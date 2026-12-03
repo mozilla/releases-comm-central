@@ -2060,6 +2060,33 @@ void nsMsgLocalMailFolder::CopyPropertiesToMsgHdr(nsIMsgDBHdr* destHdr,
 
 void nsMsgLocalMailFolder::CopyHdrPropertiesWithSkipList(
     nsIMsgDBHdr* destHdr, nsIMsgDBHdr* srcHdr, const nsCString& skipList) {
+#ifdef MOZ_PANORAMA
+  if (mail_panorama_enabled_AtStartup()) {
+    // Mork databases consider all of these things to be properties, so they're
+    // enumerated below. But Panorama doesn't, so we have to copy each one over.
+    PRTime date;
+    srcHdr->GetDate(&date);
+    destHdr->SetDate(date);
+    nsAutoCString messageId;
+    srcHdr->GetMessageId(messageId);
+    destHdr->SetMessageId(messageId);
+    nsAutoCString ccList;
+    srcHdr->GetCcList(ccList);
+    destHdr->SetCcList(ccList);
+    nsAutoCString bccList;
+    srcHdr->GetBccList(bccList);
+    destHdr->SetBccList(bccList);
+    nsAutoCString author;
+    srcHdr->GetAuthor(author);
+    destHdr->SetAuthor(author);
+    nsAutoCString subject;
+    srcHdr->GetSubject(subject);
+    destHdr->SetSubject(subject);
+    nsAutoCString recipients;
+    srcHdr->GetRecipients(recipients);
+    destHdr->SetRecipients(recipients);
+  }
+#endif
   nsTArray<nsCString> properties;
   nsresult rv = srcHdr->GetProperties(properties);
   NS_ENSURE_SUCCESS_VOID(rv);

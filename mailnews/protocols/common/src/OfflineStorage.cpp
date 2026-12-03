@@ -6,6 +6,7 @@
 
 #include "mozilla/Components.h"
 #include "mozilla/Preferences.h"
+#include "mozilla/StaticPrefs_mail.h"
 #include "msgCore.h"
 #include "nsIChannel.h"
 #include "nsIInputStream.h"
@@ -437,13 +438,14 @@ nsresult LocalCopyMessages(nsIMsgFolder* sourceFolder,
     rv = LocalCopyHeaders(header, newHeader, StringFields(dontPreserve));
     NS_ENSURE_SUCCESS(rv, rv);
 
-    rv = database->AddNewHdrToDB(newHeader, true);
+    nsCOMPtr<nsIMsgDBHdr> liveHeader;
+    rv = database->AttachHdr(newHeader, true, getter_AddRefs(liveHeader));
     NS_ENSURE_SUCCESS(rv, rv);
 
     rv = database->Commit(nsMsgDBCommitType::kLargeCommit);
     NS_ENSURE_SUCCESS(rv, rv);
 
-    newHeaders.AppendElement(newHeader);
+    newHeaders.AppendElement(liveHeader);
   }
 
   return NS_OK;
@@ -527,6 +529,33 @@ nsresult LocalCopyMessage(nsIMsgFolder* destinationFolder,
 nsresult LocalCopyHeaders(nsIMsgDBHdr* sourceHeader,
                           nsIMsgDBHdr* destinationHeader,
                           const nsTArray<nsCString>& excludeProperties) {
+#ifdef MOZ_PANORAMA
+  if (mozilla::StaticPrefs::mail_panorama_enabled_AtStartup()) {
+    // Mork databases consider all of these things to be properties, so they're
+    // enumerated below. But Panorama doesn't, so we have to copy each one over.
+    PRTime date;
+    sourceHeader->GetDate(&date);
+    destinationHeader->SetDate(date);
+    nsAutoCString messageId;
+    sourceHeader->GetMessageId(messageId);
+    destinationHeader->SetMessageId(messageId);
+    nsAutoCString ccList;
+    sourceHeader->GetCcList(ccList);
+    destinationHeader->SetCcList(ccList);
+    nsAutoCString bccList;
+    sourceHeader->GetBccList(bccList);
+    destinationHeader->SetBccList(bccList);
+    nsAutoCString author;
+    sourceHeader->GetAuthor(author);
+    destinationHeader->SetAuthor(author);
+    nsAutoCString subject;
+    sourceHeader->GetSubject(subject);
+    destinationHeader->SetSubject(subject);
+    nsAutoCString recipients;
+    sourceHeader->GetRecipients(recipients);
+    destinationHeader->SetRecipients(recipients);
+  }
+#endif
   // Skip server-assigned IDs or anything related to offline storage...
   nsTArray<nsCString> exclusions({"storeToken"_ns, "msgOffset"_ns,
                                   "offlineMsgSize"_ns, "ewsId"_ns,
