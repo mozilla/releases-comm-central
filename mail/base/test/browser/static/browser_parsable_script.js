@@ -21,6 +21,7 @@ const kESModuleList = new Set([
   /toolkit\/content\/global\/certviewer\/.*\.js$/,
   /toolkit\/content\/global\/ml\/transformers.*\.js$/,
   /chrome\/pdfjs\/content\/web\/.*\.js$/,
+  /moz-src\/comm\/third_party\/zipjs\/.*\.js$/,
 ]);
 
 // Normally we would use reflect.sys.mjs to get Reflect.parse. However, if
