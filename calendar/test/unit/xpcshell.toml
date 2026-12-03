@@ -168,6 +168,8 @@ tags = ["caldav"]
 ["test_storage_connection.js"]
 tags = ["caldav"]
 
+["test_storage_foreign_timezone.js"]
+
 ["test_storage_get_items.js"]
 
 ["test_storage_teardown.js"]

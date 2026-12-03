@@ -17,7 +17,29 @@ ChromeUtils.defineESModuleGetters(lazy, {
   CalDateTime: "resource:///modules/CalDateTime.sys.mjs",
   CalDuration: "resource:///modules/CalDuration.sys.mjs",
   CalTimezone: "resource:///modules/CalTimezone.sys.mjs",
+  CalTimezoneService: "resource:///modules/CalTimezoneService.sys.mjs",
 });
+
+/**
+ * Make dates in the component use our own definition for any TZID we know,
+ * instead of an embedded VTIMEZONE with the same TZID, which may be wrong.
+ *
+ * @param {ICAL.Component} comp - The freshly parsed root component.
+ * @returns {ICAL.Component} The same component.
+ */
+function preferOwnTimezones(comp) {
+  if (!comp._timezoneCache) {
+    return comp;
+  }
+  for (const vtimezone of comp.getAllSubcomponents("vtimezone")) {
+    const tzid = vtimezone.getFirstPropertyValue("tzid");
+    const ownTz = tzid && lazy.CalTimezoneService.getTimezone(tzid);
+    if (ownTz) {
+      comp._timezoneCache.set(tzid, ownTz.wrappedJSObject.innerObject);
+    }
+  }
+  return comp;
+}
 
 /** @implements {calIIcalProperty} */
 export class CalIcalProperty {
@@ -602,7 +624,7 @@ export const CalICSService = new (class {
 
   parseICS(serialized) {
     const comp = ICAL.parse(serialized);
-    return new calIcalComponent(new ICAL.Component(comp));
+    return new calIcalComponent(preferOwnTimezones(new ICAL.Component(comp)));
   }
 
   parseICSAsync(serialized, listener) {
@@ -611,7 +633,7 @@ export const CalICSService = new (class {
       type: "module",
     });
     worker.onmessage = function (event) {
-      const icalComp = new calIcalComponent(new ICAL.Component(event.data));
+      const icalComp = new calIcalComponent(preferOwnTimezones(new ICAL.Component(event.data)));
       listener.onParsingComplete(Cr.OK, icalComp);
     };
     worker.onerror = function (event) {

@@ -1020,17 +1020,26 @@ export class CalStorageItemModel extends CalStorageModelBase {
 
   #setDateParamHelper(params, entryname, cdt) {
     if (cdt) {
-      params.bindByName(entryname, cdt.nativeTime);
       const timezone = cdt.timezone;
       const ownTz = cal.timezoneService.getTimezone(timezone.tzid);
       if (ownTz) {
         // if we know that TZID, we use it
+        if (ownTz.wrappedJSObject.innerObject != timezone.wrappedJSObject.innerObject) {
+          // The date uses a timezone object other than ours for this TZID,
+          // whose rules may differ. Keep the wall-clock time, so the stored
+          // time matches what we'll get when reloading with ours.
+          cdt = cdt.clone();
+          cdt.timezone = ownTz;
+        }
+        params.bindByName(entryname, cdt.nativeTime);
         params.bindByName(entryname + "_tz", ownTz.tzid);
       } else if (timezone.icalComponent) {
         // foreign one
+        params.bindByName(entryname, cdt.nativeTime);
         params.bindByName(entryname + "_tz", timezone.icalComponent.serializeToICS());
       } else {
         // timezone component missing
+        params.bindByName(entryname, cdt.nativeTime);
         params.bindByName(entryname + "_tz", "floating");
       }
     } else {
