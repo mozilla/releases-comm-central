@@ -74,6 +74,8 @@
 #include "nsIFileURL.h"
 #include "nsTextNode.h"  // from dom/base
 #include "nsURLHelper.h"
+#include "nsMailboxUrl.h"
+#include "nsQueryObject.h"
 #include "nsIParserUtils.h"
 #include "nsPIDOMWindowInlines.h"  // For nsPIDOMWindowOuter::GetDocShell - see bug 2046012
 #include "nsWeakReference.h"
@@ -286,17 +288,23 @@ bool nsMsgCompose::IsEmbeddedObjectSafe(nsIURI* originalUrl, Element* element) {
   }
   MsgRemoveQueryPart(orgPath);
   MsgRemoveQueryPart(path);
-  // mailbox: and JS Account URLs have a message number in
-  // the query part of "path query ref". We removed this so
-  // we're not comparing down to the message but down to the folder.
-  // Code in the frontend (in the "error" event listener in
-  // MsgComposeCommands.js that deals with unblocking images) will
-  // prompt if a part of another message is referenced.
-  // A saved message opened for reply or forwarding has a
-  // mailbox: URL.
+  // JS Account URLs have a message number in the query part of
+  // "path query ref". We removed this so we're not comparing down to the
+  // message but down to the folder.
   // imap: URLs don't have the message number in the query, so we do
   // compare it here.
-  if (!path.Equals(orgPath, nsCaseInsensitiveCStringComparator)) return false;
+  if (!path.Equals(orgPath)) return false;
+
+  if (originalUrl->SchemeIs("mailbox")) {
+    RefPtr<nsMailboxUrl> mailboxUrl = do_QueryObject(uri);
+    RefPtr<nsMailboxUrl> originalMailboxUrl = do_QueryObject(originalUrl);
+    nsMsgKey key;
+    nsMsgKey originalKey;
+    return mailboxUrl && originalMailboxUrl &&
+           NS_SUCCEEDED(mailboxUrl->GetMessageKey(&key)) &&
+           NS_SUCCEEDED(originalMailboxUrl->GetMessageKey(&originalKey)) &&
+           key == originalKey;
+  }
 
   // news: URLs select the article by the group and key in the query.
   if (originalUrl->SchemeIs("news") || originalUrl->SchemeIs("snews")) {

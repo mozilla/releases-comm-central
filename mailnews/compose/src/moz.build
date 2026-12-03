@@ -27,6 +27,7 @@ UNIFIED_SOURCES += [
 ]
 
 LOCAL_INCLUDES += [
+    "/comm/mailnews/local/src",
     "/dom/base",
 ]
 
