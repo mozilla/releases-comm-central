@@ -219,8 +219,9 @@ add_task(async function testMailboxURL() {
     content.getSelection().addRange(range);
     return content.getSelection().toString();
   });
+  // PDF.js can use fixed-width spaces to match the gaps between words.
   Assert.equal(
-    selection,
+    selection.replace(/[\u2002-\u200A]/g, " "),
     "Test text TRY TO SELECT test text",
     "text in a mailbox:// pdf should be selectable"
   );
