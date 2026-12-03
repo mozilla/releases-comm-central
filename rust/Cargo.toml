@@ -264,6 +264,8 @@ icu_properties = { path = "../../third_party/rust/icu_properties" }
 icu_properties_data = { path = "../../third_party/rust/icu_properties_data" }
 autocfg = { path = "../../third_party/rust/autocfg" }
 cc = { path = "../../third_party/rust/cc" }
+multiversion-macros = { path = "../../third_party/rust/multiversion-macros" }
+uniffi_internal_macros = { path = "../../third_party/rust/uniffi_internal_macros" }
 goblin = { path = "../../build/rust/goblin" }
 num-derive = { path = "../../build/rust/num-derive" }
 getrandom = { path = "../../build/rust/getrandom" }
