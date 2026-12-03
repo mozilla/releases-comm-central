@@ -1541,6 +1541,131 @@ export var RNP = {
     return !key_revoked.value;
   },
 
+  /**
+   * Check whether a key, or the primary key it belongs to, is hard revoked.
+   * Like Sequoia, only revocations for superseded or retired keys are
+   * considered soft. Any other reason, including no reason, is hard.
+   *
+   * @param {rnp_ffi_t} ffi - The RNP context containing the key.
+   * @param {rnp_key_handle_t} handle - The key to check.
+   * @returns {boolean} true if the key or its primary key is hard revoked.
+   */
+  isKeyOrPrimaryHardRevoked(ffi, handle) {
+    const primaryHandle = this.getPrimaryKeyHandleIfSub(ffi, handle);
+    if (primaryHandle.isNull()) {
+      return this.isHardRevoked(handle, null);
+    }
+    try {
+      return (
+        this.isHardRevoked(handle, primaryHandle) ||
+        this.isHardRevoked(primaryHandle, null)
+      );
+    } finally {
+      RNPLib.rnp_key_handle_destroy(primaryHandle);
+    }
+  },
+
+  /**
+   * Check whether a key itself is hard revoked. RNP only keeps the first
+   * valid revocation of a key, so all revocations issued by the primary key
+   * are checked.
+   *
+   * @param {rnp_key_handle_t} handle - The key to check.
+   * @param {?rnp_key_handle_t} primaryHandle - The primary key of a subkey,
+   *   or null if handle is a primary key.
+   * @returns {boolean} true if the key is hard revoked.
+   */
+  isHardRevoked(handle, primaryHandle) {
+    const key_revoked = new lazy.ctypes.bool();
+    if (RNPLib.rnp_key_is_revoked(handle, key_revoked.address())) {
+      throw new Error("rnp_key_is_revoked failed");
+    }
+    if (!key_revoked.value) {
+      return false;
+    }
+    if (
+      this.isHardRevocationCode(
+        this.getKeyRevocationReasonByKeyHandle(handle).code
+      )
+    ) {
+      return true;
+    }
+
+    const issuerFpr = this.getFingerprintFromHandle(primaryHandle ?? handle);
+    const revocationType = primaryHandle
+      ? "subkey revocation"
+      : "key revocation";
+
+    const sig_count = new lazy.ctypes.size_t();
+    if (RNPLib.rnp_key_get_signature_count(handle, sig_count.address())) {
+      throw new Error("rnp_key_get_signature_count failed");
+    }
+    for (let i = 0; i < sig_count.value; i++) {
+      const sig_handle = new RNPLib.rnp_signature_handle_t();
+      if (RNPLib.rnp_key_get_signature_at(handle, i, sig_handle.address())) {
+        throw new Error("rnp_key_get_signature_at failed");
+      }
+      try {
+        if (
+          this.getSignatureType(sig_handle) == revocationType &&
+          this.getSignerFingerprint(sig_handle) == issuerFpr &&
+          RNPLib.rnp_signature_is_valid(sig_handle, 0) == RNPLib.RNP_SUCCESS &&
+          this.isHardRevocationCode(
+            this.getRevocationReasonFromSignature(sig_handle).code
+          )
+        ) {
+          return true;
+        }
+      } finally {
+        RNPLib.rnp_signature_handle_destroy(sig_handle);
+      }
+    }
+    return false;
+  },
+
+  /**
+   * @param {?string} code - Revocation reason code, as returned by
+   *   getRevocationReasonFromSignature.
+   * @returns {boolean} true if the code is for a hard revocation.
+   */
+  isHardRevocationCode(code) {
+    return !["superseded", "retired", "no longer valid"].includes(code);
+  },
+
+  /**
+   * @param {rnp_signature_handle_t} sig_handle
+   * @returns {?string} the signature type, e.g. "key revocation".
+   */
+  getSignatureType(sig_handle) {
+    const type_str = new lazy.ctypes.char.ptr();
+    if (RNPLib.rnp_signature_get_type(sig_handle, type_str.address())) {
+      throw new Error("rnp_signature_get_type failed");
+    }
+    const type = !type_str.isNull() ? type_str.readString() : null;
+    RNPLib.rnp_buffer_destroy(type_str);
+    return type;
+  },
+
+  /**
+   * @param {rnp_signature_handle_t} sig_handle
+   * @returns {?string} the fingerprint of the signer key, or null if the
+   *   signer key isn't available.
+   */
+  getSignerFingerprint(sig_handle) {
+    const signer = new RNPLib.rnp_key_handle_t();
+    if (RNPLib.rnp_signature_get_signer(sig_handle, signer.address())) {
+      throw new Error("rnp_signature_get_signer failed");
+    }
+    if (signer.isNull()) {
+      return null;
+    }
+    try {
+      return this.getFingerprintFromHandle(signer);
+    } finally {
+      RNPLib.rnp_key_handle_destroy(signer);
+    }
+  },
+
   isPrimaryUid(uid_handle) {
     const is_primary = new lazy.ctypes.bool();
 
@@ -1689,7 +1814,20 @@ export var RNP = {
     if (sig_handle.isNull()) {
       return { code: null, reason: null };
     }
+    try {
+      return this.getRevocationReasonFromSignature(sig_handle);
+    } finally {
+      RNPLib.rnp_signature_handle_destroy(sig_handle);
+    }
+  },
 
+  /**
+   * Get the revocation reason of a revocation signature.
+   *
+   * @param {rnp_signature_handle_t} sig_handle
+   * @returns {object} revocationReason - See getKeyRevocationReasonByKeyHandle.
+   */
+  getRevocationReasonFromSignature(sig_handle) {
     const codePtr = new lazy.ctypes.char.ptr();
     const reasonPtr = new lazy.ctypes.char.ptr();
     if (
@@ -1706,7 +1844,6 @@ export var RNP = {
 
     RNPLib.rnp_buffer_destroy(codePtr);
     RNPLib.rnp_buffer_destroy(reasonPtr);
-    RNPLib.rnp_signature_handle_destroy(sig_handle);
 
     return { code, reason };
   },
@@ -2597,6 +2734,18 @@ export var RNP = {
 
       have_signer_key = true;
       use_signer_key = !this.isBadKey(signer_key, null, RNPLib.ffi);
+
+      if (this.isKeyOrPrimaryHardRevoked(ffi, signer_key)) {
+        result.statusFlags &= ~(
+          lazy.EnigmailConstants.GOOD_SIGNATURE |
+          lazy.EnigmailConstants.TRUSTED_IDENTITY
+        );
+        result.statusFlags |=
+          lazy.EnigmailConstants.REVOKED_KEY |
+          lazy.EnigmailConstants.BAD_SIGNATURE;
+        result.exitCode = -1;
+        use_signer_key = false;
+      }
     }
 
     if (use_signer_key) {

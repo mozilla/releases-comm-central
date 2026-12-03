@@ -1756,6 +1756,14 @@ function enableRNPLibJS() {
       ctypes.char.ptr.ptr
     ),
 
+    rnp_signature_get_type: librnp.declare(
+      "rnp_signature_get_type",
+      abi,
+      rnp_result_t,
+      rnp_signature_handle_t,
+      ctypes.char.ptr.ptr
+    ),
+
     rnp_signature_get_signer: librnp.declare(
       "rnp_signature_get_signer",
       abi,
