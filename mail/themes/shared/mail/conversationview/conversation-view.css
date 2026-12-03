@@ -19,7 +19,7 @@ header {
   position: sticky;
   inset-block-start: 0;
   padding: 9px 12px;
-  background: var(--color-surface-lower);
+  background: var(--color-surface-raised);
   color: var(--color-text-base);
   border-block-end: 1px solid var(--color-surface-border);
 
@@ -58,17 +58,38 @@ header {
   display: flex;
   flex-direction: column;
   block-size: 100%;
+  gap: 3px;
+  margin-block-start: 3px;
 
   & article {
     display: grid;
-    grid-template-columns: 1fr max-content;
     grid-template-rows: 1fr;
     gap: 6px 3px;
     align-items: center;
     padding: 9px 12px;
+    color: var(--color-text-base);
+    border-block-end: 1px solid var(--color-surface-border);
 
     &[aria-expanded="false"] {
+      grid-template-columns: 1fr max-content;
       cursor: pointer;
+      margin-inline: 6px;
+      border-radius: 6px;
+      background-color: var(--color-surface-lower);
+
+      &.is-unread {
+        background-color: var(--color-surface-raised);
+        box-shadow: var(--shadow-1);
+        font-weight: 700;
+      }
+
+      &:hover {
+        background-color: var(--color-surface-raised);
+      }
+
+      @media (prefers-reduced-motion: no-preference) {
+        transition: background-color var(--transition-duration) var(--transition-timing);
+      }
     }
 
     &[aria-expanded="true"] {
@@ -83,19 +104,15 @@ header {
       }
     }
 
-    & + article {
-      border-block-start: 1px solid var(--color-surface-border);
-    }
-
     & address {
-      font-size: 0.9375rem;
-      font-weight: 700;
+      font-size: 1.2rem;
       font-style: normal;
     }
 
     & time {
-      font-size: 0.9375rem;
+      font-size: 0.95rem;
       text-align: end;
+      color: var(--color-text-secondary);
     }
 
     & p {

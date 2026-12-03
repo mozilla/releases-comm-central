@@ -157,7 +157,7 @@ body {
 #messagePane {
   grid-area: message;
   box-sizing: border-box;
-  background-color: var(--layout-background-1);
+  background-color: var(--color-surface-raised);
   /* Matches the collapse-height and collapse-width on the splitter. */
   min-block-size: 100px;
   min-inline-size: 300px;
@@ -646,6 +646,7 @@ body {
 
 conversation-view {
   flex: 1;
+  background-color: var(--color-surface-base);
 }
 
 /* Account indicator */

@@ -246,6 +246,8 @@ class ConversationView extends HTMLElement {
     const paragraph = article.querySelector("p");
     this.#generateSnippet(message, paragraph);
 
+    article.firstElementChild.classList.toggle("is-unread", !message.isRead);
+
     article.firstElementChild.addEventListener(
       "click",
       () => this.#openMessage(message),

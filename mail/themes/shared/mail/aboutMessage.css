@@ -16,4 +16,5 @@
 
 #messagepane {
   flex: 1;
+  border-block-start: 1px solid var(--color-surface-border);
 }
