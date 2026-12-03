@@ -2,9 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+var { AppConstants } = ChromeUtils.importESModule(
+  "resource://gre/modules/AppConstants.sys.mjs"
+);
 var { BaseProfileImporter } = ChromeUtils.importESModule(
   "resource:///modules/BaseProfileImporter.sys.mjs"
 );
+
+// Permissions of a directory only its owner may enter.
+const OWNER_ONLY_DIRECTORY = 0o700;
 
 function createZipProfile(entries) {
   const tmpZipFile = Services.dirsvc.get("TmpD", Ci.nsIFile);
@@ -46,6 +52,14 @@ add_task(async function testExtractFromRoot() {
   })();
   const extractDir = await importer.extractZipFile(zipFile, () => {});
   Assert.ok(extractDir.exists(), `directory ${extractDir.path} should exist`);
+  if (AppConstants.platform != "win") {
+    // Permissions are not POSIX modes on Windows.
+    Assert.equal(
+      extractDir.permissions,
+      OWNER_ONLY_DIRECTORY,
+      "Extracted profile should be open to its owner only"
+    );
+  }
 
   const foo = extractDir.clone();
   foo.append("foo.txt");
@@ -113,7 +127,7 @@ add_task(async function testExtractFromLevel0() {
   ]);
   const importer = new (class extends BaseProfileImporter {
     IGNORE_DIRS = ["bar"];
-    validateZipSource(_zipReader, _prefix = "") {
+    validateZipSource(_entryNames, _prefix = "") {
       return false;
     }
   })();
@@ -175,4 +189,34 @@ add_task(async function testExtractManyFiles() {
     1,
     "progress should have been reported at the end of extraction"
   );
+});
+
+/**
+ * Tests that a zip file with names reaching outside the target directory is
+ * refused, and nothing is written outside the target directory. Windows
+ * separators and drive letters are refused on every platform, since a backup
+ * may have been made on another one.
+ */
+add_task(async function testExtractUnsafeNames() {
+  for (const unsafeName of [
+    "../escaped.txt",
+    "baz/../../escaped.txt",
+    "/escaped.txt",
+    "..\\escaped.txt",
+    "baz\\..\\..\\escaped.txt",
+    "\\escaped.txt",
+    "C:/escaped.txt",
+    "C:escaped.txt",
+  ]) {
+    const zipFile = createZipProfile(["good.txt", unsafeName]);
+    const importer = new BaseProfileImporter();
+    await Assert.rejects(
+      importer.extractZipFile(zipFile, () => {}),
+      /Unsafe filename/,
+      `Zip file containing ${unsafeName} should be refused`
+    );
+    const escaped = zipFile.parent.clone();
+    escaped.append("escaped.txt");
+    Assert.ok(!escaped.exists(), `file ${escaped.path} should not exist`);
+  }
 });
