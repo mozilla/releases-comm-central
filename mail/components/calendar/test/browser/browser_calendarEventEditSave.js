@@ -575,6 +575,9 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   );
   const closeButton = dialog.querySelector(".close-button");
   const titleInput = dialog.querySelector(".event-title-input");
+  const locationRow = dialog.querySelector(
+    "calendar-event-create-edit-location-row"
+  );
   const videoRow = dialog.querySelector("calendar-event-video-row");
   const guestsRow = dialog.querySelector("#guestsNavigationRow");
   const descriptionRow = dialog.querySelector("#descriptionNavigationRow");
@@ -614,6 +617,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, moreButton, "Tab should reach More."],
     [{}, closeButton, "Tab should reach Close."],
     [{}, titleInput, "Tab should reach the title."],
+    [{}, locationRow, "Tab should reach Location."],
     [{}, videoRow, "Tab should reach Video."],
     [{}, guestsRow, "Tab should reach Guests."],
     [{}, descriptionRow, "Tab should reach Description."],
@@ -637,6 +641,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     ],
     [{ shiftKey: true }, guestsRow, "Shift+Tab should return to Guests."],
     [{ shiftKey: true }, videoRow, "Shift+Tab should return to Video."],
+    [{ shiftKey: true }, locationRow, "Shift+Tab should return to Location."],
     [{ shiftKey: true }, titleInput, "Shift+Tab should return to the title."],
     [{ shiftKey: true }, closeButton, "Shift+Tab should return to Close."],
     [{ shiftKey: true }, moreButton, "Shift+Tab should return to More."],
@@ -648,6 +653,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, moreButton, "Tab should reach More again."],
     [{}, closeButton, "Tab should reach Close again."],
     [{}, titleInput, "Tab should reach the title again."],
+    [{}, locationRow, "Tab should reach Location again."],
     [{}, videoRow, "Tab should reach Video again."],
     [{}, guestsRow, "Tab should reach Guests again."],
     [{}, descriptionRow, "Tab should reach Description again."],

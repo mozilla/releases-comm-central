@@ -1159,8 +1159,9 @@ add_task(async function test_createAndEditDraftLifecycle() {
       calendarId: calendar.id,
       categories: [],
       description: "",
-      enabledRows: { video: false },
+      enabledRows: { video: false, location: false },
       videoUrl: "",
+      location: "",
     },
     "Create mode should start with the default draft values."
   );
@@ -1201,7 +1202,8 @@ add_task(async function test_createAndEditDraftLifecycle() {
       start: source.snapshot.event.start,
       title: calendarEvent.title,
       videoUrl: source.snapshot.event.videoUrl,
-      enabledRows: { video: false },
+      location: source.snapshot.event.location,
+      enabledRows: { video: false, location: false },
     },
     "Edit mode should copy source data into a draft."
   );
@@ -1243,8 +1245,9 @@ add_task(async function test_createAndEditDraftLifecycle() {
       calendarId: calendar.id,
       categories: [],
       description: "",
-      enabledRows: { video: false },
+      enabledRows: { video: false, location: false },
       videoUrl: "",
+      location: "",
     },
     "Clearing an edit route should restore the create defaults."
   );
@@ -2017,7 +2020,8 @@ add_task(async function test_saveButtonDisabledValidityState() {
       start: source.snapshot.event.start,
       title: calendarEvent.title,
       videoUrl: source.snapshot.event.videoUrl,
-      enabledRows: { video: false },
+      location: source.snapshot.event.location,
+      enabledRows: { video: false, location: false },
     },
     "Edit mode should copy source data into a draft"
   );

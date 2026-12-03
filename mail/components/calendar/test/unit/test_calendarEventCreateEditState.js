@@ -141,7 +141,8 @@ add_task(function test_sourceSnapshotStartsAnIsolatedDraft() {
       start: snapshot.event.start,
       title: "Original title",
       videoUrl: "",
-      enabledRows: { video: false },
+      location: "",
+      enabledRows: { video: false, location: false },
     },
     "The draft should copy editable source values"
   );
@@ -514,14 +515,14 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
     resetFromSource({ sessionKey, snapshot: sourceSnapshot() })
   );
 
-  // Initialize two independent rows, then change only the location row.
+  // Initialize two independent rows, then change only the notes row.
   state = reduceDraft(
     state,
     initializeFields({
       sessionKey,
       defaults: {
-        enabledRows: { location: true },
-        location: "Room",
+        enabledRows: { notes: true },
+        notes: "Room",
       },
     })
   );
@@ -539,10 +540,10 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
     state,
     updateSection({
       sessionKey,
-      section: "location",
+      section: "notes",
       patch: {
-        enabledRows: { location: false },
-        location: "Room",
+        enabledRows: { notes: false },
+        notes: "Room",
       },
     })
   );
@@ -564,6 +565,7 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
     {
       video: false,
       location: false,
+      notes: false,
       reminders: true,
     },
     "Updating one row should retain the other row's enabled state."
@@ -572,14 +574,15 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
     draft.baseline.enabledRows,
     {
       video: false,
-      location: true,
+      location: false,
+      notes: true,
       reminders: true,
     },
     "Row defaults should remain in the unchanged baseline."
   );
   Assert.deepEqual(
     draft.dirtySections,
-    ["location"],
+    ["notes"],
     "One row should not make another section dirty."
   );
 
@@ -587,10 +590,10 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
     state,
     updateSection({
       sessionKey,
-      section: "location",
+      section: "notes",
       patch: {
-        enabledRows: { location: true },
-        location: "Room",
+        enabledRows: { notes: true },
+        notes: "Room",
       },
     })
   );

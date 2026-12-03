@@ -71,10 +71,10 @@ let calendar;
 let destination;
 const manager = CalTransactionManager.getInstance();
 const sessionKey = "edit-save-test";
-const locationField = {
-  keys: ["location"],
+const roomField = {
+  keys: ["room"],
   apply(event, values) {
-    event.setProperty("LOCATION", values.location);
+    event.setProperty("LOCATION", values.room);
   },
   remove(event) {
     event.deleteProperty("LOCATION");
@@ -528,17 +528,17 @@ add_task(async function test_disabledInvalidRowsPermitSave() {
   store.dispatch(
     initializeFields({
       sessionKey,
-      defaults: { enabledRows: { location: false }, location: "Retained room" },
+      defaults: { enabledRows: { room: false }, room: "Retained room" },
     })
   );
   store.dispatch(
     setSectionValidity({
       sessionKey,
-      section: "location",
+      section: "room",
       validity: { valid: false },
     })
   );
-  const fields = { location: locationField };
+  const fields = { room: roomField };
 
   Assert.equal(
     (await save({ fields })).status,
@@ -551,7 +551,7 @@ add_task(async function test_disabledInvalidRowsPermitSave() {
     "Save should remove the disabled row's stored value."
   );
   Assert.equal(
-    selectCalendarEventDraftState(store.getState(), sessionKey).value.location,
+    selectCalendarEventDraftState(store.getState(), sessionKey).value.room,
     "Retained room",
     "Save should retain the disabled row's draft value."
   );
@@ -568,13 +568,13 @@ add_task(async function test_disabledInvalidRowsPermitSave() {
   store.dispatch(
     initializeFields({
       sessionKey,
-      defaults: { enabledRows: { location: false }, location: "Retained room" },
+      defaults: { enabledRows: { room: false }, room: "Retained room" },
     })
   );
   store.dispatch(
     setSectionValidity({
       sessionKey,
-      section: "location",
+      section: "room",
       validity: { valid: false },
     })
   );
@@ -582,10 +582,10 @@ add_task(async function test_disabledInvalidRowsPermitSave() {
     store.dispatch(
       updateSection({
         sessionKey,
-        section: "location",
+        section: "room",
         patch: {
-          enabledRows: { location: enabled },
-          location: "Retained room",
+          enabledRows: { room: enabled },
+          room: "Retained room",
         },
       })
     );
@@ -605,7 +605,7 @@ add_task(async function test_disabledInvalidRowsPermitSave() {
   store.dispatch(
     setSectionValidity({
       sessionKey,
-      section: "location",
+      section: "room",
       validity: { valid: true },
     })
   );
@@ -637,27 +637,27 @@ add_task(async function test_failedSaveRejectsDuplicateAndRetainsDisabledRow() {
   store.dispatch(
     initializeFields({
       sessionKey,
-      defaults: { enabledRows: { location: true }, location: "New room" },
+      defaults: { enabledRows: { room: true }, room: "New room" },
     })
   );
   store.dispatch(
     updateSection({
       sessionKey,
-      section: "location",
-      patch: { enabledRows: { location: false }, location: "New room" },
+      section: "room",
+      patch: { enabledRows: { room: false }, room: "New room" },
     })
   );
   const retained = JSON.stringify(
     selectCalendarEventDraftState(store.getState(), sessionKey)
   );
-  const fields = { location: locationField };
+  const fields = { room: roomField };
 
   Assert.deepEqual(
     prepareCalendarEventSave(
       selectCalendarEventDraftState(store.getState(), sessionKey).value,
       fields
     ),
-    { location: { enabled: false, values: {} } },
+    { room: { enabled: false, values: {} } },
     "Disabled values should be excluded."
   );
 

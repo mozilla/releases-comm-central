@@ -503,6 +503,7 @@ li[is="calendar-dialog-attachment"] {
     calendar-dialog-navigation-row,
     calendar-event-category-row,
     calendar-event-video-row,
+    calendar-event-create-edit-location-row,
     calendar-event-guests-row
   ) {
     border-block-end: 1px solid var(--color-surface-border);
@@ -728,6 +729,13 @@ li[is="calendar-dialog-attachment"] {
     --button-padding: var(--space-step);
     margin: 0;
     background-image: var(--icon-close);
+  }
+
+  & .calendar-event-location-input {
+    inline-size: 100%;
+    box-sizing: border-box;
+    min-block-size: var(--input-min-height);
+    margin: 0;
   }
 }
 

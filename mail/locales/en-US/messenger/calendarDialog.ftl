@@ -349,3 +349,5 @@ calendar-event-guests-invited =
         [one] { $count } guest invited
        *[other] { $count } guests invited
     }
+
+calendar-event-create-edit-location-label = Location

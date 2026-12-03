@@ -51,8 +51,15 @@ export class CalendarDialogToggleableRow extends HTMLElement {
   handleEvent(event) {
     if (event.type === "change") {
       this.toggleAttribute("checked", this.#toggle.checked);
+      this.onToggle();
     }
   }
+
+  /**
+   * Run this hook when the user changes the toggle, after `checked` is
+   * updated. Setting `checked` from code does not run it.
+   */
+  onToggle() {}
 
   /**
    * Synchronizes checkbox and `aria-expanded` state.

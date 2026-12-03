@@ -157,6 +157,27 @@ add_task(function test_pressingSpaceUpdatesRow() {
   row.remove();
 });
 
+add_task(function test_onToggleRunsOnlyForUserToggles() {
+  const row = createRow();
+  let calls = 0;
+  row.onToggle = () => calls++;
+
+  EventUtils.synthesizeMouseAtCenter(getLabel(row), {}, contentWindow);
+
+  Assert.equal(calls, 1, "A label click should run the toggle hook");
+
+  row.removeAttribute("checked");
+  row.setAttribute("checked", "");
+
+  Assert.equal(
+    calls,
+    1,
+    "Setting the checked attribute should not run the toggle hook"
+  );
+
+  row.remove();
+});
+
 add_task(function test_checkboxIsProperlyLabelled() {
   const row = createRow();
   const checkbox = getCheckbox(row);

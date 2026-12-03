@@ -14,6 +14,7 @@ import { descriptionToPlainText } from "./calendar-event-description-format.mjs"
 import {
   calendarEventAvailabilitySaveField,
   calendarEventCategorySaveField,
+  calendarEventLocationSaveField,
   calendarEventVideoSaveField,
 } from "./calendar-event-save-fields.mjs";
 import { availabilityFromTransparency } from "./calendar-event-source-loader.mjs";
@@ -64,14 +65,15 @@ import "./calendar-event-description-subview.mjs"; // eslint-disable-line import
 import "./calendar-event-category-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-event-video-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-event-guests-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "./calendar-event-create-edit-location-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
 );
 
 /**
- * Displays editable event values, calendar choices, category controls, and
- * Video controls.
+ * Displays editable event values, calendar choices, category controls, Video
+ * controls, and Location controls.
  *
  * Keeps unsaved values (the draft) in the document's Redux store under a fixed
  * session key. Public getters return copies so callers cannot change the draft.
@@ -259,6 +261,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   saveFields = {
     availability: calendarEventAvailabilitySaveField,
     categories: calendarEventCategorySaveField,
+    location: calendarEventLocationSaveField,
     video: calendarEventVideoSaveField,
   };
 
@@ -363,6 +366,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       );
       this.append(template.content.cloneNode(true));
       this.#categoryRow.bindEventSession(this.calendarEventSessionKey);
+      this.querySelector(
+        "calendar-event-create-edit-location-row"
+      ).bindEventSession(this.calendarEventSessionKey);
       this.querySelector("calendar-event-video-row").bindEventSession(
         this.calendarEventSessionKey
       );
@@ -1521,8 +1527,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
         sessionKey: this.calendarEventSessionKey,
         defaults: {
           calendarId: calendar.id,
-          enabledRows: { video: false },
+          enabledRows: { video: false, location: false },
           videoUrl: "",
+          location: "",
         },
       })
     );

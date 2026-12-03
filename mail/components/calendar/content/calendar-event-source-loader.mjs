@@ -53,6 +53,7 @@ const { cal } = ChromeUtils.importESModule(
  * @property {string} description - The Description document as HTML.
  * @property {string} videoUrl - The URL of the video conference, or an empty
  *   string. A CONFERENCE property without FEATURE=VIDEO gives an empty string.
+ * @property {string} location - The LOCATION text, or an empty string.
  * @property {CalendarEventGuestSnapshot[]} attendees - The event attendees.
  * @property {?CalendarEventGuestSnapshot} organizer - The event organizer.
  */
@@ -204,6 +205,7 @@ function snapshotEvent(identity, event) {
         event.descriptionText ?? ""
       ),
       videoUrl: getEventVideoUrl(event),
+      location: event.getProperty("LOCATION") ?? "",
       attendees: event.getAttendees().map(snapshotGuest),
       organizer: event.organizer ? snapshotGuest(event.organizer) : null,
     },

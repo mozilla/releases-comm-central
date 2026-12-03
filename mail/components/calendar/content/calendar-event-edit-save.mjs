@@ -214,6 +214,15 @@ export async function saveCalendarEventEdit({
             continue;
           }
 
+          if (
+            section == "location" &&
+            draft.enabledRows?.location === baseline.enabledRows?.location &&
+            (draft.enabledRows?.location === false ||
+              draft.location === baseline.location)
+          ) {
+            continue;
+          }
+
           const { enabled, values } = prepared[section];
 
           if (enabled) {

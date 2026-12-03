@@ -573,6 +573,39 @@ export const selectVideoDisabled = createSelector(
 );
 
 /**
+ * Returns whether the Location row is on in the draft. Returns false when the
+ * draft or the flag is absent.
+ *
+ * @type {CalendarEventCreateEditSelector<boolean>}
+ */
+export const selectLocationEnabled = createSelector(
+  [selectCurrentDraft],
+  draft => draft?.enabledRows?.location === true
+);
+
+/**
+ * Returns the location text in the draft. Returns an empty string when the
+ * draft or the text is absent.
+ *
+ * @type {CalendarEventCreateEditSelector<string>}
+ */
+export const selectLocationText = createSelector(
+  [selectCurrentDraft],
+  draft => draft?.location ?? ""
+);
+
+/**
+ * Returns whether the Location controls are unavailable. They are unavailable
+ * without a draft and while Save is pending.
+ *
+ * @type {CalendarEventCreateEditSelector<boolean>}
+ */
+export const selectLocationControlsDisabled = createSelector(
+  [selectCurrentDraft, selectCurrentOperation],
+  (draft, operation) => !draft || operation?.status == "pending"
+);
+
+/**
  * Returns the invited count and four response counts. Counts attendees with
  * other responses and an organizer outside the attendee list in the
  * invited total only.

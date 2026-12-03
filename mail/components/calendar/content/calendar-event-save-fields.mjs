@@ -18,9 +18,9 @@ const { cal } = ChromeUtils.importESModule(
  * For enabled fields, create Save calls `validate` when supplied. After
  * validation succeeds, create Save calls `apply` for those fields.
  * Disabled fields add no properties to a new event.
- * Edit Save skips unchanged categories, availability, and Video. For each field
- * it saves, edit Save calls `apply` for an enabled row or `remove` for a disabled
- * row.
+ * Edit Save skips unchanged categories, availability, Video, and Location. For
+ * each field it saves, edit Save calls `apply` for an enabled row or `remove`
+ * for a disabled row.
  * Both paths keep disabled fields' input in the draft for retry.
  * Field code supplies defaults and checks permissions for its own values.
  *
@@ -120,6 +120,24 @@ export const calendarEventVideoSaveField = {
       event.deleteProperty("CONFERENCE");
     }
   },
+};
+
+/**
+ * Copies the Location text to the event's LOCATION property.
+ *
+ * Writes the trimmed text. Empty or blank text removes the saved location,
+ * because an event drops a property that is set to an empty string. Edit Save
+ * skips this row if the draft has the same text and enabled state as its
+ * starting values. Otherwise, it calls `remove` for a disabled row. Create Save
+ * skips a disabled row. The draft keeps its text, untrimmed, for retry.
+ *
+ * @type {CalendarEventSaveField}
+ */
+export const calendarEventLocationSaveField = {
+  keys: ["location"],
+  apply: (event, values) =>
+    event.setProperty("LOCATION", values.location?.trim() ?? ""),
+  remove: event => event.deleteProperty("LOCATION"),
 };
 
 /**

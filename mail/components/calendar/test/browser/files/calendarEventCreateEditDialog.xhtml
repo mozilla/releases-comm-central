@@ -205,6 +205,22 @@
               data-subview="main"
             >
               <div class="calendar-event-create-edit-dialog-rows">
+                <calendar-event-create-edit-location-row>
+                  <img src="" slot="icon" class="icon-location" alt="" />
+                  <span
+                    id="locationLabel"
+                    slot="label"
+                    class="row-label"
+                    data-l10n-id="calendar-event-create-edit-location-label"
+                  ></span>
+                  <div slot="content">
+                    <input
+                      class="calendar-event-location-input"
+                      type="text"
+                      aria-labelledby="locationLabel"
+                    />
+                  </div>
+                </calendar-event-create-edit-location-row>
                 <calendar-event-video-row>
                   <img slot="icon" class="icon-video" src="" alt="" />
                   <span
