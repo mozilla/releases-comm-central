@@ -5,7 +5,6 @@ export type TIMEParams = Utf8StringParams;
 export type TIMEJson = Utf8StringJson;
 
 export class TIME extends Utf8String {
-
   static {
     typeStore.TIME = this;
   }
@@ -18,5 +17,4 @@ export class TIME extends Utf8String {
     this.idBlock.tagClass = 1; // UNIVERSAL
     this.idBlock.tagNumber = 14; // Time
   }
-
 }

@@ -20,11 +20,11 @@ origin:
 
   # Human-readable identifier for this version/release
   # Generally "version NNN", "tag SSS", "bookmark SSS"
-  release: tag v3.0.5
+  release: v3.1.0 (2026-10-16T14:35:36+00:00).
 
   # Revision to pull in
   # Must be a long or short commit SHA (long preferred)
-  revision: v3.0.5
+  revision: v3.1.0
 
   # The package's license, where possible using the mnemonic from
   # https://spdx.org/licenses/

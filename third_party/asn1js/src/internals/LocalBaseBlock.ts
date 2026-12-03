@@ -17,7 +17,7 @@ export interface LocalBaseBlockParams extends Partial<ILocalBaseBlock> {
 }
 
 export interface LocalBaseBlockConstructor<T extends LocalBaseBlock = LocalBaseBlock> {
-  new(...args: any[]): T;
+  new (...args: any[]): T;
   prototype: T;
   NAME: string;
   blockName(): string;
@@ -27,7 +27,6 @@ export interface LocalBaseBlockConstructor<T extends LocalBaseBlock = LocalBaseB
  * Class used as a base block for all remaining ASN.1 classes
  */
 export class LocalBaseBlock implements ILocalBaseBlock {
-
   /**
    * Name of the block
    */
@@ -49,12 +48,14 @@ export class LocalBaseBlock implements ILocalBaseBlock {
   public get valueBeforeDecode(): ArrayBuffer {
     return this.valueBeforeDecodeView.slice().buffer;
   }
+
   /**
    * @deprecated since version 3.0.0
    */
   public set valueBeforeDecode(value: ArrayBuffer) {
     this.valueBeforeDecodeView = new Uint8Array(value);
   }
+
   /**
    * @since 3.0.0
    */
@@ -68,7 +69,7 @@ export class LocalBaseBlock implements ILocalBaseBlock {
     blockLength = 0,
     error = EMPTY_STRING,
     warnings = [],
-    valueBeforeDecode = EMPTY_VIEW,
+    valueBeforeDecode = EMPTY_VIEW
   }: LocalBaseBlockParams = {}) {
     this.blockLength = blockLength;
     this.error = error;
@@ -86,8 +87,7 @@ export class LocalBaseBlock implements ILocalBaseBlock {
       blockLength: this.blockLength,
       error: this.error,
       warnings: this.warnings,
-      valueBeforeDecode: pvtsutils.Convert.ToHex(this.valueBeforeDecodeView),
+      valueBeforeDecode: pvtsutils.Convert.ToHex(this.valueBeforeDecodeView)
     };
   }
-
 }

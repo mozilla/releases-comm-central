@@ -1,12 +1,13 @@
 import * as pvtsutils from "pvtsutils";
-import { LocalBaseBlockJson } from "./LocalBaseBlock";
-import { EMPTY_BUFFER, END_OF_CONTENT_NAME } from "./constants";
 import type { BaseBlock } from "../BaseBlock";
 import { ValueBlock, ValueBlockParams } from "../ValueBlock";
 import { ViewWriter } from "../ViewWriter";
-import { localFromBER } from "../parser";
-import { checkBufferParams } from "./utils";
+import { createFromBerContext, localFromBERWithChildContext } from "../parser";
 import type { Any } from "../Any";
+import type { FromBerContext } from "../parser";
+import { checkBufferParams } from "./utils";
+import { EMPTY_BUFFER, END_OF_CONTENT_NAME } from "./constants";
+import { LocalBaseBlockJson } from "./LocalBaseBlock";
 
 export type ConstructedItem = BaseBlock | Any;
 
@@ -15,7 +16,7 @@ export interface ILocalConstructedValueBlock {
   isIndefiniteForm: boolean;
 }
 
-export interface LocalConstructedValueBlockParams extends ValueBlockParams, Partial<ILocalConstructedValueBlock> { }
+export interface LocalConstructedValueBlockParams extends ValueBlockParams, Partial<ILocalConstructedValueBlock> {}
 
 export interface LocalConstructedValueBlockJson extends LocalBaseBlockJson, Omit<ILocalConstructedValueBlock, "value"> {
   value: LocalBaseBlockJson[];
@@ -30,25 +31,26 @@ function checkLen(indefiniteLength: boolean, length: number): number {
 }
 
 export class LocalConstructedValueBlock extends ValueBlock implements ILocalConstructedValueBlock {
-
   public static override NAME = "ConstructedValueBlock";
 
   public value: BaseBlock[];
   public isIndefiniteForm: boolean;
 
-  constructor({
-    value = [],
-    isIndefiniteForm = false,
-    ...parameters
-  }: LocalConstructedValueBlockParams = {}) {
+  constructor({ value = [], isIndefiniteForm = false, ...parameters }: LocalConstructedValueBlockParams = {}) {
     super(parameters);
 
     this.value = value as BaseBlock[]; // It's possible to set Any type for Schema declaration
     this.isIndefiniteForm = isIndefiniteForm;
   }
 
-  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number): number {
+  public override fromBER(
+    inputBuffer: ArrayBuffer | Uint8Array,
+    inputOffset: number,
+    inputLength: number,
+    context?: FromBerContext
+  ): number {
     const view = pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer);
+    const parseContext = context ?? createFromBerContext();
 
     // Basic check for parameters
     if (!checkBufferParams(this, view, inputOffset, inputLength)) {
@@ -67,7 +69,7 @@ export class LocalConstructedValueBlock extends ValueBlock implements ILocalCons
     let currentOffset = inputOffset;
 
     while (checkLen(this.isIndefiniteForm, inputLength) > 0) {
-      const returnObject = localFromBER(view, currentOffset, inputLength);
+      const returnObject = localFromBERWithChildContext(view, currentOffset, inputLength, parseContext);
       if (returnObject.offset === -1) {
         this.error = returnObject.result.error;
         this.warnings.concat(returnObject.result.warnings);
@@ -116,7 +118,7 @@ export class LocalConstructedValueBlock extends ValueBlock implements ILocalCons
     const object: LocalConstructedValueBlockJson = {
       ...super.toJSON(),
       isIndefiniteForm: this.isIndefiniteForm,
-      value: [],
+      value: []
     };
 
     for (const value of this.value) {
@@ -126,3 +128,6 @@ export class LocalConstructedValueBlock extends ValueBlock implements ILocalCons
     return object;
   }
 }
+
+/** @internal */
+export const ORIGINAL_LOCAL_CONSTRUCTED_TO_BER = LocalConstructedValueBlock.prototype.toBER;

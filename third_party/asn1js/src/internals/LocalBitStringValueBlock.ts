@@ -1,36 +1,40 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import * as pvtsutils from "pvtsutils";
 import { ViewWriter } from "../ViewWriter";
 import { HexBlockJson, HexBlockParams, HexBlock } from "../HexBlock";
-import { BIT_STRING_NAME, EMPTY_BUFFER, END_OF_CONTENT_NAME } from "./constants";
-import { LocalConstructedValueBlockParams, LocalConstructedValueBlockJson, LocalConstructedValueBlock } from "./LocalConstructedValueBlock";
-import { localFromBER } from "../parser";
-import { checkBufferParams } from "./utils";
+import { createFromBerContext, localFromBERWithChildContext } from "../parser";
 import type { BitString } from "../BitString";
+import type { FromBerContext } from "../parser";
+import { BIT_STRING_NAME, END_OF_CONTENT_NAME } from "./constants";
+import {
+  LocalConstructedValueBlockParams,
+  LocalConstructedValueBlockJson,
+  LocalConstructedValueBlock
+} from "./LocalConstructedValueBlock";
+import { checkBufferParams } from "./utils";
 
 export interface ILocalBitStringValueBlock {
   unusedBits: number;
   isConstructed: boolean;
 }
 
-export interface LocalBitStringValueBlockParams extends HexBlockParams, LocalConstructedValueBlockParams, Partial<ILocalBitStringValueBlock> {
+export interface LocalBitStringValueBlockParams
+  extends HexBlockParams, LocalConstructedValueBlockParams, Partial<ILocalBitStringValueBlock> {
   value?: BitString[];
 }
 
-export interface LocalBitStringValueBlockJson extends HexBlockJson, LocalConstructedValueBlockJson, ILocalBitStringValueBlock { }
+export interface LocalBitStringValueBlockJson
+  extends HexBlockJson, LocalConstructedValueBlockJson, ILocalBitStringValueBlock {}
 
-export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBlock) implements ILocalBitStringValueBlock {
-
+export class LocalBitStringValueBlock
+  extends HexBlock(LocalConstructedValueBlock)
+  implements ILocalBitStringValueBlock
+{
   public static override NAME = "BitStringValueBlock";
 
   public unusedBits: number;
   public isConstructed: boolean;
 
-  constructor({
-    unusedBits = 0,
-    isConstructed = false,
-    ...parameters
-  }: LocalBitStringValueBlockParams = {}) {
+  constructor({ unusedBits = 0, isConstructed = false, ...parameters }: LocalBitStringValueBlockParams = {}) {
     super(parameters);
 
     this.unusedBits = unusedBits;
@@ -38,7 +42,12 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
     this.blockLength = this.valueHexView.byteLength;
   }
 
-  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number): number {
+  public override fromBER(
+    inputBuffer: ArrayBuffer | Uint8Array,
+    inputOffset: number,
+    inputLength: number,
+    context?: FromBerContext
+  ): number {
     // Ability to decode zero-length BitString value
     if (!inputLength) {
       return inputOffset;
@@ -48,16 +57,20 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
 
     // If the BIT STRING supposed to be a constructed value
     if (this.isConstructed) {
-      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(this, inputBuffer, inputOffset, inputLength);
-      if (resultOffset === -1)
-        return resultOffset;
+      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(
+        this,
+        inputBuffer,
+        inputOffset,
+        inputLength,
+        context
+      );
+      if (resultOffset === -1) return resultOffset;
 
       for (const value of this.value) {
         const currentBlockName = (value.constructor as typeof LocalBitStringValueBlock).NAME;
 
         if (currentBlockName === END_OF_CONTENT_NAME) {
-          if (this.isIndefiniteForm)
-            break;
+          if (this.isIndefiniteForm) break;
           else {
             this.error = "EndOfContent is unexpected, BIT STRING may consists of BIT STRINGs only";
 
@@ -72,8 +85,8 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
         }
 
         const valueBlock = value.valueBlock as unknown as LocalBitStringValueBlock;
-        if ((this.unusedBits > 0) && (valueBlock.unusedBits > 0)) {
-          this.error = "Using of \"unused bits\" inside constructive BIT STRING allowed for least one only";
+        if (this.unusedBits > 0 && valueBlock.unusedBits > 0) {
+          this.error = 'Using of "unused bits" inside constructive BIT STRING allowed for least one only';
 
           return -1;
         }
@@ -86,7 +99,7 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
 
     const inputView = pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer);
 
-    //If the BitString supposed to be a primitive value
+    // If the BitString supposed to be a primitive value
     if (!checkBufferParams(this, inputView, inputOffset, inputLength)) {
       return -1;
     }
@@ -101,16 +114,17 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
       return -1;
     }
 
-    if (!this.unusedBits) {
+    if (!this.unusedBits && context?.parseEmbedded !== false) {
       const buf = intBuffer.subarray(1);
       try {
         if (buf.byteLength) {
-          const asn = localFromBER(buf, 0, buf.byteLength);
-          if (asn.offset !== -1 && asn.offset === (inputLength - 1)) {
+          const parseContext = context ?? createFromBerContext();
+          const asn = localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
+          if (asn.offset !== -1 && asn.offset === inputLength - 1) {
             this.value = [asn.result as BitString];
           }
         }
-      } catch (e) {
+      } catch {
         // nothing
       }
     }
@@ -119,7 +133,7 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
     this.valueHexView = intBuffer.subarray(1);
     this.blockLength = intBuffer.length;
 
-    return (inputOffset + inputLength);
+    return inputOffset + inputLength;
   }
 
   public override toBER(sizeOnly?: boolean, writer?: ViewWriter): ArrayBuffer {
@@ -132,7 +146,9 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
     }
 
     if (!this.valueHexView.byteLength) {
-      return EMPTY_BUFFER;
+      const empty = new Uint8Array(1);
+      empty[0] = 0; // unusedBits
+      return empty.buffer;
     }
 
     const retView = new Uint8Array(this.valueHexView.length + 1);
@@ -147,22 +163,25 @@ export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBloc
     return {
       ...super.toJSON(),
       unusedBits: this.unusedBits,
-      isConstructed: this.isConstructed,
+      isConstructed: this.isConstructed
     } as LocalBitStringValueBlockJson;
   }
 }
+
+/** @internal */
+export const ORIGINAL_LOCAL_BIT_STRING_TO_BER = LocalBitStringValueBlock.prototype.toBER;
 
 export interface LocalBitStringValueBlock {
   /**
    * @deprecated since version 3.0.0
    */
-  // @ts-ignore
-  valueBeforeDecode: ArrayBuffer;
+  get valueBeforeDecode(): ArrayBuffer;
+  set valueBeforeDecode(value: ArrayBuffer);
   /**
    * Binary data in ArrayBuffer representation
    *
    * @deprecated since version 3.0.0
    */
-  // @ts-ignore
-  valueHex: ArrayBuffer;
+  get valueHex(): ArrayBuffer;
+  set valueHex(value: ArrayBuffer);
 }

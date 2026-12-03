@@ -1,75 +1,82 @@
 import * as pvtsutils from "pvtsutils";
 import { BaseBlock, BaseBlockJson, BaseBlockParams } from "./BaseBlock";
 import { Constructed } from "./Constructed";
-import { LocalOctetStringValueBlockParams, LocalOctetStringValueBlock, LocalOctetStringValueBlockJson } from "./internals/LocalOctetStringValueBlock";
+import {
+  LocalOctetStringValueBlockParams,
+  LocalOctetStringValueBlock,
+  LocalOctetStringValueBlockJson
+} from "./internals/LocalOctetStringValueBlock";
 import { OCTET_STRING_NAME } from "./internals/constants";
-import { localFromBER } from "./parser";
+import { createFromBerContext, localFromBERWithChildContext } from "./parser";
 import { typeStore } from "./TypeStore";
+import type { FromBerContext } from "./parser";
 
-export interface OctetStringParams extends BaseBlockParams, LocalOctetStringValueBlockParams { }
+export interface OctetStringParams extends BaseBlockParams, LocalOctetStringValueBlockParams {}
 export type OctetStringJson = BaseBlockJson<LocalOctetStringValueBlockJson>;
 
 export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOctetStringValueBlockJson> {
-
   static {
     typeStore.OctetString = this;
   }
 
   public static override NAME = OCTET_STRING_NAME;
 
-  constructor({
-    idBlock = {},
-    lenBlock = {},
-    ...parameters
-  }: OctetStringParams = {}) {
+  constructor({ idBlock = {}, lenBlock = {}, ...parameters }: OctetStringParams = {}) {
     parameters.isConstructed ??= !!parameters.value?.length;
-    super({
-      idBlock: {
-        isConstructed: parameters.isConstructed,
-        ...idBlock,
+    super(
+      {
+        idBlock: {
+          isConstructed: parameters.isConstructed,
+          ...idBlock
+        },
+        lenBlock: {
+          ...lenBlock,
+          isIndefiniteForm: !!parameters.isIndefiniteForm
+        },
+        ...parameters
       },
-      lenBlock: {
-        ...lenBlock,
-        isIndefiniteForm: !!parameters.isIndefiniteForm,
-      },
-      ...parameters,
-    }, LocalOctetStringValueBlock);
+      LocalOctetStringValueBlock
+    );
 
     this.idBlock.tagClass = 1; // UNIVERSAL
     this.idBlock.tagNumber = 4; // OctetString
   }
 
-  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number): number {
+  public override fromBER(
+    inputBuffer: ArrayBuffer | Uint8Array,
+    inputOffset: number,
+    inputLength: number,
+    context?: FromBerContext
+  ): number {
     this.valueBlock.isConstructed = this.idBlock.isConstructed;
     this.valueBlock.isIndefiniteForm = this.lenBlock.isIndefiniteForm;
 
     // Ability to encode empty OCTET STRING
     if (inputLength === 0) {
-      if (this.idBlock.error.length === 0)
-        this.blockLength += this.idBlock.blockLength;
+      if (this.idBlock.error.length === 0) this.blockLength += this.idBlock.blockLength;
 
-      if (this.lenBlock.error.length === 0)
-        this.blockLength += this.lenBlock.blockLength;
+      if (this.lenBlock.error.length === 0) this.blockLength += this.lenBlock.blockLength;
 
       return inputOffset;
     }
 
-    if (!this.valueBlock.isConstructed) {
+    if (!this.valueBlock.isConstructed && context?.parseEmbedded !== false) {
       const view = inputBuffer instanceof ArrayBuffer ? new Uint8Array(inputBuffer) : inputBuffer;
       const buf = view.subarray(inputOffset, inputOffset + inputLength);
       try {
         if (buf.byteLength) {
-          const asn = localFromBER(buf, 0, buf.byteLength);
+          const parseContext = context ?? createFromBerContext();
+          const asn = localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
           if (asn.offset !== -1 && asn.offset === inputLength) {
             this.valueBlock.value = [asn.result as OctetString];
           }
         }
-      } catch (e) {
+      } catch {
         // nothing
       }
     }
 
-    return super.fromBER(inputBuffer, inputOffset, inputLength);
+    return super.fromBER(inputBuffer as Uint8Array, inputOffset, inputLength, context);
   }
 
   protected override onAsciiEncoding(): string {
@@ -77,7 +84,9 @@ export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOcte
       return Constructed.prototype.onAsciiEncoding.call(this);
     }
 
-    return `${(this.constructor as typeof OctetString).NAME} : ${pvtsutils.Convert.ToHex(this.valueBlock.valueHexView)}`;
+    const name = (this.constructor as typeof OctetString).NAME;
+    const value = pvtsutils.Convert.ToHex(this.valueBlock.valueHexView);
+    return `${name} : ${value}`;
   }
 
   /**
@@ -90,7 +99,7 @@ export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOcte
       return this.valueBlock.valueHexView.slice().buffer;
     }
 
-    const array: ArrayBuffer[] = [];
+    const array: (ArrayBuffer | Uint8Array)[] = [];
     for (const content of this.valueBlock.value) {
       if (content instanceof OctetString) {
         array.push(content.valueBlock.valueHexView);
@@ -99,5 +108,4 @@ export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOcte
 
     return pvtsutils.BufferSourceConverter.concat(array);
   }
-
 }

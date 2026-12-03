@@ -1,13 +1,222 @@
 import * as pvtsutils from "pvtsutils";
 import { ValueBlock } from "./ValueBlock";
 import { BaseBlock } from "./BaseBlock";
-import { LocalBaseBlock } from "./internals/LocalBaseBlock";
 import { AsnType, typeStore } from "./TypeStore";
 import { checkBufferParams } from "./internals/utils";
+import { LocalIdentificationBlock, ORIGINAL_LOCAL_IDENTIFICATION_FROM_BER } from "./internals/LocalIdentificationBlock";
+import { LocalLengthBlock, ORIGINAL_LOCAL_LENGTH_FROM_BER } from "./internals/LocalLengthBlock";
+import type { Integer } from "./Integer";
+import type { Null } from "./Null";
+import type { Sequence } from "./Sequence";
 
 export interface FromBerResult {
   offset: number;
   result: AsnType;
+}
+
+export interface FromBerOptions {
+  maxDepth?: number;
+  maxNodes?: number;
+  maxContentLength?: number;
+  parseEmbedded?: boolean;
+  copyInput?: boolean;
+}
+
+export interface FromBerContext {
+  depth: number;
+  maxDepth: number;
+  nodesCount: number;
+  maxNodes: number;
+  maxContentLength: number;
+  parseEmbedded?: boolean;
+}
+
+interface FastParserRegistry {
+  Integer: new () => AsnType;
+  Null: new () => AsnType;
+  Sequence: new () => AsnType;
+}
+
+interface FastParserConstructors {
+  Integer: typeof Integer;
+  Null: typeof Null;
+  Sequence: typeof Sequence;
+}
+
+let fastParserRegistry: FastParserRegistry | undefined;
+
+/** @internal */
+export function registerFastParser(constructors: FastParserConstructors): void {
+  fastParserRegistry = {
+    Integer: constructors.Integer,
+    Null: constructors.Null,
+    Sequence: constructors.Sequence
+  };
+}
+
+function fastParserContext(context: FromBerContext): boolean {
+  const nodes = Object.getOwnPropertyDescriptor(context, "nodesCount");
+  const maxNodes = Object.getOwnPropertyDescriptor(context, "maxNodes");
+  const maxContentLength = Object.getOwnPropertyDescriptor(context, "maxContentLength");
+  if (!nodes || !("value" in nodes) || nodes.writable !== true) return false;
+  if (!maxNodes || !("value" in maxNodes) || !maxContentLength || !("value" in maxContentLength)) return false;
+
+  return (
+    typeof nodes.value === "number" &&
+    Number.isSafeInteger(nodes.value) &&
+    nodes.value >= 0 &&
+    typeof maxNodes.value === "number" &&
+    Number.isSafeInteger(maxNodes.value) &&
+    maxNodes.value >= 0 &&
+    typeof maxContentLength.value === "number" &&
+    Number.isSafeInteger(maxContentLength.value) &&
+    maxContentLength.value >= 0 &&
+    nodes.value < maxNodes.value
+  );
+}
+
+function fastParserType(
+  store: typeof typeStore,
+  name: "Integer" | "Null" | "Sequence",
+  value: (new () => AsnType) | undefined
+): boolean {
+  const descriptor = Object.getOwnPropertyDescriptor(store, name);
+  return !!descriptor && "value" in descriptor && descriptor.value === value;
+}
+
+function tryFastFromBER(
+  inputBuffer: Uint8Array,
+  inputOffset: number,
+  inputLength: number,
+  context: FromBerContext
+): FromBerResult | undefined {
+  const registry = fastParserRegistry;
+  if (!registry) return undefined;
+
+  let Constructor: (new () => AsnType) | undefined;
+  let length = 0;
+  try {
+    if (Object.getPrototypeOf(inputBuffer) !== Uint8Array.prototype) return undefined;
+    if (
+      !Number.isSafeInteger(inputOffset) ||
+      inputOffset < 0 ||
+      !Number.isSafeInteger(inputLength) ||
+      inputLength < 2
+    ) {
+      return undefined;
+    }
+    if (inputOffset > inputBuffer.byteLength || inputLength > inputBuffer.byteLength - inputOffset) return undefined;
+    const tag = inputBuffer[inputOffset];
+    if (tag !== 0x02 && tag !== 0x05 && tag !== 0x30) return undefined;
+    length = inputBuffer[inputOffset + 1];
+    if (length >= 0x80 || length > inputLength - 2) return undefined;
+    if (tag === 0x05 && length !== 0) return undefined;
+    if (!fastParserContext(context)) return undefined;
+    if (length > (Object.getOwnPropertyDescriptor(context, "maxContentLength") as PropertyDescriptor).value) {
+      return undefined;
+    }
+
+    const constructorName = tag === 0x02 ? "Integer" : tag === 0x05 ? "Null" : "Sequence";
+    Constructor = registry[constructorName];
+    if (!fastParserType(typeStore, constructorName, Constructor)) return undefined;
+
+    const identificationFromBER = Object.getOwnPropertyDescriptor(LocalIdentificationBlock.prototype, "fromBER");
+    const lengthFromBER = Object.getOwnPropertyDescriptor(LocalLengthBlock.prototype, "fromBER");
+    if (
+      !identificationFromBER ||
+      !("value" in identificationFromBER) ||
+      identificationFromBER.value !== ORIGINAL_LOCAL_IDENTIFICATION_FROM_BER ||
+      !lengthFromBER ||
+      !("value" in lengthFromBER) ||
+      lengthFromBER.value !== ORIGINAL_LOCAL_LENGTH_FROM_BER
+    )
+      return undefined;
+  } catch {
+    return undefined;
+  }
+
+  if (!Constructor) return undefined;
+  const result = new Constructor() as BaseBlock;
+  result.idBlock.tagClass = 1;
+  result.idBlock.tagNumber = (inputBuffer[inputOffset] as number) & 0x1f;
+  result.idBlock.isConstructed = (inputBuffer[inputOffset] as number) === 0x30;
+  result.idBlock.isHexOnly = false;
+  result.idBlock.blockLength = 1;
+  result.lenBlock.isIndefiniteForm = false;
+  result.lenBlock.longFormUsed = false;
+  result.lenBlock.length = length;
+  result.lenBlock.blockLength = 1;
+  context.nodesCount += 1;
+  const resultOffset = result.fromBER(inputBuffer, inputOffset + 2, length, context);
+  result.valueBeforeDecodeView = inputBuffer.subarray(inputOffset, inputOffset + result.blockLength);
+
+  return { offset: resultOffset, result };
+}
+
+export const DEFAULT_MAX_DEPTH = 100;
+export const DEFAULT_MAX_NODES = 10000;
+export const DEFAULT_MAX_CONTENT_LENGTH = 16 * 1024 * 1024;
+
+export const MAX_DEPTH_EXCEEDED_ERROR = "Maximum ASN.1 nesting depth exceeded";
+export const MAX_NODES_EXCEEDED_ERROR = "Maximum ASN.1 node count exceeded";
+export const MAX_CONTENT_LENGTH_EXCEEDED_ERROR = "Maximum ASN.1 content length exceeded";
+
+export function createFromBerContext(options: FromBerOptions = {}): FromBerContext {
+  return {
+    depth: 0,
+    maxDepth: options.maxDepth ?? DEFAULT_MAX_DEPTH,
+    nodesCount: 0,
+    maxNodes: options.maxNodes ?? DEFAULT_MAX_NODES,
+    maxContentLength: options.maxContentLength ?? DEFAULT_MAX_CONTENT_LENGTH,
+    parseEmbedded: options.parseEmbedded ?? true
+  };
+}
+
+function createErrorResult(error: string): FromBerResult {
+  const result = new BaseBlock({}, ValueBlock);
+  result.error = error;
+
+  return {
+    offset: -1,
+    result
+  };
+}
+
+function checkNodesLimit(context: FromBerContext): string | undefined {
+  context.nodesCount += 1;
+  if (context.nodesCount > context.maxNodes) {
+    return MAX_NODES_EXCEEDED_ERROR;
+  }
+
+  return undefined;
+}
+
+function checkContentLengthLimit(inputLength: number, context: FromBerContext): string | undefined {
+  if (inputLength > context.maxContentLength) {
+    return MAX_CONTENT_LENGTH_EXCEEDED_ERROR;
+  }
+
+  return undefined;
+}
+
+export function localFromBERWithChildContext(
+  inputBuffer: Uint8Array,
+  inputOffset: number,
+  inputLength: number,
+  context: FromBerContext
+): FromBerResult {
+  const childDepth = context.depth + 1;
+  if (childDepth > context.maxDepth) {
+    return createErrorResult(MAX_DEPTH_EXCEEDED_ERROR);
+  }
+
+  context.depth = childDepth;
+
+  try {
+    return localFromBER(inputBuffer, inputOffset, inputLength, context);
+  } finally {
+    context.depth -= 1;
+  }
 }
 
 /**
@@ -37,16 +246,32 @@ function localChangeType<T extends BaseBlock>(inputObject: BaseBlock, newType: n
  * @param inputLength Maximum length of array of bytes which can be using in this function
  * @returns
  */
-export function localFromBER(inputBuffer: Uint8Array, inputOffset = 0, inputLength = inputBuffer.length): FromBerResult {
+export function localFromBER(
+  inputBuffer: Uint8Array,
+  inputOffset = 0,
+  inputLength = inputBuffer.length,
+  context: FromBerContext = createFromBerContext()
+): FromBerResult {
+  const fastResult = tryFastFromBER(inputBuffer, inputOffset, inputLength, context);
+  if (fastResult) return fastResult;
+
   const incomingOffset = inputOffset; // Need to store initial offset since "inputOffset" is changing in the function
 
   // Create a basic ASN.1 type since we need to return errors and warnings from the function
   let returnObject = new BaseBlock({}, ValueBlock);
 
   // Basic check for parameters
-  const baseBlock = new LocalBaseBlock();
-  if (!checkBufferParams(baseBlock, inputBuffer, inputOffset, inputLength)) {
-    returnObject.error = baseBlock.error;
+  if (!checkBufferParams(returnObject, inputBuffer, inputOffset, inputLength)) {
+    return {
+      offset: -1,
+      result: returnObject
+    };
+  }
+
+  // Initial checks
+  const fastArgs = Number.isInteger(inputOffset) && Number.isInteger(inputLength);
+  if (fastArgs ? inputLength === 0 : inputBuffer.subarray(inputOffset, inputOffset + inputLength).length === 0) {
+    returnObject.error = "Zero buffer length";
 
     return {
       offset: -1,
@@ -54,12 +279,9 @@ export function localFromBER(inputBuffer: Uint8Array, inputOffset = 0, inputLeng
     };
   }
 
-  // Getting Uint8Array subarray
-  const intBuffer = inputBuffer.subarray(inputOffset, inputOffset + inputLength);
-
-  // Initial checks
-  if (!intBuffer.length) {
-    returnObject.error = "Zero buffer length";
+  const nodesLimitError = checkNodesLimit(context);
+  if (nodesLimitError) {
+    returnObject.error = nodesLimitError;
 
     return {
       offset: -1,
@@ -105,9 +327,19 @@ export function localFromBER(inputBuffer: Uint8Array, inputOffset = 0, inputLeng
   inputOffset = resultOffset;
   inputLength -= returnObject.lenBlock.blockLength;
 
+  const valueLength = returnObject.lenBlock.isIndefiniteForm ? inputLength : returnObject.lenBlock.length;
+  const contentLengthError = checkContentLengthLimit(valueLength, context);
+  if (contentLengthError) {
+    returnObject.error = contentLengthError;
+
+    return {
+      offset: -1,
+      result: returnObject
+    };
+  }
+
   // Check for using indefinite length form in encoding for primitive types
-  if (!returnObject.idBlock.isConstructed &&
-    returnObject.lenBlock.isIndefiniteForm) {
+  if (!returnObject.idBlock.isConstructed && returnObject.lenBlock.isIndefiniteForm) {
     returnObject.error = "Indefinite length form used for primitive encoding form";
 
     return {
@@ -123,8 +355,7 @@ export function localFromBER(inputBuffer: Uint8Array, inputOffset = 0, inputLeng
     // UNIVERSAL
     case 1:
       // Check for reserved tag numbers
-      if ((returnObject.idBlock.tagNumber >= 37) &&
-        (returnObject.idBlock.isHexOnly === false)) {
+      if (returnObject.idBlock.tagNumber >= 37 && returnObject.idBlock.isHexOnly === false) {
         returnObject.error = "UNIVERSAL 37 and upper tags are reserved by ASN.1 standard";
 
         return {
@@ -135,8 +366,7 @@ export function localFromBER(inputBuffer: Uint8Array, inputOffset = 0, inputLeng
       switch (returnObject.idBlock.tagNumber) {
         case 0: // EndOfContent
           // Check for EndOfContent type
-          if ((returnObject.idBlock.isConstructed) &&
-            (returnObject.lenBlock.length > 0)) {
+          if (returnObject.idBlock.isConstructed && returnObject.lenBlock.length > 0) {
             returnObject.error = "Type [UNIVERSAL 0] is reserved";
 
             return {
@@ -260,17 +490,14 @@ export function localFromBER(inputBuffer: Uint8Array, inputOffset = 0, inputLeng
     case 3: // CONTEXT-SPECIFIC
     case 4: // PRIVATE
     default: {
-      newASN1Type = returnObject.idBlock.isConstructed
-        ? typeStore.Constructed
-        : typeStore.Primitive;
+      newASN1Type = returnObject.idBlock.isConstructed ? typeStore.Constructed : typeStore.Primitive;
     }
   }
-
 
   // Change type and perform BER decoding
   returnObject = localChangeType(returnObject, newASN1Type);
   // console.time("valueBlock");
-  resultOffset = returnObject.fromBER(inputBuffer, inputOffset, returnObject.lenBlock.isIndefiniteForm ? inputLength : returnObject.lenBlock.length);
+  resultOffset = returnObject.fromBER(inputBuffer, inputOffset, valueLength, context);
 
   // Coping incoming buffer for entire ASN.1 block
   returnObject.valueBeforeDecodeView = inputBuffer.subarray(incomingOffset, incomingOffset + returnObject.blockLength);
@@ -285,8 +512,9 @@ export function localFromBER(inputBuffer: Uint8Array, inputOffset = 0, inputLeng
 /**
  * Major function for decoding ASN.1 BER array into internal library structures
  * @param inputBuffer ASN.1 BER encoded array of bytes
+ * @param options Parser resource limits for untrusted input
  */
-export function fromBER(inputBuffer: pvtsutils.BufferSource): FromBerResult {
+export function fromBER(inputBuffer: pvtsutils.BufferSource, options: FromBerOptions = {}): FromBerResult {
   if (!inputBuffer.byteLength) {
     const result = new BaseBlock({}, ValueBlock);
     result.error = "Input buffer has zero length";
@@ -297,5 +525,8 @@ export function fromBER(inputBuffer: pvtsutils.BufferSource): FromBerResult {
     };
   }
 
-  return localFromBER(pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer).slice(), 0, inputBuffer.byteLength);
+  const inputView = pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer);
+  const normalizedInput = options.copyInput === false ? inputView : inputView.slice();
+
+  return localFromBER(normalizedInput, 0, inputBuffer.byteLength, createFromBerContext(options));
 }

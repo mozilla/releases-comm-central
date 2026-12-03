@@ -1,11 +1,9 @@
-/* eslint-disable @typescript-eslint/ban-ts-comment */
 import * as pvtsutils from "pvtsutils";
 import * as pvutils from "pvutils";
 import { HexBlockJson, HexBlockParams, HexBlock } from "../HexBlock";
 import { EMPTY_BUFFER, EMPTY_VIEW } from "./constants";
 import { LocalBaseBlock, LocalBaseBlockJson } from "./LocalBaseBlock";
 import { checkBufferParams } from "./utils";
-
 
 export interface ILocalIdentificationBlock {
   tagClass: number;
@@ -17,27 +15,24 @@ export interface LocalIdentificationBlockParams {
   idBlock?: Partial<ILocalIdentificationBlock> & HexBlockParams;
 }
 
-export interface LocalIdentificationBlockJson extends HexBlockJson, LocalBaseBlockJson, ILocalIdentificationBlock { }
-
+export interface LocalIdentificationBlockJson extends HexBlockJson, LocalBaseBlockJson, ILocalIdentificationBlock {}
 
 export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implements ILocalIdentificationBlock {
-
   public static override NAME = "identificationBlock";
 
   public tagClass: number;
   public tagNumber: number;
   public isConstructed: boolean;
 
-  constructor({
-    idBlock = {},
-  }: LocalIdentificationBlockParams = {}) {
+  constructor({ idBlock = {} }: LocalIdentificationBlockParams = {}) {
     super();
 
     if (idBlock) {
-      //#region Properties from hexBlock class
+      // Properties from hexBlock class
       this.isHexOnly = idBlock.isHexOnly ?? false;
-      this.valueHexView = idBlock.valueHex ? pvtsutils.BufferSourceConverter.toUint8Array(idBlock.valueHex) : EMPTY_VIEW;
-      //#endregion
+      this.valueHexView = idBlock.valueHex
+        ? pvtsutils.BufferSourceConverter.toUint8Array(idBlock.valueHex)
+        : EMPTY_VIEW;
       this.tagClass = idBlock.tagClass ?? -1;
       this.tagNumber = idBlock.tagNumber ?? -1;
       this.isConstructed = idBlock.isConstructed ?? false;
@@ -62,7 +57,7 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
         firstOctet |= 0x80; // CONTEXT-SPECIFIC
         break;
       case 4:
-        firstOctet |= 0xC0; // PRIVATE
+        firstOctet |= 0xc0; // PRIVATE
         break;
       default:
         this.error = "Unknown tag class";
@@ -70,15 +65,14 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
         return EMPTY_BUFFER;
     }
 
-    if (this.isConstructed)
-      firstOctet |= 0x20;
+    if (this.isConstructed) firstOctet |= 0x20;
 
     if (this.tagNumber < 31 && !this.isHexOnly) {
       const retView = new Uint8Array(1);
 
       if (!sizeOnly) {
         let number = this.tagNumber;
-        number &= 0x1F;
+        number &= 0x1f;
         firstOctet |= number;
 
         retView[0] = firstOctet;
@@ -93,11 +87,10 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
       const size = encodedBuf.byteLength;
 
       const retView = new Uint8Array(size + 1);
-      retView[0] = (firstOctet | 0x1F);
+      retView[0] = firstOctet | 0x1f;
 
       if (!sizeOnly) {
-        for (let i = 0; i < (size - 1); i++)
-          retView[i + 1] = encodedView[i] | 0x80;
+        for (let i = 0; i < size - 1; i++) retView[i + 1] = encodedView[i] | 0x80;
 
         retView[size] = encodedView[size - 1];
       }
@@ -107,13 +100,12 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
 
     const retView = new Uint8Array(this.valueHexView.byteLength + 1);
 
-    retView[0] = (firstOctet | 0x1F);
+    retView[0] = firstOctet | 0x1f;
 
     if (!sizeOnly) {
       const curView = this.valueHexView;
 
-      for (let i = 0; i < (curView.length - 1); i++)
-        retView[i + 1] = curView[i] | 0x80;
+      for (let i = 0; i < curView.length - 1; i++) retView[i + 1] = curView[i] | 0x80;
 
       retView[this.valueHexView.byteLength] = curView[curView.length - 1];
     }
@@ -129,106 +121,83 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
       return -1;
     }
 
-    // Getting Uint8Array from ArrayBuffer
-    const intBuffer = inputView.subarray(inputOffset, inputOffset + inputLength);
+    const fastArgs = Number.isInteger(inputOffset) && Number.isInteger(inputLength);
+    const intBuffer = fastArgs ? inputView : inputView.subarray(inputOffset, inputOffset + inputLength);
+    const baseIndex = fastArgs ? inputOffset : 0;
+    const bufferLength = fastArgs ? inputLength : intBuffer.length;
 
     // Initial checks
-    if (intBuffer.length === 0) {
+    if (bufferLength === 0) {
       this.error = "Zero buffer length";
 
       return -1;
     }
 
-    //#region Find tag class
-    const tagClassMask = intBuffer[0] & 0xC0;
+    // Find tag class
+    const tagClassMask = intBuffer[baseIndex] & 0xc0;
 
     switch (tagClassMask) {
       case 0x00:
-        this.tagClass = (1); // UNIVERSAL
+        this.tagClass = 1; // UNIVERSAL
         break;
       case 0x40:
-        this.tagClass = (2); // APPLICATION
+        this.tagClass = 2; // APPLICATION
         break;
       case 0x80:
-        this.tagClass = (3); // CONTEXT-SPECIFIC
+        this.tagClass = 3; // CONTEXT-SPECIFIC
         break;
-      case 0xC0:
-        this.tagClass = (4); // PRIVATE
+      case 0xc0:
+        this.tagClass = 4; // PRIVATE
         break;
       default:
         this.error = "Unknown tag class";
 
         return -1;
     }
-    //#endregion
     // Find it's constructed or not
-    this.isConstructed = (intBuffer[0] & 0x20) === 0x20;
+    this.isConstructed = (intBuffer[baseIndex] & 0x20) === 0x20;
 
     // Find tag number
     this.isHexOnly = false;
-    const tagNumberMask = intBuffer[0] & 0x1F;
+    const tagNumberMask = intBuffer[baseIndex] & 0x1f;
 
-    if (tagNumberMask !== 0x1F) {
+    if (tagNumberMask !== 0x1f) {
       // Simple case (tag number < 31)
-      this.tagNumber = (tagNumberMask);
+      this.tagNumber = tagNumberMask;
       this.blockLength = 1;
     } else {
       // Tag number bigger or equal to 31
-      let count = 1;
+      let count = 0;
 
-      let intTagNumberBuffer = this.valueHexView = new Uint8Array(255);
-      let tagNumberBufferMaxLength = 255;
+      while (true) {
+        const tagByteIndex = count + 1;
 
-      while (intBuffer[count] & 0x80) {
-        intTagNumberBuffer[count - 1] = intBuffer[count] & 0x7F;
-        count++;
-
-        if (count >= intBuffer.length) {
+        if (tagByteIndex >= bufferLength) {
           this.error = "End of input reached before message was fully decoded";
 
           return -1;
         }
 
-        // In case if tag number length is greater than 255 bytes (rare but possible case)
-        if (count === tagNumberBufferMaxLength) {
-          tagNumberBufferMaxLength += 255;
+        count++;
 
-          const tempBufferView = new Uint8Array(tagNumberBufferMaxLength);
-
-          for (let i = 0; i < intTagNumberBuffer.length; i++)
-            tempBufferView[i] = intTagNumberBuffer[i];
-
-          intTagNumberBuffer = this.valueHexView = new Uint8Array(tagNumberBufferMaxLength);
-        }
+        if ((intBuffer[baseIndex + tagByteIndex] & 0x80) === 0x00) break;
       }
 
-      this.blockLength = (count + 1);
-      intTagNumberBuffer[count - 1] = intBuffer[count] & 0x7F; // Write last byte to buffer
+      this.blockLength = count + 1;
 
+      const intTagNumberBuffer = (this.valueHexView = new Uint8Array(count));
 
-      //#region Cut buffer
-      const tempBufferView = new Uint8Array(count);
+      for (let i = 0; i < count; i++) intTagNumberBuffer[i] = intBuffer[baseIndex + i + 1] & 0x7f;
 
-      for (let i = 0; i < count; i++)
-        tempBufferView[i] = intTagNumberBuffer[i];
-
-      intTagNumberBuffer = this.valueHexView = new Uint8Array(count);
-      intTagNumberBuffer.set(tempBufferView);
-      //#endregion
-      //#region Try to convert long tag number to short form
-      if (this.blockLength <= 9)
-        this.tagNumber = pvutils.utilFromBase(intTagNumberBuffer, 7);
+      // Try to convert long tag number to short form
+      if (this.blockLength <= 9) this.tagNumber = pvutils.utilFromBase(intTagNumberBuffer, 7);
       else {
         this.isHexOnly = true;
         this.warnings.push("Tag too long, represented as hex-coded");
       }
-      //#endregion
     }
-    //#endregion
-    //#endregion
-    //#region Check if constructed encoding was using for primitive type
-    if (((this.tagClass === 1)) &&
-      (this.isConstructed)) {
+    // Check if constructed encoding was using for primitive type
+    if (this.tagClass === 1 && this.isConstructed) {
       switch (this.tagNumber) {
         case 1: // Boolean
         case 2: // REAL
@@ -249,9 +218,8 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
         default:
       }
     }
-    //#endregion
 
-    return (inputOffset + this.blockLength); // Return current offset in input buffer
+    return inputOffset + this.blockLength; // Return current offset in input buffer
   }
 
   public override toJSON(): LocalIdentificationBlockJson {
@@ -259,22 +227,28 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
       ...super.toJSON(),
       tagClass: this.tagClass,
       tagNumber: this.tagNumber,
-      isConstructed: this.isConstructed,
+      isConstructed: this.isConstructed
     };
   }
 }
+
+/** @internal */
+export const ORIGINAL_LOCAL_IDENTIFICATION_TO_BER = LocalIdentificationBlock.prototype.toBER;
+
+/** @internal */
+export const ORIGINAL_LOCAL_IDENTIFICATION_FROM_BER = LocalIdentificationBlock.prototype.fromBER;
 
 export interface LocalIdentificationBlock {
   /**
    * @deprecated since version 3.0.0
    */
-  // @ts-ignore
-  valueBeforeDecode: ArrayBuffer;
+  get valueBeforeDecode(): ArrayBuffer;
+  set valueBeforeDecode(value: ArrayBuffer);
   /**
    * Binary data in ArrayBuffer representation
    *
    * @deprecated since version 3.0.0
    */
-  // @ts-ignore
-  valueHex: ArrayBuffer;
+  get valueHex(): ArrayBuffer;
+  set valueHex(value: ArrayBuffer);
 }

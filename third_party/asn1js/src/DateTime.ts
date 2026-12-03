@@ -5,7 +5,6 @@ export type DateTimeParams = Utf8StringParams;
 export type DateTimeJson = Utf8StringJson;
 
 export class DateTime extends Utf8String {
-
   static {
     typeStore.DateTime = this;
   }
@@ -18,5 +17,4 @@ export class DateTime extends Utf8String {
     this.idBlock.tagClass = 1; // UNIVERSAL
     this.idBlock.tagNumber = 33; // DateTime
   }
-
 }

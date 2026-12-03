@@ -5,7 +5,6 @@ export type SetParams = ConstructedParams;
 export type SetJson = ConstructedJson;
 
 export class Set extends Constructed {
-
   static {
     typeStore.Set = this;
   }
@@ -18,5 +17,4 @@ export class Set extends Constructed {
     this.idBlock.tagClass = 1; // UNIVERSAL
     this.idBlock.tagNumber = 17; // Set
   }
-
 }

@@ -2,14 +2,16 @@
   "compilerOptions": {
     "target": "ES2019",
     "module": "CommonJS",
-    "lib": [
-      "ES2019"
-    ],
+    "moduleResolution": "node",
+    "lib": ["ES2019"],
     "strict": true,
     "importHelpers": true,
     "noImplicitOverride": true,
     "skipLibCheck": true,
     "noErrorTruncation": true,
-    "experimentalDecorators": true
-  }
+    "experimentalDecorators": true,
+    "types": ["node", "vitest/globals"],
+    "ignoreDeprecations": "6.0"
+  },
+  "exclude": ["website"]
 }

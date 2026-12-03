@@ -5,7 +5,11 @@ var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
 var __commonJS = (cb, mod) => function __require() {
-  return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  try {
+    return mod || (0, cb[__getOwnPropNames(cb)[0]])((mod = { exports: {} }).exports, mod), mod.exports;
+  } catch (e) {
+    throw mod = 0, e;
+  }
 };
 var __export = (target, all) => {
   for (var name in all)
@@ -32,9 +36,8 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
 var require_build = __commonJS({
   "node_modules/pvtsutils/build/index.js"(exports) {
     "use strict";
-    Object.defineProperty(exports, "__esModule", { value: true });
     var ARRAY_BUFFER_NAME = "[object ArrayBuffer]";
-    var BufferSourceConverter19 = class {
+    var BufferSourceConverter19 = class _BufferSourceConverter {
       static isArrayBuffer(data) {
         return Object.prototype.toString.call(data) === ARRAY_BUFFER_NAME;
       }
@@ -45,7 +48,10 @@ var require_build = __commonJS({
         if (data.byteLength === data.buffer.byteLength) {
           return data.buffer;
         }
-        return this.toUint8Array(data).slice().buffer;
+        if (data.byteOffset === 0 && data.byteLength === data.buffer.byteLength) {
+          return data.buffer;
+        }
+        return this.toUint8Array(data.buffer).slice(data.byteOffset, data.byteOffset + data.byteLength).buffer;
       }
       static toUint8Array(data) {
         return this.toView(data, Uint8Array);
@@ -69,8 +75,8 @@ var require_build = __commonJS({
         return ArrayBuffer.isView(data) || data && this.isArrayBuffer(data.buffer);
       }
       static isEqual(a, b) {
-        const aView = BufferSourceConverter19.toUint8Array(a);
-        const bView = BufferSourceConverter19.toUint8Array(b);
+        const aView = _BufferSourceConverter.toUint8Array(a);
+        const bView = _BufferSourceConverter.toUint8Array(b);
         if (aView.length !== bView.byteLength) {
           return false;
         }
@@ -82,28 +88,39 @@ var require_build = __commonJS({
         return true;
       }
       static concat(...args) {
-        if (Array.isArray(args[0])) {
-          const buffers = args[0];
-          let size = 0;
-          for (const buffer of buffers) {
-            size += buffer.byteLength;
-          }
-          const res = new Uint8Array(size);
-          let offset = 0;
-          for (const buffer of buffers) {
-            const view = this.toUint8Array(buffer);
-            res.set(view, offset);
-            offset += view.length;
-          }
-          if (args[1]) {
-            return this.toView(res, args[1]);
-          }
-          return res.buffer;
+        let buffers;
+        if (Array.isArray(args[0]) && !(args[1] instanceof Function)) {
+          buffers = args[0];
+        } else if (Array.isArray(args[0]) && args[1] instanceof Function) {
+          buffers = args[0];
         } else {
-          return this.concat(args);
+          if (args[args.length - 1] instanceof Function) {
+            buffers = args.slice(0, args.length - 1);
+          } else {
+            buffers = args;
+          }
         }
+        let size = 0;
+        for (const buffer of buffers) {
+          size += buffer.byteLength;
+        }
+        const res = new Uint8Array(size);
+        let offset = 0;
+        for (const buffer of buffers) {
+          const view = this.toUint8Array(buffer);
+          res.set(view, offset);
+          offset += view.length;
+        }
+        if (args[args.length - 1] instanceof Function) {
+          return this.toView(res, args[args.length - 1]);
+        }
+        return res.buffer;
       }
     };
+    var STRING_TYPE = "string";
+    var HEX_REGEX = /^[0-9a-f\s]+$/i;
+    var BASE64_REGEX = /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/;
+    var BASE64URL_REGEX = /^[a-zA-Z0-9-_]+$/;
     var Utf8Converter = class {
       static fromString(text) {
         const s = unescape(encodeURIComponent(text));
@@ -143,15 +160,15 @@ var require_build = __commonJS({
         return res;
       }
     };
-    var Convert10 = class {
+    var Convert11 = class _Convert {
       static isHex(data) {
-        return typeof data === "string" && /^[a-z0-9]+$/i.test(data);
+        return typeof data === STRING_TYPE && HEX_REGEX.test(data);
       }
       static isBase64(data) {
-        return typeof data === "string" && /^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(data);
+        return typeof data === STRING_TYPE && BASE64_REGEX.test(data);
       }
       static isBase64Url(data) {
-        return typeof data === "string" && /^[a-zA-Z0-9-_]+$/i.test(data);
+        return typeof data === STRING_TYPE && BASE64URL_REGEX.test(data);
       }
       static ToString(buffer, enc = "utf8") {
         const buf = BufferSourceConverter19.toUint8Array(buffer);
@@ -213,7 +230,7 @@ var require_build = __commonJS({
         if (!formatted) {
           return new ArrayBuffer(0);
         }
-        if (!Convert10.isBase64(formatted)) {
+        if (!_Convert.isBase64(formatted)) {
           throw new TypeError("Argument 'base64Text' is not Base64 encoded");
         }
         if (typeof atob !== "undefined") {
@@ -227,7 +244,7 @@ var require_build = __commonJS({
         if (!formatted) {
           return new ArrayBuffer(0);
         }
-        if (!Convert10.isBase64Url(formatted)) {
+        if (!_Convert.isBase64Url(formatted)) {
           throw new TypeError("Argument 'base64url' is not Base64Url encoded");
         }
         return this.FromBase64(this.Base64Padding(formatted.replace(/\-/g, "+").replace(/\_/g, "/")));
@@ -235,7 +252,7 @@ var require_build = __commonJS({
       static ToBase64Url(data) {
         return this.ToBase64(data).replace(/\+/g, "-").replace(/\//g, "_").replace(/\=/g, "");
       }
-      static FromUtf8String(text, encoding = Convert10.DEFAULT_UTF8_ENCODING) {
+      static FromUtf8String(text, encoding = _Convert.DEFAULT_UTF8_ENCODING) {
         switch (encoding) {
           case "ascii":
             return this.FromBinary(text);
@@ -251,7 +268,7 @@ var require_build = __commonJS({
             throw new Error(`Unknown type of encoding '${encoding}'`);
         }
       }
-      static ToUtf8String(buffer, encoding = Convert10.DEFAULT_UTF8_ENCODING) {
+      static ToUtf8String(buffer, encoding = _Convert.DEFAULT_UTF8_ENCODING) {
         switch (encoding) {
           case "ascii":
             return this.ToBinary(buffer);
@@ -285,21 +302,23 @@ var require_build = __commonJS({
       }
       static ToHex(buffer) {
         const buf = BufferSourceConverter19.toUint8Array(buffer);
-        const splitter = "";
-        const res = [];
+        let result = "";
         const len = buf.length;
         for (let i = 0; i < len; i++) {
-          const char = buf[i].toString(16).padStart(2, "0");
-          res.push(char);
+          const byte = buf[i];
+          if (byte < 16) {
+            result += "0";
+          }
+          result += byte.toString(16);
         }
-        return res.join(splitter);
+        return result;
       }
       static FromHex(hexString) {
         let formatted = this.formatString(hexString);
         if (!formatted) {
           return new ArrayBuffer(0);
         }
-        if (!Convert10.isHex(formatted)) {
+        if (!_Convert.isHex(formatted)) {
           throw new TypeError("Argument 'hexString' is not HEX encoded");
         }
         if (formatted.length % 2) {
@@ -331,7 +350,7 @@ var require_build = __commonJS({
         return (data === null || data === void 0 ? void 0 : data.replace(/[\n\r\t ]/g, "")) || "";
       }
     };
-    Convert10.DEFAULT_UTF8_ENCODING = "utf8";
+    Convert11.DEFAULT_UTF8_ENCODING = "utf8";
     function assign(target, ...sources) {
       const res = arguments[0];
       for (let i = 1; i < arguments.length; i++) {
@@ -370,7 +389,7 @@ var require_build = __commonJS({
       return true;
     }
     exports.BufferSourceConverter = BufferSourceConverter19;
-    exports.Convert = Convert10;
+    exports.Convert = Convert11;
     exports.assign = assign;
     exports.combine = combine;
     exports.isEqual = isEqual;
@@ -390,6 +409,9 @@ __export(src_exports, {
   Choice: () => Choice,
   Constructed: () => Constructed,
   DATE: () => DATE,
+  DEFAULT_MAX_CONTENT_LENGTH: () => DEFAULT_MAX_CONTENT_LENGTH,
+  DEFAULT_MAX_DEPTH: () => DEFAULT_MAX_DEPTH,
+  DEFAULT_MAX_NODES: () => DEFAULT_MAX_NODES,
   DateTime: () => DateTime,
   Duration: () => Duration,
   EndOfContent: () => EndOfContent,
@@ -442,7 +464,7 @@ function concat(buffers) {
   const retView = new Uint8Array(outputLength);
   for (let i = 0; i < buffers.length; i++) {
     const buffer = buffers[i];
-    retView.set(new Uint8Array(buffer), prevLength);
+    retView.set(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), prevLength);
     prevLength += buffer.byteLength;
   }
   return retView.buffer;
@@ -481,7 +503,7 @@ var ViewWriter = class {
    * @param buf
    */
   write(buf) {
-    this.items.push(buf);
+    this.items.push(buf instanceof ArrayBuffer ? buf : concat([buf]));
   }
   /**
    * Concatenates all buffers
@@ -491,13 +513,13 @@ var ViewWriter = class {
     return concat(this.items);
   }
 };
+var ORIGINAL_VIEW_WRITER_WRITE = ViewWriter.prototype.write;
+var ORIGINAL_VIEW_WRITER_FINAL = ViewWriter.prototype.final;
 
 // src/HexBlock.ts
 var pvtsutils = __toESM(require_build());
 
 // src/internals/constants.ts
-var powers2 = [new Uint8Array([1])];
-var digitsString = "0123456789";
 var NAME = "name";
 var VALUE_HEX_VIEW = "valueHexView";
 var IS_HEX_ONLY = "isHexOnly";
@@ -517,15 +539,8 @@ var BIT_STRING_NAME = "BIT STRING";
 
 // src/HexBlock.ts
 function HexBlock(BaseClass) {
-  var _a;
-  return _a = class extends BaseClass {
-    constructor(...args) {
-      var _a2;
-      super(...args);
-      const params = args[0] || {};
-      this.isHexOnly = (_a2 = params.isHexOnly) != null ? _a2 : false;
-      this.valueHexView = params.valueHex ? pvtsutils.BufferSourceConverter.toUint8Array(params.valueHex) : EMPTY_VIEW;
-    }
+  var _a5;
+  return _a5 = class extends BaseClass {
     /**
      * Binary data in ArrayBuffer representation
      *
@@ -542,7 +557,14 @@ function HexBlock(BaseClass) {
     set valueHex(value) {
       this.valueHexView = new Uint8Array(value);
     }
-    fromBER(inputBuffer, inputOffset, inputLength) {
+    constructor(...args) {
+      var _a6;
+      super(...args);
+      const params = args[0] || {};
+      this.isHexOnly = (_a6 = params.isHexOnly) != null ? _a6 : false;
+      this.valueHexView = params.valueHex ? pvtsutils.BufferSourceConverter.toUint8Array(params.valueHex) : EMPTY_VIEW;
+    }
+    fromBER(inputBuffer, inputOffset, inputLength, _context) {
       const view = inputBuffer instanceof ArrayBuffer ? new Uint8Array(inputBuffer) : inputBuffer;
       if (!checkBufferParams(this, view, inputOffset, inputLength)) {
         return -1;
@@ -564,7 +586,10 @@ function HexBlock(BaseClass) {
       if (sizeOnly) {
         return new ArrayBuffer(this.valueHexView.byteLength);
       }
-      return this.valueHexView.byteLength === this.valueHexView.buffer.byteLength ? this.valueHexView.buffer : this.valueHexView.slice().buffer;
+      if (this.valueHexView.buffer instanceof ArrayBuffer && this.valueHexView.byteLength === this.valueHexView.buffer.byteLength) {
+        return this.valueHexView.buffer;
+      }
+      return pvtsutils.BufferSourceConverter.toArrayBuffer(this.valueHexView);
     }
     /**
      * Returns a JSON representation of an object
@@ -577,7 +602,7 @@ function HexBlock(BaseClass) {
         valueHex: pvtsutils.Convert.ToHex(this.valueHexView)
       };
     }
-  }, _a.NAME = "hexBlock", _a;
+  }, _a5.NAME = "hexBlock", _a5;
 }
 
 // src/internals/LocalBaseBlock.ts
@@ -638,10 +663,10 @@ LocalBaseBlock.NAME = "baseBlock";
 
 // src/ValueBlock.ts
 var ValueBlock = class extends LocalBaseBlock {
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(_inputBuffer, _inputOffset, _inputLength, _context) {
     throw TypeError("User need to make a specific function in a class which extends 'ValueBlock'");
   }
-  toBER(sizeOnly, writer) {
+  toBER(_sizeOnly, _writer) {
     throw TypeError("User need to make a specific function in a class which extends 'ValueBlock'");
   }
 };
@@ -690,20 +715,6 @@ function utilToBase(value, base, reserved = -1) {
     biggest *= Math.pow(2, base);
   }
   return new ArrayBuffer(0);
-}
-function utilConcatView(...views) {
-  let outputLength = 0;
-  let prevLength = 0;
-  for (const view of views) {
-    outputLength += view.length;
-  }
-  const retBuf = new ArrayBuffer(outputLength);
-  const retView = new Uint8Array(retBuf);
-  for (const view of views) {
-    retView.set(view, prevLength);
-    prevLength += view.length;
-  }
-  return retView;
 }
 function utilDecodeTC() {
   const buf = new Uint8Array(this.valueHex);
@@ -779,7 +790,7 @@ function padNumber(inputNumber, fullLength) {
     return "";
   }
   const dif = fullLength - str.length;
-  const padding = new Array(dif);
+  const padding = Array.from({ length: dif });
   for (let i = 0; i < dif; i++) {
     padding[i] = "0";
   }
@@ -791,13 +802,11 @@ var log2 = Math.log(2);
 // src/internals/LocalIdentificationBlock.ts
 var pvtsutils3 = __toESM(require_build());
 var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
-  constructor({
-    idBlock = {}
-  } = {}) {
-    var _a, _b, _c, _d;
+  constructor({ idBlock = {} } = {}) {
+    var _a5, _b, _c, _d;
     super();
     if (idBlock) {
-      this.isHexOnly = (_a = idBlock.isHexOnly) != null ? _a : false;
+      this.isHexOnly = (_a5 = idBlock.isHexOnly) != null ? _a5 : false;
       this.valueHexView = idBlock.valueHex ? pvtsutils3.BufferSourceConverter.toUint8Array(idBlock.valueHex) : EMPTY_VIEW;
       this.tagClass = (_b = idBlock.tagClass) != null ? _b : -1;
       this.tagNumber = (_c = idBlock.tagNumber) != null ? _c : -1;
@@ -827,8 +836,7 @@ var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
         this.error = "Unknown tag class";
         return EMPTY_BUFFER;
     }
-    if (this.isConstructed)
-      firstOctet |= 32;
+    if (this.isConstructed) firstOctet |= 32;
     if (this.tagNumber < 31 && !this.isHexOnly) {
       const retView2 = new Uint8Array(1);
       if (!sizeOnly) {
@@ -846,8 +854,7 @@ var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
       const retView2 = new Uint8Array(size + 1);
       retView2[0] = firstOctet | 31;
       if (!sizeOnly) {
-        for (let i = 0; i < size - 1; i++)
-          retView2[i + 1] = encodedView[i] | 128;
+        for (let i = 0; i < size - 1; i++) retView2[i + 1] = encodedView[i] | 128;
         retView2[size] = encodedView[size - 1];
       }
       return retView2.buffer;
@@ -856,8 +863,7 @@ var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
     retView[0] = firstOctet | 31;
     if (!sizeOnly) {
       const curView = this.valueHexView;
-      for (let i = 0; i < curView.length - 1; i++)
-        retView[i + 1] = curView[i] | 128;
+      for (let i = 0; i < curView.length - 1; i++) retView[i + 1] = curView[i] | 128;
       retView[this.valueHexView.byteLength] = curView[curView.length - 1];
     }
     return retView.buffer;
@@ -867,12 +873,15 @@ var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
     if (!checkBufferParams(this, inputView, inputOffset, inputLength)) {
       return -1;
     }
-    const intBuffer = inputView.subarray(inputOffset, inputOffset + inputLength);
-    if (intBuffer.length === 0) {
+    const fastArgs = Number.isInteger(inputOffset) && Number.isInteger(inputLength);
+    const intBuffer = fastArgs ? inputView : inputView.subarray(inputOffset, inputOffset + inputLength);
+    const baseIndex = fastArgs ? inputOffset : 0;
+    const bufferLength = fastArgs ? inputLength : intBuffer.length;
+    if (bufferLength === 0) {
       this.error = "Zero buffer length";
       return -1;
     }
-    const tagClassMask = intBuffer[0] & 192;
+    const tagClassMask = intBuffer[baseIndex] & 192;
     switch (tagClassMask) {
       case 0:
         this.tagClass = 1;
@@ -890,40 +899,27 @@ var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
         this.error = "Unknown tag class";
         return -1;
     }
-    this.isConstructed = (intBuffer[0] & 32) === 32;
+    this.isConstructed = (intBuffer[baseIndex] & 32) === 32;
     this.isHexOnly = false;
-    const tagNumberMask = intBuffer[0] & 31;
+    const tagNumberMask = intBuffer[baseIndex] & 31;
     if (tagNumberMask !== 31) {
       this.tagNumber = tagNumberMask;
       this.blockLength = 1;
     } else {
-      let count = 1;
-      let intTagNumberBuffer = this.valueHexView = new Uint8Array(255);
-      let tagNumberBufferMaxLength = 255;
-      while (intBuffer[count] & 128) {
-        intTagNumberBuffer[count - 1] = intBuffer[count] & 127;
-        count++;
-        if (count >= intBuffer.length) {
+      let count = 0;
+      while (true) {
+        const tagByteIndex = count + 1;
+        if (tagByteIndex >= bufferLength) {
           this.error = "End of input reached before message was fully decoded";
           return -1;
         }
-        if (count === tagNumberBufferMaxLength) {
-          tagNumberBufferMaxLength += 255;
-          const tempBufferView2 = new Uint8Array(tagNumberBufferMaxLength);
-          for (let i = 0; i < intTagNumberBuffer.length; i++)
-            tempBufferView2[i] = intTagNumberBuffer[i];
-          intTagNumberBuffer = this.valueHexView = new Uint8Array(tagNumberBufferMaxLength);
-        }
+        count++;
+        if ((intBuffer[baseIndex + tagByteIndex] & 128) === 0) break;
       }
       this.blockLength = count + 1;
-      intTagNumberBuffer[count - 1] = intBuffer[count] & 127;
-      const tempBufferView = new Uint8Array(count);
-      for (let i = 0; i < count; i++)
-        tempBufferView[i] = intTagNumberBuffer[i];
-      intTagNumberBuffer = this.valueHexView = new Uint8Array(count);
-      intTagNumberBuffer.set(tempBufferView);
-      if (this.blockLength <= 9)
-        this.tagNumber = utilFromBase(intTagNumberBuffer, 7);
+      const intTagNumberBuffer = this.valueHexView = new Uint8Array(count);
+      for (let i = 0; i < count; i++) intTagNumberBuffer[i] = intBuffer[baseIndex + i + 1] & 127;
+      if (this.blockLength <= 9) this.tagNumber = utilFromBase(intTagNumberBuffer, 7);
       else {
         this.isHexOnly = true;
         this.warnings.push("Tag too long, represented as hex-coded");
@@ -932,12 +928,19 @@ var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
     if (this.tagClass === 1 && this.isConstructed) {
       switch (this.tagNumber) {
         case 1:
+        // Boolean
         case 2:
+        // REAL
         case 5:
+        // Null
         case 6:
+        // OBJECT IDENTIFIER
         case 9:
+        // REAL
         case 13:
+        // RELATIVE OBJECT IDENTIFIER
         case 14:
+        // Time
         case 23:
         case 24:
         case 31:
@@ -961,16 +964,16 @@ var LocalIdentificationBlock = class extends HexBlock(LocalBaseBlock) {
   }
 };
 LocalIdentificationBlock.NAME = "identificationBlock";
+var ORIGINAL_LOCAL_IDENTIFICATION_TO_BER = LocalIdentificationBlock.prototype.toBER;
+var ORIGINAL_LOCAL_IDENTIFICATION_FROM_BER = LocalIdentificationBlock.prototype.fromBER;
 
 // src/internals/LocalLengthBlock.ts
 var pvtsutils4 = __toESM(require_build());
 var LocalLengthBlock = class extends LocalBaseBlock {
-  constructor({
-    lenBlock = {}
-  } = {}) {
-    var _a, _b, _c;
+  constructor({ lenBlock = {} } = {}) {
+    var _a5, _b, _c;
     super();
-    this.isIndefiniteForm = (_a = lenBlock.isIndefiniteForm) != null ? _a : false;
+    this.isIndefiniteForm = (_a5 = lenBlock.isIndefiniteForm) != null ? _a5 : false;
     this.longFormUsed = (_b = lenBlock.longFormUsed) != null ? _b : false;
     this.length = (_c = lenBlock.length) != null ? _c : 0;
   }
@@ -979,50 +982,50 @@ var LocalLengthBlock = class extends LocalBaseBlock {
     if (!checkBufferParams(this, view, inputOffset, inputLength)) {
       return -1;
     }
-    const intBuffer = view.subarray(inputOffset, inputOffset + inputLength);
-    if (intBuffer.length === 0) {
+    const fastArgs = Number.isInteger(inputOffset) && Number.isInteger(inputLength);
+    const intBuffer = fastArgs ? view : view.subarray(inputOffset, inputOffset + inputLength);
+    const baseIndex = fastArgs ? inputOffset : 0;
+    const bufferLength = fastArgs ? inputLength : intBuffer.length;
+    if (bufferLength === 0) {
       this.error = "Zero buffer length";
       return -1;
     }
-    if (intBuffer[0] === 255) {
+    if (intBuffer[baseIndex] === 255) {
       this.error = "Length block 0xFF is reserved by standard";
       return -1;
     }
-    this.isIndefiniteForm = intBuffer[0] === 128;
+    this.isIndefiniteForm = intBuffer[baseIndex] === 128;
     if (this.isIndefiniteForm) {
       this.blockLength = 1;
       return inputOffset + this.blockLength;
     }
-    this.longFormUsed = !!(intBuffer[0] & 128);
+    this.longFormUsed = !!(intBuffer[baseIndex] & 128);
     if (this.longFormUsed === false) {
-      this.length = intBuffer[0];
+      this.length = intBuffer[baseIndex];
       this.blockLength = 1;
       return inputOffset + this.blockLength;
     }
-    const count = intBuffer[0] & 127;
+    const count = intBuffer[baseIndex] & 127;
     if (count > 8) {
       this.error = "Too big integer";
       return -1;
     }
-    if (count + 1 > intBuffer.length) {
+    if (count + 1 > bufferLength) {
       this.error = "End of input reached before message was fully decoded";
       return -1;
     }
     const lenOffset = inputOffset + 1;
     const lengthBufferView = view.subarray(lenOffset, lenOffset + count);
-    if (lengthBufferView[count - 1] === 0)
-      this.warnings.push("Needlessly long encoded length");
+    if (lengthBufferView[count - 1] === 0) this.warnings.push("Needlessly long encoded length");
     this.length = utilFromBase(lengthBufferView, 8);
-    if (this.longFormUsed && this.length <= 127)
-      this.warnings.push("Unnecessary usage of long length form");
+    if (this.longFormUsed && this.length <= 127) this.warnings.push("Unnecessary usage of long length form");
     this.blockLength = count + 1;
     return inputOffset + this.blockLength;
   }
   toBER(sizeOnly = false) {
     let retBuf;
     let retView;
-    if (this.length > 127)
-      this.longFormUsed = true;
+    if (this.length > 127) this.longFormUsed = true;
     if (this.isIndefiniteForm) {
       retBuf = new ArrayBuffer(1);
       if (sizeOnly === false) {
@@ -1038,13 +1041,11 @@ var LocalLengthBlock = class extends LocalBaseBlock {
         return EMPTY_BUFFER;
       }
       retBuf = new ArrayBuffer(encodedBuf.byteLength + 1);
-      if (sizeOnly)
-        return retBuf;
+      if (sizeOnly) return retBuf;
       const encodedView = new Uint8Array(encodedBuf);
       retView = new Uint8Array(retBuf);
       retView[0] = encodedBuf.byteLength | 128;
-      for (let i = 0; i < encodedBuf.byteLength; i++)
-        retView[i + 1] = encodedView[i];
+      for (let i = 0; i < encodedBuf.byteLength; i++) retView[i + 1] = encodedView[i];
       return retBuf;
     }
     retBuf = new ArrayBuffer(1);
@@ -1064,18 +1065,344 @@ var LocalLengthBlock = class extends LocalBaseBlock {
   }
 };
 LocalLengthBlock.NAME = "lengthBlock";
+var ORIGINAL_LOCAL_LENGTH_TO_BER = LocalLengthBlock.prototype.toBER;
+var ORIGINAL_LOCAL_LENGTH_FROM_BER = LocalLengthBlock.prototype.fromBER;
 
 // src/TypeStore.ts
 var typeStore = {};
 
+// src/internals/BEREncoder.ts
+var originalUint8ArraySliceInfo = findMethod(Uint8Array.prototype, "slice");
+var _a;
+var originalUint8ArrayConstructor = (_a = Object.getOwnPropertyDescriptor(Uint8Array.prototype, "constructor")) == null ? void 0 : _a.value;
+var _a2;
+var originalArrayIterator = (_a2 = Object.getOwnPropertyDescriptor(Array.prototype, Symbol.iterator)) == null ? void 0 : _a2.value;
+var _a3;
+var intrinsicTypedArrayByteLength = (_a3 = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(Uint8Array.prototype),
+  "byteLength"
+)) == null ? void 0 : _a3.get;
+var BUILTIN_DISPATCH_PAYLOAD_THRESHOLD = 16384;
+var BUILTIN_DISPATCH_MAX_DEPTH = 64;
+var builtinRegistry;
+function registerBuiltinEncoder(builtinConstructors, internals) {
+  const current = builtinRegistry;
+  const nextInternals = internals || current;
+  if (!nextInternals) {
+    builtinRegistry = void 0;
+    return;
+  }
+  builtinRegistry = { ...nextInternals, ...builtinConstructors };
+}
+function dataProperty(object, name) {
+  const descriptor = Object.getOwnPropertyDescriptor(object, name);
+  if (!descriptor || !("value" in descriptor)) return void 0;
+  return descriptor.value;
+}
+function intrinsicPayloadByteLength(value) {
+  if (!intrinsicTypedArrayByteLength || !value || typeof value !== "object") return void 0;
+  try {
+    const byteLength = intrinsicTypedArrayByteLength.call(value);
+    return typeof byteLength === "number" ? byteLength : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function largePayloadOrChain(block, depth) {
+  if (depth > BUILTIN_DISPATCH_MAX_DEPTH || !block || typeof block !== "object") return false;
+  const valueBlockDescriptor = Object.getOwnPropertyDescriptor(block, "valueBlock");
+  if (!valueBlockDescriptor || !("value" in valueBlockDescriptor)) return false;
+  const valueBlock = valueBlockDescriptor.value;
+  if (!valueBlock || typeof valueBlock !== "object") return false;
+  const payloadDescriptor = Object.getOwnPropertyDescriptor(valueBlock, "valueHexView");
+  if (payloadDescriptor) {
+    if (!("value" in payloadDescriptor)) return false;
+    const byteLength = intrinsicPayloadByteLength(payloadDescriptor.value);
+    return byteLength !== void 0 && byteLength >= BUILTIN_DISPATCH_PAYLOAD_THRESHOLD;
+  }
+  const valuesDescriptor = Object.getOwnPropertyDescriptor(valueBlock, "value");
+  if (!valuesDescriptor || !("value" in valuesDescriptor) || !Array.isArray(valuesDescriptor.value)) return false;
+  const values = valuesDescriptor.value;
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(values, "length");
+  if (!lengthDescriptor || !("value" in lengthDescriptor) || lengthDescriptor.value !== 1) return false;
+  const indexDescriptor = Object.getOwnPropertyDescriptor(values, "0");
+  if (!indexDescriptor || !("value" in indexDescriptor)) return false;
+  return largePayloadOrChain(indexDescriptor.value, depth + 1);
+}
+function shouldUseBuiltinEncoder(block) {
+  try {
+    return largePayloadOrChain(block, 0);
+  } catch {
+    return false;
+  }
+}
+function sameDataMethod(current, original) {
+  return !!current && "value" in current && current.value === original && current.writable === true && current.enumerable === false && current.configurable === true;
+}
+function writerMethodsStable(registry) {
+  return sameDataMethod(
+    Object.getOwnPropertyDescriptor(registry.ViewWriter.prototype, "write"),
+    registry.originalWriterWrite
+  ) && sameDataMethod(
+    Object.getOwnPropertyDescriptor(registry.ViewWriter.prototype, "final"),
+    registry.originalWriterFinal
+  );
+}
+function findMethod(prototype, name) {
+  let current = prototype;
+  while (current) {
+    const descriptor = Object.getOwnPropertyDescriptor(current, name);
+    if (descriptor) {
+      if ("value" in descriptor && typeof descriptor.value === "function") {
+        return { declaringPrototype: current, method: descriptor.value };
+      }
+      return void 0;
+    }
+    current = Object.getPrototypeOf(current);
+  }
+  return void 0;
+}
+function stableInheritedMethod(prototype, name, original) {
+  if (!original) return false;
+  let current = prototype;
+  while (current) {
+    const descriptor = Object.getOwnPropertyDescriptor(current, name);
+    if (current === original.declaringPrototype) {
+      return !!descriptor && "value" in descriptor && descriptor.value === original.method;
+    }
+    if (descriptor) return false;
+    current = Object.getPrototypeOf(current);
+  }
+  return false;
+}
+function prototypeMethod(object, prototype, name, expected) {
+  if (Object.prototype.hasOwnProperty.call(object, name)) return false;
+  if (Object.getPrototypeOf(object) !== prototype) return false;
+  const descriptor = Object.getOwnPropertyDescriptor(prototype, name);
+  return !!descriptor && "value" in descriptor && descriptor.value === expected;
+}
+function inheritedMethod(object, name, expected, primitiveConstructor) {
+  if (Object.prototype.hasOwnProperty.call(object, name)) return false;
+  const prototype = Object.getPrototypeOf(object);
+  const originalPrimitiveValuePrototype = Object.getPrototypeOf(primitiveConstructor.prototype);
+  if (prototype !== primitiveConstructor.prototype || Object.getPrototypeOf(prototype) !== originalPrimitiveValuePrototype) {
+    return false;
+  }
+  const descriptor = prototype && Object.getOwnPropertyDescriptor(prototype, name);
+  if (descriptor) return false;
+  const parentDescriptor = Object.getOwnPropertyDescriptor(originalPrimitiveValuePrototype, name);
+  return !!parentDescriptor && "value" in parentDescriptor && parentDescriptor.value === expected;
+}
+function plainPayload(value, allowEmpty = false) {
+  if (!(value instanceof Uint8Array) || Object.getPrototypeOf(value) !== Uint8Array.prototype) return void 0;
+  for (const name of ["buffer", "byteOffset", "byteLength", "length", "slice", "constructor"]) {
+    if (Object.prototype.hasOwnProperty.call(value, name)) return void 0;
+  }
+  const constructorDescriptor = Object.getOwnPropertyDescriptor(Uint8Array.prototype, "constructor");
+  if (!constructorDescriptor || !("value" in constructorDescriptor) || constructorDescriptor.value !== originalUint8ArrayConstructor)
+    return void 0;
+  if (!stableInheritedMethod(Uint8Array.prototype, "slice", originalUint8ArraySliceInfo)) return void 0;
+  try {
+    const buffer = value.buffer;
+    if (!(buffer instanceof ArrayBuffer) || Object.getPrototypeOf(buffer) !== ArrayBuffer.prototype) return void 0;
+    if (Object.prototype.hasOwnProperty.call(buffer, "byteLength")) return void 0;
+    if (value.byteLength !== value.length || !allowEmpty && value.byteLength === 0) return void 0;
+    if (value.byteOffset < 0 || value.byteOffset + value.byteLength > buffer.byteLength) return void 0;
+  } catch {
+    return void 0;
+  }
+  return value;
+}
+function validIdBlock(block, constructed, registry) {
+  if (Object.getPrototypeOf(block) !== registry.LocalIdentificationBlock.prototype) return false;
+  if (!prototypeMethod(block, registry.LocalIdentificationBlock.prototype, "toBER", registry.originalIdentificationToBER))
+    return false;
+  const tagClass = dataProperty(block, "tagClass");
+  const tagNumber = dataProperty(block, "tagNumber");
+  const isConstructed2 = dataProperty(block, "isConstructed");
+  const isHexOnly = dataProperty(block, "isHexOnly");
+  const valueHexView = dataProperty(block, "valueHexView");
+  if (typeof tagClass !== "number" || !Number.isInteger(tagClass) || tagClass < 1 || tagClass > 4) return false;
+  if (typeof tagNumber !== "number" || !Number.isInteger(tagNumber) || tagNumber < 0) return false;
+  if (isConstructed2 !== constructed || typeof isHexOnly !== "boolean") return false;
+  if (isHexOnly) return !!plainPayload(valueHexView);
+  return Number.isSafeInteger(tagNumber);
+}
+function validLengthBlock(block, allowIndefinite, registry) {
+  if (Object.getPrototypeOf(block) !== registry.LocalLengthBlock.prototype) return false;
+  if (!prototypeMethod(block, registry.LocalLengthBlock.prototype, "toBER", registry.originalLengthToBER)) return false;
+  const indefinite = dataProperty(block, "isIndefiniteForm");
+  const longForm = dataProperty(block, "longFormUsed");
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(block, "length");
+  const length = lengthDescriptor && "value" in lengthDescriptor ? lengthDescriptor.value : void 0;
+  const longFormDescriptor = Object.getOwnPropertyDescriptor(block, "longFormUsed");
+  return typeof indefinite === "boolean" && (indefinite === false || allowIndefinite) && typeof longForm === "boolean" && !!longFormDescriptor && "value" in longFormDescriptor && longFormDescriptor.writable === true && !!lengthDescriptor && "value" in lengthDescriptor && lengthDescriptor.writable === true && typeof length === "number" && Number.isSafeInteger(length) && length >= 0;
+}
+function validBaseBlock(block, isConstructed2, registry) {
+  const idBlock = dataProperty(block, "idBlock");
+  const lenBlock = dataProperty(block, "lenBlock");
+  return !!idBlock && !!lenBlock && validIdBlock(idBlock, isConstructed2, registry) && validLengthBlock(lenBlock, isConstructed2, registry);
+}
+function constructedChild(block, registry) {
+  const valueBlock = dataProperty(block, "valueBlock");
+  if (!valueBlock || Object.getPrototypeOf(valueBlock) !== registry.LocalConstructedValueBlock.prototype)
+    return void 0;
+  if (!prototypeMethod(
+    valueBlock,
+    registry.LocalConstructedValueBlock.prototype,
+    "toBER",
+    registry.originalConstructedToBER
+  ))
+    return void 0;
+  const values = dataProperty(valueBlock, "value");
+  if (!Array.isArray(values) || Object.getPrototypeOf(values) !== Array.prototype) return void 0;
+  const lengthDescriptor = Object.getOwnPropertyDescriptor(values, "length");
+  if (!lengthDescriptor || !("value" in lengthDescriptor) || lengthDescriptor.value !== 1) return void 0;
+  if (Object.prototype.hasOwnProperty.call(values, Symbol.iterator)) return void 0;
+  const iteratorDescriptor = Object.getOwnPropertyDescriptor(Array.prototype, Symbol.iterator);
+  if (!iteratorDescriptor || !("value" in iteratorDescriptor) || iteratorDescriptor.value !== originalArrayIterator)
+    return void 0;
+  const indexDescriptor = Object.getOwnPropertyDescriptor(values, "0");
+  if (!indexDescriptor || !("value" in indexDescriptor)) return void 0;
+  if (Object.getOwnPropertyNames(values).length !== 2) return void 0;
+  return indexDescriptor.value;
+}
+function bitPayload(block, registry) {
+  const valueBlock = dataProperty(block, "valueBlock");
+  if (!valueBlock || Object.getPrototypeOf(valueBlock) !== registry.LocalBitStringValueBlock.prototype)
+    return void 0;
+  if (!prototypeMethod(valueBlock, registry.LocalBitStringValueBlock.prototype, "toBER", registry.originalBitStringToBER))
+    return void 0;
+  if (dataProperty(valueBlock, "isConstructed") !== false) return void 0;
+  const unusedBits = dataProperty(valueBlock, "unusedBits");
+  if (typeof unusedBits !== "number" || !Number.isInteger(unusedBits) || unusedBits < 0 || unusedBits > 7)
+    return void 0;
+  const payload = plainPayload(dataProperty(valueBlock, "valueHexView"), true);
+  if (!payload) return void 0;
+  return { payload, prefix: Uint8Array.of(payload.byteLength ? unusedBits : 0) };
+}
+function primitivePayload(block, kind, registry) {
+  const valueBlock = dataProperty(block, "valueBlock");
+  if (!valueBlock) return void 0;
+  if (kind === "integer") {
+    if (Object.getPrototypeOf(valueBlock) !== registry.LocalIntegerValueBlock.prototype) return void 0;
+    if (!prototypeMethod(valueBlock, registry.LocalIntegerValueBlock.prototype, "toBER", registry.originalIntegerToBER))
+      return void 0;
+  } else if (kind === "octet") {
+    if (Object.getPrototypeOf(valueBlock) !== registry.LocalOctetStringValueBlock.prototype) return void 0;
+    if (!prototypeMethod(
+      valueBlock,
+      registry.LocalOctetStringValueBlock.prototype,
+      "toBER",
+      registry.originalOctetStringToBER
+    ))
+      return void 0;
+    if (dataProperty(valueBlock, "isConstructed") !== false) return void 0;
+  } else {
+    if (Object.getPrototypeOf(valueBlock) !== registry.LocalPrimitiveValueBlock.prototype) return void 0;
+    if (!inheritedMethod(valueBlock, "toBER", registry.originalPrimitiveToBER, registry.LocalPrimitiveValueBlock))
+      return void 0;
+  }
+  if (kind === "primitive" && dataProperty(valueBlock, "isHexOnly") !== true) return void 0;
+  if (typeof dataProperty(valueBlock, "isHexOnly") !== "boolean") return void 0;
+  return plainPayload(dataProperty(valueBlock, "valueHexView"));
+}
+function validOuterMethod(block, registry) {
+  if (Object.prototype.hasOwnProperty.call(block, "toBER")) return false;
+  let prototype = block;
+  while (prototype) {
+    const descriptor = Object.getOwnPropertyDescriptor(prototype, "toBER");
+    if (descriptor) return "value" in descriptor && descriptor.value === registry.originalBaseBlockToBER;
+    prototype = Object.getPrototypeOf(prototype);
+  }
+  return false;
+}
+function isPrimitive(block, type, registry) {
+  const constructor = registry[type];
+  return !!constructor && Object.getPrototypeOf(block) === constructor.prototype;
+}
+function isConstructed(block, registry) {
+  return Object.getPrototypeOf(block) === registry.Sequence.prototype || Object.getPrototypeOf(block) === registry.Set.prototype || Object.getPrototypeOf(block) === registry.Constructed.prototype;
+}
+function inspectNode(block, depth, registry) {
+  if (depth > BUILTIN_DISPATCH_MAX_DEPTH || !block || typeof block !== "object") return void 0;
+  try {
+    if (!validOuterMethod(block, registry)) return void 0;
+    const primitiveKind = isPrimitive(block, "BitString", registry) ? "bit" : isPrimitive(block, "Integer", registry) ? "integer" : isPrimitive(block, "OctetString", registry) ? "octet" : isPrimitive(block, "Primitive", registry) ? "primitive" : void 0;
+    const constructed = primitiveKind === void 0 && isConstructed(block, registry);
+    if (!primitiveKind && !constructed) return void 0;
+    if (!validBaseBlock(block, constructed, registry)) return void 0;
+    const idBlock = dataProperty(block, "idBlock");
+    const lenBlock = dataProperty(block, "lenBlock");
+    if (!idBlock || !lenBlock) return void 0;
+    if (primitiveKind) {
+      const bit = primitiveKind === "bit" ? bitPayload(block, registry) : void 0;
+      const payload = primitiveKind === "bit" ? bit == null ? void 0 : bit.payload : primitivePayload(block, primitiveKind, registry);
+      return payload ? { block, kind: primitiveKind, idBlock, lenBlock, indefinite: false, payload, prefix: bit == null ? void 0 : bit.prefix } : void 0;
+    }
+    const child = constructedChild(block, registry);
+    const validatedChild = child && inspectNode(child, depth + 1, registry);
+    const indefinite = dataProperty(lenBlock, "isIndefiniteForm");
+    return validatedChild ? { block, kind: "constructed", idBlock, lenBlock, indefinite: indefinite === true, child: validatedChild } : void 0;
+  } catch {
+    return void 0;
+  }
+}
+function buildNode(node, sizeOnly, registry) {
+  var _a5, _b;
+  const id = Reflect.apply(registry.originalIdentificationToBER, node.idBlock, [sizeOnly]);
+  if (!(id instanceof ArrayBuffer) || id.byteLength === 0) throw TypeError("Built-in identifier encoding failed");
+  let payload;
+  if (node.kind === "constructed") {
+    payload = buildNode(node.child, sizeOnly, registry);
+  } else {
+    payload = node.payload;
+  }
+  const length = (payload instanceof Uint8Array ? payload.byteLength : payload.total) + ((_b = (_a5 = node.prefix) == null ? void 0 : _a5.byteLength) != null ? _b : 0);
+  let len;
+  if (node.indefinite) {
+    len = Uint8Array.of(128).buffer;
+  } else {
+    node.lenBlock.length = length;
+    len = Reflect.apply(registry.originalLengthToBER, node.lenBlock, [sizeOnly]);
+    if (!(len instanceof ArrayBuffer) || len.byteLength === 0) throw TypeError("Built-in length encoding failed");
+  }
+  const total = id.byteLength + len.byteLength + length + (node.indefinite ? 2 : 0);
+  if (!Number.isSafeInteger(total)) throw RangeError("Built-in encoding is too large");
+  return { id, len, payload, length, total, indefinite: node.indefinite, prefix: node.prefix };
+}
+function flatten(node, output, offset, sizeOnly) {
+  output.set(new Uint8Array(node.id), offset);
+  offset += node.id.byteLength;
+  output.set(new Uint8Array(node.len), offset);
+  offset += node.len.byteLength;
+  if (node.prefix) {
+    if (!sizeOnly) output.set(node.prefix, offset);
+    offset += node.prefix.byteLength;
+  }
+  if (node.payload instanceof Uint8Array) {
+    if (!sizeOnly) output.set(node.payload, offset);
+    offset += node.payload.byteLength;
+  } else {
+    offset = flatten(node.payload, output, offset, sizeOnly);
+  }
+  if (node.indefinite) offset += 2;
+  return offset;
+}
+function tryEncodeBuiltin(block, sizeOnly = false) {
+  const registry = builtinRegistry;
+  if (!registry || !writerMethodsStable(registry)) return void 0;
+  const validated = inspectNode(block, 0, registry);
+  if (!validated) return void 0;
+  const node = buildNode(validated, sizeOnly, registry);
+  const output = new Uint8Array(node.total);
+  flatten(node, output, 0, sizeOnly);
+  return output.buffer;
+}
+
 // src/BaseBlock.ts
 var BaseBlock = class extends LocalBaseBlock {
-  constructor({
-    name = EMPTY_STRING,
-    optional = false,
-    primitiveSchema,
-    ...parameters
-  } = {}, valueBlockType) {
+  constructor({ name = EMPTY_STRING, optional = false, primitiveSchema, ...parameters } = {}, valueBlockType) {
     super(parameters);
     this.name = name;
     this.optional = optional;
@@ -1086,24 +1413,32 @@ var BaseBlock = class extends LocalBaseBlock {
     this.lenBlock = new LocalLengthBlock(parameters);
     this.valueBlock = valueBlockType ? new valueBlockType(parameters) : new ValueBlock(parameters);
   }
-  fromBER(inputBuffer, inputOffset, inputLength) {
-    const resultOffset = this.valueBlock.fromBER(inputBuffer, inputOffset, this.lenBlock.isIndefiniteForm ? inputLength : this.lenBlock.length);
+  fromBER(inputBuffer, inputOffset, inputLength, context) {
+    const resultOffset = this.valueBlock.fromBER(
+      inputBuffer,
+      inputOffset,
+      this.lenBlock.isIndefiniteForm ? inputLength : this.lenBlock.length,
+      context
+    );
     if (resultOffset === -1) {
       this.error = this.valueBlock.error;
       return resultOffset;
     }
-    if (!this.idBlock.error.length)
-      this.blockLength += this.idBlock.blockLength;
-    if (!this.lenBlock.error.length)
-      this.blockLength += this.lenBlock.blockLength;
-    if (!this.valueBlock.error.length)
-      this.blockLength += this.valueBlock.blockLength;
+    if (!this.idBlock.error.length) this.blockLength += this.idBlock.blockLength;
+    if (!this.lenBlock.error.length) this.blockLength += this.lenBlock.blockLength;
+    if (!this.valueBlock.error.length) this.blockLength += this.valueBlock.blockLength;
     return resultOffset;
   }
   toBER(sizeOnly, writer) {
     const _writer = writer || new ViewWriter();
     if (!writer) {
       prepareIndefiniteForm(this);
+      if (sizeOnly === true || sizeOnly === false || sizeOnly === void 0) {
+        if (shouldUseBuiltinEncoder(this)) {
+          const encoded = tryEncodeBuiltin(this, sizeOnly === true);
+          if (encoded) return encoded;
+        }
+      }
     }
     const idBlockBuf = this.idBlock.toBER(sizeOnly);
     _writer.write(idBlockBuf);
@@ -1132,8 +1467,7 @@ var BaseBlock = class extends LocalBaseBlock {
       name: this.name,
       optional: this.optional
     };
-    if (this.primitiveSchema)
-      object.primitiveSchema = this.primitiveSchema.toJSON();
+    if (this.primitiveSchema) object.primitiveSchema = this.primitiveSchema.toJSON();
     return object;
   }
   toString(encoding = "ascii") {
@@ -1143,7 +1477,9 @@ var BaseBlock = class extends LocalBaseBlock {
     return pvtsutils5.Convert.ToHex(this.toBER());
   }
   onAsciiEncoding() {
-    return `${this.constructor.NAME} : ${pvtsutils5.Convert.ToHex(this.valueBlock.valueBeforeDecodeView)}`;
+    const name = this.constructor.NAME;
+    const value = pvtsutils5.Convert.ToHex(this.valueBlock.valueBeforeDecodeView);
+    return `${name} : ${value}`;
   }
   /**
    * Determines whether two object instances are equal
@@ -1162,7 +1498,9 @@ var BaseBlock = class extends LocalBaseBlock {
   }
 };
 BaseBlock.NAME = "BaseBlock";
+var ORIGINAL_BASE_BLOCK_TO_BER = BaseBlock.prototype.toBER;
 function prepareIndefiniteForm(baseBlock) {
+  var _a5;
   if (baseBlock instanceof typeStore.Constructed) {
     for (const value of baseBlock.valueBlock.value) {
       if (prepareIndefiniteForm(value)) {
@@ -1170,7 +1508,7 @@ function prepareIndefiniteForm(baseBlock) {
       }
     }
   }
-  return !!baseBlock.lenBlock.isIndefiniteForm;
+  return !!((_a5 = baseBlock.lenBlock) == null ? void 0 : _a5.isIndefiniteForm);
 }
 
 // src/BaseStringBlock.ts
@@ -1190,28 +1528,26 @@ var BaseStringBlock = class extends BaseBlock {
   setValue(value) {
     this.valueBlock.value = value;
   }
-  constructor({
-    value = EMPTY_STRING,
-    ...parameters
-  } = {}, stringValueBlockType) {
+  constructor({ value = EMPTY_STRING, ...parameters } = {}, stringValueBlockType) {
     super(parameters, stringValueBlockType);
     if (value) {
       this.fromString(value);
     }
   }
   fromBER(inputBuffer, inputOffset, inputLength) {
-    const resultOffset = this.valueBlock.fromBER(inputBuffer, inputOffset, this.lenBlock.isIndefiniteForm ? inputLength : this.lenBlock.length);
+    const resultOffset = this.valueBlock.fromBER(
+      inputBuffer,
+      inputOffset,
+      this.lenBlock.isIndefiniteForm ? inputLength : this.lenBlock.length
+    );
     if (resultOffset === -1) {
       this.error = this.valueBlock.error;
       return resultOffset;
     }
     this.fromBuffer(this.valueBlock.valueHexView);
-    if (!this.idBlock.error.length)
-      this.blockLength += this.idBlock.blockLength;
-    if (!this.lenBlock.error.length)
-      this.blockLength += this.lenBlock.blockLength;
-    if (!this.valueBlock.error.length)
-      this.blockLength += this.valueBlock.blockLength;
+    if (!this.idBlock.error.length) this.blockLength += this.idBlock.blockLength;
+    if (!this.lenBlock.error.length) this.blockLength += this.lenBlock.blockLength;
+    if (!this.valueBlock.error.length) this.blockLength += this.valueBlock.blockLength;
     return resultOffset;
   }
   onAsciiEncoding() {
@@ -1222,34 +1558,150 @@ BaseStringBlock.NAME = "BaseStringBlock";
 
 // src/internals/LocalPrimitiveValueBlock.ts
 var LocalPrimitiveValueBlock = class extends HexBlock(ValueBlock) {
-  constructor({
-    isHexOnly = true,
-    ...parameters
-  } = {}) {
+  constructor({ isHexOnly = true, ...parameters } = {}) {
     super(parameters);
     this.isHexOnly = isHexOnly;
   }
 };
 LocalPrimitiveValueBlock.NAME = "PrimitiveValueBlock";
+var _a4;
+var ORIGINAL_LOCAL_PRIMITIVE_TO_BER = (_a4 = Object.getOwnPropertyDescriptor(
+  Object.getPrototypeOf(LocalPrimitiveValueBlock.prototype),
+  "toBER"
+)) == null ? void 0 : _a4.value;
 
 // src/Primitive.ts
-var _Primitive = class extends BaseBlock {
+var _Primitive = class _Primitive extends BaseBlock {
   constructor(parameters = {}) {
     super(parameters, LocalPrimitiveValueBlock);
     this.idBlock.isConstructed = false;
   }
 };
+typeStore.Primitive = _Primitive;
+_Primitive.NAME = "PRIMITIVE";
 var Primitive = _Primitive;
-(() => {
-  typeStore.Primitive = _Primitive;
-})();
-Primitive.NAME = "PRIMITIVE";
 
 // src/internals/LocalConstructedValueBlock.ts
 var pvtsutils7 = __toESM(require_build());
 
 // src/parser.ts
 var pvtsutils6 = __toESM(require_build());
+var fastParserRegistry;
+function registerFastParser(constructors) {
+  fastParserRegistry = {
+    Integer: constructors.Integer,
+    Null: constructors.Null,
+    Sequence: constructors.Sequence
+  };
+}
+function fastParserContext(context) {
+  const nodes = Object.getOwnPropertyDescriptor(context, "nodesCount");
+  const maxNodes = Object.getOwnPropertyDescriptor(context, "maxNodes");
+  const maxContentLength = Object.getOwnPropertyDescriptor(context, "maxContentLength");
+  if (!nodes || !("value" in nodes) || nodes.writable !== true) return false;
+  if (!maxNodes || !("value" in maxNodes) || !maxContentLength || !("value" in maxContentLength)) return false;
+  return typeof nodes.value === "number" && Number.isSafeInteger(nodes.value) && nodes.value >= 0 && typeof maxNodes.value === "number" && Number.isSafeInteger(maxNodes.value) && maxNodes.value >= 0 && typeof maxContentLength.value === "number" && Number.isSafeInteger(maxContentLength.value) && maxContentLength.value >= 0 && nodes.value < maxNodes.value;
+}
+function fastParserType(store, name, value) {
+  const descriptor = Object.getOwnPropertyDescriptor(store, name);
+  return !!descriptor && "value" in descriptor && descriptor.value === value;
+}
+function tryFastFromBER(inputBuffer, inputOffset, inputLength, context) {
+  const registry = fastParserRegistry;
+  if (!registry) return void 0;
+  let Constructor;
+  let length = 0;
+  try {
+    if (Object.getPrototypeOf(inputBuffer) !== Uint8Array.prototype) return void 0;
+    if (!Number.isSafeInteger(inputOffset) || inputOffset < 0 || !Number.isSafeInteger(inputLength) || inputLength < 2) {
+      return void 0;
+    }
+    if (inputOffset > inputBuffer.byteLength || inputLength > inputBuffer.byteLength - inputOffset) return void 0;
+    const tag = inputBuffer[inputOffset];
+    if (tag !== 2 && tag !== 5 && tag !== 48) return void 0;
+    length = inputBuffer[inputOffset + 1];
+    if (length >= 128 || length > inputLength - 2) return void 0;
+    if (tag === 5 && length !== 0) return void 0;
+    if (!fastParserContext(context)) return void 0;
+    if (length > Object.getOwnPropertyDescriptor(context, "maxContentLength").value) {
+      return void 0;
+    }
+    const constructorName = tag === 2 ? "Integer" : tag === 5 ? "Null" : "Sequence";
+    Constructor = registry[constructorName];
+    if (!fastParserType(typeStore, constructorName, Constructor)) return void 0;
+    const identificationFromBER = Object.getOwnPropertyDescriptor(LocalIdentificationBlock.prototype, "fromBER");
+    const lengthFromBER = Object.getOwnPropertyDescriptor(LocalLengthBlock.prototype, "fromBER");
+    if (!identificationFromBER || !("value" in identificationFromBER) || identificationFromBER.value !== ORIGINAL_LOCAL_IDENTIFICATION_FROM_BER || !lengthFromBER || !("value" in lengthFromBER) || lengthFromBER.value !== ORIGINAL_LOCAL_LENGTH_FROM_BER)
+      return void 0;
+  } catch {
+    return void 0;
+  }
+  if (!Constructor) return void 0;
+  const result = new Constructor();
+  result.idBlock.tagClass = 1;
+  result.idBlock.tagNumber = inputBuffer[inputOffset] & 31;
+  result.idBlock.isConstructed = inputBuffer[inputOffset] === 48;
+  result.idBlock.isHexOnly = false;
+  result.idBlock.blockLength = 1;
+  result.lenBlock.isIndefiniteForm = false;
+  result.lenBlock.longFormUsed = false;
+  result.lenBlock.length = length;
+  result.lenBlock.blockLength = 1;
+  context.nodesCount += 1;
+  const resultOffset = result.fromBER(inputBuffer, inputOffset + 2, length, context);
+  result.valueBeforeDecodeView = inputBuffer.subarray(inputOffset, inputOffset + result.blockLength);
+  return { offset: resultOffset, result };
+}
+var DEFAULT_MAX_DEPTH = 100;
+var DEFAULT_MAX_NODES = 1e4;
+var DEFAULT_MAX_CONTENT_LENGTH = 16 * 1024 * 1024;
+var MAX_DEPTH_EXCEEDED_ERROR = "Maximum ASN.1 nesting depth exceeded";
+var MAX_NODES_EXCEEDED_ERROR = "Maximum ASN.1 node count exceeded";
+var MAX_CONTENT_LENGTH_EXCEEDED_ERROR = "Maximum ASN.1 content length exceeded";
+function createFromBerContext(options = {}) {
+  var _a5, _b, _c, _d;
+  return {
+    depth: 0,
+    maxDepth: (_a5 = options.maxDepth) != null ? _a5 : DEFAULT_MAX_DEPTH,
+    nodesCount: 0,
+    maxNodes: (_b = options.maxNodes) != null ? _b : DEFAULT_MAX_NODES,
+    maxContentLength: (_c = options.maxContentLength) != null ? _c : DEFAULT_MAX_CONTENT_LENGTH,
+    parseEmbedded: (_d = options.parseEmbedded) != null ? _d : true
+  };
+}
+function createErrorResult(error) {
+  const result = new BaseBlock({}, ValueBlock);
+  result.error = error;
+  return {
+    offset: -1,
+    result
+  };
+}
+function checkNodesLimit(context) {
+  context.nodesCount += 1;
+  if (context.nodesCount > context.maxNodes) {
+    return MAX_NODES_EXCEEDED_ERROR;
+  }
+  return void 0;
+}
+function checkContentLengthLimit(inputLength, context) {
+  if (inputLength > context.maxContentLength) {
+    return MAX_CONTENT_LENGTH_EXCEEDED_ERROR;
+  }
+  return void 0;
+}
+function localFromBERWithChildContext(inputBuffer, inputOffset, inputLength, context) {
+  const childDepth = context.depth + 1;
+  if (childDepth > context.maxDepth) {
+    return createErrorResult(MAX_DEPTH_EXCEEDED_ERROR);
+  }
+  context.depth = childDepth;
+  try {
+    return localFromBER(inputBuffer, inputOffset, inputLength, context);
+  } finally {
+    context.depth -= 1;
+  }
+}
 function localChangeType(inputObject, newType) {
   if (inputObject instanceof newType) {
     return inputObject;
@@ -1261,20 +1713,28 @@ function localChangeType(inputObject, newType) {
   newObject.valueBeforeDecodeView = inputObject.valueBeforeDecodeView;
   return newObject;
 }
-function localFromBER(inputBuffer, inputOffset = 0, inputLength = inputBuffer.length) {
+function localFromBER(inputBuffer, inputOffset = 0, inputLength = inputBuffer.length, context = createFromBerContext()) {
+  const fastResult = tryFastFromBER(inputBuffer, inputOffset, inputLength, context);
+  if (fastResult) return fastResult;
   const incomingOffset = inputOffset;
   let returnObject = new BaseBlock({}, ValueBlock);
-  const baseBlock = new LocalBaseBlock();
-  if (!checkBufferParams(baseBlock, inputBuffer, inputOffset, inputLength)) {
-    returnObject.error = baseBlock.error;
+  if (!checkBufferParams(returnObject, inputBuffer, inputOffset, inputLength)) {
     return {
       offset: -1,
       result: returnObject
     };
   }
-  const intBuffer = inputBuffer.subarray(inputOffset, inputOffset + inputLength);
-  if (!intBuffer.length) {
+  const fastArgs = Number.isInteger(inputOffset) && Number.isInteger(inputLength);
+  if (fastArgs ? inputLength === 0 : inputBuffer.subarray(inputOffset, inputOffset + inputLength).length === 0) {
     returnObject.error = "Zero buffer length";
+    return {
+      offset: -1,
+      result: returnObject
+    };
+  }
+  const nodesLimitError = checkNodesLimit(context);
+  if (nodesLimitError) {
+    returnObject.error = nodesLimitError;
     return {
       offset: -1,
       result: returnObject
@@ -1306,6 +1766,15 @@ function localFromBER(inputBuffer, inputOffset = 0, inputLength = inputBuffer.le
   }
   inputOffset = resultOffset;
   inputLength -= returnObject.lenBlock.blockLength;
+  const valueLength = returnObject.lenBlock.isIndefiniteForm ? inputLength : returnObject.lenBlock.length;
+  const contentLengthError = checkContentLengthLimit(valueLength, context);
+  if (contentLengthError) {
+    returnObject.error = contentLengthError;
+    return {
+      offset: -1,
+      result: returnObject
+    };
+  }
   if (!returnObject.idBlock.isConstructed && returnObject.lenBlock.isIndefiniteForm) {
     returnObject.error = "Indefinite length form used for primitive encoding form";
     return {
@@ -1315,6 +1784,7 @@ function localFromBER(inputBuffer, inputOffset = 0, inputLength = inputBuffer.le
   }
   let newASN1Type = BaseBlock;
   switch (returnObject.idBlock.tagClass) {
+    // UNIVERSAL
     case 1:
       if (returnObject.idBlock.tagNumber >= 37 && returnObject.idBlock.isHexOnly === false) {
         returnObject.error = "UNIVERSAL 37 and upper tags are reserved by ASN.1 standard";
@@ -1436,22 +1906,26 @@ function localFromBER(inputBuffer, inputOffset = 0, inputLength = inputBuffer.le
         }
       }
       break;
+    // All other tag classes
     case 2:
+    // APPLICATION
     case 3:
+    // CONTEXT-SPECIFIC
     case 4:
+    // PRIVATE
     default: {
       newASN1Type = returnObject.idBlock.isConstructed ? typeStore.Constructed : typeStore.Primitive;
     }
   }
   returnObject = localChangeType(returnObject, newASN1Type);
-  resultOffset = returnObject.fromBER(inputBuffer, inputOffset, returnObject.lenBlock.isIndefiniteForm ? inputLength : returnObject.lenBlock.length);
+  resultOffset = returnObject.fromBER(inputBuffer, inputOffset, valueLength, context);
   returnObject.valueBeforeDecodeView = inputBuffer.subarray(incomingOffset, incomingOffset + returnObject.blockLength);
   return {
     offset: resultOffset,
     result: returnObject
   };
 }
-function fromBER(inputBuffer) {
+function fromBER(inputBuffer, options = {}) {
   if (!inputBuffer.byteLength) {
     const result = new BaseBlock({}, ValueBlock);
     result.error = "Input buffer has zero length";
@@ -1460,7 +1934,9 @@ function fromBER(inputBuffer) {
       result
     };
   }
-  return localFromBER(pvtsutils6.BufferSourceConverter.toUint8Array(inputBuffer).slice(), 0, inputBuffer.byteLength);
+  const inputView = pvtsutils6.BufferSourceConverter.toUint8Array(inputBuffer);
+  const normalizedInput = options.copyInput === false ? inputView : inputView.slice();
+  return localFromBER(normalizedInput, 0, inputBuffer.byteLength, createFromBerContext(options));
 }
 
 // src/internals/LocalConstructedValueBlock.ts
@@ -1471,17 +1947,14 @@ function checkLen(indefiniteLength, length) {
   return length;
 }
 var LocalConstructedValueBlock = class extends ValueBlock {
-  constructor({
-    value = [],
-    isIndefiniteForm = false,
-    ...parameters
-  } = {}) {
+  constructor({ value = [], isIndefiniteForm = false, ...parameters } = {}) {
     super(parameters);
     this.value = value;
     this.isIndefiniteForm = isIndefiniteForm;
   }
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(inputBuffer, inputOffset, inputLength, context) {
     const view = pvtsutils7.BufferSourceConverter.toUint8Array(inputBuffer);
+    const parseContext = context != null ? context : createFromBerContext();
     if (!checkBufferParams(this, view, inputOffset, inputLength)) {
       return -1;
     }
@@ -1492,7 +1965,7 @@ var LocalConstructedValueBlock = class extends ValueBlock {
     }
     let currentOffset = inputOffset;
     while (checkLen(this.isIndefiniteForm, inputLength) > 0) {
-      const returnObject = localFromBER(view, currentOffset, inputLength);
+      const returnObject = localFromBERWithChildContext(view, currentOffset, inputLength, parseContext);
       if (returnObject.offset === -1) {
         this.error = returnObject.result.error;
         this.warnings.concat(returnObject.result.warnings);
@@ -1538,26 +2011,29 @@ var LocalConstructedValueBlock = class extends ValueBlock {
   }
 };
 LocalConstructedValueBlock.NAME = "ConstructedValueBlock";
+var ORIGINAL_LOCAL_CONSTRUCTED_TO_BER = LocalConstructedValueBlock.prototype.toBER;
 
 // src/Constructed.ts
-var _Constructed = class extends BaseBlock {
+var _Constructed = class _Constructed extends BaseBlock {
   constructor(parameters = {}) {
     super(parameters, LocalConstructedValueBlock);
     this.idBlock.isConstructed = true;
   }
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(inputBuffer, inputOffset, inputLength, context) {
     this.valueBlock.isIndefiniteForm = this.lenBlock.isIndefiniteForm;
-    const resultOffset = this.valueBlock.fromBER(inputBuffer, inputOffset, this.lenBlock.isIndefiniteForm ? inputLength : this.lenBlock.length);
+    const resultOffset = this.valueBlock.fromBER(
+      inputBuffer,
+      inputOffset,
+      this.lenBlock.isIndefiniteForm ? inputLength : this.lenBlock.length,
+      context
+    );
     if (resultOffset === -1) {
       this.error = this.valueBlock.error;
       return resultOffset;
     }
-    if (!this.idBlock.error.length)
-      this.blockLength += this.idBlock.blockLength;
-    if (!this.lenBlock.error.length)
-      this.blockLength += this.lenBlock.blockLength;
-    if (!this.valueBlock.error.length)
-      this.blockLength += this.valueBlock.blockLength;
+    if (!this.idBlock.error.length) this.blockLength += this.idBlock.blockLength;
+    if (!this.lenBlock.error.length) this.blockLength += this.lenBlock.blockLength;
+    if (!this.valueBlock.error.length) this.blockLength += this.valueBlock.blockLength;
     return resultOffset;
   }
   /**
@@ -1566,58 +2042,53 @@ var _Constructed = class extends BaseBlock {
   onAsciiEncoding() {
     const values = [];
     for (const value of this.valueBlock.value) {
-      values.push(value.toString("ascii").split("\n").map((o) => `  ${o}`).join("\n"));
+      values.push(
+        value.toString("ascii").split("\n").map((o) => `  ${o}`).join("\n")
+      );
     }
     const blockName = this.idBlock.tagClass === 3 ? `[${this.idBlock.tagNumber}]` : this.constructor.NAME;
     return values.length ? `${blockName} :
 ${values.join("\n")}` : `${blockName} :`;
   }
 };
+typeStore.Constructed = _Constructed;
+_Constructed.NAME = "CONSTRUCTED";
 var Constructed = _Constructed;
-(() => {
-  typeStore.Constructed = _Constructed;
-})();
-Constructed.NAME = "CONSTRUCTED";
 
 // src/internals/LocalEndOfContentValueBlock.ts
 var LocalEndOfContentValueBlock = class extends ValueBlock {
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(inputBuffer, inputOffset, _inputLength) {
     return inputOffset;
   }
-  toBER(sizeOnly) {
+  toBER(_sizeOnly) {
     return EMPTY_BUFFER;
   }
 };
 LocalEndOfContentValueBlock.override = "EndOfContentValueBlock";
 
 // src/EndOfContent.ts
-var _EndOfContent = class extends BaseBlock {
+var _EndOfContent = class _EndOfContent extends BaseBlock {
   constructor(parameters = {}) {
     super(parameters, LocalEndOfContentValueBlock);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 0;
   }
 };
+typeStore.EndOfContent = _EndOfContent;
+_EndOfContent.NAME = END_OF_CONTENT_NAME;
 var EndOfContent = _EndOfContent;
-(() => {
-  typeStore.EndOfContent = _EndOfContent;
-})();
-EndOfContent.NAME = END_OF_CONTENT_NAME;
 
 // src/Null.ts
-var _Null = class extends BaseBlock {
+var _Null = class _Null extends BaseBlock {
   constructor(parameters = {}) {
     super(parameters, ValueBlock);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 5;
   }
   fromBER(inputBuffer, inputOffset, inputLength) {
-    if (this.lenBlock.length > 0)
-      this.warnings.push("Non-zero length of value block for Null type");
-    if (!this.idBlock.error.length)
-      this.blockLength += this.idBlock.blockLength;
-    if (!this.lenBlock.error.length)
-      this.blockLength += this.lenBlock.blockLength;
+    if (this.lenBlock.length > 0) this.warnings.push("Non-zero length of value block for Null type");
+    if (!this.idBlock.error.length) this.blockLength += this.idBlock.blockLength;
+    if (!this.lenBlock.error.length) this.blockLength += this.lenBlock.blockLength;
     this.blockLength += inputLength;
     if (inputOffset + inputLength > inputBuffer.byteLength) {
       this.error = "End of input reached before message was fully decoded (inconsistent offset and length values)";
@@ -1641,11 +2112,9 @@ var _Null = class extends BaseBlock {
     return `${this.constructor.NAME}`;
   }
 };
+typeStore.Null = _Null;
+_Null.NAME = "NULL";
 var Null = _Null;
-(() => {
-  typeStore.Null = _Null;
-})();
-Null.NAME = "NULL";
 
 // src/internals/LocalBooleanValueBlock.ts
 var pvtsutils8 = __toESM(require_build());
@@ -1661,10 +2130,7 @@ var LocalBooleanValueBlock = class extends HexBlock(ValueBlock) {
   set value(value) {
     this.valueHexView[0] = value ? 255 : 0;
   }
-  constructor({
-    value,
-    ...parameters
-  } = {}) {
+  constructor({ value, ...parameters } = {}) {
     super(parameters);
     if (parameters.valueHex) {
       this.valueHexView = pvtsutils8.BufferSourceConverter.toUint8Array(parameters.valueHex);
@@ -1681,15 +2147,14 @@ var LocalBooleanValueBlock = class extends HexBlock(ValueBlock) {
       return -1;
     }
     this.valueHexView = inputView.subarray(inputOffset, inputOffset + inputLength);
-    if (inputLength > 1)
-      this.warnings.push("Boolean value encoded in more then 1 octet");
+    if (inputLength > 1) this.warnings.push("Boolean value encoded in more then 1 octet");
     this.isHexOnly = true;
     utilDecodeTC.call(this);
     this.blockLength = inputLength;
     return inputOffset + inputLength;
   }
   toBER() {
-    return this.valueHexView.slice();
+    return this.valueHexView.slice().buffer;
   }
   toJSON() {
     return {
@@ -1701,7 +2166,7 @@ var LocalBooleanValueBlock = class extends HexBlock(ValueBlock) {
 LocalBooleanValueBlock.NAME = "BooleanValueBlock";
 
 // src/Boolean.ts
-var _Boolean = class extends BaseBlock {
+var _Boolean = class _Boolean extends BaseBlock {
   /**
    * Gets value
    * @since 3.0.0
@@ -1726,36 +2191,35 @@ var _Boolean = class extends BaseBlock {
     return `${this.constructor.NAME} : ${this.getValue}`;
   }
 };
+typeStore.Boolean = _Boolean;
+_Boolean.NAME = "BOOLEAN";
 var Boolean = _Boolean;
-(() => {
-  typeStore.Boolean = _Boolean;
-})();
-Boolean.NAME = "BOOLEAN";
 
 // src/OctetString.ts
 var pvtsutils9 = __toESM(require_build());
 
 // src/internals/LocalOctetStringValueBlock.ts
 var LocalOctetStringValueBlock = class extends HexBlock(LocalConstructedValueBlock) {
-  constructor({
-    isConstructed = false,
-    ...parameters
-  } = {}) {
+  constructor({ isConstructed: isConstructed2 = false, ...parameters } = {}) {
     super(parameters);
-    this.isConstructed = isConstructed;
+    this.isConstructed = isConstructed2;
   }
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(inputBuffer, inputOffset, inputLength, context) {
     let resultOffset = 0;
     if (this.isConstructed) {
       this.isHexOnly = false;
-      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(this, inputBuffer, inputOffset, inputLength);
-      if (resultOffset === -1)
-        return resultOffset;
+      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(
+        this,
+        inputBuffer,
+        inputOffset,
+        inputLength,
+        context
+      );
+      if (resultOffset === -1) return resultOffset;
       for (let i = 0; i < this.value.length; i++) {
         const currentBlockName = this.value[i].constructor.NAME;
         if (currentBlockName === END_OF_CONTENT_NAME) {
-          if (this.isIndefiniteForm)
-            break;
+          if (this.isIndefiniteForm) break;
           else {
             this.error = "EndOfContent is unexpected, OCTET STRING may consists of OCTET STRINGs only";
             return -1;
@@ -1774,8 +2238,7 @@ var LocalOctetStringValueBlock = class extends HexBlock(LocalConstructedValueBlo
     return resultOffset;
   }
   toBER(sizeOnly, writer) {
-    if (this.isConstructed)
-      return LocalConstructedValueBlock.prototype.toBER.call(this, sizeOnly, writer);
+    if (this.isConstructed) return LocalConstructedValueBlock.prototype.toBER.call(this, sizeOnly, writer);
     return sizeOnly ? new ArrayBuffer(this.valueHexView.byteLength) : this.valueHexView.slice().buffer;
   }
   toJSON() {
@@ -1786,60 +2249,61 @@ var LocalOctetStringValueBlock = class extends HexBlock(LocalConstructedValueBlo
   }
 };
 LocalOctetStringValueBlock.NAME = "OctetStringValueBlock";
+var ORIGINAL_LOCAL_OCTET_STRING_TO_BER = LocalOctetStringValueBlock.prototype.toBER;
 
 // src/OctetString.ts
-var _OctetString = class extends BaseBlock {
-  constructor({
-    idBlock = {},
-    lenBlock = {},
-    ...parameters
-  } = {}) {
-    var _a, _b;
-    (_b = parameters.isConstructed) != null ? _b : parameters.isConstructed = !!((_a = parameters.value) == null ? void 0 : _a.length);
-    super({
-      idBlock: {
-        isConstructed: parameters.isConstructed,
-        ...idBlock
+var _OctetString = class _OctetString extends BaseBlock {
+  constructor({ idBlock = {}, lenBlock = {}, ...parameters } = {}) {
+    var _a5, _b;
+    (_b = parameters.isConstructed) != null ? _b : parameters.isConstructed = !!((_a5 = parameters.value) == null ? void 0 : _a5.length);
+    super(
+      {
+        idBlock: {
+          isConstructed: parameters.isConstructed,
+          ...idBlock
+        },
+        lenBlock: {
+          ...lenBlock,
+          isIndefiniteForm: !!parameters.isIndefiniteForm
+        },
+        ...parameters
       },
-      lenBlock: {
-        ...lenBlock,
-        isIndefiniteForm: !!parameters.isIndefiniteForm
-      },
-      ...parameters
-    }, LocalOctetStringValueBlock);
+      LocalOctetStringValueBlock
+    );
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 4;
   }
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(inputBuffer, inputOffset, inputLength, context) {
     this.valueBlock.isConstructed = this.idBlock.isConstructed;
     this.valueBlock.isIndefiniteForm = this.lenBlock.isIndefiniteForm;
     if (inputLength === 0) {
-      if (this.idBlock.error.length === 0)
-        this.blockLength += this.idBlock.blockLength;
-      if (this.lenBlock.error.length === 0)
-        this.blockLength += this.lenBlock.blockLength;
+      if (this.idBlock.error.length === 0) this.blockLength += this.idBlock.blockLength;
+      if (this.lenBlock.error.length === 0) this.blockLength += this.lenBlock.blockLength;
       return inputOffset;
     }
-    if (!this.valueBlock.isConstructed) {
+    if (!this.valueBlock.isConstructed && (context == null ? void 0 : context.parseEmbedded) !== false) {
       const view = inputBuffer instanceof ArrayBuffer ? new Uint8Array(inputBuffer) : inputBuffer;
       const buf = view.subarray(inputOffset, inputOffset + inputLength);
       try {
         if (buf.byteLength) {
-          const asn = localFromBER(buf, 0, buf.byteLength);
+          const parseContext = context != null ? context : createFromBerContext();
+          const asn = localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
           if (asn.offset !== -1 && asn.offset === inputLength) {
             this.valueBlock.value = [asn.result];
           }
         }
-      } catch (e) {
+      } catch {
       }
     }
-    return super.fromBER(inputBuffer, inputOffset, inputLength);
+    return super.fromBER(inputBuffer, inputOffset, inputLength, context);
   }
   onAsciiEncoding() {
     if (this.valueBlock.isConstructed || this.valueBlock.value && this.valueBlock.value.length) {
       return Constructed.prototype.onAsciiEncoding.call(this);
     }
-    return `${this.constructor.NAME} : ${pvtsutils9.Convert.ToHex(this.valueBlock.valueHexView)}`;
+    const name = this.constructor.NAME;
+    const value = pvtsutils9.Convert.ToHex(this.valueBlock.valueHexView);
+    return `${name} : ${value}`;
   }
   /**
    * Returns OctetString value. If OctetString is constructed, returns concatenated internal OctetString values
@@ -1859,39 +2323,37 @@ var _OctetString = class extends BaseBlock {
     return pvtsutils9.BufferSourceConverter.concat(array);
   }
 };
+typeStore.OctetString = _OctetString;
+_OctetString.NAME = OCTET_STRING_NAME;
 var OctetString = _OctetString;
-(() => {
-  typeStore.OctetString = _OctetString;
-})();
-OctetString.NAME = OCTET_STRING_NAME;
 
 // src/internals/LocalBitStringValueBlock.ts
 var pvtsutils10 = __toESM(require_build());
 var LocalBitStringValueBlock = class extends HexBlock(LocalConstructedValueBlock) {
-  constructor({
-    unusedBits = 0,
-    isConstructed = false,
-    ...parameters
-  } = {}) {
+  constructor({ unusedBits = 0, isConstructed: isConstructed2 = false, ...parameters } = {}) {
     super(parameters);
     this.unusedBits = unusedBits;
-    this.isConstructed = isConstructed;
+    this.isConstructed = isConstructed2;
     this.blockLength = this.valueHexView.byteLength;
   }
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(inputBuffer, inputOffset, inputLength, context) {
     if (!inputLength) {
       return inputOffset;
     }
     let resultOffset = -1;
     if (this.isConstructed) {
-      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(this, inputBuffer, inputOffset, inputLength);
-      if (resultOffset === -1)
-        return resultOffset;
+      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(
+        this,
+        inputBuffer,
+        inputOffset,
+        inputLength,
+        context
+      );
+      if (resultOffset === -1) return resultOffset;
       for (const value of this.value) {
         const currentBlockName = value.constructor.NAME;
         if (currentBlockName === END_OF_CONTENT_NAME) {
-          if (this.isIndefiniteForm)
-            break;
+          if (this.isIndefiniteForm) break;
           else {
             this.error = "EndOfContent is unexpected, BIT STRING may consists of BIT STRINGs only";
             return -1;
@@ -1920,16 +2382,17 @@ var LocalBitStringValueBlock = class extends HexBlock(LocalConstructedValueBlock
       this.error = "Unused bits for BitString must be in range 0-7";
       return -1;
     }
-    if (!this.unusedBits) {
+    if (!this.unusedBits && (context == null ? void 0 : context.parseEmbedded) !== false) {
       const buf = intBuffer.subarray(1);
       try {
         if (buf.byteLength) {
-          const asn = localFromBER(buf, 0, buf.byteLength);
+          const parseContext = context != null ? context : createFromBerContext();
+          const asn = localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
           if (asn.offset !== -1 && asn.offset === inputLength - 1) {
             this.value = [asn.result];
           }
         }
-      } catch (e) {
+      } catch {
       }
     }
     this.valueHexView = intBuffer.subarray(1);
@@ -1944,7 +2407,9 @@ var LocalBitStringValueBlock = class extends HexBlock(LocalConstructedValueBlock
       return new ArrayBuffer(this.valueHexView.byteLength + 1);
     }
     if (!this.valueHexView.byteLength) {
-      return EMPTY_BUFFER;
+      const empty = new Uint8Array(1);
+      empty[0] = 0;
+      return empty.buffer;
     }
     const retView = new Uint8Array(this.valueHexView.length + 1);
     retView[0] = this.unusedBits;
@@ -1960,34 +2425,34 @@ var LocalBitStringValueBlock = class extends HexBlock(LocalConstructedValueBlock
   }
 };
 LocalBitStringValueBlock.NAME = "BitStringValueBlock";
+var ORIGINAL_LOCAL_BIT_STRING_TO_BER = LocalBitStringValueBlock.prototype.toBER;
 
 // src/BitString.ts
-var _BitString = class extends BaseBlock {
-  constructor({
-    idBlock = {},
-    lenBlock = {},
-    ...parameters
-  } = {}) {
-    var _a, _b;
-    (_b = parameters.isConstructed) != null ? _b : parameters.isConstructed = !!((_a = parameters.value) == null ? void 0 : _a.length);
-    super({
-      idBlock: {
-        isConstructed: parameters.isConstructed,
-        ...idBlock
+var _BitString = class _BitString extends BaseBlock {
+  constructor({ idBlock = {}, lenBlock = {}, ...parameters } = {}) {
+    var _a5, _b;
+    (_b = parameters.isConstructed) != null ? _b : parameters.isConstructed = !!((_a5 = parameters.value) == null ? void 0 : _a5.length);
+    super(
+      {
+        idBlock: {
+          isConstructed: parameters.isConstructed,
+          ...idBlock
+        },
+        lenBlock: {
+          ...lenBlock,
+          isIndefiniteForm: !!parameters.isIndefiniteForm
+        },
+        ...parameters
       },
-      lenBlock: {
-        ...lenBlock,
-        isIndefiniteForm: !!parameters.isIndefiniteForm
-      },
-      ...parameters
-    }, LocalBitStringValueBlock);
+      LocalBitStringValueBlock
+    );
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 3;
   }
-  fromBER(inputBuffer, inputOffset, inputLength) {
+  fromBER(inputBuffer, inputOffset, inputLength, context) {
     this.valueBlock.isConstructed = this.idBlock.isConstructed;
     this.valueBlock.isIndefiniteForm = this.lenBlock.isIndefiniteForm;
-    return super.fromBER(inputBuffer, inputOffset, inputLength);
+    return super.fromBER(inputBuffer, inputOffset, inputLength, context);
   }
   onAsciiEncoding() {
     if (this.valueBlock.isConstructed || this.valueBlock.value && this.valueBlock.value.length) {
@@ -1999,111 +2464,63 @@ var _BitString = class extends BaseBlock {
         bits.push(byte.toString(2).padStart(8, "0"));
       }
       const bitsStr = bits.join("");
-      return `${this.constructor.NAME} : ${bitsStr.substring(0, bitsStr.length - this.valueBlock.unusedBits)}`;
+      const name = this.constructor.NAME;
+      const value = bitsStr.substring(0, bitsStr.length - this.valueBlock.unusedBits);
+      return `${name} : ${value}`;
     }
   }
 };
+typeStore.BitString = _BitString;
+_BitString.NAME = BIT_STRING_NAME;
 var BitString = _BitString;
-(() => {
-  typeStore.BitString = _BitString;
-})();
-BitString.NAME = BIT_STRING_NAME;
 
 // src/Integer.ts
+var pvtsutils12 = __toESM(require_build());
+
+// src/internals/integerUtils.ts
 var pvtsutils11 = __toESM(require_build());
+function bytesToSignedBigInt(view) {
+  if (!view.byteLength) return BigInt(0);
+  const value = BigInt(`0x${pvtsutils11.Convert.ToHex(view)}`);
+  if (view[0] & 128) return value - (BigInt(1) << BigInt(view.byteLength * 8));
+  return value;
+}
+function bytesToSignedDecimal(view) {
+  if (typeof BigInt !== "undefined") return bytesToSignedBigInt(view).toString(10);
+  const BASE = 1e7;
+  const DECIMAL_DIGITS = 7;
+  if (!view.byteLength) return "0";
+  const negative = !!(view[0] & 128);
+  let magnitude = view;
+  if (negative) {
+    magnitude = new Uint8Array(view.length);
+    let carry = 1;
+    for (let i = view.length - 1; i >= 0; i--) {
+      const value = (view[i] ^ 255) + carry;
+      magnitude[i] = value & 255;
+      carry = value >> 8;
+    }
+  }
+  const limbs = [0];
+  for (let index = 0; index < magnitude.length; index++) {
+    let carry = magnitude[index];
+    for (let i = 0; i < limbs.length; i++) {
+      const value = limbs[i] * 256 + carry;
+      limbs[i] = value % BASE;
+      carry = Math.floor(value / BASE);
+    }
+    if (carry) limbs.push(carry);
+  }
+  let top = limbs.length - 1;
+  while (top > 0 && limbs[top] === 0) top--;
+  let result = String(limbs[top]);
+  for (let i = top - 1; i >= 0; i--) result += String(limbs[i]).padStart(DECIMAL_DIGITS, "0");
+  return negative && result !== "0" ? `-${result}` : result;
+}
 
 // src/internals/LocalIntegerValueBlock.ts
-function viewAdd(first, second) {
-  const c = new Uint8Array([0]);
-  const firstView = new Uint8Array(first);
-  const secondView = new Uint8Array(second);
-  let firstViewCopy = firstView.slice(0);
-  const firstViewCopyLength = firstViewCopy.length - 1;
-  const secondViewCopy = secondView.slice(0);
-  const secondViewCopyLength = secondViewCopy.length - 1;
-  let value = 0;
-  const max = secondViewCopyLength < firstViewCopyLength ? firstViewCopyLength : secondViewCopyLength;
-  let counter = 0;
-  for (let i = max; i >= 0; i--, counter++) {
-    switch (true) {
-      case counter < secondViewCopy.length:
-        value = firstViewCopy[firstViewCopyLength - counter] + secondViewCopy[secondViewCopyLength - counter] + c[0];
-        break;
-      default:
-        value = firstViewCopy[firstViewCopyLength - counter] + c[0];
-    }
-    c[0] = value / 10;
-    switch (true) {
-      case counter >= firstViewCopy.length:
-        firstViewCopy = utilConcatView(new Uint8Array([value % 10]), firstViewCopy);
-        break;
-      default:
-        firstViewCopy[firstViewCopyLength - counter] = value % 10;
-    }
-  }
-  if (c[0] > 0)
-    firstViewCopy = utilConcatView(c, firstViewCopy);
-  return firstViewCopy;
-}
-function power2(n) {
-  if (n >= powers2.length) {
-    for (let p = powers2.length; p <= n; p++) {
-      const c = new Uint8Array([0]);
-      let digits = powers2[p - 1].slice(0);
-      for (let i = digits.length - 1; i >= 0; i--) {
-        const newValue = new Uint8Array([(digits[i] << 1) + c[0]]);
-        c[0] = newValue[0] / 10;
-        digits[i] = newValue[0] % 10;
-      }
-      if (c[0] > 0)
-        digits = utilConcatView(c, digits);
-      powers2.push(digits);
-    }
-  }
-  return powers2[n];
-}
-function viewSub(first, second) {
-  let b = 0;
-  const firstView = new Uint8Array(first);
-  const secondView = new Uint8Array(second);
-  const firstViewCopy = firstView.slice(0);
-  const firstViewCopyLength = firstViewCopy.length - 1;
-  const secondViewCopy = secondView.slice(0);
-  const secondViewCopyLength = secondViewCopy.length - 1;
-  let value;
-  let counter = 0;
-  for (let i = secondViewCopyLength; i >= 0; i--, counter++) {
-    value = firstViewCopy[firstViewCopyLength - counter] - secondViewCopy[secondViewCopyLength - counter] - b;
-    switch (true) {
-      case value < 0:
-        b = 1;
-        firstViewCopy[firstViewCopyLength - counter] = value + 10;
-        break;
-      default:
-        b = 0;
-        firstViewCopy[firstViewCopyLength - counter] = value;
-    }
-  }
-  if (b > 0) {
-    for (let i = firstViewCopyLength - secondViewCopyLength + 1; i >= 0; i--, counter++) {
-      value = firstViewCopy[firstViewCopyLength - counter] - b;
-      if (value < 0) {
-        b = 1;
-        firstViewCopy[firstViewCopyLength - counter] = value + 10;
-      } else {
-        b = 0;
-        firstViewCopy[firstViewCopyLength - counter] = value;
-        break;
-      }
-    }
-  }
-  return firstViewCopy.slice();
-}
-var _LocalIntegerValueBlock = class extends HexBlock(ValueBlock) {
-  constructor({
-    value,
-    ...parameters
-  } = {}) {
+var _LocalIntegerValueBlock = class _LocalIntegerValueBlock extends HexBlock(ValueBlock) {
+  constructor({ value, ...parameters } = {}) {
     super(parameters);
     this._valueDec = 0;
     if (parameters.valueHex) {
@@ -2135,16 +2552,14 @@ var _LocalIntegerValueBlock = class extends HexBlock(ValueBlock) {
   }
   fromDER(inputBuffer, inputOffset, inputLength, expectedLength = 0) {
     const offset = this.fromBER(inputBuffer, inputOffset, inputLength);
-    if (offset === -1)
-      return offset;
+    if (offset === -1) return offset;
     const view = this.valueHexView;
     if (view[0] === 0 && (view[1] & 128) !== 0) {
       this.valueHexView = view.subarray(1);
     } else {
       if (expectedLength !== 0) {
         if (view.length < expectedLength) {
-          if (expectedLength - view.length > 1)
-            expectedLength = view.length + 1;
+          if (expectedLength - view.length > 1) expectedLength = view.length + 1;
           this.valueHexView = view.subarray(expectedLength - view.length);
         }
       }
@@ -2189,57 +2604,25 @@ var _LocalIntegerValueBlock = class extends HexBlock(ValueBlock) {
     };
   }
   toString() {
-    const firstBit = this.valueHexView.length * 8 - 1;
-    let digits = new Uint8Array(this.valueHexView.length * 8 / 3);
-    let bitNumber = 0;
-    let currentByte;
-    const asn1View = this.valueHexView;
-    let result = "";
-    let flag = false;
-    for (let byteNumber = asn1View.byteLength - 1; byteNumber >= 0; byteNumber--) {
-      currentByte = asn1View[byteNumber];
-      for (let i = 0; i < 8; i++) {
-        if ((currentByte & 1) === 1) {
-          switch (bitNumber) {
-            case firstBit:
-              digits = viewSub(power2(bitNumber), digits);
-              result = "-";
-              break;
-            default:
-              digits = viewAdd(digits, power2(bitNumber));
-          }
-        }
-        bitNumber++;
-        currentByte >>= 1;
-      }
-    }
-    for (let i = 0; i < digits.length; i++) {
-      if (digits[i])
-        flag = true;
-      if (flag)
-        result += digitsString.charAt(digits[i]);
-    }
-    if (flag === false)
-      result += digitsString.charAt(0);
-    return result;
+    return bytesToSignedDecimal(this.valueHexView);
   }
 };
+_LocalIntegerValueBlock.NAME = "IntegerValueBlock";
+Object.defineProperty(_LocalIntegerValueBlock.prototype, "valueHex", {
+  set: function(v) {
+    this.valueHexView = new Uint8Array(v);
+    this.setValueHex();
+  },
+  get: function() {
+    return this.valueHexView.slice().buffer;
+  }
+});
 var LocalIntegerValueBlock = _LocalIntegerValueBlock;
-LocalIntegerValueBlock.NAME = "IntegerValueBlock";
-(() => {
-  Object.defineProperty(_LocalIntegerValueBlock.prototype, "valueHex", {
-    set: function(v) {
-      this.valueHexView = new Uint8Array(v);
-      this.setValueHex();
-    },
-    get: function() {
-      return this.valueHexView.slice().buffer;
-    }
-  });
-})();
+var ORIGINAL_LOCAL_INTEGER_TO_BER = LocalIntegerValueBlock.prototype.toBER;
+var ORIGINAL_LOCAL_INTEGER_TO_STRING = LocalIntegerValueBlock.prototype.toString;
 
 // src/Integer.ts
-var _Integer = class extends BaseBlock {
+var _Integer = class _Integer extends BaseBlock {
   constructor(parameters = {}) {
     super(parameters, LocalIntegerValueBlock);
     this.idBlock.tagClass = 1;
@@ -2252,7 +2635,10 @@ var _Integer = class extends BaseBlock {
    */
   toBigInt() {
     assertBigInt();
-    return BigInt(this.valueBlock.toString());
+    const valueBlock = this.valueBlock;
+    const toString = valueBlock.toString;
+    if (toString === ORIGINAL_LOCAL_INTEGER_TO_STRING) return bytesToSignedBigInt(valueBlock.valueHexView);
+    return BigInt(Reflect.apply(toString, valueBlock, []));
   }
   /**
    * Creates Integer from BigInt value
@@ -2266,13 +2652,13 @@ var _Integer = class extends BaseBlock {
     const bigIntValue = BigInt(value);
     const writer = new ViewWriter();
     const hex = bigIntValue.toString(16).replace(/^-/, "");
-    const view = new Uint8Array(pvtsutils11.Convert.FromHex(hex));
+    const view = new Uint8Array(pvtsutils12.Convert.FromHex(hex));
     if (bigIntValue < 0) {
       const first = new Uint8Array(view.length + (view[0] & 128 ? 1 : 0));
       first[0] |= 128;
-      const firstInt = BigInt(`0x${pvtsutils11.Convert.ToHex(first)}`);
+      const firstInt = BigInt(`0x${pvtsutils12.Convert.ToHex(first)}`);
       const secondInt = firstInt + bigIntValue;
-      const second = pvtsutils11.BufferSourceConverter.toUint8Array(pvtsutils11.Convert.FromHex(secondInt.toString(16)));
+      const second = pvtsutils12.BufferSourceConverter.toUint8Array(pvtsutils12.Convert.FromHex(secondInt.toString(16)));
       second[0] |= 128;
       writer.write(second);
     } else {
@@ -2281,9 +2667,7 @@ var _Integer = class extends BaseBlock {
       }
       writer.write(view);
     }
-    const res = new _Integer({
-      valueHex: writer.final()
-    });
+    const res = new _Integer({ valueHex: writer.final() });
     return res;
   }
   convertToDER() {
@@ -2304,34 +2688,26 @@ var _Integer = class extends BaseBlock {
     return `${this.constructor.NAME} : ${this.valueBlock.toString()}`;
   }
 };
+typeStore.Integer = _Integer;
+_Integer.NAME = "INTEGER";
 var Integer = _Integer;
-(() => {
-  typeStore.Integer = _Integer;
-})();
-Integer.NAME = "INTEGER";
 
 // src/Enumerated.ts
-var _Enumerated = class extends Integer {
+var _Enumerated = class _Enumerated extends Integer {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 10;
   }
 };
+typeStore.Enumerated = _Enumerated;
+_Enumerated.NAME = "ENUMERATED";
 var Enumerated = _Enumerated;
-(() => {
-  typeStore.Enumerated = _Enumerated;
-})();
-Enumerated.NAME = "ENUMERATED";
 
 // src/internals/LocalSidValueBlock.ts
-var pvtsutils12 = __toESM(require_build());
+var pvtsutils13 = __toESM(require_build());
 var LocalSidValueBlock = class extends HexBlock(ValueBlock) {
-  constructor({
-    valueDec = -1,
-    isFirstSid = false,
-    ...parameters
-  } = {}) {
+  constructor({ valueDec = -1, isFirstSid = false, ...parameters } = {}) {
     super(parameters);
     this.valueDec = valueDec;
     this.isFirstSid = isFirstSid;
@@ -2340,31 +2716,41 @@ var LocalSidValueBlock = class extends HexBlock(ValueBlock) {
     if (!inputLength) {
       return inputOffset;
     }
-    const inputView = pvtsutils12.BufferSourceConverter.toUint8Array(inputBuffer);
+    const inputView = pvtsutils13.BufferSourceConverter.toUint8Array(inputBuffer);
     if (!checkBufferParams(this, inputView, inputOffset, inputLength)) {
       return -1;
     }
     const intBuffer = inputView.subarray(inputOffset, inputOffset + inputLength);
-    this.valueHexView = new Uint8Array(inputLength);
-    for (let i = 0; i < inputLength; i++) {
-      this.valueHexView[i] = intBuffer[i] & 127;
-      this.blockLength++;
-      if ((intBuffer[i] & 128) === 0)
-        break;
+    const fastPath = this.blockLength === 0 && Number.isInteger(inputOffset) && Number.isInteger(inputLength);
+    if (fastPath) {
+      let sidLength = 0;
+      while (sidLength < inputLength) {
+        const octet = intBuffer[sidLength];
+        sidLength++;
+        if ((octet & 128) === 0) break;
+      }
+      this.blockLength = sidLength;
+      this.valueHexView = new Uint8Array(sidLength);
+      for (let i = 0; i < sidLength; i++) this.valueHexView[i] = intBuffer[i] & 127;
+    } else {
+      this.valueHexView = new Uint8Array(inputLength);
+      for (let i = 0; i < inputLength; i++) {
+        this.valueHexView[i] = intBuffer[i] & 127;
+        this.blockLength++;
+        if ((intBuffer[i] & 128) === 0) break;
+      }
+      const tempView = new Uint8Array(this.blockLength);
+      for (let i = 0; i < this.blockLength; i++) {
+        tempView[i] = this.valueHexView[i];
+      }
+      this.valueHexView = tempView;
     }
-    const tempView = new Uint8Array(this.blockLength);
-    for (let i = 0; i < this.blockLength; i++) {
-      tempView[i] = this.valueHexView[i];
-    }
-    this.valueHexView = tempView;
     if ((intBuffer[this.blockLength - 1] & 128) !== 0) {
       this.error = "End of input reached before message was fully decoded";
       return -1;
     }
-    if (this.valueHexView[0] === 0)
-      this.warnings.push("Needlessly long format of SID encoding");
-    if (this.blockLength <= 8)
-      this.valueDec = utilFromBase(this.valueHexView, 7);
+    if (this.valueHexView[0] === 0) this.warnings.push("Needlessly long format of SID encoding");
+    if (this.blockLength <= 8) this.valueDec = utilFromBase(this.valueHexView, 7);
     else {
       this.isHexOnly = true;
       this.warnings.push("Too big SID for decoding, hex only");
@@ -2385,14 +2771,12 @@ var LocalSidValueBlock = class extends HexBlock(ValueBlock) {
   }
   toBER(sizeOnly) {
     if (this.isHexOnly) {
-      if (sizeOnly)
-        return new ArrayBuffer(this.valueHexView.byteLength);
+      if (sizeOnly) return new ArrayBuffer(this.valueHexView.byteLength);
       const curView = this.valueHexView;
       const retView2 = new Uint8Array(this.blockLength);
-      for (let i = 0; i < this.blockLength - 1; i++)
-        retView2[i] = curView[i] | 128;
+      for (let i = 0; i < this.blockLength - 1; i++) retView2[i] = curView[i] | 128;
       retView2[this.blockLength - 1] = curView[this.blockLength - 1];
-      return retView2.buffer;
+      return pvtsutils13.BufferSourceConverter.toArrayBuffer(retView2);
     }
     const encodedBuf = utilToBase(this.valueDec, 7);
     if (encodedBuf.byteLength === 0) {
@@ -2403,21 +2787,18 @@ var LocalSidValueBlock = class extends HexBlock(ValueBlock) {
     if (!sizeOnly) {
       const encodedView = new Uint8Array(encodedBuf);
       const len = encodedBuf.byteLength - 1;
-      for (let i = 0; i < len; i++)
-        retView[i] = encodedView[i] | 128;
+      for (let i = 0; i < len; i++) retView[i] = encodedView[i] | 128;
       retView[len] = encodedView[len];
     }
-    return retView;
+    return pvtsutils13.BufferSourceConverter.toArrayBuffer(retView);
   }
   toString() {
     let result = "";
-    if (this.isHexOnly)
-      result = pvtsutils12.Convert.ToHex(this.valueHexView);
+    if (this.isHexOnly) result = pvtsutils13.Convert.ToHex(this.valueHexView);
     else {
       if (this.isFirstSid) {
         let sidValue = this.valueDec;
-        if (this.valueDec <= 39)
-          result = "0.";
+        if (this.valueDec <= 39) result = "0.";
         else {
           if (this.valueDec <= 79) {
             result = "1.";
@@ -2428,8 +2809,7 @@ var LocalSidValueBlock = class extends HexBlock(ValueBlock) {
           }
         }
         result += sidValue.toString();
-      } else
-        result = this.valueDec.toString();
+      } else result = this.valueDec.toString();
     }
     return result;
   }
@@ -2445,10 +2825,7 @@ LocalSidValueBlock.NAME = "sidBlock";
 
 // src/internals/LocalObjectIdentifierValueBlock.ts
 var LocalObjectIdentifierValueBlock = class extends ValueBlock {
-  constructor({
-    value = EMPTY_STRING,
-    ...parameters
-  } = {}) {
+  constructor({ value = EMPTY_STRING, ...parameters } = {}) {
     super(parameters);
     this.value = [];
     if (value) {
@@ -2465,8 +2842,7 @@ var LocalObjectIdentifierValueBlock = class extends ValueBlock {
         this.error = sidBlock.error;
         return resultOffset;
       }
-      if (this.value.length === 0)
-        sidBlock.isFirstSid = true;
+      if (this.value.length === 0) sidBlock.isFirstSid = true;
       this.blockLength += sidBlock.blockLength;
       inputLength -= sidBlock.blockLength;
       this.value.push(sidBlock);
@@ -2493,10 +2869,8 @@ var LocalObjectIdentifierValueBlock = class extends ValueBlock {
     let flag = false;
     do {
       pos2 = string.indexOf(".", pos1);
-      if (pos2 === -1)
-        sid = string.substring(pos1);
-      else
-        sid = string.substring(pos1, pos2);
+      if (pos2 === -1) sid = string.substring(pos1);
+      else sid = string.substring(pos1, pos2);
       pos1 = pos2 + 1;
       if (flag) {
         const sidBlock = this.value[0];
@@ -2515,8 +2889,7 @@ var LocalObjectIdentifierValueBlock = class extends ValueBlock {
             return;
         }
         const parsedSID = parseInt(sid, 10);
-        if (isNaN(parsedSID))
-          return;
+        if (isNaN(parsedSID)) return;
         sidBlock.valueDec = parsedSID + plus;
         flag = false;
       } else {
@@ -2527,8 +2900,7 @@ var LocalObjectIdentifierValueBlock = class extends ValueBlock {
           sidBlock.valueBigInt = sidValue;
         } else {
           sidBlock.valueDec = parseInt(sid, 10);
-          if (isNaN(sidBlock.valueDec))
-            return;
+          if (isNaN(sidBlock.valueDec)) return;
         }
         if (!this.value.length) {
           sidBlock.isFirstSid = true;
@@ -2544,16 +2916,12 @@ var LocalObjectIdentifierValueBlock = class extends ValueBlock {
     for (let i = 0; i < this.value.length; i++) {
       isHexOnly = this.value[i].isHexOnly;
       let sidStr = this.value[i].toString();
-      if (i !== 0)
-        result = `${result}.`;
+      if (i !== 0) result = `${result}.`;
       if (isHexOnly) {
         sidStr = `{${sidStr}}`;
-        if (this.value[i].isFirstSid)
-          result = `2.{${sidStr} - 80}`;
-        else
-          result += sidStr;
-      } else
-        result += sidStr;
+        if (this.value[i].isFirstSid) result = `2.{${sidStr} - 80}`;
+        else result += sidStr;
+      } else result += sidStr;
     }
     return result;
   }
@@ -2572,7 +2940,7 @@ var LocalObjectIdentifierValueBlock = class extends ValueBlock {
 LocalObjectIdentifierValueBlock.NAME = "ObjectIdentifierValueBlock";
 
 // src/ObjectIdentifier.ts
-var _ObjectIdentifier = class extends BaseBlock {
+var _ObjectIdentifier = class _ObjectIdentifier extends BaseBlock {
   /**
    * Gets string representation of Object Identifier
    * @since 3.0.0
@@ -2603,48 +2971,50 @@ var _ObjectIdentifier = class extends BaseBlock {
     };
   }
 };
+typeStore.ObjectIdentifier = _ObjectIdentifier;
+_ObjectIdentifier.NAME = "OBJECT IDENTIFIER";
 var ObjectIdentifier = _ObjectIdentifier;
-(() => {
-  typeStore.ObjectIdentifier = _ObjectIdentifier;
-})();
-ObjectIdentifier.NAME = "OBJECT IDENTIFIER";
 
 // src/internals/LocalRelativeSidValueBlock.ts
-var pvtsutils13 = __toESM(require_build());
+var pvtsutils14 = __toESM(require_build());
 var LocalRelativeSidValueBlock = class extends HexBlock(LocalBaseBlock) {
-  constructor({
-    valueDec = 0,
-    ...parameters
-  } = {}) {
+  constructor({ valueDec = 0, ...parameters } = {}) {
     super(parameters);
     this.valueDec = valueDec;
   }
   fromBER(inputBuffer, inputOffset, inputLength) {
-    if (inputLength === 0)
-      return inputOffset;
-    const inputView = pvtsutils13.BufferSourceConverter.toUint8Array(inputBuffer);
-    if (!checkBufferParams(this, inputView, inputOffset, inputLength))
-      return -1;
+    if (inputLength === 0) return inputOffset;
+    const inputView = pvtsutils14.BufferSourceConverter.toUint8Array(inputBuffer);
+    if (!checkBufferParams(this, inputView, inputOffset, inputLength)) return -1;
     const intBuffer = inputView.subarray(inputOffset, inputOffset + inputLength);
-    this.valueHexView = new Uint8Array(inputLength);
-    for (let i = 0; i < inputLength; i++) {
-      this.valueHexView[i] = intBuffer[i] & 127;
-      this.blockLength++;
-      if ((intBuffer[i] & 128) === 0)
-        break;
+    const fastPath = this.blockLength === 0 && Number.isInteger(inputOffset) && Number.isInteger(inputLength);
+    if (fastPath) {
+      let sidLength = 0;
+      while (sidLength < inputLength) {
+        const octet = intBuffer[sidLength];
+        sidLength++;
+        if ((octet & 128) === 0) break;
+      }
+      this.blockLength = sidLength;
+      this.valueHexView = new Uint8Array(sidLength);
+      for (let i = 0; i < sidLength; i++) this.valueHexView[i] = intBuffer[i] & 127;
+    } else {
+      this.valueHexView = new Uint8Array(inputLength);
+      for (let i = 0; i < inputLength; i++) {
+        this.valueHexView[i] = intBuffer[i] & 127;
+        this.blockLength++;
+        if ((intBuffer[i] & 128) === 0) break;
+      }
+      const tempView = new Uint8Array(this.blockLength);
+      for (let i = 0; i < this.blockLength; i++) tempView[i] = this.valueHexView[i];
+      this.valueHexView = tempView;
     }
-    const tempView = new Uint8Array(this.blockLength);
-    for (let i = 0; i < this.blockLength; i++)
-      tempView[i] = this.valueHexView[i];
-    this.valueHexView = tempView;
     if ((intBuffer[this.blockLength - 1] & 128) !== 0) {
       this.error = "End of input reached before message was fully decoded";
       return -1;
     }
-    if (this.valueHexView[0] === 0)
-      this.warnings.push("Needlessly long format of SID encoding");
-    if (this.blockLength <= 8)
-      this.valueDec = utilFromBase(this.valueHexView, 7);
+    if (this.valueHexView[0] === 0) this.warnings.push("Needlessly long format of SID encoding");
+    if (this.blockLength <= 8) this.valueDec = utilFromBase(this.valueHexView, 7);
     else {
       this.isHexOnly = true;
       this.warnings.push("Too big SID for decoding, hex only");
@@ -2653,12 +3023,10 @@ var LocalRelativeSidValueBlock = class extends HexBlock(LocalBaseBlock) {
   }
   toBER(sizeOnly) {
     if (this.isHexOnly) {
-      if (sizeOnly)
-        return new ArrayBuffer(this.valueHexView.byteLength);
+      if (sizeOnly) return new ArrayBuffer(this.valueHexView.byteLength);
       const curView = this.valueHexView;
       const retView2 = new Uint8Array(this.blockLength);
-      for (let i = 0; i < this.blockLength - 1; i++)
-        retView2[i] = curView[i] | 128;
+      for (let i = 0; i < this.blockLength - 1; i++) retView2[i] = curView[i] | 128;
       retView2[this.blockLength - 1] = curView[this.blockLength - 1];
       return retView2.buffer;
     }
@@ -2671,16 +3039,14 @@ var LocalRelativeSidValueBlock = class extends HexBlock(LocalBaseBlock) {
     if (!sizeOnly) {
       const encodedView = new Uint8Array(encodedBuf);
       const len = encodedBuf.byteLength - 1;
-      for (let i = 0; i < len; i++)
-        retView[i] = encodedView[i] | 128;
+      for (let i = 0; i < len; i++) retView[i] = encodedView[i] | 128;
       retView[len] = encodedView[len];
     }
     return retView.buffer;
   }
   toString() {
     let result = "";
-    if (this.isHexOnly)
-      result = pvtsutils13.Convert.ToHex(this.valueHexView);
+    if (this.isHexOnly) result = pvtsutils14.Convert.ToHex(this.valueHexView);
     else {
       result = this.valueDec.toString();
     }
@@ -2697,10 +3063,7 @@ LocalRelativeSidValueBlock.NAME = "relativeSidBlock";
 
 // src/internals/LocalRelativeObjectIdentifierValueBlock.ts
 var LocalRelativeObjectIdentifierValueBlock = class extends ValueBlock {
-  constructor({
-    value = EMPTY_STRING,
-    ...parameters
-  } = {}) {
+  constructor({ value = EMPTY_STRING, ...parameters } = {}) {
     super(parameters);
     this.value = [];
     if (value) {
@@ -2723,7 +3086,7 @@ var LocalRelativeObjectIdentifierValueBlock = class extends ValueBlock {
     }
     return resultOffset;
   }
-  toBER(sizeOnly, writer) {
+  toBER(sizeOnly, _writer) {
     const retBuffers = [];
     for (let i = 0; i < this.value.length; i++) {
       const valueBuf = this.value[i].toBER(sizeOnly);
@@ -2742,15 +3105,12 @@ var LocalRelativeObjectIdentifierValueBlock = class extends ValueBlock {
     let sid = "";
     do {
       pos2 = string.indexOf(".", pos1);
-      if (pos2 === -1)
-        sid = string.substring(pos1);
-      else
-        sid = string.substring(pos1, pos2);
+      if (pos2 === -1) sid = string.substring(pos1);
+      else sid = string.substring(pos1, pos2);
       pos1 = pos2 + 1;
       const sidBlock = new LocalRelativeSidValueBlock();
       sidBlock.valueDec = parseInt(sid, 10);
-      if (isNaN(sidBlock.valueDec))
-        return true;
+      if (isNaN(sidBlock.valueDec)) return true;
       this.value.push(sidBlock);
     } while (pos2 !== -1);
     return true;
@@ -2761,13 +3121,11 @@ var LocalRelativeObjectIdentifierValueBlock = class extends ValueBlock {
     for (let i = 0; i < this.value.length; i++) {
       isHexOnly = this.value[i].isHexOnly;
       let sidStr = this.value[i].toString();
-      if (i !== 0)
-        result = `${result}.`;
+      if (i !== 0) result = `${result}.`;
       if (isHexOnly) {
         sidStr = `{${sidStr}}`;
         result += sidStr;
-      } else
-        result += sidStr;
+      } else result += sidStr;
     }
     return result;
   }
@@ -2777,15 +3135,14 @@ var LocalRelativeObjectIdentifierValueBlock = class extends ValueBlock {
       value: this.toString(),
       sidArray: []
     };
-    for (let i = 0; i < this.value.length; i++)
-      object.sidArray.push(this.value[i].toJSON());
+    for (let i = 0; i < this.value.length; i++) object.sidArray.push(this.value[i].toJSON());
     return object;
   }
 };
 LocalRelativeObjectIdentifierValueBlock.NAME = "RelativeObjectIdentifierValueBlock";
 
 // src/RelativeObjectIdentifier.ts
-var _RelativeObjectIdentifier = class extends BaseBlock {
+var _RelativeObjectIdentifier = class _RelativeObjectIdentifier extends BaseBlock {
   /**
    * Gets string representation of Relative Object Identifier
    * @since 3.0.0
@@ -2816,51 +3173,43 @@ var _RelativeObjectIdentifier = class extends BaseBlock {
     };
   }
 };
+typeStore.RelativeObjectIdentifier = _RelativeObjectIdentifier;
+_RelativeObjectIdentifier.NAME = "RelativeObjectIdentifier";
 var RelativeObjectIdentifier = _RelativeObjectIdentifier;
-(() => {
-  typeStore.RelativeObjectIdentifier = _RelativeObjectIdentifier;
-})();
-RelativeObjectIdentifier.NAME = "RelativeObjectIdentifier";
 
 // src/Sequence.ts
-var _Sequence = class extends Constructed {
+var _Sequence = class _Sequence extends Constructed {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 16;
   }
 };
+typeStore.Sequence = _Sequence;
+_Sequence.NAME = "SEQUENCE";
 var Sequence = _Sequence;
-(() => {
-  typeStore.Sequence = _Sequence;
-})();
-Sequence.NAME = "SEQUENCE";
 
 // src/Set.ts
-var _Set = class extends Constructed {
+var _Set = class _Set extends Constructed {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 17;
   }
 };
+typeStore.Set = _Set;
+_Set.NAME = "SET";
 var Set = _Set;
-(() => {
-  typeStore.Set = _Set;
-})();
-Set.NAME = "SET";
 
 // src/internals/LocalUtf8StringValueBlock.ts
-var pvtsutils15 = __toESM(require_build());
+var pvtsutils16 = __toESM(require_build());
 
 // src/internals/LocalSimpleStringBlock.ts
-var pvtsutils14 = __toESM(require_build());
+var pvtsutils15 = __toESM(require_build());
 
 // src/internals/LocalStringValueBlock.ts
 var LocalStringValueBlock = class extends HexBlock(ValueBlock) {
-  constructor({
-    ...parameters
-  } = {}) {
+  constructor({ ...parameters } = {}) {
     super(parameters);
     this.isHexOnly = true;
     this.value = EMPTY_STRING;
@@ -2881,19 +3230,19 @@ LocalSimpleStringValueBlock.NAME = "SimpleStringValueBlock";
 
 // src/internals/LocalSimpleStringBlock.ts
 var LocalSimpleStringBlock = class extends BaseStringBlock {
-  constructor({
-    ...parameters
-  } = {}) {
+  constructor({ ...parameters } = {}) {
     super(parameters, LocalSimpleStringValueBlock);
   }
   fromBuffer(inputBuffer) {
-    this.valueBlock.value = String.fromCharCode.apply(null, pvtsutils14.BufferSourceConverter.toUint8Array(inputBuffer));
+    this.valueBlock.value = String.fromCharCode.apply(
+      null,
+      pvtsutils15.BufferSourceConverter.toUint8Array(inputBuffer)
+    );
   }
   fromString(inputString) {
     const strLen = inputString.length;
     const view = this.valueBlock.valueHexView = new Uint8Array(strLen);
-    for (let i = 0; i < strLen; i++)
-      view[i] = inputString.charCodeAt(i);
+    for (let i = 0; i < strLen; i++) view[i] = inputString.charCodeAt(i);
     this.valueBlock.value = inputString;
   }
 };
@@ -2902,64 +3251,58 @@ LocalSimpleStringBlock.NAME = "SIMPLE STRING";
 // src/internals/LocalUtf8StringValueBlock.ts
 var LocalUtf8StringValueBlock = class extends LocalSimpleStringBlock {
   fromBuffer(inputBuffer) {
-    this.valueBlock.valueHexView = pvtsutils15.BufferSourceConverter.toUint8Array(inputBuffer);
+    this.valueBlock.valueHexView = pvtsutils16.BufferSourceConverter.toUint8Array(inputBuffer);
     try {
-      this.valueBlock.value = pvtsutils15.Convert.ToUtf8String(inputBuffer);
+      this.valueBlock.value = pvtsutils16.Convert.ToUtf8String(inputBuffer);
     } catch (ex) {
       this.warnings.push(`Error during "decodeURIComponent": ${ex}, using raw string`);
-      this.valueBlock.value = pvtsutils15.Convert.ToBinary(inputBuffer);
+      this.valueBlock.value = pvtsutils16.Convert.ToBinary(inputBuffer);
     }
   }
   fromString(inputString) {
-    this.valueBlock.valueHexView = new Uint8Array(pvtsutils15.Convert.FromUtf8String(inputString));
+    this.valueBlock.valueHexView = new Uint8Array(pvtsutils16.Convert.FromUtf8String(inputString));
     this.valueBlock.value = inputString;
   }
 };
 LocalUtf8StringValueBlock.NAME = "Utf8StringValueBlock";
 
 // src/Utf8String.ts
-var _Utf8String = class extends LocalUtf8StringValueBlock {
+var _Utf8String = class _Utf8String extends LocalUtf8StringValueBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 12;
   }
 };
+typeStore.Utf8String = _Utf8String;
+_Utf8String.NAME = "UTF8String";
 var Utf8String = _Utf8String;
-(() => {
-  typeStore.Utf8String = _Utf8String;
-})();
-Utf8String.NAME = "UTF8String";
 
 // src/internals/LocalBmpStringValueBlock.ts
-var pvtsutils16 = __toESM(require_build());
+var pvtsutils17 = __toESM(require_build());
 var LocalBmpStringValueBlock = class extends LocalSimpleStringBlock {
   fromBuffer(inputBuffer) {
-    this.valueBlock.value = pvtsutils16.Convert.ToUtf16String(inputBuffer);
-    this.valueBlock.valueHexView = pvtsutils16.BufferSourceConverter.toUint8Array(inputBuffer);
+    this.valueBlock.value = pvtsutils17.Convert.ToUtf16String(inputBuffer);
+    this.valueBlock.valueHexView = pvtsutils17.BufferSourceConverter.toUint8Array(inputBuffer);
   }
   fromString(inputString) {
     this.valueBlock.value = inputString;
-    this.valueBlock.valueHexView = new Uint8Array(pvtsutils16.Convert.FromUtf16String(inputString));
+    this.valueBlock.valueHexView = new Uint8Array(pvtsutils17.Convert.FromUtf16String(inputString));
   }
 };
 LocalBmpStringValueBlock.NAME = "BmpStringValueBlock";
 
 // src/BmpString.ts
-var _BmpString = class extends LocalBmpStringValueBlock {
-  constructor({
-    ...parameters
-  } = {}) {
+var _BmpString = class _BmpString extends LocalBmpStringValueBlock {
+  constructor({ ...parameters } = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 30;
   }
 };
+typeStore.BmpString = _BmpString;
+_BmpString.NAME = "BMPString";
 var BmpString = _BmpString;
-(() => {
-  typeStore.BmpString = _BmpString;
-})();
-BmpString.NAME = "BMPString";
 
 // src/internals/LocalUniversalStringValueBlockParams.ts
 var LocalUniversalStringValueBlock = class extends LocalSimpleStringBlock {
@@ -2980,11 +3323,9 @@ var LocalUniversalStringValueBlock = class extends LocalSimpleStringBlock {
     for (let i = 0; i < strLength; i++) {
       const codeBuf = utilToBase(inputString.charCodeAt(i), 8);
       const codeView = new Uint8Array(codeBuf);
-      if (codeView.length > 4)
-        continue;
+      if (codeView.length > 4) continue;
       const dif = 4 - codeView.length;
-      for (let j = codeView.length - 1; j >= 0; j--)
-        valueHexView[i * 4 + j + dif] = codeView[j];
+      for (let j = codeView.length - 1; j >= 0; j--) valueHexView[i * 4 + j + dif] = codeView[j];
     }
     this.valueBlock.value = inputString;
   }
@@ -2992,155 +3333,129 @@ var LocalUniversalStringValueBlock = class extends LocalSimpleStringBlock {
 LocalUniversalStringValueBlock.NAME = "UniversalStringValueBlock";
 
 // src/UniversalString.ts
-var _UniversalString = class extends LocalUniversalStringValueBlock {
-  constructor({
-    ...parameters
-  } = {}) {
+var _UniversalString = class _UniversalString extends LocalUniversalStringValueBlock {
+  constructor({ ...parameters } = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 28;
   }
 };
+typeStore.UniversalString = _UniversalString;
+_UniversalString.NAME = "UniversalString";
 var UniversalString = _UniversalString;
-(() => {
-  typeStore.UniversalString = _UniversalString;
-})();
-UniversalString.NAME = "UniversalString";
 
 // src/NumericString.ts
-var _NumericString = class extends LocalSimpleStringBlock {
+var _NumericString = class _NumericString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 18;
   }
 };
+typeStore.NumericString = _NumericString;
+_NumericString.NAME = "NumericString";
 var NumericString = _NumericString;
-(() => {
-  typeStore.NumericString = _NumericString;
-})();
-NumericString.NAME = "NumericString";
 
 // src/PrintableString.ts
-var _PrintableString = class extends LocalSimpleStringBlock {
+var _PrintableString = class _PrintableString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 19;
   }
 };
+typeStore.PrintableString = _PrintableString;
+_PrintableString.NAME = "PrintableString";
 var PrintableString = _PrintableString;
-(() => {
-  typeStore.PrintableString = _PrintableString;
-})();
-PrintableString.NAME = "PrintableString";
 
 // src/TeletexString.ts
-var _TeletexString = class extends LocalSimpleStringBlock {
+var _TeletexString = class _TeletexString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 20;
   }
 };
+typeStore.TeletexString = _TeletexString;
+_TeletexString.NAME = "TeletexString";
 var TeletexString = _TeletexString;
-(() => {
-  typeStore.TeletexString = _TeletexString;
-})();
-TeletexString.NAME = "TeletexString";
 
 // src/VideotexString.ts
-var _VideotexString = class extends LocalSimpleStringBlock {
+var _VideotexString = class _VideotexString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 21;
   }
 };
+typeStore.VideotexString = _VideotexString;
+_VideotexString.NAME = "VideotexString";
 var VideotexString = _VideotexString;
-(() => {
-  typeStore.VideotexString = _VideotexString;
-})();
-VideotexString.NAME = "VideotexString";
 
 // src/IA5String.ts
-var _IA5String = class extends LocalSimpleStringBlock {
+var _IA5String = class _IA5String extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 22;
   }
 };
+typeStore.IA5String = _IA5String;
+_IA5String.NAME = "IA5String";
 var IA5String = _IA5String;
-(() => {
-  typeStore.IA5String = _IA5String;
-})();
-IA5String.NAME = "IA5String";
 
 // src/GraphicString.ts
-var _GraphicString = class extends LocalSimpleStringBlock {
+var _GraphicString = class _GraphicString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 25;
   }
 };
+typeStore.GraphicString = _GraphicString;
+_GraphicString.NAME = "GraphicString";
 var GraphicString = _GraphicString;
-(() => {
-  typeStore.GraphicString = _GraphicString;
-})();
-GraphicString.NAME = "GraphicString";
 
 // src/VisibleString.ts
-var _VisibleString = class extends LocalSimpleStringBlock {
+var _VisibleString = class _VisibleString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 26;
   }
 };
+typeStore.VisibleString = _VisibleString;
+_VisibleString.NAME = "VisibleString";
 var VisibleString = _VisibleString;
-(() => {
-  typeStore.VisibleString = _VisibleString;
-})();
-VisibleString.NAME = "VisibleString";
 
 // src/GeneralString.ts
-var _GeneralString = class extends LocalSimpleStringBlock {
+var _GeneralString = class _GeneralString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 27;
   }
 };
+typeStore.GeneralString = _GeneralString;
+_GeneralString.NAME = "GeneralString";
 var GeneralString = _GeneralString;
-(() => {
-  typeStore.GeneralString = _GeneralString;
-})();
-GeneralString.NAME = "GeneralString";
 
 // src/CharacterString.ts
-var _CharacterString = class extends LocalSimpleStringBlock {
+var _CharacterString = class _CharacterString extends LocalSimpleStringBlock {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 29;
   }
 };
+typeStore.CharacterString = _CharacterString;
+_CharacterString.NAME = "CharacterString";
 var CharacterString = _CharacterString;
-(() => {
-  typeStore.CharacterString = _CharacterString;
-})();
-CharacterString.NAME = "CharacterString";
 
 // src/UTCTime.ts
-var pvtsutils17 = __toESM(require_build());
-var _UTCTime = class extends VisibleString {
-  constructor({
-    value,
-    valueDate,
-    ...parameters
-  } = {}) {
+var pvtsutils18 = __toESM(require_build());
+var _UTCTime = class _UTCTime extends VisibleString {
+  constructor({ value, valueDate, ...parameters } = {}) {
     super(parameters);
     this.year = 0;
     this.month = 0;
@@ -3151,8 +3466,7 @@ var _UTCTime = class extends VisibleString {
     if (value) {
       this.fromString(value);
       this.valueBlock.valueHexView = new Uint8Array(value.length);
-      for (let i = 0; i < value.length; i++)
-        this.valueBlock.valueHexView[i] = value.charCodeAt(i);
+      for (let i = 0; i < value.length; i++) this.valueBlock.valueHexView[i] = value.charCodeAt(i);
     }
     if (valueDate) {
       this.fromDate(valueDate);
@@ -3162,7 +3476,9 @@ var _UTCTime = class extends VisibleString {
     this.idBlock.tagNumber = 23;
   }
   fromBuffer(inputBuffer) {
-    this.fromString(String.fromCharCode.apply(null, pvtsutils17.BufferSourceConverter.toUint8Array(inputBuffer)));
+    this.fromString(
+      String.fromCharCode.apply(null, pvtsutils18.BufferSourceConverter.toUint8Array(inputBuffer))
+    );
   }
   /**
    * Function converting ASN.1 internal string into ArrayBuffer
@@ -3172,8 +3488,7 @@ var _UTCTime = class extends VisibleString {
     const str = this.toString();
     const buffer = new ArrayBuffer(str.length);
     const view = new Uint8Array(buffer);
-    for (let i = 0; i < str.length; i++)
-      view[i] = str.charCodeAt(i);
+    for (let i = 0; i < str.length; i++) view[i] = str.charCodeAt(i);
     return buffer;
   }
   /**
@@ -3192,17 +3507,15 @@ var _UTCTime = class extends VisibleString {
     return new Date(Date.UTC(this.year, this.month - 1, this.day, this.hour, this.minute, this.second));
   }
   fromString(inputString) {
-    const parser = /(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z/ig;
+    const parser = /(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})Z/gi;
     const parserArray = parser.exec(inputString);
     if (parserArray === null) {
       this.error = "Wrong input string for conversion";
       return;
     }
     const year = parseInt(parserArray[1], 10);
-    if (year >= 50)
-      this.year = 1900 + year;
-    else
-      this.year = 2e3 + year;
+    if (year >= 50) this.year = 1900 + year;
+    else this.year = 2e3 + year;
     this.month = parseInt(parserArray[2], 10);
     this.day = parseInt(parserArray[3], 10);
     this.hour = parseInt(parserArray[4], 10);
@@ -3211,7 +3524,7 @@ var _UTCTime = class extends VisibleString {
   }
   toString(encoding = "iso") {
     if (encoding === "iso") {
-      const outputArray = new Array(7);
+      const outputArray = Array.from({ length: 7 });
       outputArray[0] = padNumber(this.year < 2e3 ? this.year - 1900 : this.year - 2e3, 2);
       outputArray[1] = padNumber(this.month, 2);
       outputArray[2] = padNumber(this.day, 2);
@@ -3238,18 +3551,16 @@ var _UTCTime = class extends VisibleString {
     };
   }
 };
+typeStore.UTCTime = _UTCTime;
+_UTCTime.NAME = "UTCTime";
 var UTCTime = _UTCTime;
-(() => {
-  typeStore.UTCTime = _UTCTime;
-})();
-UTCTime.NAME = "UTCTime";
 
 // src/GeneralizedTime.ts
-var _GeneralizedTime = class extends UTCTime {
+var _GeneralizedTime = class _GeneralizedTime extends UTCTime {
   constructor(parameters = {}) {
-    var _a;
+    var _a5;
     super(parameters);
-    (_a = this.millisecond) != null ? _a : this.millisecond = 0;
+    (_a5 = this.millisecond) != null ? _a5 : this.millisecond = 0;
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 24;
   }
@@ -3258,7 +3569,16 @@ var _GeneralizedTime = class extends UTCTime {
     this.millisecond = inputDate.getUTCMilliseconds();
   }
   toDate() {
-    return new Date(Date.UTC(this.year, this.month - 1, this.day, this.hour, this.minute, this.second, this.millisecond));
+    const utcDate = Date.UTC(
+      this.year,
+      this.month - 1,
+      this.day,
+      this.hour,
+      this.minute,
+      this.second,
+      this.millisecond
+    );
+    return new Date(utcDate);
   }
   fromString(inputString) {
     let isUTC = false;
@@ -3273,15 +3593,12 @@ var _GeneralizedTime = class extends UTCTime {
       isUTC = true;
     } else {
       const number = new Number(inputString[inputString.length - 1]);
-      if (isNaN(number.valueOf()))
-        throw new Error("Wrong input string for conversion");
+      if (isNaN(number.valueOf())) throw new Error("Wrong input string for conversion");
       timeString = inputString;
     }
     if (isUTC) {
-      if (timeString.indexOf("+") !== -1)
-        throw new Error("Wrong input string for conversion");
-      if (timeString.indexOf("-") !== -1)
-        throw new Error("Wrong input string for conversion");
+      if (timeString.indexOf("+") !== -1) throw new Error("Wrong input string for conversion");
+      if (timeString.indexOf("-") !== -1) throw new Error("Wrong input string for conversion");
     } else {
       let multiplier = 1;
       let differencePosition = timeString.indexOf("+");
@@ -3296,36 +3613,30 @@ var _GeneralizedTime = class extends UTCTime {
         if (differenceString.length !== 2 && differenceString.length !== 4)
           throw new Error("Wrong input string for conversion");
         let number = parseInt(differenceString.substring(0, 2), 10);
-        if (isNaN(number.valueOf()))
-          throw new Error("Wrong input string for conversion");
+        if (isNaN(number.valueOf())) throw new Error("Wrong input string for conversion");
         hourDifference = multiplier * number;
         if (differenceString.length === 4) {
           number = parseInt(differenceString.substring(2, 4), 10);
-          if (isNaN(number.valueOf()))
-            throw new Error("Wrong input string for conversion");
+          if (isNaN(number.valueOf())) throw new Error("Wrong input string for conversion");
           minuteDifference = multiplier * number;
         }
       }
     }
     let fractionPointPosition = timeString.indexOf(".");
-    if (fractionPointPosition === -1)
-      fractionPointPosition = timeString.indexOf(",");
+    if (fractionPointPosition === -1) fractionPointPosition = timeString.indexOf(",");
     if (fractionPointPosition !== -1) {
       const fractionPartCheck = new Number(`0${timeString.substring(fractionPointPosition)}`);
-      if (isNaN(fractionPartCheck.valueOf()))
-        throw new Error("Wrong input string for conversion");
+      if (isNaN(fractionPartCheck.valueOf())) throw new Error("Wrong input string for conversion");
       fractionPart = fractionPartCheck.valueOf();
       dateTimeString = timeString.substring(0, fractionPointPosition);
-    } else
-      dateTimeString = timeString;
+    } else dateTimeString = timeString;
     switch (true) {
       case dateTimeString.length === 8:
-        parser = /(\d{4})(\d{2})(\d{2})/ig;
-        if (fractionPointPosition !== -1)
-          throw new Error("Wrong input string for conversion");
+        parser = /(\d{4})(\d{2})(\d{2})/gi;
+        if (fractionPointPosition !== -1) throw new Error("Wrong input string for conversion");
         break;
       case dateTimeString.length === 10:
-        parser = /(\d{4})(\d{2})(\d{2})(\d{2})/ig;
+        parser = /(\d{4})(\d{2})(\d{2})(\d{2})/gi;
         if (fractionPointPosition !== -1) {
           let fractionResult = 60 * fractionPart;
           this.minute = Math.floor(fractionResult);
@@ -3336,7 +3647,7 @@ var _GeneralizedTime = class extends UTCTime {
         }
         break;
       case dateTimeString.length === 12:
-        parser = /(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/ig;
+        parser = /(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})/gi;
         if (fractionPointPosition !== -1) {
           let fractionResult = 60 * fractionPart;
           this.second = Math.floor(fractionResult);
@@ -3345,7 +3656,7 @@ var _GeneralizedTime = class extends UTCTime {
         }
         break;
       case dateTimeString.length === 14:
-        parser = /(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/ig;
+        parser = /(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})(\d{2})/gi;
         if (fractionPointPosition !== -1) {
           const fractionResult = 1e3 * fractionPart;
           this.millisecond = Math.floor(fractionResult);
@@ -3355,8 +3666,7 @@ var _GeneralizedTime = class extends UTCTime {
         throw new Error("Wrong input string for conversion");
     }
     const parserArray = parser.exec(dateTimeString);
-    if (parserArray === null)
-      throw new Error("Wrong input string for conversion");
+    if (parserArray === null) throw new Error("Wrong input string for conversion");
     for (let j = 1; j < parserArray.length; j++) {
       switch (j) {
         case 1:
@@ -3403,7 +3713,7 @@ var _GeneralizedTime = class extends UTCTime {
       outputArray.push(padNumber(this.second, 2));
       if (this.millisecond !== 0) {
         outputArray.push(".");
-        outputArray.push(padNumber(this.millisecond, 3));
+        outputArray.push(padNumber(this.millisecond, 3).replace(/0+$/, ""));
       }
       outputArray.push("Z");
       return outputArray.join("");
@@ -3417,88 +3727,73 @@ var _GeneralizedTime = class extends UTCTime {
     };
   }
 };
+typeStore.GeneralizedTime = _GeneralizedTime;
+_GeneralizedTime.NAME = "GeneralizedTime";
 var GeneralizedTime = _GeneralizedTime;
-(() => {
-  typeStore.GeneralizedTime = _GeneralizedTime;
-})();
-GeneralizedTime.NAME = "GeneralizedTime";
 
 // src/DATE.ts
-var _DATE = class extends Utf8String {
+var _DATE = class _DATE extends Utf8String {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 31;
   }
 };
+typeStore.DATE = _DATE;
+_DATE.NAME = "DATE";
 var DATE = _DATE;
-(() => {
-  typeStore.DATE = _DATE;
-})();
-DATE.NAME = "DATE";
 
 // src/TimeOfDay.ts
-var _TimeOfDay = class extends Utf8String {
+var _TimeOfDay = class _TimeOfDay extends Utf8String {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 32;
   }
 };
+typeStore.TimeOfDay = _TimeOfDay;
+_TimeOfDay.NAME = "TimeOfDay";
 var TimeOfDay = _TimeOfDay;
-(() => {
-  typeStore.TimeOfDay = _TimeOfDay;
-})();
-TimeOfDay.NAME = "TimeOfDay";
 
 // src/DateTime.ts
-var _DateTime = class extends Utf8String {
+var _DateTime = class _DateTime extends Utf8String {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 33;
   }
 };
+typeStore.DateTime = _DateTime;
+_DateTime.NAME = "DateTime";
 var DateTime = _DateTime;
-(() => {
-  typeStore.DateTime = _DateTime;
-})();
-DateTime.NAME = "DateTime";
 
 // src/Duration.ts
-var _Duration = class extends Utf8String {
+var _Duration = class _Duration extends Utf8String {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 34;
   }
 };
+typeStore.Duration = _Duration;
+_Duration.NAME = "Duration";
 var Duration = _Duration;
-(() => {
-  typeStore.Duration = _Duration;
-})();
-Duration.NAME = "Duration";
 
 // src/TIME.ts
-var _TIME = class extends Utf8String {
+var _TIME = class _TIME extends Utf8String {
   constructor(parameters = {}) {
     super(parameters);
     this.idBlock.tagClass = 1;
     this.idBlock.tagNumber = 14;
   }
 };
+typeStore.TIME = _TIME;
+_TIME.NAME = "TIME";
 var TIME = _TIME;
-(() => {
-  typeStore.TIME = _TIME;
-})();
-TIME.NAME = "TIME";
 
 // src/Any.ts
 var Any = class {
-  constructor({
-    name = EMPTY_STRING,
-    optional = false
-  } = {}) {
+  constructor({ name = EMPTY_STRING, optional = false } = {}) {
     this.name = name;
     this.optional = optional;
   }
@@ -3506,10 +3801,7 @@ var Any = class {
 
 // src/Choice.ts
 var Choice = class extends Any {
-  constructor({
-    value = [],
-    ...parameters
-  } = {}) {
+  constructor({ value = [], ...parameters } = {}) {
     super(parameters);
     this.value = value;
   }
@@ -3517,11 +3809,7 @@ var Choice = class extends Any {
 
 // src/Repeated.ts
 var Repeated = class extends Any {
-  constructor({
-    value = new Any(),
-    local = false,
-    ...parameters
-  } = {}) {
+  constructor({ value = new Any(), local = false, ...parameters } = {}) {
     super(parameters);
     this.value = value;
     this.local = local;
@@ -3529,7 +3817,7 @@ var Repeated = class extends Any {
 };
 
 // src/RawData.ts
-var pvtsutils18 = __toESM(require_build());
+var pvtsutils19 = __toESM(require_build());
 var RawData = class {
   /**
    * @deprecated Since v3.0.0
@@ -3541,28 +3829,28 @@ var RawData = class {
    * @deprecated Since v3.0.0
    */
   set data(value) {
-    this.dataView = pvtsutils18.BufferSourceConverter.toUint8Array(value);
+    this.dataView = pvtsutils19.BufferSourceConverter.toUint8Array(value);
   }
   constructor({ data = EMPTY_VIEW } = {}) {
-    this.dataView = pvtsutils18.BufferSourceConverter.toUint8Array(data);
+    this.dataView = pvtsutils19.BufferSourceConverter.toUint8Array(data);
   }
   fromBER(inputBuffer, inputOffset, inputLength) {
     const endLength = inputOffset + inputLength;
-    this.dataView = pvtsutils18.BufferSourceConverter.toUint8Array(inputBuffer).subarray(inputOffset, endLength);
+    this.dataView = pvtsutils19.BufferSourceConverter.toUint8Array(inputBuffer).subarray(inputOffset, endLength);
     return endLength;
   }
-  toBER(sizeOnly) {
+  toBER(_sizeOnly) {
     return this.dataView.slice().buffer;
   }
 };
 
 // src/schema.ts
-var pvtsutils19 = __toESM(require_build());
+var pvtsutils20 = __toESM(require_build());
 function compareSchema(root, inputData, inputSchema) {
   if (inputSchema instanceof Choice) {
     const choiceResult = false;
-    for (let j = 0; j < inputSchema.value.length; j++) {
-      const result = compareSchema(root, inputData, inputSchema.value[j]);
+    for (const element of inputSchema.value) {
+      const result = compareSchema(root, inputData, element);
       if (result.verified) {
         return {
           verified: true,
@@ -3573,12 +3861,9 @@ function compareSchema(root, inputData, inputSchema) {
     if (choiceResult === false) {
       const _result = {
         verified: false,
-        result: {
-          error: "Wrong values for Choice type"
-        }
+        result: { error: "Wrong values for Choice type" }
       };
-      if (inputSchema.hasOwnProperty(NAME))
-        _result.name = inputSchema.name;
+      if (inputSchema.hasOwnProperty(NAME)) _result.name = inputSchema.name;
       return _result;
     }
   }
@@ -3714,16 +3999,13 @@ function compareSchema(root, inputData, inputSchema) {
   }
   if (inputSchema.name) {
     inputSchema.name = inputSchema.name.replace(/^\s+|\s+$/g, EMPTY_STRING);
-    if (inputSchema.name)
-      root[inputSchema.name] = inputData;
+    if (inputSchema.name) root[inputSchema.name] = inputData;
   }
   if (inputSchema instanceof typeStore.Constructed) {
     let admission = 0;
     let result = {
       verified: false,
-      result: {
-        error: "Unknown error"
-      }
+      result: { error: "Unknown error" }
     };
     let maxLength = inputSchema.valueBlock.value.length;
     if (maxLength > 0) {
@@ -3749,8 +4031,7 @@ function compareSchema(root, inputData, inputSchema) {
       }
       if (inputSchema.name) {
         inputSchema.name = inputSchema.name.replace(/^\s+|\s+$/g, EMPTY_STRING);
-        if (inputSchema.name)
-          delete root[inputSchema.name];
+        if (inputSchema.name) delete root[inputSchema.name];
       }
       root.error = "Inconsistent object length";
       return {
@@ -3779,13 +4060,11 @@ function compareSchema(root, inputData, inputSchema) {
         if (inputSchema.valueBlock.value[0] instanceof Repeated) {
           result = compareSchema(root, inputData.valueBlock.value[i], inputSchema.valueBlock.value[0].value);
           if (result.verified === false) {
-            if (inputSchema.valueBlock.value[0].optional)
-              admission++;
+            if (inputSchema.valueBlock.value[0].optional) admission++;
             else {
               if (inputSchema.name) {
                 inputSchema.name = inputSchema.name.replace(/^\s+|\s+$/g, EMPTY_STRING);
-                if (inputSchema.name)
-                  delete root[inputSchema.name];
+                if (inputSchema.name) delete root[inputSchema.name];
               }
               return result;
             }
@@ -3794,8 +4073,7 @@ function compareSchema(root, inputData, inputSchema) {
             let arrayRoot = {};
             if (LOCAL in inputSchema.valueBlock.value[0] && inputSchema.valueBlock.value[0].local)
               arrayRoot = inputData;
-            else
-              arrayRoot = root;
+            else arrayRoot = root;
             if (typeof arrayRoot[inputSchema.valueBlock.value[0].name] === "undefined")
               arrayRoot[inputSchema.valueBlock.value[0].name] = [];
             arrayRoot[inputSchema.valueBlock.value[0].name].push(inputData.valueBlock.value[i]);
@@ -3803,13 +4081,11 @@ function compareSchema(root, inputData, inputSchema) {
         } else {
           result = compareSchema(root, inputData.valueBlock.value[i - admission], inputSchema.valueBlock.value[i]);
           if (result.verified === false) {
-            if (inputSchema.valueBlock.value[i].optional)
-              admission++;
+            if (inputSchema.valueBlock.value[i].optional) admission++;
             else {
               if (inputSchema.name) {
                 inputSchema.name = inputSchema.name.replace(/^\s+|\s+$/g, EMPTY_STRING);
-                if (inputSchema.name)
-                  delete root[inputSchema.name];
+                if (inputSchema.name) delete root[inputSchema.name];
               }
               return result;
             }
@@ -3866,7 +4142,7 @@ function verifySchema(inputBuffer, inputSchema) {
       result: { error: "Wrong ASN.1 schema type" }
     };
   }
-  const asn1 = localFromBER(pvtsutils19.BufferSourceConverter.toUint8Array(inputBuffer));
+  const asn1 = localFromBER(pvtsutils20.BufferSourceConverter.toUint8Array(inputBuffer));
   if (asn1.offset === -1) {
     return {
       verified: false,
@@ -3875,6 +4151,33 @@ function verifySchema(inputBuffer, inputSchema) {
   }
   return compareSchema(asn1.result, asn1.result, inputSchema);
 }
+
+// src/index.ts
+registerBuiltinEncoder(
+  { BitString, Integer, OctetString, Primitive, Constructed, Sequence, Set },
+  {
+    BaseBlock,
+    ViewWriter,
+    LocalIdentificationBlock,
+    LocalLengthBlock,
+    LocalIntegerValueBlock,
+    LocalOctetStringValueBlock,
+    LocalConstructedValueBlock,
+    LocalBitStringValueBlock,
+    LocalPrimitiveValueBlock,
+    originalBaseBlockToBER: ORIGINAL_BASE_BLOCK_TO_BER,
+    originalWriterWrite: ORIGINAL_VIEW_WRITER_WRITE,
+    originalWriterFinal: ORIGINAL_VIEW_WRITER_FINAL,
+    originalIdentificationToBER: ORIGINAL_LOCAL_IDENTIFICATION_TO_BER,
+    originalLengthToBER: ORIGINAL_LOCAL_LENGTH_TO_BER,
+    originalIntegerToBER: ORIGINAL_LOCAL_INTEGER_TO_BER,
+    originalOctetStringToBER: ORIGINAL_LOCAL_OCTET_STRING_TO_BER,
+    originalBitStringToBER: ORIGINAL_LOCAL_BIT_STRING_TO_BER,
+    originalConstructedToBER: ORIGINAL_LOCAL_CONSTRUCTED_TO_BER,
+    originalPrimitiveToBER: ORIGINAL_LOCAL_PRIMITIVE_TO_BER
+  }
+);
+registerFastParser({ Integer, Null, Sequence });
 export {
   src_exports as asn1js
 };
@@ -3884,7 +4187,7 @@ pvtsutils/build/index.js:
   (*!
    * MIT License
    * 
-   * Copyright (c) 2017-2022 Peculiar Ventures, LLC
+   * Copyright (c) 2017-2024 Peculiar Ventures, LLC
    * 
    * Permission is hereby granted, free of charge, to any person obtaining a copy
    * of this software and associated documentation files (the "Software"), to deal

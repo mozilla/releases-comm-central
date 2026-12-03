@@ -5,7 +5,6 @@ export type DATEParams = Utf8StringParams;
 export type DATEJson = Utf8StringJson;
 
 export class DATE extends Utf8String {
-
   static {
     typeStore.DATE = this;
   }
@@ -18,5 +17,4 @@ export class DATE extends Utf8String {
     this.idBlock.tagClass = 1; // UNIVERSAL
     this.idBlock.tagNumber = 31; // DATE
   }
-
 }

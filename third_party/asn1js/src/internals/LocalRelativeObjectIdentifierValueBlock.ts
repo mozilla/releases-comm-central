@@ -1,30 +1,28 @@
 import { ViewWriter } from "../ViewWriter";
 import { ValueBlock, ValueBlockJson, ValueBlockParams } from "../ValueBlock";
+import { IStringConvertible } from "../types";
 import { EMPTY_BUFFER, EMPTY_STRING } from "./constants";
 import * as utils from "./utils";
 import { LocalRelativeSidValueBlockJson, LocalRelativeSidValueBlock } from "./LocalRelativeSidValueBlock";
-import { IStringConvertible } from "../types";
 
 export interface ILocalRelativeObjectIdentifierValueBlock {
   value: string;
 }
 
-export interface LocalRelativeObjectIdentifierValueBlockParams extends ValueBlockParams, Partial<ILocalRelativeObjectIdentifierValueBlock> { }
+export interface LocalRelativeObjectIdentifierValueBlockParams
+  extends ValueBlockParams, Partial<ILocalRelativeObjectIdentifierValueBlock> {}
 
-export interface LocalRelativeObjectIdentifierValueBlockJson extends ValueBlockJson, ILocalRelativeObjectIdentifierValueBlock {
+export interface LocalRelativeObjectIdentifierValueBlockJson
+  extends ValueBlockJson, ILocalRelativeObjectIdentifierValueBlock {
   sidArray: LocalRelativeSidValueBlockJson[];
 }
 
 export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implements IStringConvertible {
-
   public static override NAME = "RelativeObjectIdentifierValueBlock";
 
   public value: LocalRelativeSidValueBlock[] = [];
 
-  constructor({
-    value = EMPTY_STRING,
-    ...parameters
-  }: LocalRelativeObjectIdentifierValueBlockParams = {}) {
+  constructor({ value = EMPTY_STRING, ...parameters }: LocalRelativeObjectIdentifierValueBlockParams = {}) {
     super(parameters);
 
     if (value) {
@@ -54,7 +52,7 @@ export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implemen
     return resultOffset;
   }
 
-  public override toBER(sizeOnly?: boolean, writer?: ViewWriter): ArrayBuffer {
+  public override toBER(sizeOnly?: boolean, _writer?: ViewWriter): ArrayBuffer {
     const retBuffers: ArrayBuffer[] = [];
 
     for (let i = 0; i < this.value.length; i++) {
@@ -81,21 +79,16 @@ export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implemen
 
     do {
       pos2 = string.indexOf(".", pos1);
-      if (pos2 === -1)
-        sid = string.substring(pos1);
-
-      else
-        sid = string.substring(pos1, pos2);
+      if (pos2 === -1) sid = string.substring(pos1);
+      else sid = string.substring(pos1, pos2);
 
       pos1 = pos2 + 1;
 
       const sidBlock = new LocalRelativeSidValueBlock();
       sidBlock.valueDec = parseInt(sid, 10);
-      if (isNaN(sidBlock.valueDec))
-        return true;
+      if (isNaN(sidBlock.valueDec)) return true;
 
       this.value.push(sidBlock);
-
     } while (pos2 !== -1);
 
     return true;
@@ -110,15 +103,12 @@ export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implemen
 
       let sidStr = this.value[i].toString();
 
-      if (i !== 0)
-        result = `${result}.`;
+      if (i !== 0) result = `${result}.`;
 
       if (isHexOnly) {
         sidStr = `{${sidStr}}`;
         result += sidStr;
-      }
-      else
-        result += sidStr;
+      } else result += sidStr;
     }
 
     return result;
@@ -128,13 +118,11 @@ export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implemen
     const object: LocalRelativeObjectIdentifierValueBlockJson = {
       ...super.toJSON(),
       value: this.toString(),
-      sidArray: [],
+      sidArray: []
     };
 
-    for (let i = 0; i < this.value.length; i++)
-      object.sidArray.push(this.value[i].toJSON());
+    for (let i = 0; i < this.value.length; i++) object.sidArray.push(this.value[i].toJSON());
 
     return object;
   }
-
 }

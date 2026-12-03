@@ -17,7 +17,7 @@ export function assertBigInt(): void {
  * @param buffers List of buffers
  * @returns Concatenated buffer
  */
-export function concat(buffers: ArrayBuffer[]): ArrayBuffer {
+export function concat(buffers: (ArrayBuffer | Uint8Array)[]): ArrayBuffer {
   let outputLength = 0;
   let prevLength = 0;
 
@@ -31,7 +31,7 @@ export function concat(buffers: ArrayBuffer[]): ArrayBuffer {
 
   for (let i = 0; i < buffers.length; i++) {
     const buffer = buffers[i];
-    retView.set(new Uint8Array(buffer), prevLength);
+    retView.set(buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer), prevLength);
     prevLength += buffer.byteLength;
   }
 
@@ -46,7 +46,12 @@ export function concat(buffers: ArrayBuffer[]): ArrayBuffer {
  * @param inputLength
  * @returns
  */
-export function checkBufferParams(baseBlock: LocalBaseBlock, inputBuffer: Uint8Array, inputOffset: number, inputLength: number): boolean {
+export function checkBufferParams(
+  baseBlock: LocalBaseBlock,
+  inputBuffer: Uint8Array,
+  inputOffset: number,
+  inputLength: number
+): boolean {
   if (!(inputBuffer instanceof Uint8Array)) {
     baseBlock.error = "Wrong parameter: inputBuffer must be 'Uint8Array'";
 
@@ -71,7 +76,7 @@ export function checkBufferParams(baseBlock: LocalBaseBlock, inputBuffer: Uint8A
     return false;
   }
 
-  if ((inputBuffer.byteLength - inputOffset - inputLength) < 0) {
+  if (inputBuffer.byteLength - inputOffset - inputLength < 0) {
     baseBlock.error = "End of input reached before message was fully decoded (inconsistent offset and length values)";
 
     return false;

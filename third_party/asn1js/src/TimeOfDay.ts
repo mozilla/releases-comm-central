@@ -5,7 +5,6 @@ export type TimeOfDayParams = Utf8StringParams;
 export type TimeOfDayJson = Utf8StringJson;
 
 export class TimeOfDay extends Utf8String {
-
   static {
     typeStore.TimeOfDay = this;
   }
@@ -18,5 +17,4 @@ export class TimeOfDay extends Utf8String {
     this.idBlock.tagClass = 1; // UNIVERSAL
     this.idBlock.tagNumber = 32; // TimeOfDay
   }
-
 }
