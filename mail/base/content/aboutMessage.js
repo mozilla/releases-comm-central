@@ -70,17 +70,34 @@ function ReloadMessage() {
   displayMessage(gMessageURI, gViewWrapper);
 }
 
+/**
+ * Sandbox the browser before loading a message into it. The sandbox flags
+ * are copied to the load when it starts, before the content policy gets to
+ * set them.
+ *
+ * @param {XULBrowserElement} browser
+ */
+function sandboxMessageBrowser(browser) {
+  // See nsMsgContentPolicy::SetDisableItemsOnMailNewsUrlDocshells().
+  const SANDBOX_ALL_FLAGS = 0xfffff;
+  const SANDBOXED_AUXILIARY_NAVIGATION = 0x2;
+  const SANDBOXED_ORIGIN = 0x10;
+  const SANDBOXED_TOPLEVEL_NAVIGATION_USER_ACTIVATION = 0x20000;
+  let sandboxFlags = SANDBOX_ALL_FLAGS;
+  sandboxFlags &= ~SANDBOXED_AUXILIARY_NAVIGATION;
+  sandboxFlags &= ~SANDBOXED_ORIGIN;
+  sandboxFlags &= ~SANDBOXED_TOPLEVEL_NAVIGATION_USER_ACTIVATION;
+  // Flags - contrary to sandbox csp values - *prevent* a given feature.
+  browser.browsingContext.sandboxFlags = sandboxFlags;
+}
+
 function MailSetCharacterSet() {
   ClearCurrentHeaders();
   const messageService = MailServices.messageServiceFromURI(gMessageURI);
   gMessage = messageService.messageURIToMsgHdr(gMessageURI);
-  messageService.loadMessage(
-    gMessageURI,
-    getMessagePaneBrowser().docShell,
-    true,
-    null,
-    true
-  );
+  const browser = getMessagePaneBrowser();
+  sandboxMessageBrowser(browser);
+  messageService.loadMessage(gMessageURI, browser.docShell, true, null, true);
   autodetectCharset = true;
 }
 
@@ -283,17 +300,7 @@ function displayMessage(uri, viewWrapper) {
   browser.docShell.allowAuth = false;
   browser.docShell.allowDNSPrefetch = false;
 
-  // See nsMsgContentPolicy::SetDisableItemsOnMailNewsUrlDocshells().
-  const SANDBOX_ALL_FLAGS = 0xfffff;
-  const SANDBOXED_AUXILIARY_NAVIGATION = 0x2;
-  const SANDBOXED_ORIGIN = 0x10;
-  const SANDBOXED_TOPLEVEL_NAVIGATION_USER_ACTIVATION = 0x20000;
-  let sandboxFlags = SANDBOX_ALL_FLAGS;
-  sandboxFlags &= ~SANDBOXED_AUXILIARY_NAVIGATION;
-  sandboxFlags &= ~SANDBOXED_ORIGIN;
-  sandboxFlags &= ~SANDBOXED_TOPLEVEL_NAVIGATION_USER_ACTIVATION;
-  // Flags - contrary to sandbox csp values - *prevent* a given feature.
-  browser.browsingContext.sandboxFlags = sandboxFlags;
+  sandboxMessageBrowser(browser);
 
   if (flags & Ci.nsMsgMessageFlags.Partial) {
     document.body.classList.add("partial-message");

@@ -779,6 +779,14 @@ nsresult nsMsgContentPolicy::SetDisableItemsOnMailNewsUrlDocshells(
   NS_ENSURE_ARG_POINTER(aContentLocation);
   NS_ENSURE_ARG_POINTER(aLoadInfo);
 
+  // nsDocShell::PerformRetargeting checks loads into a new window (e.g.
+  // target="_blank") against the content policy before the window exists,
+  // with the loadInfo of the source document. The browsing context below
+  // would then be the source document's, which must not be altered.
+  if (aLoadInfo->GetSkipContentPolicyCheckForWebRequest()) {
+    return NS_OK;
+  }
+
   RefPtr<mozilla::dom::BrowsingContext> browsingContext =
       aLoadInfo->GetTargetBrowsingContext();
   if (!browsingContext) {
@@ -816,7 +824,7 @@ nsresult nsMsgContentPolicy::SetDisableItemsOnMailNewsUrlDocshells(
     rv = browsingContext->SetAllowContentRetargetingOnChildren(false);
     NS_ENSURE_SUCCESS(rv, rv);
 
-    // See displayMessage() in aboutMessage.js.
+    // See sandboxMessageBrowser() in aboutMessage.js.
 
     // NOTE! Do not set single sandboxing flags only. Sandboxing -  when used -
     // starts off with all things sandboxed, and individual sandbox keywords
