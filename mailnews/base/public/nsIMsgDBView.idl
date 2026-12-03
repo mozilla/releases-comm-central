@@ -16,7 +16,6 @@ interface nsIMsgEnumerator;
 interface nsIMsgCustomColumnHandler;
 
 typedef long nsMsgViewNotificationCodeValue;
-typedef long nsMsgViewCommandCheckStateValue;
 typedef long nsMsgViewCommandTypeValue;
 typedef long nsMsgNavigationTypeValue;
 
@@ -101,14 +100,6 @@ interface nsMsgViewNotificationCode : nsISupports
      about what was being displayed, and start over.  The "where" and "num" parameters are
      unused.
    */
-};
-
-[scriptable, uuid(4ec9248e-0108-11d5-a5be-0060b0fc04b7)]
-interface nsMsgViewCommandCheckState : nsISupports
-{
-  const nsMsgViewCommandCheckStateValue notUsed = 0;
-  const nsMsgViewCommandCheckStateValue checked = 1;
-  const nsMsgViewCommandCheckStateValue unchecked = 2;
 };
 
 [scriptable, uuid(ad36e6cc-0109-11d5-a5be-0060b0fc04b7)]
