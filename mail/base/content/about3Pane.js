@@ -5137,24 +5137,7 @@ var threadPane = {
 
   _jsTree: {
     QueryInterface: ChromeUtils.generateQI(["nsIMsgJSTree"]),
-    /**
-     * How deeply `beginUpdateBatch` calls are nested. While batching, redraws
-     * are deferred to at most one per animation frame. Row count changes are
-     * still passed on immediately: a long-running search (a quick filter on
-     * the message body, say) keeps adding rows for many seconds, and a tree
-     * which doesn't hear about them goes on addressing rows by indices the
-     * view has already moved.
-     *
-     * @type {integer}
-     */
     _inBatch: 0,
-    /**
-     * The handle of the scheduled call to `_flushPendingInvalidate`, if any.
-     *
-     * @type {?integer}
-     */
-    _invalidateHandle: null,
-
     beginUpdateBatch() {
       this._inBatch++;
     },
@@ -5164,28 +5147,6 @@ var threadPane = {
         this._inBatch = 0;
         console.warn("Mismatch in batch processing detected.");
       }
-      if (!this._inBatch) {
-        this._flushPendingInvalidate();
-      }
-    },
-    /**
-     * Ask for the tree to be redrawn on the next animation frame.
-     */
-    _scheduleInvalidate() {
-      this._invalidateHandle ??= window.requestAnimationFrame(() =>
-        this._flushPendingInvalidate()
-      );
-    },
-    /**
-     * Redraw the tree now if a redraw was scheduled.
-     */
-    _flushPendingInvalidate() {
-      if (this._invalidateHandle === null) {
-        return;
-      }
-      window.cancelAnimationFrame(this._invalidateHandle);
-      this._invalidateHandle = null;
-      threadTree.invalidate();
     },
     ensureRowIsVisible(index) {
       if (!this._inBatch) {
@@ -5193,28 +5154,23 @@ var threadPane = {
       }
     },
     invalidate() {
-      if (this._inBatch) {
-        this._scheduleInvalidate();
-        return;
+      if (!this._inBatch) {
+        threadTree.reset();
+        if (threadPane) {
+          threadPane.isFirstScroll = true;
+          threadPane.scrollDetected = false;
+          threadPane.scrollToLatestRowIfNoSelection();
+        }
       }
-      threadTree.invalidate();
-      threadPane.isFirstScroll = true;
-      threadPane.scrollDetected = false;
-      threadPane.scrollToLatestRowIfNoSelection();
     },
     invalidateRange(startIndex, endIndex) {
-      if (this._inBatch) {
-        this._scheduleInvalidate();
-        return;
+      if (!this._inBatch) {
+        threadTree.invalidateRange(startIndex, endIndex);
       }
-      threadTree.invalidateRange(startIndex, endIndex);
     },
     rowCountChanged(index, count) {
-      // This only updates the selection, which must always follow the view.
-      // The rows are redrawn by the next invalidation.
-      threadTree.rowCountChanged(index, count);
-      if (this._inBatch) {
-        this._scheduleInvalidate();
+      if (!this._inBatch) {
+        threadTree.rowCountChanged(index, count);
       }
     },
     get currentIndex() {
