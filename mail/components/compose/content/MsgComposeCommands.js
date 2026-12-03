@@ -10465,6 +10465,15 @@ var envelopeDragObserver = {
                 this.isNotDraggingOnlyImages(event.dataTransfer) ||
                 !gMsgCompose.composeHTML)
           );
+      } else if (
+        event.dataTransfer.mozTypesAt(0).contains("application/x-moz-file")
+      ) {
+        // Refuse native files that cannot be attached, such as directories.
+        // Cancel the event so that the editor does not handle the drop, and
+        // set `dropEffect` to show that dropping is not allowed.
+        event.preventDefault();
+        event.stopPropagation();
+        event.dataTransfer.dropEffect = "none";
       }
     }
 
