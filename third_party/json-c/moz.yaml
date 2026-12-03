@@ -12,9 +12,9 @@ origin:
   url: "https://github.com/json-c/json-c"
   license: MIT
 
-  release: json-c-0.17-20230812
+  release: json-c-0.19-20260627 (2026-06-27T09:45:25-04:00).
 
-  revision: json-c-0.17-20230812
+  revision: json-c-0.19-20260627
 
   license-file: COPYING
 
