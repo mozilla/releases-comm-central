@@ -532,6 +532,11 @@ function ExplainedStatementWrapper(
   this.done = false;
 }
 ExplainedStatementWrapper.prototype = {
+  // Pass escapeStringForLIKE to the real statement when explainToPath is
+  // enabled.
+  escapeStringForLIKE(aValue, aEscapeChar) {
+    return this.real.escapeStringForLIKE(aValue, aEscapeChar);
+  },
   bindByIndex(aColIndex, aValue) {
     this.real.bindByIndex(aColIndex, aValue);
     if (!this.done) {
@@ -2355,7 +2360,9 @@ export var GlodaDatastore = {
 
   get _insertConversationTextStatement() {
     const statement = this._createAsyncStatement(
-      "INSERT INTO conversationsText (docid, subject) \
+      // We use REPLACE for leftovers from before bug 2060072, when deleting a
+      // conversation left its fulltext row behind.
+      "INSERT OR REPLACE INTO conversationsText (docid, subject) \
               VALUES (?1, ?2)"
     );
     this.__defineGetter__("_insertConversationTextStatement", () => statement);
@@ -2411,6 +2418,17 @@ export var GlodaDatastore = {
     return this._deleteConversationByIDStatement;
   },
 
+  get _deleteConversationTextByIDStatement() {
+    const statement = this._createAsyncStatement(
+      "DELETE FROM conversationsText WHERE docid = ?1"
+    );
+    this.__defineGetter__(
+      "_deleteConversationTextByIDStatement",
+      () => statement
+    );
+    return this._deleteConversationTextByIDStatement;
+  },
+
   /**
    * Asynchronously delete a conversation given its ID.
    */
@@ -2418,6 +2436,11 @@ export var GlodaDatastore = {
     const dcbids = this._deleteConversationByIDStatement;
     dcbids.bindByIndex(0, aConversationID);
     dcbids.executeAsync(this.trackAsync());
+
+    // Prevent leaving the orphaned fulltext row behind.
+    const dctbids = this._deleteConversationTextByIDStatement;
+    dctbids.bindByIndex(0, aConversationID);
+    dctbids.executeAsync(this.trackAsync());
 
     GlodaCollectionManager.itemsDeleted(GlodaConversation.prototype.NOUN_ID, [
       aConversationID,
