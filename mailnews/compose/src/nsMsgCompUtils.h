@@ -16,8 +16,6 @@ namespace mozilla::dom {
 class Document;
 }
 
-#define ANY_SERVER "anyfolder://"
-
 // these are msg hdr property names for storing the original
 // msg uri's and disposition(replied/forwarded) when queuing
 // messages to send later.

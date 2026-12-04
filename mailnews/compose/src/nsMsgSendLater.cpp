@@ -616,16 +616,16 @@ nsMsgSendLater::GetUnsentMessagesFolder(nsIMsgIdentity* aIdentity,
     nsCString uri;
     rv = Preferences::GetCString("mail.default_sendlater_uri", uri);
     if (NS_FAILED(rv) || uri.IsEmpty()) {
-      uri.AssignLiteral(ANY_SERVER);
-    } else {
-      // check if uri is unescaped, and if so, escape it and reset the pef.
-      if (uri.FindChar(' ') != kNotFound) {
-        uri.ReplaceSubstring(" ", "%20");
-        Preferences::SetCString("mail.default_sendlater_uri", uri);
-      }
+      rv = Preferences::GetCString("mail.default_sendlater_uri", uri,
+                                   mozilla::PrefValueKind::Default);
+      NS_ENSURE_SUCCESS(rv, rv);
     }
-    rv = LocateMessageFolder(aIdentity, nsIMsgSend::nsMsgQueueForLater,
-                             uri.get(), getter_AddRefs(folder));
+    if (uri.FindChar(' ') != kNotFound) {
+      // check if uri is unescaped, and if so, escape it and reset the pef.
+      uri.ReplaceSubstring(" ", "%20");
+      Preferences::SetCString("mail.default_sendlater_uri", uri);
+    }
+    rv = LocateMessageFolder(uri, getter_AddRefs(folder));
     mMessageFolder = do_GetWeakReference(folder);
     if (!mMessageFolder) return NS_ERROR_FAILURE;
   }

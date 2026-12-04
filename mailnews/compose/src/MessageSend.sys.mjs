@@ -1138,7 +1138,6 @@ export class MessageSend {
     }
     folder = lazy.MailUtils.getExistingFolder(this._folderUri);
     if (
-      this._folderUri != "anyfolder://" &&
       [
         Ci.nsIMsgSend.nsMsgQueueForLater,
         Ci.nsIMsgSend.nsMsgDeliverBackground,

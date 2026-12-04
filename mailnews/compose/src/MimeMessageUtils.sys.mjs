@@ -775,13 +775,14 @@ export var MsgUtils = {
       deliverMode == Ci.nsIMsgSend.nsMsgQueueForLater ||
       deliverMode == Ci.nsIMsgSend.nsMsgDeliverBackground
     ) {
-      const uri = Services.prefs.getCharPref("mail.default_sendlater_uri");
+      let uri =
+        Services.prefs.getCharPref("mail.default_sendlater_uri", "") ||
+        Services.prefs
+          .getDefaultBranch("")
+          .getCharPref("mail.default_sendlater_uri", "");
       // check if uri is unescaped, and if so, escape it and reset the pef.
-      if (!uri) {
-        return "anyfolder://";
-      }
       if (uri.includes(" ")) {
-        uri.replaceAll(" ", "%20");
+        uri = uri.replaceAll(" ", "%20");
         Services.prefs.setCharPref("mail.default_sendlater_uri", uri);
       }
       return uri;

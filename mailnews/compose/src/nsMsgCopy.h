@@ -67,19 +67,13 @@ class nsMsgCopy : public nsIMsgCopy {
   // Vars for implementation...
   //
   nsCOMPtr<nsIMsgFolder> mDstFolder;
-  char* mSavePref;
 
  private:
   virtual ~nsMsgCopy();
 };
 
 // Useful function for the back end...
-nsresult LocateMessageFolder(nsIMsgIdentity* userIdentity,
-                             nsMsgDeliverMode aFolderType, const char* aSaveURI,
+nsresult LocateMessageFolder(const nsACString& folderURI,
                              nsIMsgFolder** msgFolder);
-
-nsresult MessageFolderIsLocal(nsIMsgIdentity* userIdentity,
-                              nsMsgDeliverMode aFolderType,
-                              const char* aSaveURI, bool* aResult);
 
 #endif  // COMM_MAILNEWS_COMPOSE_SRC_NSMSGCOPY_H_

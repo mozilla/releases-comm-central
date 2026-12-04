@@ -106,3 +106,26 @@ add_task(async function test_existingCustomOutbox() {
     "the configured Outbox should get the Queue flag"
   );
 });
+
+add_task(async function test_unescapedOutboxPref() {
+  const outbox =
+    localAccountUtils.rootFolder.createLocalSubfolder("Spaced Outbox");
+  const unescaped = outbox.URI.replaceAll("%20", " ");
+  Assert.notEqual(unescaped, outbox.URI, "the URI should contain spaces");
+  Services.prefs.setCharPref("mail.default_sendlater_uri", unescaped);
+  registerCleanupFunction(() =>
+    Services.prefs.clearUserPref("mail.default_sendlater_uri")
+  );
+
+  await sendMessage("Queued unescaped", Ci.nsIMsgSend.nsMsgQueueForLater);
+  Assert.deepEqual(
+    subjectsIn(outbox),
+    ["Queued unescaped"],
+    "should queue the message in the configured Outbox"
+  );
+  Assert.equal(
+    Services.prefs.getCharPref("mail.default_sendlater_uri"),
+    outbox.URI,
+    "the pref should be stored escaped"
+  );
+});

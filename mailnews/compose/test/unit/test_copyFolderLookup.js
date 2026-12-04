@@ -51,6 +51,78 @@ add_task(function test_missingCopyDestination() {
   }
 });
 
+add_task(async function test_emptyOutboxPref() {
+  const defaultUri = Services.prefs
+    .getDefaultBranch("")
+    .getCharPref("mail.default_sendlater_uri");
+  Services.prefs.setCharPref("mail.default_sendlater_uri", "");
+  registerCleanupFunction(() =>
+    Services.prefs.clearUserPref("mail.default_sendlater_uri")
+  );
+  const identity = MailServices.accounts.createIdentity();
+  identity.email = "sender@example.invalid";
+  identity.doFcc = false;
+  const account = MailServices.accounts.createAccount();
+  account.addIdentity(identity);
+  registerCleanupFunction(() =>
+    MailServices.accounts.removeAccount(account, false)
+  );
+
+  const fields = Cc[
+    "@mozilla.org/messengercompose/composefields;1"
+  ].createInstance(Ci.nsIMsgCompFields);
+  fields.from = identity.email;
+  fields.to = "recipient@example.invalid";
+  const sender = Cc["@mozilla.org/messengercompose/send;1"].createInstance(
+    Ci.nsIMsgSend
+  );
+  const { promise, resolve, reject } = Promise.withResolvers();
+  const listener = {
+    ...copyListener,
+    onStopCopy(status) {
+      if (Components.isSuccessCode(status)) {
+        resolve();
+      } else {
+        reject(new Components.Exception("Queueing failed", status));
+      }
+    },
+  };
+  await sender.sendMessageFile(
+    identity,
+    account.key,
+    fields,
+    do_get_file("data/429891_testcase.eml"),
+    false,
+    false,
+    Ci.nsIMsgSend.nsMsgQueueForLater,
+    null,
+    listener,
+    null
+  );
+  await promise;
+
+  const folder = MailServices.folderLookup.getFolderForURL(defaultUri);
+  Assert.ok(folder, "Queueing should use the default Outbox");
+  Assert.ok(
+    folder.getFlag(Ci.nsMsgFolderFlags.Queue),
+    "The default Outbox should have its Queue flag"
+  );
+  Assert.equal(
+    folder.getTotalMessages(false),
+    1,
+    "The message should be queued"
+  );
+  folder.deleteMessages(
+    [...folder.msgDatabase.enumerateMessages()],
+    false,
+    true,
+    false,
+    null,
+    false
+  );
+  Services.prefs.clearUserPref("mail.default_sendlater_uri");
+});
+
 add_task(async function test_customOutboxCreation() {
   const root = localAccountUtils.rootFolder;
   const name = "Custom Outbox # ü";

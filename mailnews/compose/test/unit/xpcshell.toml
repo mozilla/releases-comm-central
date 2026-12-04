@@ -75,6 +75,8 @@ run-if = [
 
 ["test_sendBackground.js"]
 
+["test_sendLaterEmptyOutboxPref.js"]
+
 ["test_sendLaterMissingSentFolder.js"]
 
 ["test_sendMailAddressIDN.js"]
