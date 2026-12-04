@@ -208,6 +208,25 @@ const POLICIES_TESTS = [
     },
   },
 
+  // POLICY: CompressionDictionaryTransportEnabled
+  {
+    policies: {
+      CompressionDictionaryTransportEnabled: false,
+    },
+    lockedPrefs: {
+      "network.http.dictionaries.enable": false,
+    },
+  },
+  {
+    policies: {
+      CompressionDictionaryTransportEnabled: true,
+    },
+    lockedPrefs: {
+      "network.http.dictionaries.enable": true,
+      "network.http.dictionaries.require_built_in_root": false,
+    },
+  },
+
   // POLICY: InstallAddons.Default (block addon installs)
   {
     policies: {

@@ -214,6 +214,18 @@
       }
     },
 
+    "CompressionDictionaryTransportEnabled": {
+      "type": "boolean",
+      "x-compatibility": {
+        "thunderbird": { "version_added": "163" },
+        "thunderbird_esr": { "version_added": "163" },
+        "thunderbird_enterprise": { "version_added": "163" }
+      },
+      "x-restart-required": false,
+      "description": "Enable or disable HTTP compression dictionaries (the dcb and dcz content encodings). If enabled, dictionaries are also used on connections whose certificates were issued by a non-built-in root, such as those intercepted by enterprise TLS inspection. If unset, dictionaries are only stored from connections using built-in roots.",
+      "examples": [false]
+    },
+
     "Cookies": {
       "type": "object",
       "x-compatibility": {

@@ -140,6 +140,10 @@
       }
     },
 
+    "CompressionDictionaryTransportEnabled": {
+      "type": "boolean"
+    },
+
     "Cookies": {
       "type": "object",
       "properties": {

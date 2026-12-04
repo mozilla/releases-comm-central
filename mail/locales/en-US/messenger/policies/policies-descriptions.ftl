@@ -33,6 +33,8 @@ policy-CaptivePortal = Enable or disable captive portal support.
 
 policy-CertificatesDescription = Add certificates or use built-in certificates.
 
+policy-CompressionDictionaryTransportEnabled = Enable or disable HTTP compression dictionaries.
+
 policy-Cookies = Allow or deny websites to set cookies.
 
 policy-DisableBuiltinPDFViewer = Disable PDF.js, the built-in PDF viewer in { -brand-short-name }.
