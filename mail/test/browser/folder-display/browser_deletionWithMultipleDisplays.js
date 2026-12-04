@@ -198,9 +198,8 @@ async function _verify_message_is_displayed_in(aFlags, aMessage, aIndex) {
   if (aFlags & VERIFY_FOLDER_TAB) {
     await switch_tab(tabFolder);
     await wait_for_message_display_completion();
-    Assert.equal(
-      get_about_message().gMessage,
-      aMessage,
+    Assert.ok(
+      get_about_message().gMessage.equals(aMessage),
       "folder tab shows the correct message"
     );
     await assert_selected_and_displayed(aMessage);
@@ -218,9 +217,8 @@ async function _verify_message_is_displayed_in(aFlags, aMessage, aIndex) {
       aMessage.folder.getUriForMsg(aMessage)
     );
     await assert_tab_titled_from(tabMessage, aMessage);
-    Assert.equal(
-      get_about_message().gMessage,
-      aMessage,
+    Assert.ok(
+      get_about_message().gMessage.equals(aMessage),
       "message tab shows the correct message"
     );
     await assert_selected_and_displayed(aMessage);
@@ -234,9 +232,8 @@ async function _verify_message_is_displayed_in(aFlags, aMessage, aIndex) {
   }
   if (aFlags & VERIFY_MESSAGE_WINDOW) {
     await wait_for_message_display_completion(msgc);
-    Assert.equal(
-      get_about_message(msgc).gMessage,
-      aMessage,
+    Assert.ok(
+      get_about_message(msgc).gMessage.equals(aMessage),
       "message window shows the correct message"
     );
     await assert_selected_and_displayed(msgc, aMessage);
