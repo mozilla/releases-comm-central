@@ -18,6 +18,7 @@ ChromeUtils.defineLazyGetter(
   "l10n",
   () => new Localization(["messenger/messageSend.ftl"], true)
 );
+ChromeUtils.defineLazyGetter(lazy, "log", () => lazy.MsgUtils.sendLogger);
 
 // nsMsgKey_None from MailNewsTypes.h.
 const nsMsgKey_None = 0xffffffff;
@@ -135,13 +136,13 @@ export class MessageSend {
     this._messageKey = nsMsgKey_None;
 
     this._setStatusMessage("send-progress-creating-mail-message");
-    lazy.MsgUtils.sendLogger.debug("Creating message file");
+    lazy.log.debug("Creating message file");
     let messageFile;
     try {
       // Create a local file from MimeMessage, then pass it to _deliverMessage.
       messageFile = await this._message.createMessageFile();
     } catch (e) {
-      lazy.MsgUtils.sendLogger.error(e);
+      lazy.log.error(e);
       let errorMsg = "";
       if (e.result == Cr.NS_ERROR_FILE_NOT_FOUND) {
         errorMsg = lazy.l10n.formatValueSync("send-error-attaching-file", {
@@ -153,7 +154,7 @@ export class MessageSend {
       throw e;
     }
     this._setStatusMessage("send-progress-assembling-message-done");
-    lazy.MsgUtils.sendLogger.debug("Message file created");
+    lazy.log.debug("Message file created");
     return this._deliverMessage(messageFile);
   }
 
@@ -309,7 +310,7 @@ export class MessageSend {
       stateFlags & Ci.nsIWebProgressListener.STATE_STOP &&
       !Components.isSuccessCode(status)
     ) {
-      lazy.MsgUtils.sendLogger.debug("onStateChange with failure. Aborting.");
+      lazy.log.debug("onStateChange with failure. Aborting.");
       this._isRetry = false;
       this.abort();
     }
@@ -344,7 +345,7 @@ export class MessageSend {
   fail(exitCode, errorMsg) {
     this._failed = true;
     if (!Components.isSuccessCode(exitCode) && exitCode != Cr.NS_ERROR_ABORT) {
-      lazy.MsgUtils.sendLogger.error(
+      lazy.log.error(
         `Sending failed; ${errorMsg}, exitCode=${exitCode}, originalMsgURI=${this._originalMsgURI}`
       );
       if (errorMsg) {
@@ -405,30 +406,28 @@ export class MessageSend {
    * placeholders. Maybe refactor this after nsMsgSend is gone.
    */
   notifyListenerOnStartSending(msgId, msgSize) {
-    lazy.MsgUtils.sendLogger.debug("notifyListenerOnStartSending");
+    lazy.log.debug("notifyListenerOnStartSending");
     if (this._sendListener) {
       this._sendListener.onStartSending(msgId, msgSize);
     }
   }
 
   notifyListenerOnStartCopy() {
-    lazy.MsgUtils.sendLogger.debug("notifyListenerOnStartCopy");
+    lazy.log.debug("notifyListenerOnStartCopy");
     if (this._sendListener instanceof Ci.nsIMsgCopyServiceListener) {
       this._sendListener.onStartCopy();
     }
   }
 
   notifyListenerOnProgressCopy(progress, progressMax) {
-    lazy.MsgUtils.sendLogger.debug("notifyListenerOnProgressCopy");
+    lazy.log.debug("notifyListenerOnProgressCopy");
     if (this._sendListener instanceof Ci.nsIMsgCopyServiceListener) {
       this._sendListener.onProgress(progress, progressMax);
     }
   }
 
   notifyListenerOnStopCopy(status) {
-    lazy.MsgUtils.sendLogger.debug(
-      `notifyListenerOnStopCopy; status=${status}`
-    );
+    lazy.log.debug(`notifyListenerOnStopCopy; status=${status}`);
     this._copyCompletionResolver?.(status);
   }
 
@@ -600,16 +599,14 @@ export class MessageSend {
   }
 
   notifyListenerOnStopSending(msgId, status, msg, returnFile) {
-    lazy.MsgUtils.sendLogger.debug(
-      `notifyListenerOnStopSending; status=${status}`
-    );
+    lazy.log.debug(`notifyListenerOnStopSending; status=${status}`);
     try {
       this._sendListener?.onStopSending(msgId, status, msg, returnFile);
     } catch (e) {}
   }
 
   notifyListenerOnTransportSecurityError(msgId, status, secInfo, location) {
-    lazy.MsgUtils.sendLogger.debug(
+    lazy.log.debug(
       `notifyListenerOnTransportSecurityError; status=${status}, location=${location}`
     );
     if (!this._sendListener) {
@@ -629,7 +626,7 @@ export class MessageSend {
    * Called by nsIMsgFilterService.
    */
   async onStopOperation(status) {
-    lazy.MsgUtils.sendLogger.debug(`onStopOperation; status=${status}`);
+    lazy.log.debug(`onStopOperation; status=${status}`);
     if (Components.isSuccessCode(status)) {
       this._setStatusMessage("send-progress-filter-complete");
     } else {
@@ -669,9 +666,7 @@ export class MessageSend {
     errMsg,
     isNewsDelivery
   ) {
-    lazy.MsgUtils.sendLogger.debug(
-      `Delivery exit processing; exitCode=${exitCode}`
-    );
+    lazy.log.debug(`Delivery exit processing; exitCode=${exitCode}`);
     if (!Components.isSuccessCode(exitCode)) {
       let isNSSError = false;
       let isOverridable = false;
@@ -969,7 +964,7 @@ export class MessageSend {
     } catch (e) {
       if (created) {
         await IOUtils.remove(copyFile.path, { ignoreAbsent: true }).catch(
-          removalError => lazy.MsgUtils.sendLogger.error(removalError)
+          removalError => lazy.log.error(removalError)
         );
       }
       throw e;
@@ -1015,17 +1010,14 @@ export class MessageSend {
         }
       } catch (e) {
         if (useLocalFallback) {
-          lazy.MsgUtils.sendLogger.warn(
-            "Saving the message to Local Folders failed",
-            e
-          );
+          lazy.log.warn("Saving the message to Local Folders failed", e);
           Services.prompt.alert(
             this._parentWindow,
             null,
             lazy.l10n.formatValueSync("send-error-save-to-local-folders")
           );
         } else {
-          lazy.MsgUtils.sendLogger.warn("FCC copy failed", e);
+          lazy.log.warn("FCC copy failed", e);
           originalError = e;
           failedFolderUri ??= this._folderUri;
           this._updateCopyStatus(e?.result ?? Cr.NS_ERROR_FAILURE);
@@ -1114,7 +1106,10 @@ export class MessageSend {
               uri
             ).folder;
         } catch (ex) {
-          console.warn(ex);
+          lazy.log.debug(
+            "Could not find the folder of the original draft or template",
+            ex
+          );
         }
         // Only accept it if it's a subfolder of the identity's draft/template
         // folder, and the nearest designated folder has the same role.
@@ -1150,9 +1145,7 @@ export class MessageSend {
       // The configured Outbox has no identity to designate it.
       folder.setFlag(Ci.nsMsgFolderFlags.Queue);
     }
-    lazy.MsgUtils.sendLogger.debug(
-      `Processing fcc; folderUri=${this._folderUri}`
-    );
+    lazy.log.debug(`Processing fcc; folderUri=${this._folderUri}`);
 
     let msgCopy;
     let copyFile;
@@ -1163,7 +1156,7 @@ export class MessageSend {
       this._msgCopy = msgCopy;
       copyFile = await this._createCopyFile();
       this._copyFile = copyFile;
-      lazy.MsgUtils.sendLogger.debug("fcc file created");
+      lazy.log.debug("fcc file created");
 
       // Notify nsMsgCompose about the saved folder.
       this._sendListener?.onGetDraftFolderURI(
@@ -1173,7 +1166,7 @@ export class MessageSend {
       this._setStatusMessage("send-progress-copy-start", {
         folder: folder?.localizedName || "?",
       });
-      lazy.MsgUtils.sendLogger.debug("startCopyOperation");
+      lazy.log.debug("startCopyOperation");
 
       // Local copies can notify completion and then throw. Settle the attempt
       // once, and handle recovery after the native call has returned.
@@ -1199,7 +1192,7 @@ export class MessageSend {
       }
       if (copyFile && copyFile != this._messageFile) {
         await IOUtils.remove(copyFile.path, { ignoreAbsent: true }).catch(e =>
-          lazy.MsgUtils.sendLogger.error(e)
+          lazy.log.error(e)
         );
       }
       if (this._copyFile == copyFile) {
@@ -1245,7 +1238,7 @@ export class MessageSend {
         Ci.nsIMsgSend.nsMsgQueueForLater,
       ].includes(this._deliverMode)
     ) {
-      lazy.MsgUtils.sendLogger.debug("Processing fcc2");
+      lazy.log.debug("Processing fcc2");
       this._fcc2Handled = true;
       await this._mimeDoFcc(
         this._compFields.fcc2,
@@ -1265,7 +1258,7 @@ export class MessageSend {
       } catch (e) {
         // Ignore the return value of onStopCopy. Non-zero nsresult will throw
         // when going through XPConnect. In this case, we don't care about it.
-        console.warn("onStopCopy failed", e);
+        lazy.log.warn("onStopCopy failed", e);
       }
       this._cleanup();
     });
@@ -1279,7 +1272,7 @@ export class MessageSend {
     const folder = lazy.MailUtils.getExistingFolder(this._folderUri);
     const msgHdr = folder.getMsgHdr(this._messageKey);
     if (!msgHdr) {
-      lazy.MsgUtils.sendLogger.warn(
+      lazy.log.warn(
         `No message with key ${this._messageKey} to filter in ${this._folderUri}`
       );
       this.onStopOperation(Cr.NS_OK);
@@ -1296,23 +1289,17 @@ export class MessageSend {
   }
 
   _cleanup() {
-    lazy.MsgUtils.sendLogger.debug("Clean up temporary files");
+    lazy.log.debug("Clean up temporary files");
     if (this._copyFile && this._copyFile != this._messageFile) {
-      IOUtils.remove(this._copyFile.path).catch(e =>
-        lazy.MsgUtils.sendLogger.error(e)
-      );
+      IOUtils.remove(this._copyFile.path).catch(e => lazy.log.error(e));
       this._copyFile = null;
     }
     if (this._deliveryFile && this._deliveryFile != this._messageFile) {
-      IOUtils.remove(this._deliveryFile.path).catch(e =>
-        lazy.MsgUtils.sendLogger.error(e)
-      );
+      IOUtils.remove(this._deliveryFile.path).catch(e => lazy.log.error(e));
       this._deliveryFile = null;
     }
     if (this._messageFile && this._shouldRemoveMessageFile) {
-      IOUtils.remove(this._messageFile.path).catch(e =>
-        lazy.MsgUtils.sendLogger.error(e)
-      );
+      IOUtils.remove(this._messageFile.path).catch(e => lazy.log.error(e));
       this._messageFile = null;
     }
   }
@@ -1349,15 +1336,10 @@ export class MessageSend {
       );
     } catch (e) {
       // Db access issues, etc. Not fatal for sending.
-      lazy.MsgUtils.sendLogger.warn(
-        `Collecting outgoing addresses FAILED: ${e.message}`,
-        e
-      );
+      lazy.log.warn(`Collecting outgoing addresses FAILED: ${e.message}`, e);
     }
 
-    lazy.MsgUtils.sendLogger.debug(
-      `Delivering mail message <${this._compFields.messageId}>`
-    );
+    lazy.log.debug(`Delivering mail message <${this._compFields.messageId}>`);
 
     const outgoingListener = new PromiseMsgOutgoingListener(this);
     // Retrieve the relevant server to send this message from the outgoing
@@ -1394,7 +1376,7 @@ export class MessageSend {
    */
   async _deliverAsNews() {
     this.sendReport.currentProcess = Ci.nsIMsgSendReport.process_NNTP;
-    lazy.MsgUtils.sendLogger.debug("Delivering news message");
+    lazy.log.debug("Delivering news message");
 
     const deliveryListener = new NewsDeliveryListener(this);
 
@@ -1663,7 +1645,7 @@ class NewsDeliveryListener {
   }
 
   async OnStopRunningUrl(url, exitCode) {
-    lazy.MsgUtils.sendLogger.debug(`OnStopRunningUrl; exitCode=${exitCode}`);
+    lazy.log.debug(`OnStopRunningUrl; exitCode=${exitCode}`);
 
     if (url instanceof Ci.nsIMsgMailNewsUrl) {
       url.UnRegisterListener(this);
