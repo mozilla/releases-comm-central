@@ -4511,13 +4511,34 @@ var printHandler = {
       const photo = div.querySelector(".contact-photo");
       if (photo.src.startsWith("chrome:")) {
         photo.hidden = true;
+      } else if (photo.src.startsWith("file:")) {
+        // The print page is loaded in a content process, which can't read
+        // files from the profile.
+        try {
+          photo.src = await this._fileToDataURL(photo.src);
+        } catch (ex) {
+          console.error(ex);
+          photo.hidden = true;
+        }
       }
       await document.l10n.translateFragment(div);
       printDocument.body.appendChild(div);
     }
 
     const html = new XMLSerializer().serializeToString(printDocument);
-    this._printURL(URL.createObjectURL(new File([html], "text/html")));
+    // A blob URL created here has the system principal, and content processes
+    // can't read the data of those.
+    this._printURL("data:text/html;charset=utf-8," + encodeURIComponent(html));
+  },
+
+  async _fileToDataURL(url) {
+    const blob = await (await fetch(url)).blob();
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(blob);
+    });
   },
 
   async _printURL(url) {
