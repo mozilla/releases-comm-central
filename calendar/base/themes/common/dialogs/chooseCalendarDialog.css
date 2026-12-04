@@ -4,11 +4,12 @@
 
 :root {
   min-inline-size: 300px;
-  min-block-size: 200px;
+  min-block-size: 280px;
 }
 
 #calendar-list {
   flex: 1 1 0;
+  min-block-size: 12em;
 }
 
 richlistitem {
