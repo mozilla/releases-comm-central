@@ -120,7 +120,6 @@ nsresult nsMsgXFVirtualFolderDBView::OnNewHeader(nsIMsgDBHdr* newHdr,
     if (!match) match = WasHdrRecentlyDeleted(newHdr);
 
     if (match) {
-      if (IsHdrInView(newHdr)) return NS_OK;
       nsCOMPtr<nsIMsgFolder> folder;
       newHdr->GetFolder(getter_AddRefs(folder));
       bool saveDoingSearch = m_doingSearch;
@@ -130,35 +129,6 @@ nsresult nsMsgXFVirtualFolderDBView::OnNewHeader(nsIMsgDBHdr* newHdr,
     }
   }
   return NS_OK;
-}
-
-bool nsMsgXFVirtualFolderDBView::IsHdrInView(nsIMsgDBHdr* hdr) {
-  nsCOMPtr<nsIMsgFolder> folder;
-  hdr->GetFolder(getter_AddRefs(folder));
-  nsMsgKey key;
-  hdr->GetMessageKey(&key);
-  for (uint32_t i = 0; i < m_keys.Length(); i++) {
-    if (m_keys[i] == key && m_folders[i] == folder) return true;
-  }
-
-  // Children of collapsed threads and groups have no row, so look there too.
-  if (!(m_viewFlags & nsMsgViewFlagsType::kThreadedDisplay)) return false;
-  nsCOMPtr<nsIMsgThread> thread;
-  GetThreadContainingMsgHdr(hdr, getter_AddRefs(thread));
-  if (!thread) return false;
-  uint32_t numChildren = 0;
-  thread->GetNumChildren(&numChildren);
-  for (uint32_t i = 0; i < numChildren; i++) {
-    nsCOMPtr<nsIMsgDBHdr> child;
-    thread->GetChildHdrAt(i, getter_AddRefs(child));
-    if (!child) continue;
-    nsMsgKey childKey;
-    child->GetMessageKey(&childKey);
-    nsCOMPtr<nsIMsgFolder> childFolder;
-    child->GetFolder(getter_AddRefs(childFolder));
-    if (childKey == key && childFolder == folder) return true;
-  }
-  return false;
 }
 
 NS_IMETHODIMP
