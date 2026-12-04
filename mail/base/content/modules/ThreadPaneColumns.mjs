@@ -395,9 +395,15 @@ function getDefaultColumns(folder, isSynthetic = false) {
  * Find the proper column to use as sender field for the cards view.
  *
  * @param {?nsIMsgFolder} folder - The currently viewed folder if available.
+ * @param {boolean} [isConversation=false] - If the current view is a
+ *   conversation, mixing received and sent messages.
  * @returns {string} - The name of the column to use as sender field.
  */
-function getProperSenderForCardsView(folder) {
+function getProperSenderForCardsView(folder, isConversation = false) {
+  if (isConversation) {
+    return "senderCol";
+  }
+
   // Default to correspondent as it's the safest choice most of the times.
   if (!folder) {
     return "correspondentCol";
@@ -416,10 +422,12 @@ function getProperSenderForCardsView(folder) {
  * Get the default array of columns to fetch data for the cards view.
  *
  * @param {?nsIMsgFolder} folder - The currently viewed folder if available.
+ * @param {boolean} [isConversation=false] - If the current view is a
+ *   conversation, mixing received and sent messages.
  * @returns {string[]}
  */
-function getDefaultColumnsForCardsView(folder) {
-  const sender = getProperSenderForCardsView(folder);
+function getDefaultColumnsForCardsView(folder, isConversation = false) {
+  const sender = getProperSenderForCardsView(folder, isConversation);
   return [
     "subjectCol",
     sender,

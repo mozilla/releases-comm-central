@@ -1310,6 +1310,7 @@ var dbViewWrapperListener = {
     for (const col of ThreadPaneColumns.getCustomColumns()) {
       gDBView.addColumnHandler(col.id, col.handler);
     }
+    window.threadPane.updateCardColumns();
     window.threadPane.setTreeView(gDBView);
     window.threadPane.restoreSortIndicator();
     window.threadPane.restoreThreadState(gViewWrapper.isSingleFolder);

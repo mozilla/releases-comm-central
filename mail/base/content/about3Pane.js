@@ -5496,12 +5496,22 @@ var threadPane = {
   },
 
   /**
+   * Update the columns used to fill the cards for the current view.
+   */
+  updateCardColumns() {
+    this.cardColumns = ThreadPaneColumns.getDefaultColumnsForCardsView(
+      gFolder,
+      gViewWrapper?._syntheticView?.viewType == "conversation"
+    );
+  },
+
+  /**
    * Restore the visibility and order of the columns for the current folder.
    */
   restoreColumnsState() {
     // Always fetch a fresh array of columns for the cards view even if we don't
     // have a folder defined.
-    this.cardColumns = ThreadPaneColumns.getDefaultColumnsForCardsView(gFolder);
+    this.updateCardColumns();
     this.updateClassList();
 
     // Avoid doing anything if no folder has been loaded yet.
@@ -5623,7 +5633,7 @@ var threadPane = {
       gFolder,
       gViewWrapper?.isSynthetic
     );
-    this.cardColumns = ThreadPaneColumns.getDefaultColumnsForCardsView(gFolder);
+    this.updateCardColumns();
     this.updateClassList();
     this.updateColumns();
     threadTree.reset();

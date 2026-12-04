@@ -994,6 +994,27 @@ add_task(async function test_column_defaults_gloda_collection() {
   close_tab(tab);
 });
 
+add_task(async function test_cards_columns_gloda_conversation() {
+  const syntheticView = new GlodaSyntheticView({
+    collection: new FakeCollection(),
+  });
+  syntheticView.viewType = "conversation";
+
+  const tabmail = document.getElementById("tabmail");
+  const tab = tabmail.openTab("mail3PaneTab", {
+    folderPaneVisible: false,
+    syntheticView,
+    title: "Test gloda conversation",
+  });
+  await TestUtils.waitForCondition(
+    () => tab.chromeBrowser.contentWindow.gViewWrapper?.isSynthetic,
+    "synthetic view loaded"
+  );
+  assert_visible_cards_columns(CARDS_INBOX_DEFAULT);
+
+  close_tab(tab);
+});
+
 add_task(async function test_persist_columns_gloda_collection() {
   const fakeCollection = new FakeCollection();
   const tabmail = document.getElementById("tabmail");
