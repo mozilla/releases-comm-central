@@ -2067,7 +2067,7 @@ nsMsgDBView::DoCommand(nsMsgViewCommandTypeValue command) {
     case nsMsgViewCommandType::junk:
     case nsMsgViewCommandType::unjunk:
       rv = ApplyCommandToIndices(command, selection);
-      NoteChange(0, 0, nsMsgViewNotificationCode::none);
+      NoteChange(0, 0, eNotificationCode::none);
       break;
     case nsMsgViewCommandType::toggleThreadWatched:
       rv = ToggleWatched(selection);
@@ -2405,8 +2405,7 @@ nsresult nsMsgDBView::RemoveByIndex(nsMsgViewIndex index) {
   // The call to NoteChange() has to happen after we remove the key as
   // NoteChange() will call RowCountChanged() which will call our GetRowCount().
   // An example where view is not the listener - D&D messages.
-  if (!m_deletingRows)
-    NoteChange(index, -1, nsMsgViewNotificationCode::insertOrDelete);
+  if (!m_deletingRows) NoteChange(index, -1, eNotificationCode::insertOrDelete);
 
   return NS_OK;
 }
@@ -3799,9 +3798,9 @@ nsresult nsMsgDBView::ExpandByIndex(nsMsgViewIndex index,
   }
 
   m_flags[index] = flags;
-  NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+  NoteChange(index, 1, eNotificationCode::changed);
 
-  NoteChange(index + 1, numExpanded, nsMsgViewNotificationCode::insertOrDelete);
+  NoteChange(index + 1, numExpanded, eNotificationCode::insertOrDelete);
 
   if (pNumExpanded != nullptr) *pNumExpanded = numExpanded;
 
@@ -3843,7 +3842,7 @@ nsresult nsMsgDBView::CollapseByIndex(nsMsgViewIndex index,
   flags |= nsMsgMessageFlags::Elided;
 
   m_flags[index] = flags;
-  NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+  NoteChange(index, 1, eNotificationCode::changed);
 
   // Don't count first header in thread.
   int32_t numRemoved = -rowDelta;
@@ -3857,7 +3856,7 @@ nsresult nsMsgDBView::CollapseByIndex(nsMsgViewIndex index,
   RemoveRows(index + 1, numRemoved);
   if (pNumCollapsed != nullptr) *pNumCollapsed = numRemoved;
 
-  NoteChange(index + 1, rowDelta, nsMsgViewNotificationCode::insertOrDelete);
+  NoteChange(index + 1, rowDelta, eNotificationCode::insertOrDelete);
 
   return rv;
 }
@@ -4146,7 +4145,7 @@ nsresult nsMsgDBView::AddHdr(nsIMsgDBHdr* msgHdr, nsMsgViewIndex* resultIndex) {
       // The call to NoteChange() has to happen after we add the key as
       // NoteChange() will call RowCountChanged() which will call our
       // GetRowCount().
-      NoteChange(GetSize() - 1, 1, nsMsgViewNotificationCode::insertOrDelete);
+      NoteChange(GetSize() - 1, 1, eNotificationCode::insertOrDelete);
     } else {
       InsertMsgHdrAt(0, msgHdr, msgKey, flags, levelToAdd);
       if (resultIndex) *resultIndex = 0;
@@ -4154,7 +4153,7 @@ nsresult nsMsgDBView::AddHdr(nsIMsgDBHdr* msgHdr, nsMsgViewIndex* resultIndex) {
       // The call to NoteChange() has to happen after we insert the key as
       // NoteChange() will call RowCountChanged() which will call our
       // GetRowCount().
-      NoteChange(0, 1, nsMsgViewNotificationCode::insertOrDelete);
+      NoteChange(0, 1, eNotificationCode::insertOrDelete);
     }
 
     m_sortValid = false;
@@ -4165,7 +4164,7 @@ nsresult nsMsgDBView::AddHdr(nsIMsgDBHdr* msgHdr, nsMsgViewIndex* resultIndex) {
     // The call to NoteChange() has to happen after we add the key as
     // NoteChange() will call RowCountChanged() which will call our
     // GetRowCount().
-    NoteChange(insertIndex, 1, nsMsgViewNotificationCode::insertOrDelete);
+    NoteChange(insertIndex, 1, eNotificationCode::insertOrDelete);
   }
 
   OnHeaderAddedOrDeleted();
@@ -4591,7 +4590,7 @@ nsMsgDBView::OnHdrFlagsChanged(nsIMsgDBHdr* aHdrChanged, uint32_t aOldFlags,
       // Tell the view the extra flag changed, so it can
       // update the previous view, if any.
       OnExtraFlagChanged(index, aNewFlags);
-      NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+      NoteChange(index, 1, eNotificationCode::changed);
     }
 
     uint32_t deltaFlags = (aOldFlags ^ aNewFlags);
@@ -4606,7 +4605,7 @@ nsMsgDBView::OnHdrFlagsChanged(nsIMsgDBHdr* aHdrChanged, uint32_t aOldFlags,
 
       // May need to fix thread counts.
       if (threadIndex != nsMsgViewIndex_None && threadIndex != index)
-        NoteChange(threadIndex, 1, nsMsgViewNotificationCode::changed);
+        NoteChange(threadIndex, 1, eNotificationCode::changed);
     }
   }
 
@@ -4657,7 +4656,7 @@ nsMsgDBView::OnHdrDeleted(nsIMsgDBHdr* aHdrChanged, nsMsgKey aParentKey,
         m_flags[threadRootIndex] &=
             ~(nsMsgMessageFlags::Elided | MSG_VIEW_FLAG_HASCHILDREN);
       }
-      NoteChange(threadRootIndex, 1, nsMsgViewNotificationCode::changed);
+      NoteChange(threadRootIndex, 1, eNotificationCode::changed);
     }
   }
 
@@ -4682,7 +4681,7 @@ nsMsgDBView::OnHdrPropertyChanged(nsIMsgDBHdr* aHdrToChange,
   if (aHdrToChange) {
     nsMsgViewIndex index = FindHdr(aHdrToChange);
     if (index != nsMsgViewIndex_None)
-      NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+      NoteChange(index, 1, eNotificationCode::changed);
   }
 
   return NS_OK;
@@ -4754,11 +4753,12 @@ nsMsgDBView::GetSuppressChangeNotifications(
 }
 
 void nsMsgDBView::NoteChange(nsMsgViewIndex firstLineChanged,
-                             int32_t numChanged,
-                             nsMsgViewNotificationCodeValue changeType) {
+                             int32_t numChanged, eNotificationCode changeType) {
   if ((mTree || mJSTree) && !mSuppressChangeNotification) {
     switch (changeType) {
-      case nsMsgViewNotificationCode::changed:
+      case eNotificationCode::none:
+        break;
+      case eNotificationCode::changed:
         if (mTree) {
           mTree->InvalidateRange(firstLineChanged,
                                  firstLineChanged + numChanged - 1);
@@ -4768,7 +4768,7 @@ void nsMsgDBView::NoteChange(nsMsgViewIndex firstLineChanged,
                                    firstLineChanged + numChanged - 1);
         }
         break;
-      case nsMsgViewNotificationCode::insertOrDelete:
+      case eNotificationCode::insertOrDelete:
         if (numChanged < 0) mRemovingRow = true;
 
         // The caller needs to have adjusted m_keys before getting here, since
@@ -4777,7 +4777,7 @@ void nsMsgDBView::NoteChange(nsMsgViewIndex firstLineChanged,
         if (mJSTree) mJSTree->RowCountChanged(firstLineChanged, numChanged);
         mRemovingRow = false;
         [[fallthrough]];
-      case nsMsgViewNotificationCode::all:
+      case eNotificationCode::all:
         ClearHdrCache();
         break;
     }
@@ -5359,7 +5359,7 @@ nsresult nsMsgDBView::SetThreadIgnored(nsIMsgThread* thread,
                                        bool ignored) {
   if (!IsValidIndex(threadIndex)) return NS_MSG_INVALID_DBVIEW_INDEX;
 
-  NoteChange(threadIndex, 1, nsMsgViewNotificationCode::changed);
+  NoteChange(threadIndex, 1, eNotificationCode::changed);
   if (ignored) {
     MarkThreadRead(thread);
     CollapseByIndex(threadIndex, nullptr);
@@ -5375,7 +5375,7 @@ nsresult nsMsgDBView::SetSubthreadKilled(nsIMsgDBHdr* header,
                                          bool ignored) {
   if (!IsValidIndex(msgIndex)) return NS_MSG_INVALID_DBVIEW_INDEX;
 
-  NoteChange(msgIndex, 1, nsMsgViewNotificationCode::changed);
+  NoteChange(msgIndex, 1, eNotificationCode::changed);
 
   if (!m_db) return NS_ERROR_FAILURE;
 
@@ -5423,7 +5423,7 @@ nsresult nsMsgDBView::SetThreadWatched(nsIMsgThread* thread,
   if (!IsValidIndex(index)) return NS_MSG_INVALID_DBVIEW_INDEX;
 
   nsresult rv = m_db->MarkThreadWatched(thread, m_keys[index], watched, this);
-  NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+  NoteChange(index, 1, eNotificationCode::changed);
   return rv;
 }
 
@@ -5688,7 +5688,7 @@ nsMsgDBView::OnDeleteCompleted(bool aSucceeded) {
 
       for (uint32_t i = 0; i < numIndices; i++)
         NoteChange(mIndicesToNoteChange[i], -1,
-                   nsMsgViewNotificationCode::insertOrDelete);
+                   eNotificationCode::insertOrDelete);
 
       if (numIndices > 1) {
         if (mTree) mTree->EndUpdateBatch();

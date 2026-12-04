@@ -233,7 +233,7 @@ nsMsgQuickSearchDBView::OnHdrPropertyChanged(nsIMsgDBHdr* aHdrChanged,
   if (!match && plugin && !wasPlugin)
     RemoveByIndex(index);  // remove hdr from view
   else
-    NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+    NoteChange(index, 1, eNotificationCode::changed);
 
   return NS_OK;
 }

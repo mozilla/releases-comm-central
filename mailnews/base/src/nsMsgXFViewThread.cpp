@@ -303,7 +303,7 @@ nsMsgXFViewThread::RemoveChildHdr(nsIMsgDBHdr* child,
       }
 
       m_view->NoteChange(childIndex + 1, i - childIndex + 1,
-                         nsMsgViewNotificationCode::changed);
+                         eNotificationCode::changed);
       m_keys.RemoveElementAt(childIndex);
       m_levels.RemoveElementAt(childIndex);
       m_folders.RemoveObjectAt(childIndex);

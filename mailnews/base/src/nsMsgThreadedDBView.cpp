@@ -552,7 +552,7 @@ nsresult nsMsgThreadedDBView::OnNewHeader(nsIMsgDBHdr* newHdr,
   // the order of the threads.
   if (!isExpanded && aParentKey != nsMsgKey_None && !moveThread) {
     // Update the parent thread's unread and total counts.
-    NoteChange(threadIndex, 1, nsMsgViewNotificationCode::changed);
+    NoteChange(threadIndex, 1, eNotificationCode::changed);
     return NS_OK;
   }
 
@@ -761,7 +761,7 @@ nsresult nsMsgThreadedDBView::RemoveByIndex(nsMsgViewIndex index) {
           }
           // Notify about change in top level message in any case to have the
           // count of total messages updated if shown.
-          NoteChange(threadIndex, 1, nsMsgViewNotificationCode::changed);
+          NoteChange(threadIndex, 1, eNotificationCode::changed);
         }
       }
     }
@@ -780,7 +780,7 @@ nsresult nsMsgThreadedDBView::RemoveByIndex(nsMsgViewIndex index) {
     }
     int32_t numChildrenShifted = i - index;
     if (numChildrenShifted > 0) {
-      NoteChange(index, numChildrenShifted, nsMsgViewNotificationCode::changed);
+      NoteChange(index, numChildrenShifted, eNotificationCode::changed);
     }
     return NS_OK;
   }
@@ -806,7 +806,7 @@ nsresult nsMsgThreadedDBView::RemoveByIndex(nsMsgViewIndex index) {
         flag &= ~MSG_VIEW_FLAG_HASCHILDREN;
         flag &= ~nsMsgMessageFlags::Elided;
         // Tell FE that thread header needs to be repainted.
-        NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+        NoteChange(index, 1, eNotificationCode::changed);
       } else {
         flag |= MSG_VIEW_FLAG_HASCHILDREN;
         flag |= nsMsgMessageFlags::Elided;
@@ -818,7 +818,7 @@ nsresult nsMsgThreadedDBView::RemoveByIndex(nsMsgViewIndex index) {
       NS_ASSERTION(false, "couldn't find thread child");
     }
 
-    NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+    NoteChange(index, 1, eNotificationCode::changed);
     return NS_OK;
   }
 

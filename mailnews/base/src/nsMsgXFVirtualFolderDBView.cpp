@@ -172,7 +172,7 @@ nsMsgXFVirtualFolderDBView::OnHdrPropertyChanged(
     // Remove hdr from view.
     RemoveByIndex(index);
   else
-    NoteChange(index, 1, nsMsgViewNotificationCode::changed);
+    NoteChange(index, 1, eNotificationCode::changed);
 
   return NS_OK;
 }

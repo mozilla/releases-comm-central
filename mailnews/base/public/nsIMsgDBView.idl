@@ -15,7 +15,6 @@ interface nsIMsgSearchSession;
 interface nsIMsgEnumerator;
 interface nsIMsgCustomColumnHandler;
 
-typedef long nsMsgViewNotificationCodeValue;
 typedef long nsMsgViewCommandTypeValue;
 typedef long nsMsgNavigationTypeValue;
 
@@ -74,32 +73,6 @@ interface nsMsgViewSortType : nsISupports
   const nsMsgViewSortTypeValue byCustom = 0x22;
   const nsMsgViewSortTypeValue byReceived = 0x23;
   const nsMsgViewSortTypeValue byCorrespondent = 0x24;
-};
-
-[scriptable, uuid(255d1c1e-fde7-11d4-a5be-0060b0fc04b7)]
-interface nsMsgViewNotificationCode : nsISupports
-{
-  const nsMsgViewNotificationCodeValue none = 0;
-  /* No change; this call is just being used to potentially nest other sets of calls
-     inside it.  The "where" and "num" parameters are unused.
-   */
-  const nsMsgViewNotificationCodeValue insertOrDelete = 1;
-  /* Some lines have been inserted or deleted.
-     The "where" parameter will indicate the first line that has been added or
-     removed; the "num" parameter will indicate how many lines, and will be positive on
-     an insertion and negative on a deletion.
-   */
-  const nsMsgViewNotificationCodeValue changed = 2;
-  /* Some lines have had their contents changed (e.g., messages have been marked read
-    or something.)  "where" indicates the first line with a change; "num" indicates
-    how many changed.
-   */
-  const nsMsgViewNotificationCodeValue all = 4;
-  /* Everything changed.  We're now not displaying anything like what we were; we
-     probably opened a new folder or something. The FE needs to forget anything it ever knew
-     about what was being displayed, and start over.  The "where" and "num" parameters are
-     unused.
-   */
 };
 
 [scriptable, uuid(ad36e6cc-0109-11d5-a5be-0060b0fc04b7)]

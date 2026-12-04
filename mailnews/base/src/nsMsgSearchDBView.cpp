@@ -214,15 +214,14 @@ nsMsgSearchDBView::OnHdrDeleted(nsIMsgDBHdr* aHdrDeleted, nsMsgKey aParentKey,
                         MSG_VIEW_FLAG_HASCHILDREN;
           InsertMsgHdrAt(deletedIndex, rootHdr, msgKey, msgFlags, 0);
           if (!m_deletingRows)
-            NoteChange(deletedIndex, 1,
-                       nsMsgViewNotificationCode::insertOrDelete);
+            NoteChange(deletedIndex, 1, eNotificationCode::insertOrDelete);
         } else if (viewThread->MsgCount() > 1) {
           OrExtraFlag(deletedIndex,
                       MSG_VIEW_FLAG_ISTHREAD | MSG_VIEW_FLAG_HASCHILDREN);
         }
       }
       if (IsValidIndex(threadIndex)) {
-        NoteChange(threadIndex, 1, nsMsgViewNotificationCode::changed);
+        NoteChange(threadIndex, 1, eNotificationCode::changed);
       }
     }
   } else {
@@ -396,7 +395,7 @@ nsresult nsMsgSearchDBView::AddHdrFromFolder(nsIMsgDBHdr* msgHdr,
         msgFlags |= nsMsgMessageFlags::Elided;
 
       InsertMsgHdrAt(insertIndex, msgHdr, msgKey, msgFlags, 0);
-      NoteChange(insertIndex, 1, nsMsgViewNotificationCode::insertOrDelete);
+      NoteChange(insertIndex, 1, eNotificationCode::insertOrDelete);
     } else {
       // Get the thread root index before we add the header, because adding
       // the header can change the sort position.
@@ -434,7 +433,7 @@ nsresult nsMsgSearchDBView::AddHdrFromFolder(nsIMsgDBHdr* msgHdr,
                          newMsgLevel);
 
           NoteChange(threadIndex + posInThread, 1,
-                     nsMsgViewNotificationCode::insertOrDelete);
+                     eNotificationCode::insertOrDelete);
           for (nsMsgViewIndex viewIndex = threadIndex + ++posInThread;
                posInThread < viewThread->MsgCount() &&
                viewThread->ChildLevelAt(posInThread) > newMsgLevel;
@@ -448,7 +447,7 @@ nsresult nsMsgSearchDBView::AddHdrFromFolder(nsIMsgDBHdr* msgHdr,
           OrExtraFlag(threadIndex,
                       MSG_VIEW_FLAG_HASCHILDREN | MSG_VIEW_FLAG_ISTHREAD);
 
-          NoteChange(threadIndex, 1, nsMsgViewNotificationCode::insertOrDelete);
+          NoteChange(threadIndex, 1, eNotificationCode::insertOrDelete);
           nsMsgViewIndex i;
           for (i = threadIndex + 1;
                i < m_keys.Length() && (i == threadIndex + 1 || m_levels[i]);
@@ -460,7 +459,7 @@ nsresult nsMsgSearchDBView::AddHdrFromFolder(nsIMsgDBHdr* msgHdr,
                          MSG_VIEW_FLAG_HASCHILDREN));
 
           NoteChange(threadIndex + 1, i - threadIndex + 1,
-                     nsMsgViewNotificationCode::changed);
+                     eNotificationCode::changed);
         }
       } else if (!parent) {
         // New parent came into collapsed thread.
@@ -471,7 +470,7 @@ nsresult nsMsgSearchDBView::AddHdrFromFolder(nsIMsgDBHdr* msgHdr,
         m_flags[threadIndex] = msgFlags | MSG_VIEW_FLAG_ISTHREAD |
                                nsMsgMessageFlags::Elided |
                                MSG_VIEW_FLAG_HASCHILDREN;
-        NoteChange(threadIndex, 1, nsMsgViewNotificationCode::changed);
+        NoteChange(threadIndex, 1, eNotificationCode::changed);
       }
 
       if (moveThread) MoveThreadAt(threadIndex);
@@ -484,7 +483,7 @@ nsresult nsMsgSearchDBView::AddHdrFromFolder(nsIMsgDBHdr* msgHdr,
       m_keys.AppendElement(msgKey);
       m_levels.AppendElement(0);
       m_flags.AppendElement(msgFlags);
-      NoteChange(GetSize() - 1, 1, nsMsgViewNotificationCode::insertOrDelete);
+      NoteChange(GetSize() - 1, 1, eNotificationCode::insertOrDelete);
     }
   }
 
@@ -574,7 +573,7 @@ void nsMsgSearchDBView::MoveThreadAt(nsMsgViewIndex threadIndex) {
   nsMsgViewIndex lowIndex = threadIndex < newIndex ? threadIndex : newIndex;
   nsMsgViewIndex highIndex = lowIndex == threadIndex ? newIndex : threadIndex;
   NoteChange(lowIndex, highIndex - lowIndex + childCount + 1,
-             nsMsgViewNotificationCode::changed);
+             eNotificationCode::changed);
 }
 
 nsresult nsMsgSearchDBView::GetMessageEnumerator(
@@ -605,7 +604,7 @@ nsresult nsMsgSearchDBView::InsertHdrFromFolder(nsIMsgDBHdr* msgHdr,
 
   // The call to NoteChange() has to happen after we add the key as
   // NoteChange() will call RowCountChanged() which will call our GetRowCount().
-  NoteChange(insertIndex, 1, nsMsgViewNotificationCode::insertOrDelete);
+  NoteChange(insertIndex, 1, eNotificationCode::insertOrDelete);
   return NS_OK;
 }
 
@@ -728,7 +727,7 @@ nsresult nsMsgSearchDBView::RemoveByIndex(nsMsgViewIndex index) {
                        ~(MSG_VIEW_FLAG_ISTHREAD | nsMsgMessageFlags::Elided |
                          MSG_VIEW_FLAG_HASCHILDREN));
           m_levels[threadIndex] = 0;
-          NoteChange(threadIndex, 1, nsMsgViewNotificationCode::changed);
+          NoteChange(threadIndex, 1, eNotificationCode::changed);
         }
       }
 

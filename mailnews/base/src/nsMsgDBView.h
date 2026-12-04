@@ -34,6 +34,27 @@ static_assert(nsMsgViewIndex(nsMsgViewIndexArray::NoIndex) ==
 
 enum eFieldType { kCollationKey, kU32 };
 
+// For nsMsgDBView::NoteChange:
+enum eNotificationCode {
+  // No change; this call is just being used to potentially nest other sets of
+  // calls inside it.  The "where" and "num" parameters are unused.
+  none = 0,
+  // Some lines have been inserted or deleted. The "where" parameter will
+  // indicate the first line that has been added or removed; the "num" parameter
+  // will indicate how many lines, and will be positive on an insertion and
+  // negative on a deletion.
+  insertOrDelete = 1,
+  // Some lines have had their contents changed (e.g., messages have been marked
+  // read or something.)  "where" indicates the first line with a change; "num"
+  // indicates how many changed.
+  changed = 2,
+  // Everything changed.  We're now not displaying anything like what we were;
+  // we probably opened a new folder or something. The FE needs to forget
+  // anything it ever knew about what was being displayed, and start over.  The
+  // "where" and "num" parameters are unused.
+  all = 4,
+};
+
 // This is used in an nsTArray<> to keep track of a multi-column sort.
 class MsgViewSortColumnInfo {
  public:
@@ -462,7 +483,7 @@ class nsMsgDBView : public nsIMsgDBView,
    * @param aChangeType         changeType.
    */
   void NoteChange(nsMsgViewIndex aFirstLineChanged, int32_t aNumRows,
-                  nsMsgViewNotificationCodeValue aChangeType);
+                  eNotificationCode aChangeType);
 
   nsTArray<uint32_t> mIndicesToNoteChange;
 

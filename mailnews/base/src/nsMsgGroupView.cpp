@@ -600,19 +600,18 @@ nsresult nsMsgGroupView::OnNewHeader(nsIMsgDBHdr* newHdr, nsMsgKey aParentKey,
         // GetRowCount().
         // (msgIndexInThread states - new thread: 0, old thread at root: 1).
         if (newThread && GroupViewUsesDummyRow())
-          NoteChange(threadIndex, 2, nsMsgViewNotificationCode::insertOrDelete);
+          NoteChange(threadIndex, 2, eNotificationCode::insertOrDelete);
         else
           NoteChange(threadIndex + msgIndexInThread, 1,
-                     nsMsgViewNotificationCode::insertOrDelete);
+                     eNotificationCode::insertOrDelete);
 
         numRowsToInvalidate = msgIndexInThread;
       } else if (newThread) {
         // We still need the addition notification for new threads when elided.
-        NoteChange(threadIndex, 1, nsMsgViewNotificationCode::insertOrDelete);
+        NoteChange(threadIndex, 1, eNotificationCode::insertOrDelete);
       }
 
-      NoteChange(threadIndex, numRowsToInvalidate,
-                 nsMsgViewNotificationCode::changed);
+      NoteChange(threadIndex, numRowsToInvalidate, eNotificationCode::changed);
     }
   }
 
@@ -704,7 +703,7 @@ nsMsgGroupView::OnHdrDeleted(nsIMsgDBHdr* aHdrDeleted, nsMsgKey aParentKey,
                       m_flags[viewIndexOfThread], 0);
         }
       }
-      NoteChange(viewIndexOfThread, 1, nsMsgViewNotificationCode::changed);
+      NoteChange(viewIndexOfThread, 1, eNotificationCode::changed);
     }
   }
   groupThread->GetNumChildren(&numChildren);
