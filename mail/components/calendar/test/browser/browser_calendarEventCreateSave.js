@@ -5,7 +5,7 @@
 "use strict";
 
 /**
- * Tests create Save with the production dialog in a separate test document.
+ * Tests create Save in a separate Calendar dialog document.
  * That document has its own Redux store for unsaved values and Save progress.
  * Its `doTransaction` wrapper normally forwards writes to Thunderbird. Tests
  * can replace the wrapper's write function to pause or fail Save.
@@ -183,18 +183,18 @@ async function create(patch = {}) {
   Assert.ok(await dialog.show(), "The create dialog should open.");
 
   resetCalendarEventCreateDraft(dialog, calendar, {
-    availability: dialog.draft.availability,
+    availability: selectEventState(dialog, "selectCurrentDraft").availability,
     title: "New event",
     enabledRows: { location: true },
     location: "Retained room",
     ...patch,
   });
 
-  titleInput.value = dialog.draft.title;
+  titleInput.value = selectEventState(dialog, "selectCurrentDraft").title;
   titleInput.setCustomValidity("");
   titleInput.setAttribute("aria-invalid", "false");
   titleError.textContent = "";
-  locationInput.value = dialog.draft.location;
+  locationInput.value = selectEventState(dialog, "selectCurrentDraft").location;
   locationToggle.checked = true;
 
   await doc.l10n.translateFragment(dialog);
@@ -315,7 +315,11 @@ add_task(async function test_saveWithoutSuppliedFieldHelpers() {
   await closed;
 
   Assert.equal(calls, 1, "Keyboard Save should start one transaction.");
-  Assert.equal(dialog.draft, null, "Successful Save should clear the draft.");
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft"),
+    null,
+    "Successful Save should clear the draft."
+  );
 
   restoreSaveHandlers();
 });
@@ -385,7 +389,7 @@ add_task(async function test_partialInvalidFieldCanBeDisabled() {
   EventUtils.synthesizeKey(" ", {}, browser.contentWindow);
 
   Assert.ok(
-    !dialog.draft.enabledRows.location,
+    !selectEventState(dialog, "selectCurrentDraft").enabledRows.location,
     "Space should disable the optional row."
   );
   Assert.equal(
@@ -430,7 +434,7 @@ add_task(async function test_keyboardSaveSelectedCalendarAndClose() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     otherCalendar.id,
     "The draft should use the selected calendar."
   );
@@ -520,9 +524,13 @@ add_task(async function test_keyboardSaveSelectedCalendarAndClose() {
       1,
       "Keyboard Save should add one event to the selected calendar."
     );
-    Assert.equal(dialog.draft, null, "Successful Save should clear the draft.");
     Assert.equal(
-      dialog.mode,
+      selectEventState(dialog, "selectCurrentDraft"),
+      null,
+      "Successful Save should clear the draft."
+    );
+    Assert.equal(
+      selectEventState(dialog, "selectDialogMode"),
       null,
       "Successful Save should clear the create session."
     );
@@ -711,7 +719,7 @@ add_task(async function test_rowTogglePendingFailureAndKeyboardRetry() {
       "Space should change the location checkbox state."
     );
     Assert.equal(
-      dialog.draft.enabledRows.location,
+      selectEventState(dialog, "selectCurrentDraft").enabledRows.location,
       enabled,
       "The draft should reflect the location checkbox state."
     );
@@ -845,7 +853,7 @@ add_task(async function test_rowTogglePendingFailureAndKeyboardRetry() {
       "Retry should omit the disabled location value."
     );
     Assert.equal(
-      dialog.draft,
+      selectEventState(dialog, "selectCurrentDraft"),
       null,
       "Successful retry should clear the draft."
     );
@@ -891,7 +899,9 @@ add_task(async function test_staleCreateResultsKeepReplacementDialog() {
         );
       }
 
-      const replacement = JSON.stringify(dialog.draft);
+      const replacement = JSON.stringify(
+        selectEventState(dialog, "selectCurrentDraft")
+      );
 
       finish.resolve();
 
@@ -905,12 +915,12 @@ add_task(async function test_staleCreateResultsKeepReplacementDialog() {
         "An old Save result should keep the replacement dialog open."
       );
       Assert.equal(
-        dialog.mode,
+        selectEventState(dialog, "selectDialogMode"),
         mode,
         "An old Save result should preserve the replacement mode."
       );
       Assert.equal(
-        JSON.stringify(dialog.draft),
+        JSON.stringify(selectEventState(dialog, "selectCurrentDraft")),
         replacement,
         "An old Save result should preserve the replacement draft."
       );
@@ -932,7 +942,10 @@ add_task(async function test_draftResetBeforeSuccessfulSaveCloses() {
   await create();
 
   const sessionKey = dialog.calendarEventSessionKey;
-  const replacement = { ...dialog.draft, title: "Replacement after success" };
+  const replacement = {
+    ...selectEventState(dialog, "selectCurrentDraft"),
+    title: "Replacement after success",
+  };
   let savedRequestId;
 
   // The dialog's store listener schedules closing after success. This listener
@@ -977,7 +990,7 @@ add_task(async function test_draftResetBeforeSuccessfulSaveCloses() {
     "The draft reset should keep the successful request ID."
   );
   Assert.deepEqual(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     replacement,
     "The scheduled close should preserve the replacement draft."
   );
@@ -987,7 +1000,7 @@ add_task(async function test_draftResetBeforeSuccessfulSaveCloses() {
   restoreSaveHandlers();
 });
 
-add_task(async function test_productionSaveAddsRenderedCalendarEvent() {
+add_task(async function test_saveAddsRenderedCalendarEvent() {
   await CalendarTestUtils.setCalendarView(window, "week");
   await CalendarTestUtils.goToDate(
     window,
@@ -1007,7 +1020,7 @@ add_task(async function test_productionSaveAddsRenderedCalendarEvent() {
     productDialog.remove();
   });
 
-  Assert.ok(productDialog.open, "The production create dialog should open.");
+  Assert.ok(productDialog.open, "The Calendar create dialog should open.");
 
   productDialog.saveFields = {
     title: { ...fields.title, validate: values => ({ valid: !!values.title }) },
@@ -1033,7 +1046,7 @@ add_task(async function test_productionSaveAddsRenderedCalendarEvent() {
   Assert.equal(
     (await productDialog.save()).status,
     "success",
-    "The production dialog should save the new event."
+    "The Calendar dialog should save the new event."
   );
 
   await rendered;
@@ -1044,12 +1057,12 @@ add_task(async function test_productionSaveAddsRenderedCalendarEvent() {
   );
   Assert.ok(
     !productDialog.open,
-    "Successful Save should close the production dialog."
+    "Successful Save should close the Calendar dialog."
   );
   Assert.equal(
-    productDialog.draft,
+    selectEventState(productDialog, "selectCurrentDraft"),
     null,
-    "Successful Save should clear the production draft."
+    "Successful Save should clear the draft."
   );
 
   const saved = findEvent().occurrence;

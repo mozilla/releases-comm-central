@@ -234,12 +234,13 @@ add_task(async function test_createChoicesAndKeyboardSelection() {
   await waitForCategories(["Work"]);
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Work"],
     "Enter on the Work menu item should add Work to the draft"
   );
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     ["categories"],
     "Selection should change only the category section"
   );
@@ -275,12 +276,13 @@ add_task(async function test_createChoicesAndKeyboardSelection() {
   await waitForCategories([]);
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     [],
     "Enter on Remove should clear the draft category"
   );
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     [],
     "Restoring the empty selection should clear the category dirty state"
   );
@@ -408,7 +410,7 @@ add_task(async function test_enterCategoryName() {
     "Clearing the name should leave the menu open."
   );
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     [],
     "Clearing the name should preserve the draft."
   );
@@ -422,7 +424,7 @@ add_task(async function test_enterCategoryName() {
   await waitForCategories(["Workshop"]);
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Workshop"],
     "Enter should trim the new name and add it to the event draft."
   );
@@ -565,7 +567,7 @@ add_task(async function test_editSourceAndDraftOnlyChanges() {
   );
 
   Assert.ok(
-    !dialog.isDirty,
+    !selectEventState(dialog, "selectIsDirty"),
     "Loading selected event categories should leave the draft clean"
   );
 
@@ -608,7 +610,7 @@ add_task(async function test_editSourceAndDraftOnlyChanges() {
   await showCategories(firstEvent);
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Work", "Unknown category"],
     "Closing without Save should discard category changes"
   );
@@ -647,8 +649,9 @@ add_task(async function test_reselectedCategoryLeavesDraftClean() {
   await activateCategory(menu, work);
   await waitForCategories(["Unknown category"]);
 
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     ["categories"],
     "Removing a selected category should mark the category section changed"
   );
@@ -673,17 +676,18 @@ add_task(async function test_reselectedCategoryLeavesDraftClean() {
   await activateCategory(menu, work);
   await waitForCategories(["Unknown category", "Work"]);
 
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     [],
     "Restoring selected names in a different order should clear category changes"
   );
   Assert.ok(
-    !dialog.isDirty,
+    !selectEventState(dialog, "selectIsDirty"),
     "Unchecking and rechecking the same category should leave the draft clean"
   );
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Unknown category", "Work"],
     "Reselecting a category should preserve the current selection order"
   );
@@ -721,7 +725,7 @@ add_task(async function test_oldControlsCannotChangeReplacementEvent() {
   oldAdd.click();
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Personal"],
     "Old category actions should preserve the replacement event draft"
   );
@@ -734,7 +738,7 @@ add_task(async function test_oldControlsCannotChangeReplacementEvent() {
   );
 
   Assert.ok(
-    !dialog.isDirty,
+    !selectEventState(dialog, "selectIsDirty"),
     "Old category actions should leave the replacement baseline clean"
   );
 });
@@ -810,7 +814,7 @@ add_task(async function test_lateCategoryRenderingCannotReplaceCurrentEvent() {
   );
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Personal"],
     "Late category rendering should preserve the replacement event draft"
   );
@@ -859,7 +863,7 @@ add_task(async function test_pendingSaveDisablesCategoryControls() {
     "Pending Save should keep Work checked"
   );
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Work", "Unknown category"],
     "A category command during Save should preserve the draft"
   );
@@ -883,7 +887,7 @@ add_task(async function test_pendingSaveDisablesCategoryControls() {
   await waitForCategories(["Unknown category"]);
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Unknown category"],
     "A re-enabled category item should update the draft"
   );
@@ -995,7 +999,7 @@ add_task(async function test_editWithNoSelectedCategoriesLoadsChoices() {
   );
 
   Assert.ok(
-    !dialog.isDirty,
+    !selectEventState(dialog, "selectIsDirty"),
     "An empty edit selection should initialize a clean baseline"
   );
 
@@ -1005,7 +1009,7 @@ add_task(async function test_editWithNoSelectedCategoriesLoadsChoices() {
   await waitForCategories(["Work"]);
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Work"],
     "An event with no initial categories should accept a draft selection"
   );
@@ -1079,7 +1083,7 @@ add_task(async function test_categoryRowReconnects() {
   await waitForCategories(["Unknown category"]);
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Unknown category"],
     "The reconnected category menu should update the draft once per selection"
   );

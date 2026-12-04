@@ -214,8 +214,9 @@ add_task(async function test_createSavesThenEditShowsVideo() {
     "Editing a saved video conference should show Video on."
   );
   Assert.equal(urlInput.value, videoUrl, "Editing should show the saved URL.");
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     [],
     "Opening an event should leave the draft unchanged."
   );
@@ -261,8 +262,9 @@ add_task(async function test_editChangesThenDisablesVideo() {
   await show(saved);
   EventUtils.synthesizeMouseAtCenter(checkbox, {}, browser.contentWindow);
 
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     ["video"],
     "Turning Video off should change the video section."
   );
@@ -306,7 +308,7 @@ add_task(async function test_clearingUrlRemovesVideo() {
     "Clearing the URL should leave Video on."
   );
   Assert.equal(
-    dialog.draft.videoUrl,
+    selectEventState(dialog, "selectCurrentDraft").videoUrl,
     "",
     "Clearing should empty the draft URL."
   );
@@ -335,8 +337,9 @@ add_task(async function test_nonVideoConferenceIsPreserved() {
     "",
     "A phone conference should show no video URL."
   );
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     [],
     "Opening a phone event should leave the draft unchanged."
   );
@@ -381,12 +384,12 @@ add_task(async function test_failedSaveKeepsVideoDraft() {
   }
 
   Assert.equal(
-    dialog.draft.videoUrl,
+    selectEventState(dialog, "selectCurrentDraft").videoUrl,
     newUrl,
     "Failure should retain the typed URL."
   );
   Assert.ok(
-    dialog.draft.enabledRows.video,
+    selectEventState(dialog, "selectCurrentDraft").enabledRows.video,
     "Failure should retain the Video toggle."
   );
   Assert.equal(
@@ -447,7 +450,7 @@ add_task(async function test_pendingSaveDisablesVideoControls() {
     urlInput.dispatchEvent(new browser.contentWindow.Event("input"));
 
     Assert.equal(
-      dialog.draft.videoUrl,
+      selectEventState(dialog, "selectCurrentDraft").videoUrl,
       oldUrl,
       "Pending Save should reject URL changes."
     );

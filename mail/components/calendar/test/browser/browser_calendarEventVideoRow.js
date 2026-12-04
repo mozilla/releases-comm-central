@@ -100,7 +100,7 @@ function assertVideo(isOn, cause, url = "") {
     `${cause} should turn the Clear button ${state}`
   );
   Assert.strictEqual(
-    dialog.draft.enabledRows.video,
+    selectEventState(dialog, "selectCurrentDraft").enabledRows.video,
     isOn,
     `${cause} should turn the Video flag in the draft ${state}`
   );
@@ -110,12 +110,12 @@ function assertVideo(isOn, cause, url = "") {
     `${cause} should leave "${url}" in the URL input`
   );
   Assert.strictEqual(
-    dialog.draft.videoUrl,
+    selectEventState(dialog, "selectCurrentDraft").videoUrl,
     url,
     `${cause} should leave "${url}" as the draft URL`
   );
   Assert.deepEqual(
-    dialog.dirtySections,
+    selectEventState(dialog, "selectDirtySections"),
     sections,
     `${cause} should leave ${sections.length ? "only the video section" : "no sections"} changed`
   );
@@ -214,7 +214,11 @@ add_task(async function test_clearingDraftResetsVideo() {
     { sessionKey: dialog.calendarEventSessionKey }
   );
 
-  Assert.strictEqual(dialog.draft, null, "Clearing the draft should remove it");
+  Assert.strictEqual(
+    selectEventState(dialog, "selectCurrentDraft"),
+    null,
+    "Clearing the draft should remove it"
+  );
   Assert.ok(
     !row.hasAttribute("checked"),
     "Clearing the draft should turn the Video toggle off"
@@ -232,7 +236,7 @@ add_task(async function test_clearingDraftResetsVideo() {
   urlInput.dispatchEvent(new browser.contentWindow.Event("input"));
 
   Assert.strictEqual(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     null,
     "A late input event should not recreate the cleared draft"
   );

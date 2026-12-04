@@ -114,7 +114,10 @@ add_task(async function test_formattingAndBack() {
 
   EventUtils.sendString("Description text", editorWindow);
   await TestUtils.waitForCondition(
-    () => dialog.draft.description.includes("Description text"),
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").description.includes(
+        "Description text"
+      ),
     "Typing should update the Description draft."
   );
   const selection = editorWindow.getSelection();
@@ -125,7 +128,10 @@ add_task(async function test_formattingAndBack() {
   EventUtils.synthesizeKey("KEY_Enter", {}, editorWindow);
 
   await TestUtils.waitForCondition(
-    () => dialog.draft.description.includes("<b>Description text</b>"),
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").description.includes(
+        "<b>Description text</b>"
+      ),
     "Keyboard activation should apply bold to the selected text."
   );
   Assert.equal(
@@ -138,7 +144,7 @@ add_task(async function test_formattingAndBack() {
     "true",
     "The Bold button should expose its selected state."
   );
-  const draft = dialog.draft.description;
+  const draft = selectEventState(dialog, "selectCurrentDraft").description;
 
   back.scrollIntoView();
   EventUtils.synthesizeMouseAtCenter(back, {}, browser.contentWindow);
@@ -151,7 +157,7 @@ add_task(async function test_formattingAndBack() {
     "Back should return focus to the Description navigation button."
   );
   Assert.equal(
-    dialog.draft.description,
+    selectEventState(dialog, "selectCurrentDraft").description,
     draft,
     "Back should keep the serializable Description draft."
   );
@@ -253,7 +259,10 @@ add_task(async function test_modalLinkPopup() {
   await applied;
 
   await TestUtils.waitForCondition(
-    () => dialog.draft.description.includes(`href="${url}"`),
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").description.includes(
+        `href="${url}"`
+      ),
     "Applying the link should update the draft."
   );
   Assert.equal(
@@ -283,7 +292,10 @@ add_task(async function test_editorRendersSavedDescription() {
 
   Assert.ok(shown, "The stored event should open in edit mode.");
   const { frame, editorDoc, input } = await openEditor();
-  const originalDescription = dialog.draft.description;
+  const originalDescription = selectEventState(
+    dialog,
+    "selectCurrentDraft"
+  ).description;
 
   Assert.ok(
     input.querySelector("h2"),
@@ -307,14 +319,18 @@ add_task(async function test_editorRendersSavedDescription() {
     "The editor should apply the stored inline alignment."
   );
   Assert.ok(
-    dialog.draft.description.includes("First"),
+    selectEventState(dialog, "selectCurrentDraft").description.includes(
+      "First"
+    ),
     "The draft should keep text that uses an editor control class."
   );
 
   const editor = input.closest("calendar-description-editor");
 
   editor.setDocument("<div>Another draft</div>");
-  editor.setDocument(dialog.draft.description);
+  editor.setDocument(
+    selectEventState(dialog, "selectCurrentDraft").description
+  );
   Assert.equal(
     frame.contentWindow.getComputedStyle(input.querySelector("pre")).textAlign,
     "right",
@@ -346,7 +362,10 @@ add_task(async function test_editorRendersSavedDescription() {
   );
   linkForm.requestSubmit();
   await TestUtils.waitForCondition(
-    () => dialog.draft.description.includes('href="tel:+15551234"'),
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").description.includes(
+        'href="tel:+15551234"'
+      ),
     "The link form should accept a telephone link allowed by Calendar."
   );
 
@@ -355,7 +374,9 @@ add_task(async function test_editorRendersSavedDescription() {
   undo.focus();
   EventUtils.synthesizeKey("KEY_Enter", {}, frame.contentWindow);
   await TestUtils.waitForCondition(
-    () => dialog.draft.description == originalDescription,
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").description ==
+      originalDescription,
     "Undo should restore the original Description draft after editing a link."
   );
   Assert.equal(
@@ -466,7 +487,9 @@ add_task(async function test_toolbarHistory() {
   undo.focus();
   EventUtils.synthesizeKey("KEY_Enter", {}, editorWindow);
   await TestUtils.waitForCondition(
-    () => undo.disabled && dialog.draft.description == "",
+    () =>
+      undo.disabled &&
+      selectEventState(dialog, "selectCurrentDraft").description == "",
     "Undoing all changes should restore the empty Description draft."
   );
   Assert.ok(
@@ -481,7 +504,10 @@ add_task(async function test_toolbarHistory() {
 
   EventUtils.sendString("New notes", editorWindow);
   await TestUtils.waitForCondition(
-    () => dialog.draft.description.includes("New notes") && redo.disabled,
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").description.includes(
+        "New notes"
+      ) && redo.disabled,
     "Typing after Undo should update the draft and discard Redo history."
   );
 
@@ -582,7 +608,11 @@ add_task(async function test_descriptionEditorInCalendarTab() {
   await SimpleTest.promiseFocus(frame.contentWindow);
   EventUtils.sendString("Updated ", frame.contentWindow);
   await TestUtils.waitForCondition(
-    () => createEditDialog.draft.description.includes("Updated"),
+    () =>
+      selectEventState(
+        createEditDialog,
+        "selectCurrentDraft"
+      ).description.includes("Updated"),
     "The Description draft should include the text typed in the editor."
   );
 
@@ -681,7 +711,7 @@ add_task(async function test_saveFormattedDescription() {
   createEditDialog = document.getElementById("calendarEventCreateEditDialog");
 
   Assert.deepEqual(
-    createEditDialog.dirtySections,
+    selectEventState(createEditDialog, "selectDirtySections"),
     [],
     "Opening the event should leave the draft unchanged."
   );
@@ -697,7 +727,11 @@ add_task(async function test_saveFormattedDescription() {
   EventUtils.sendString(descriptionText, editorWindow);
 
   await TestUtils.waitForCondition(
-    () => createEditDialog.draft.description.includes(descriptionText),
+    () =>
+      selectEventState(
+        createEditDialog,
+        "selectCurrentDraft"
+      ).description.includes(descriptionText),
     "The Description draft should include the typed text."
   );
 
@@ -710,7 +744,10 @@ add_task(async function test_saveFormattedDescription() {
 
   await TestUtils.waitForCondition(
     () =>
-      createEditDialog.draft.description.includes(`<b>${descriptionText}</b>`),
+      selectEventState(
+        createEditDialog,
+        "selectCurrentDraft"
+      ).description.includes(`<b>${descriptionText}</b>`),
     "The Description draft should include the text in bold."
   );
 
@@ -720,7 +757,7 @@ add_task(async function test_saveFormattedDescription() {
   const saveButton = createEditDialog.querySelector(".calendar-event-save");
 
   Assert.deepEqual(
-    createEditDialog.dirtySections,
+    selectEventState(createEditDialog, "selectDirtySections"),
     ["description"],
     "Only the Description should change before Save."
   );

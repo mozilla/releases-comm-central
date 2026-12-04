@@ -164,7 +164,7 @@ add_task(async function test_requiredTitleAndRetry() {
     input.focus();
     EventUtils.sendString(title, browser.contentWindow);
 
-    const draft = dialog.draft;
+    const draft = selectEventState(dialog, "selectCurrentDraft");
     const result = await dialog.save();
 
     Assert.equal(result.status, "invalid", "An empty title should block Save.");
@@ -173,8 +173,9 @@ add_task(async function test_requiredTitleAndRetry() {
       previousCount,
       "An empty title should not create an event."
     );
-    Assert.deepEqual(
-      dialog.draft,
+    await assertEventState(
+      dialog,
+      "selectCurrentDraft",
       draft,
       "A title error should retain the draft."
     );
@@ -283,7 +284,7 @@ add_task(async function test_loadedAndEditedLongTitle() {
     "Editing a title over 180 characters should fail the native length check."
   );
 
-  const draft = dialog.draft;
+  const draft = selectEventState(dialog, "selectCurrentDraft");
   const result = await dialog.save();
 
   Assert.equal(
@@ -296,8 +297,9 @@ add_task(async function test_loadedAndEditedLongTitle() {
     previousCount,
     "An edited long title should not create an event."
   );
-  Assert.deepEqual(
-    dialog.draft,
+  await assertEventState(
+    dialog,
+    "selectCurrentDraft",
     draft,
     "A length error should retain the draft."
   );

@@ -108,7 +108,7 @@ add_task(async function test_descriptionNavigation() {
     row,
     "calendar-dialog-open-subview"
   );
-  const draft = dialog.draft;
+  const draft = selectEventState(dialog, "selectCurrentDraft");
   const size = manager.getBoundingClientRect().toJSON();
 
   button.focus();
@@ -148,7 +148,12 @@ add_task(async function test_descriptionNavigation() {
     button,
     "Back should focus Add description."
   );
-  Assert.deepEqual(dialog.draft, draft, "Back should preserve the draft.");
+  await assertEventState(
+    dialog,
+    "selectCurrentDraft",
+    draft,
+    "Back should preserve the draft."
+  );
 
   EventUtils.synthesizeMouseAtCenter(button, {}, browser.contentWindow);
   Assert.ok(

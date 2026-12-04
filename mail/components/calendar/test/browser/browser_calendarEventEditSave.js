@@ -282,7 +282,7 @@ add_task(async function test_storeUpdatesBeforeConnection() {
     "The idle replacement should allow native dismissal."
   );
   Assert.equal(
-    replacement.draft.title,
+    selectEventState(replacement, "selectCurrentDraft").title,
     "Before connection",
     "The replacement should load the stored event instead of the discarded edit."
   );
@@ -328,8 +328,16 @@ add_task(async function test_closeButtonDiscardsEditedDraft() {
     await closed;
 
     Assert.ok(!dialog.open, "Close should dismiss the edited dialog.");
-    Assert.equal(dialog.draft, null, "Close should discard the draft.");
-    Assert.equal(dialog.mode, null, "Close should clear the edit session.");
+    Assert.equal(
+      selectEventState(dialog, "selectCurrentDraft"),
+      null,
+      "Close should discard the draft."
+    );
+    Assert.equal(
+      selectEventState(dialog, "selectDialogMode"),
+      null,
+      "Close should clear the edit session."
+    );
     Assert.equal(
       (await calendar.getItem(original.id)).title,
       "Before Close",
@@ -371,7 +379,7 @@ add_task(async function test_onlySaveButtonInvokesSave() {
 
   Assert.ok(dialog.open, "Unrelated clicks should leave the dialog open.");
   Assert.equal(
-    dialog.draft.title,
+    selectEventState(dialog, "selectCurrentDraft").title,
     "After Save",
     "Clicks should retain the draft."
   );
@@ -425,7 +433,10 @@ add_task(async function test_invalidActiveFieldsBlockSave() {
     }
   );
 
-  Assert.ok(!dialog.canSave, "An invalid title should block Save.");
+  Assert.ok(
+    !selectEventState(dialog, "selectCanSave"),
+    "An invalid title should block Save."
+  );
   Assert.ok(
     button.disabled,
     "An invalid title should disable the Save button."
@@ -442,7 +453,7 @@ add_task(async function test_invalidActiveFieldsBlockSave() {
   Assert.equal(transactions, 0, "Invalid Save should not start a transaction.");
   Assert.ok(dialog.open, "Rejected Save should leave the dialog open.");
   Assert.equal(
-    dialog.draft.title,
+    selectEventState(dialog, "selectCurrentDraft").title,
     "Retained title",
     "Rejected Save should retain the edited title."
   );
@@ -462,7 +473,10 @@ add_task(async function test_invalidActiveFieldsBlockSave() {
     }
   );
 
-  Assert.ok(dialog.canSave, "A valid title should permit Save.");
+  Assert.ok(
+    selectEventState(dialog, "selectCanSave"),
+    "A valid title should permit Save."
+  );
   Assert.ok(!button.disabled, "A valid title should enable the Save button.");
 
   await redux.dispatchAction(
@@ -489,7 +503,7 @@ add_task(async function test_invalidActiveFieldsBlockSave() {
     });
 
     Assert.equal(
-      dialog.canSave,
+      selectEventState(dialog, "selectCanSave"),
       !enabled,
       "An invalid row should permit Save only while disabled."
     );
@@ -514,7 +528,7 @@ add_task(async function test_invalidActiveFieldsBlockSave() {
     "Rejected row edits should not start transactions."
   );
   Assert.equal(
-    dialog.draft.location,
+    selectEventState(dialog, "selectCurrentDraft").location,
     "Retained room",
     "Row changes should retain the draft value."
   );
@@ -555,7 +569,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   await edit(original);
 
   Assert.equal(
-    dialog.draft.title,
+    selectEventState(dialog, "selectCurrentDraft").title,
     "Before Save",
     "The draft should contain the stored title."
   );
@@ -713,13 +727,21 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     "After Save",
     "Enter on Save should store the edited title."
   );
-  Assert.equal(dialog.draft, null, "Save should clear the draft.");
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft"),
+    null,
+    "Save should clear the draft."
+  );
   Assert.equal(
     doc.activeElement,
     opener,
     "Closing should restore focus to the opener."
   );
-  Assert.equal(dialog.mode, null, "Save should clear the edit session.");
+  Assert.equal(
+    selectEventState(dialog, "selectDialogMode"),
+    null,
+    "Save should clear the edit session."
+  );
   Assert.ok(
     !dialog.hasAttribute("event-id"),
     "Save should clear the event ID."
@@ -845,7 +867,7 @@ add_task(
     );
     Assert.ok(dialog.open, "The dialog should remain open after Save fails.");
     Assert.equal(
-      dialog.draft.title,
+      selectEventState(dialog, "selectCurrentDraft").title,
       "A edited",
       "The failed Save should retain the edited draft title."
     );
@@ -1011,7 +1033,7 @@ add_task(async function test_occurrenceRouteLoadsBeforeSave() {
     "The requested occurrence should open in the dialog."
   );
   Assert.equal(
-    dialog.draft.start.nativeTime,
+    selectEventState(dialog, "selectCurrentDraft").start.nativeTime,
     String(recurrenceId.nativeTime),
     "The draft should contain the requested occurrence date."
   );
@@ -1097,7 +1119,7 @@ add_task(async function test_saveUpdatesRenderedCalendarView() {
     "The dialog should close after Save succeeds."
   );
   Assert.equal(
-    productDialog.draft,
+    selectEventState(productDialog, "selectCurrentDraft"),
     null,
     "The dialog should clear its saved draft."
   );
@@ -1269,7 +1291,7 @@ add_task(async function test_separateDocumentsSaveAfterCalendarMove() {
     "The second document's dialog should close after Save succeeds."
   );
   Assert.equal(
-    second.draft,
+    selectEventState(second, "selectCurrentDraft"),
     null,
     "The second document should clear its saved draft."
   );
@@ -1278,7 +1300,7 @@ add_task(async function test_separateDocumentsSaveAfterCalendarMove() {
     "The first document's dialog should close after its newest Save."
   );
   Assert.equal(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     null,
     "The first document should clear its saved draft."
   );
@@ -1430,7 +1452,11 @@ add_task(async function test_escapeDismissesReadyAndFailedButNotPending() {
         opener,
         "Escape should return focus to the opener."
       );
-      Assert.equal(dialog.draft, null, "Escape should discard the draft.");
+      Assert.equal(
+        selectEventState(dialog, "selectCurrentDraft"),
+        null,
+        "Escape should discard the draft."
+      );
       Assert.equal(
         (await calendar.getItem(original.id)).title,
         "Escape",
@@ -1456,7 +1482,7 @@ add_task(async function test_nativeCloseRequestsKeepReturnValues() {
     "Native close requests should keep the caller's return value."
   );
   Assert.equal(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     null,
     "Native close requests should clear the draft."
   );
@@ -1488,12 +1514,12 @@ add_task(async function test_loadFormattedDescriptionBeforeShow() {
 
   Assert.ok(shown, "The stored event should open in edit mode.");
   Assert.equal(
-    dialog.draft.description,
+    selectEventState(dialog, "selectCurrentDraft").description,
     '<h2>Agenda</h2><p><em>First</em><span style="font-weight: bold">Bold</span><a>unsafe</a><a href="tel:+15551234">Call</a></p>',
     "The ready draft should preserve inline formatting and safe links."
   );
   Assert.ok(
-    !dialog.isDirty,
+    !selectEventState(dialog, "selectIsDirty"),
     "Loading the description should leave the draft clean."
   );
 
@@ -1505,7 +1531,7 @@ add_task(async function test_loadFormattedDescriptionBeforeShow() {
   const replaced = await dialog.show();
   Assert.ok(replaced, "The plain event should open.");
   Assert.equal(
-    dialog.draft.description,
+    selectEventState(dialog, "selectCurrentDraft").description,
     "&lt;b&gt;literal&lt;/b&gt;<br>second line",
     "A plain description should retain literal markup and line breaks."
   );

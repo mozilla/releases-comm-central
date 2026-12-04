@@ -67,6 +67,28 @@ export function canMoveCalendarEvent(event) {
 }
 
 /**
+ * Checks whether the loaded source still permits a calendar change.
+ *
+ * @param {?CalendarEventSourceSnapshot} snapshot - The loaded source, or null
+ *   before loading or in create mode.
+ * @returns {boolean} Whether the user can change the calendar.
+ */
+export function canChangeSourceCalendar(snapshot) {
+  if (!snapshot) {
+    return true;
+  }
+
+  const calendar = cal.manager.getCalendarById(snapshot.calendar.id);
+
+  return (
+    snapshot.canChangeCalendar &&
+    !!calendar &&
+    cal.acl.isCalendarWritable(calendar) &&
+    cal.acl.userCanDeleteItemsFromCalendar(calendar)
+  );
+}
+
+/**
  * Returns whether the calendar supports events and permits adding one.
  * Reads the Calendar object because permissions can change after the dialog
  * copies the calendar's name and color for display. This check does not require

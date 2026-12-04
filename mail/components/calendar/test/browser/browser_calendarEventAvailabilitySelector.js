@@ -71,7 +71,7 @@ add_task(async function test_optionsAndDraftOnlyChanges() {
   await doc.l10n.translateFragment(dialog);
 
   const select = dialog.querySelector(".availability-selector");
-  const initial = dialog.draft;
+  const initial = selectEventState(dialog, "selectCurrentDraft");
 
   Assert.ok(select, "The footer should have an availability selector");
   Assert.equal(
@@ -167,14 +167,16 @@ add_task(async function test_optionsAndDraftOnlyChanges() {
       "Selection should dispatch only the availability section patch"
     );
 
-    Assert.deepEqual(
-      dialog.draft,
+    await assertEventState(
+      dialog,
+      "selectCurrentDraft",
       { ...initial, availability: value },
       "Selection should change only the draft availability"
     );
 
-    Assert.deepEqual(
-      dialog.dirtySections,
+    await assertEventState(
+      dialog,
+      "selectDirtySections",
       value === initial.availability ? [] : ["availability"],
       "Only a change from the starting value should make availability dirty"
     );
@@ -193,7 +195,7 @@ add_task(async function test_optionsAndDraftOnlyChanges() {
   );
 
   Assert.equal(
-    dialog.draft.availability,
+    selectEventState(dialog, "selectCurrentDraft").availability,
     "default",
     "A disabled selector should not patch the draft"
   );
@@ -205,7 +207,7 @@ add_task(async function test_optionsAndDraftOnlyChanges() {
   );
 
   Assert.equal(
-    dialog.draft.availability,
+    selectEventState(dialog, "selectCurrentDraft").availability,
     "default",
     "Unsupported values should not patch the draft"
   );
@@ -219,7 +221,7 @@ add_task(async function test_keyboardAndReplacement() {
   select.focus();
   EventUtils.synthesizeKey("f", {}, browser.contentWindow);
   await TestUtils.waitForCondition(
-    () => dialog.draft.availability == "free",
+    () => selectEventState(dialog, "selectCurrentDraft").availability == "free",
     "Keyboard selection should update availability"
   );
 
@@ -267,7 +269,7 @@ add_task(async function test_keyboardAndReplacement() {
   );
 
   Assert.equal(
-    dialog.draft.availability,
+    selectEventState(dialog, "selectCurrentDraft").availability,
     "busy",
     "An obsolete event should not change the new draft"
   );
@@ -310,7 +312,7 @@ add_task(async function test_savedEventAndRouteReplacement() {
 
   dialog.setCalendarEventRoute();
   await TestUtils.waitForCondition(
-    () => dialog.draft !== null,
+    () => selectEventState(dialog, "selectCurrentDraft") !== null,
     "The replacement route should initialize its draft"
   );
 
@@ -329,7 +331,7 @@ add_task(async function test_savedEventAndRouteReplacement() {
   );
 
   Assert.equal(
-    dialog.draft.availability,
+    selectEventState(dialog, "selectCurrentDraft").availability,
     "busy",
     "The replacement create route should start with the timed event preference"
   );
@@ -361,7 +363,7 @@ add_task(async function test_popupReplacement() {
   await hidden;
 
   Assert.equal(
-    dialog.draft.availability,
+    selectEventState(dialog, "selectCurrentDraft").availability,
     "busy",
     "Closing the old popup should preserve replacement availability"
   );

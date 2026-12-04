@@ -226,7 +226,7 @@ async function keyboardSave() {
     "Successful Save should restore opener focus."
   );
   Assert.equal(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     null,
     "Successful Save should clear the category draft."
   );
@@ -299,7 +299,7 @@ add_task(async function test_cancelAndCloseDiscardCategories() {
         "Cancelling the occurrence prompt should cancel Save."
       );
       Assert.deepEqual(
-        dialog.draft.categories,
+        selectEventState(dialog, "selectCurrentDraft").categories,
         ["Work", "Personal"],
         "Cancelled Save should retain the category draft."
       );
@@ -328,7 +328,7 @@ add_task(async function test_cancelAndCloseDiscardCategories() {
       "Cancel or close should preserve saved categories."
     );
     Assert.equal(
-      dialog.draft,
+      selectEventState(dialog, "selectCurrentDraft"),
       null,
       "Closing should discard the unsaved category draft."
     );
@@ -408,7 +408,7 @@ add_task(async function test_pendingFailureAndKeyboardRetry() {
     "A provider failure should report an error."
   );
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Work", "Personal"],
     "Failure should retain selected categories for retry."
   );

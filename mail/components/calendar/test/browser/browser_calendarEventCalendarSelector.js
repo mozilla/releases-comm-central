@@ -391,7 +391,7 @@ add_task(async function test_popupClosesWhenEventChanges() {
     "The control should be disabled during event loading"
   );
   Assert.equal(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     null,
     "The previous event's draft should be cleared during loading"
   );
@@ -417,7 +417,7 @@ add_task(async function test_popupClosesWhenEventChanges() {
     "The loaded dialog should reuse the calendar control"
   );
   Assert.equal(
-    dialog.draft.title,
+    selectEventState(dialog, "selectCurrentDraft").title,
     nextEvent.title,
     "The draft should contain the next event's title"
   );
@@ -477,7 +477,7 @@ add_task(async function test_popupClosesWhenEventChanges() {
     "The popup choice should update the calendar control"
   );
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     defaultCalendar.id,
     "The popup choice should update the next event's draft"
   );
@@ -499,11 +499,14 @@ add_task(async function test_defaultsAndUnavailableCalendar() {
     "The usable default should be selected"
   );
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     defaultCalendar.id,
     "The draft should use the default calendar"
   );
-  Assert.ok(!dialog.isDirty, "The default should leave the draft unchanged");
+  Assert.ok(
+    !selectEventState(dialog, "selectIsDirty"),
+    "The default should leave the draft unchanged"
+  );
   Assert.ok(!select.disabled, "The selector should permit calendar selection");
 
   defaultCalendar.setProperty("calendar-main-in-composite", false);
@@ -526,7 +529,7 @@ add_task(async function test_defaultsAndUnavailableCalendar() {
     "If no calendar is usable, the selector should keep the default ID"
   );
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     defaultCalendar.id,
     "The draft should retain the unavailable default calendar"
   );
@@ -618,7 +621,7 @@ add_task(async function test_editPermissionAndOccurrence() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     firstCalendar.id,
     "A disabled occurrence should reject selection"
   );
@@ -677,7 +680,7 @@ add_task(async function test_oldDefaultCannotChangeNewOperation() {
   await oldLookup.promise;
 
   Assert.equal(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     null,
     "The old default should not recreate the cleared draft"
   );
@@ -696,18 +699,25 @@ add_task(async function test_oldDefaultCannotChangeNewOperation() {
   originalGetItem = null;
   releaseRequest = null;
 
-  Assert.equal(dialog.mode, "edit", "The route should remain in edit mode");
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectDialogMode"),
+    "edit",
+    "The route should remain in edit mode"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     firstCalendar.id,
     "A pending create default should not replace the edit calendar"
   );
   Assert.equal(
-    dialog.draft.title,
+    selectEventState(dialog, "selectCurrentDraft").title,
     savedEvent.title,
     "The edit draft should use the saved event title"
   );
-  Assert.ok(!dialog.isDirty, "The loaded edit draft should be unchanged");
+  Assert.ok(
+    !selectEventState(dialog, "selectIsDirty"),
+    "The loaded edit draft should be unchanged"
+  );
 });
 
 add_task(async function test_reduxRenderingKeyboardAndAccessibility() {
@@ -751,7 +761,9 @@ add_task(async function test_reduxRenderingKeyboardAndAccessibility() {
 
   EventUtils.synthesizeKey("f", {}, browser.contentWindow);
   await TestUtils.waitForCondition(
-    () => dialog.draft.calendarId == firstCalendar.id,
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").calendarId ==
+      firstCalendar.id,
     "Keyboard selection updates the draft"
   );
 
@@ -808,7 +820,7 @@ add_task(async function test_reduxRenderingKeyboardAndAccessibility() {
     "setCalendarOptions",
     {
       sessionKey: dialog.calendarEventSessionKey,
-      calendarId: dialog.draft.calendarId,
+      calendarId: selectEventState(dialog, "selectCurrentDraft").calendarId,
       calendars: selection.calendars.map(calendar =>
         calendar.id == defaultCalendar.id
           ? { ...calendar, name: "Renamed calendar" }
@@ -1013,7 +1025,7 @@ add_task(async function test_calendarUpdatesKeepUnchangedOptions() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     defaultCalendar.id,
     "The reused control should change the current request's draft"
   );
@@ -1047,7 +1059,7 @@ add_task(async function test_onlyCurrentEnabledDropdownChangesCalendar() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     defaultCalendar.id,
     "An unrelated dropdown should not change the current draft"
   );
@@ -1058,7 +1070,7 @@ add_task(async function test_onlyCurrentEnabledDropdownChangesCalendar() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     firstCalendar.id,
     "The current enabled dropdown should change the draft"
   );
@@ -1071,7 +1083,7 @@ add_task(async function test_onlyCurrentEnabledDropdownChangesCalendar() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     firstCalendar.id,
     "A disabled current dropdown should not change the draft"
   );
@@ -1118,7 +1130,7 @@ add_task(async function test_sourcePermissionUpdatesWithoutReloadingEvent() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     firstCalendar.id,
     "A read-only source should prevent moving the draft to a writable calendar"
   );
@@ -1133,13 +1145,13 @@ add_task(async function test_sourcePermissionUpdatesWithoutReloadingEvent() {
   );
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     defaultCalendar.id,
     "Restoring source permission should allow choosing another calendar"
   );
 
-  const draft = dialog.draft;
-  const dirty = dialog.dirtySections;
+  const draft = selectEventState(dialog, "selectCurrentDraft");
+  const dirty = selectEventState(dialog, "selectDirtySections");
 
   // The draft now names the destination, but a move still removes the source.
   updated = BrowserTestUtils.waitForAttribute("disabled", select);
@@ -1150,13 +1162,15 @@ add_task(async function test_sourcePermissionUpdatesWithoutReloadingEvent() {
     !defaultCalendar.readOnly,
     "The selected destination should remain writable"
   );
-  Assert.deepEqual(
-    dialog.draft,
+  await assertEventState(
+    dialog,
+    "selectCurrentDraft",
     draft,
     "A source permission change should preserve all unsaved draft values"
   );
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     dirty,
     "A source permission change should preserve the changed sections"
   );
@@ -1263,15 +1277,15 @@ add_task(async function test_choicesUpdateWithoutReloadingEvent() {
   await SpecialPowers.popPrefEnv();
 
   Assert.equal(
-    dialog.draft.calendarId,
+    selectEventState(dialog, "selectCurrentDraft").calendarId,
     calendar.id,
     "The popup choice should update the draft to the live calendar"
   );
 
   dialog.updateDraftSection("title", { title: "Unsaved live choice" });
 
-  const draft = dialog.draft;
-  const dirty = dialog.dirtySections;
+  const draft = selectEventState(dialog, "selectCurrentDraft");
+  const dirty = selectEventState(dialog, "selectDirtySections");
   let updated = waitForChoice(
     choice => choice?.textContent === "Renamed live calendar"
   );
@@ -1343,13 +1357,15 @@ add_task(async function test_choicesUpdateWithoutReloadingEvent() {
     select,
     "Live choice changes should keep the current control"
   );
-  Assert.deepEqual(
-    dialog.draft,
+  await assertEventState(
+    dialog,
+    "selectCurrentDraft",
     draft,
     "Live choice changes should preserve all unsaved draft values"
   );
-  Assert.deepEqual(
-    dialog.dirtySections,
+  await assertEventState(
+    dialog,
+    "selectDirtySections",
     dirty,
     "Live choice changes should preserve the changed sections"
   );

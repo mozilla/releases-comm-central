@@ -117,7 +117,7 @@ async function loadEvent(event) {
 async function resetToCreate() {
   dialog.setCalendarEventRoute();
   await TestUtils.waitForCondition(
-    () => dialog.mode == "create",
+    () => selectEventState(dialog, "selectDialogMode") == "create",
     "The dialog should enter create mode"
   );
 }

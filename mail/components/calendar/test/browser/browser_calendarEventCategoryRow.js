@@ -154,7 +154,7 @@ add_task(async function test_chipsAndKeyboardControls() {
 
   const add = row.querySelector(".calendar-event-add-category");
   const remove = row.querySelector(".calendar-event-remove-category");
-  const initialDraft = dialog.draft;
+  const initialDraft = selectEventState(dialog, "selectCurrentDraft");
 
   add.focus();
   EventUtils.synthesizeKey(
@@ -235,7 +235,7 @@ add_task(async function test_chipsAndKeyboardControls() {
   );
 
   Assert.deepEqual(
-    dialog.draft.categories,
+    selectEventState(dialog, "selectCurrentDraft").categories,
     ["Personal"],
     "Enter on the remove button should remove only its draft category"
   );

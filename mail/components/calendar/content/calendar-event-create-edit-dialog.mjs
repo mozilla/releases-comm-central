@@ -8,9 +8,11 @@ import {
 } from "./positioned-dialog.mjs";
 import { CalendarEventDialogSourceMixin } from "./calendar-event-dialog-source-mixin.mjs";
 import { store } from "moz-src:///comm/mail/base/content/state/store.mjs";
-import { saveCalendarEventEdit } from "./calendar-event-edit-save.mjs";
-import { saveCalendarEventCreate } from "./calendar-event-create-save.mjs";
-import { descriptionToPlainText } from "./calendar-event-description-format.mjs";
+import {
+  initializeCreateCalendar,
+  refreshCalendarOptions,
+  saveCalendarEvent,
+} from "./state/calendar-event-create-edit-actions.mjs";
 import {
   calendarEventAvailabilitySaveField,
   calendarEventCategorySaveField,
@@ -19,6 +21,7 @@ import {
 } from "./calendar-event-save-fields.mjs";
 import { availabilityFromTransparency } from "./calendar-event-source-loader.mjs";
 import {
+  canChangeSourceCalendar,
   loadCalendarOptions,
   observeCalendarOptions,
   snapshotCalendar,
@@ -26,16 +29,13 @@ import {
 import {
   clearCalendarEventDraft,
   createInitialCalendarEventDraft,
-  initializeFields,
   resetForCreate,
   resetFromSource,
-  selectCalendarEventDraftState,
   setSectionValidity,
   updateSection,
 } from "./state/calendarEventDraftSlice.mjs";
 import {
   clearCalendarEventCreateEditSession,
-  selectCalendarEventCreateEditSession,
   startCreateSession,
   startEditSession,
 } from "./state/calendarEventCreateEditSessionSlice.mjs";
@@ -43,19 +43,23 @@ import {
   changeCalendar,
   clearCalendarOptions,
   clearCalendarSelection,
-  selectCalendarChoices,
-  setCalendarOptions,
   setCalendarSelection,
 } from "./state/calendarEventCalendarSlice.mjs";
 import {
   selectAvailabilityControl,
-  selectCalendarColorId,
   createCalendarControlSelector,
   selectCalendarAvailability,
+  selectCalendarColorId,
+  selectCanCloseAfterSave,
+  selectCanCloseDialog,
+  selectCompletedSave,
+  selectDescriptionPreview,
+  selectEventToDelete,
+  selectIsCalendarInvalid,
+  selectIsEditRouteLocked,
+  selectShowEventMenu,
+  selectSaveViewModel,
   selectTitleViewModel,
-  selectCalendarValidity,
-  selectCanSave,
-  selectDescriptionDocument,
 } from "./state/calendar-event-create-edit-selectors.mjs";
 import "./calendar-dialog-navigation-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-dialog-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
@@ -76,7 +80,7 @@ const { cal } = ChromeUtils.importESModule(
  * controls, and Location controls.
  *
  * Keeps unsaved values (the draft) in the document's Redux store under a fixed
- * session key. Public getters return copies so callers cannot change the draft.
+ * session key. Selectors provide the values used to render the dialog.
  * The route attributes select a saved event or one occurrence in a repeating
  * series. An empty route starts a new event.
  *
@@ -126,66 +130,6 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * @type {?function(): boolean}
    */
   #isNavigationCurrent = null;
-
-  /**
-   * The latest "create" or "edit" mode and work state for this dialog.
-   *
-   * @type {?CalendarEventCreateEditSession}
-   */
-  #createEditSession = null;
-
-  /**
-   * The latest source session for this dialog, or null when there is none.
-   *
-   * @type {?CalendarEventSourceSession}
-   */
-  #sourceSession = null;
-
-  /**
-   * A copy of the current editable values, or null before a draft exists.
-   *
-   * @type {?CalendarEventDraft}
-   */
-  #draft = null;
-
-  /**
-   * The latest draft values, starting values, changed sections, and validation
-   * results for each section.
-   *
-   * @type {?CalendarEventDraftState}
-   */
-  #draftState = null;
-
-  /**
-   * Names of field sections whose values differ from their starting values.
-   *
-   * @type {string[]}
-   */
-  #dirtySections = [];
-
-  /**
-   * True when at least one field section differs from its starting values.
-   *
-   * @type {boolean}
-   */
-  #isDirty = false;
-
-  /**
-   * True when a draft exists, no work is pending, and stored results for enabled
-   * sections are valid. This value does not run validation or check permissions.
-   * In create mode, the Save button can stay enabled while this value is false
-   * so the user can run validation again after correcting a field.
-   *
-   * @type {boolean}
-   */
-  #canSave = false;
-
-  /**
-   * The mode of the current session, or null when no session exists.
-   *
-   * @type {"create"|"edit"|null}
-   */
-  #mode = null;
 
   /**
    * The dropdown used to choose the event's calendar.
@@ -303,28 +247,41 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       {
         availabilityControl: state =>
           selectAvailabilityControl(state, this.calendarEventSessionKey),
-        canSave: state => selectCanSave(state, this.calendarEventSessionKey),
-        createEditSession: state =>
-          selectCalendarEventCreateEditSession(
+        saveViewModel: state =>
+          selectSaveViewModel(
             state,
-            this.calendarEventSessionKey
+            this.calendarEventSessionKey,
+            this.#editReady
           ),
-        draftState: state =>
-          selectCalendarEventDraftState(state, this.calendarEventSessionKey),
-        descriptionDocument: state =>
-          selectDescriptionDocument(state, this.calendarEventSessionKey),
+        completedSave: state =>
+          selectCompletedSave(state, this.calendarEventSessionKey),
+        canCloseAfterSave: (state, completedSave, previousSave) =>
+          selectCanCloseAfterSave(
+            state,
+            this.calendarEventSessionKey,
+            completedSave,
+            previousSave
+          ),
+        canClose: state =>
+          selectCanCloseDialog(state, this.calendarEventSessionKey),
+        isEditRouteLocked: state =>
+          selectIsEditRouteLocked(state, this.calendarEventSessionKey),
+        showMenu: state =>
+          selectShowEventMenu(state, this.calendarEventSessionKey),
+        deleteIdentity: state =>
+          selectEventToDelete(state, this.calendarEventSessionKey),
+        descriptionPreview: state =>
+          selectDescriptionPreview(state, this.calendarEventSessionKey),
         titleViewModel: state =>
           selectTitleViewModel(state, this.calendarEventSessionKey),
         calendarControl: state =>
           selectCalendarControl(state, this.calendarEventSessionKey),
-        calendarChoices: state =>
-          selectCalendarChoices(state, this.calendarEventSessionKey),
         calendarColor: state =>
           selectCalendarColorId(state, this.calendarEventSessionKey),
         calendarAvailability: state =>
           selectCalendarAvailability(state, this.calendarEventSessionKey),
-        calendarValidity: state =>
-          selectCalendarValidity(state, this.calendarEventSessionKey),
+        isCalendarInvalid: state =>
+          selectIsCalendarInvalid(state, this.calendarEventSessionKey),
       },
       ...args
     );
@@ -396,7 +353,6 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       this.addEventListener("command", this);
       this.#menu.addEventListener("popupshown", this);
       this.#menu.addEventListener("popuphidden", this);
-      this.#renderSave();
 
       window.MozXULElement?.insertFTLIfNeeded("messenger/calendarDialog.ftl");
       document.l10n.setAttributes(this, "calendar-event-create-edit-dialog");
@@ -417,15 +373,10 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     if (!this.#stopObservingCalendarOptions) {
       const updateChoices = calendars => {
-        const snapshot = this.selectValue("sourceSession")?.snapshot ?? null;
-
         this.dispatch(
-          setCalendarOptions({
+          refreshCalendarOptions({
             sessionKey: this.calendarEventSessionKey,
             calendars,
-            calendarId: this.#draft?.calendarId,
-            // Check the original source even after the draft changes calendars.
-            canChange: this.#canChangeCalendar(snapshot),
           })
         );
       };
@@ -711,82 +662,12 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   }
 
   /**
-   * Returns the current "create" or "edit" mode, or null if absent.
-   *
-   * @returns {"create"|"edit"|null}
-   */
-  get mode() {
-    return this.#mode;
-  }
-
-  /**
-   * Returns a copy of the unsaved event values, or null while edit data loads.
-   *
-   * @returns {?CalendarEventDraft}
-   */
-  get draft() {
-    return this.#draft ? structuredClone(this.#draft) : null;
-  }
-
-  /**
-   * Returns whether any field section differs from its starting values.
-   *
-   * @returns {boolean}
-   */
-  get isDirty() {
-    return this.#isDirty;
-  }
-
-  /**
-   * Returns the names of field sections that differ from their starting values.
-   *
-   * @returns {string[]}
-   */
-  get dirtySections() {
-    return [...this.#dirtySections];
-  }
-
-  /**
-   * Returns whether a draft exists, no work is pending, and stored results for
-   * enabled sections are valid. Does not run validation or check permissions.
-   * Create mode can enable the Save button when this value is false so Save can
-   * check corrected input. Edit mode also requires the event to finish loading.
-   *
-   * @returns {boolean}
-   */
-  get canSave() {
-    return this.#canSave;
-  }
-
-  /**
    * Returns true so an empty route can open this dialog in create mode.
    *
    * @returns {boolean}
    */
   get allowsEmptyCalendarEventRoute() {
     return true;
-  }
-
-  /**
-   * Checks current source permission, or permits selection for create mode.
-   *
-   * @param {?CalendarEventSourceSnapshot} snapshot - The loaded source, or null
-   *   for create mode or before source loading finishes.
-   * @returns {boolean} Whether the source permits a calendar change.
-   */
-  #canChangeCalendar(snapshot) {
-    if (!snapshot) {
-      return true;
-    }
-
-    const calendar = cal.manager.getCalendarById(snapshot.calendar.id);
-
-    return (
-      snapshot.canChangeCalendar &&
-      !!calendar &&
-      cal.acl.isCalendarWritable(calendar) &&
-      cal.acl.userCanDeleteItemsFromCalendar(calendar)
-    );
   }
 
   /**
@@ -825,9 +706,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   }
 
   /**
-   * Updates controls and public values when observed Redux values change.
-   * The store observer calls this method after a selector returns a new value.
-   * The getters read saved copies so reading a getter does not query the store.
+   * Updates controls and schedules dialog closure when Save succeeds.
    *
    * @param {string} fieldName - The selector name supplied to the observer.
    * @param {*} oldValue - The previously observed value.
@@ -838,30 +717,22 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     if (fieldName == "availabilityControl") {
       this.#renderAvailability(oldValue, newValue);
-    } else if (fieldName == "canSave") {
-      this.#canSave = newValue;
-      this.#renderSave();
-    } else if (fieldName == "createEditSession") {
-      this.#createEditSession = newValue;
-      this.#updateDraftViewModel();
-      this.#renderSave();
-
-      this.#scheduleCloseAfterSave(newValue);
-    } else if (fieldName == "draftState") {
-      this.#draftState = newValue;
-      this.#updateDraftViewModel();
-      this.#renderSave();
-    } else if (fieldName == "descriptionDocument") {
+    } else if (fieldName == "saveViewModel") {
+      // An earlier observer callback can move focus and dispatch another action.
+      this.#renderSave(this.selectValue("saveViewModel"));
+    } else if (fieldName == "completedSave") {
+      this.#scheduleCloseAfterSave(newValue, oldValue);
+    } else if (fieldName == "showMenu") {
+      this.#renderMenu(newValue);
+    } else if (fieldName == "descriptionPreview") {
       this.#renderDescriptionPreview(newValue);
-    } else if (fieldName == "sourceSession") {
-      this.#sourceSession = newValue;
     } else if (fieldName == "calendarControl") {
       this.#renderCalendarControl(oldValue, newValue);
     } else if (fieldName == "calendarColor") {
       this.#renderCalendarColor(newValue);
     } else if (fieldName == "calendarAvailability") {
       this.#renderCalendarAvailability(newValue);
-    } else if (fieldName == "calendarValidity") {
+    } else if (fieldName == "isCalendarInvalid") {
       this.#renderCalendarValidity(newValue);
     } else if (fieldName == "titleViewModel") {
       this.#renderTitle(newValue);
@@ -871,9 +742,10 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   /**
    * Shows a plain-text preview of the current Description in the main view.
    *
-   * @param {?string} description - The draft HTML, or null before a draft exists.
+   * @param {{text: string, slot: string, labelId: string}} previewData
+   *   - The text, slot, and label to display.
    */
-  #renderDescriptionPreview(description) {
+  #renderDescriptionPreview({ text, slot, labelId }) {
     const row = this.querySelector("#descriptionNavigationRow");
 
     if (!row) {
@@ -881,18 +753,12 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     }
 
     const preview = row.querySelector(".calendar-event-description-preview");
-    const text = description ? descriptionToPlainText(description).trim() : "";
-    const slot = text ? "content" : "";
 
     preview.textContent = text;
 
     if (preview.slot == slot) {
       return;
     }
-
-    const labelId = text
-      ? "calendar-dialog-description-label"
-      : "calendar-event-add-description";
 
     preview.slot = slot;
     document.l10n.setAttributes(row.querySelector('[slot="label"]'), labelId);
@@ -903,7 +769,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    *
    * @param {CalendarEventTitleViewModel} titleViewModel - The title data.
    */
-  #renderTitle({ value, validity }) {
+  #renderTitle({ labelId, value, isInvalid, messageId }) {
     const input = this.querySelector(".event-title-input");
     if (!input) {
       return;
@@ -914,20 +780,14 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     }
     this.#updateTitleTooltip(input);
 
-    document.l10n.setAttributes(
-      input,
-      this.#mode == "edit"
-        ? "calendar-event-title-input-untitled"
-        : "calendar-event-title-input-new"
-    );
-
-    input.ariaInvalid = validity?.valid === false ? "true" : null;
+    document.l10n.setAttributes(input, labelId);
+    input.ariaInvalid = isInvalid ? "true" : null;
 
     const required = this.querySelector(".event-title-required");
-    required.hidden = !validity?.messageId;
+    required.hidden = !messageId;
 
-    if (validity?.messageId) {
-      document.l10n.setAttributes(required, validity.messageId);
+    if (messageId) {
+      document.l10n.setAttributes(required, messageId);
       input.setAttribute("aria-errormessage", required.id);
     } else {
       input.removeAttribute("aria-errormessage");
@@ -938,27 +798,19 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * Schedules closing for a successful Save. Keeps a replacement session or
    * draft open.
    *
-   * @param {?CalendarEventCreateEditSession} session - The observed session.
+   * @param {?CalendarEventCompletedSave} completedSave - The observed completion.
+   * @param {CalendarEventCompletedSave|null|undefined} previousSave
+   *   - The previous completion.
    */
-  #scheduleCloseAfterSave(session) {
-    if (
-      session?.operation.kind != "save" ||
-      session.operation.status != "success"
-    ) {
+  #scheduleCloseAfterSave(completedSave, previousSave) {
+    if (!completedSave) {
       return;
     }
 
-    // The observer runs before dispatch returns. Closing sends more actions
-    // to clear this session. queueMicrotask runs that cleanup after the current
-    // JavaScript call finishes, outside the observer's current update.
-    const baseline = this.#draftState?.baseline;
+    // Closing dispatches cleanup actions. Wait for the current observer update
+    // to finish before closing.
     queueMicrotask(() => {
-      const saveWasReplaced =
-        this.#createEditSession?.operation.requestId !==
-        session.operation.requestId;
-      const draftWasReset = this.#draftState?.baseline !== baseline;
-
-      if (saveWasReplaced || draftWasReset) {
+      if (!this.selectValue("canCloseAfterSave", completedSave, previousSave)) {
         return;
       }
 
@@ -986,12 +838,11 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * @param {CalendarEventDialogRouteAttributes} [route] - The requested event.
    */
   setCalendarEventRoute(route) {
-    if (
-      this.#mode != "edit" ||
-      this.#createEditSession?.operation.status != "pending"
-    ) {
-      super.setCalendarEventRoute(route);
+    if (this.selectValue("isEditRouteLocked")) {
+      return;
     }
+
+    super.setCalendarEventRoute(route);
   }
 
   /**
@@ -1009,9 +860,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     }
 
     if (
-      this.#mode == "edit" &&
-      this.#createEditSession?.operation.status == "pending" &&
-      this.#routeAttributes.includes(attribute)
+      this.#routeAttributes.includes(attribute) &&
+      this.selectValue("isEditRouteLocked")
     ) {
       // Keep the current route stable until the provider operation finishes.
       this.#restoringRoute = true;
@@ -1032,9 +882,11 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * Discards the draft and closes the dialog unless Save is pending.
    */
   close() {
-    if (this.#createEditSession?.operation.status != "pending") {
-      super.close();
+    if (!this.selectValue("canClose")) {
+      return;
     }
+
+    super.close();
   }
 
   /**
@@ -1045,11 +897,13 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    *   Save status returned by `save()`.
    */
   requestClose(returnValue = this.returnValue) {
-    if (this.#createEditSession?.operation.status != "pending") {
-      // The cancel handler runs the shared close cleanup before native closing.
-      this.returnValue = returnValue;
-      super.requestClose(returnValue);
+    if (!this.selectValue("canClose")) {
+      return;
     }
+
+    // The cancel handler runs the shared close cleanup before native closing.
+    this.returnValue = returnValue;
+    super.requestClose(returnValue);
   }
 
   /**
@@ -1058,10 +912,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * event. Edit mode checks stored validation results, then updates the saved
    * event.
    *
-   * @returns {Promise<{
-   *   status: "success"|"invalid"|"unavailable"|"stale"|"cancelled"|"error",
-   *   identity?: CalendarEventSourceIdentity
-   * }>}
+   * @returns {Promise<CalendarEventDialogSaveResult>}
    *   The Save result, with saved IDs in `identity` after a successful edit.
    *   `success` means the Calendar transaction finished. The state observer
    *   schedules closing separately. `unavailable` means the dialog is closed
@@ -1076,62 +927,49 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     // for editing one occurrence or its whole series. Use these functions to
     // preserve Calendar's Undo and meeting-message behavior.
     const host = window.top;
-    if (this.#mode == "create") {
-      const transact = event => {
-        const responseMode =
-          event.getProperty("X-MOZ-SEND-INVITATIONS") == "FALSE"
-            ? Ci.calIItipItem.NONE
-            : Ci.calIItipItem.AUTO;
+    const isTitleTooLong =
+      this.querySelector(".event-title-input").validity.tooLong;
 
-        return host.doTransaction("add", event, event.calendar, null, null, {
-          responseMode,
-        });
-      };
-
-      // Read the title length result before Save notifies store listeners.
-      const isTitleTooLong =
-        this.querySelector(".event-title-input").validity.tooLong;
-
-      return saveCalendarEventCreate({
-        store,
+    return store.dispatch(
+      saveCalendarEvent({
         sessionKey: this.calendarEventSessionKey,
-        fields: {
-          title: {
-            keys: ["title"],
-            validate: ({ title = "" }) =>
-              this.#getTitleValidity(title, isTitleTooLong),
-            apply: (event, { title }) => {
-              event.title = title;
-            },
+        isEditReady: this.#editReady,
+        fields: this.saveFields,
+        titleField: {
+          keys: ["title"],
+          validate: ({ title = "" }) =>
+            this.#getTitleValidity(title, isTitleTooLong),
+          apply: (event, { title }) => {
+            event.title = title;
           },
-          ...this.saveFields,
         },
-        transact,
-      });
-    }
-    if (!this.#editReady || !this.#canSave) {
-      return { status: "unavailable" };
-    }
-    return saveCalendarEventEdit({
-      store,
-      sessionKey: this.calendarEventSessionKey,
-      fields: this.saveFields,
-      chooseOccurrence: event =>
-        host.promptOccurrenceModification(event, true, "edit")[0],
-      transact: (event, original) =>
-        host.doTransaction("modify", event, event.calendar, original, null, {
-          responseMode:
+        chooseOccurrence: event =>
+          host.promptOccurrenceModification(event, true, "edit")[0],
+        transact: (event, original) => {
+          const responseMode =
             event.getProperty("X-MOZ-SEND-INVITATIONS") == "FALSE"
               ? Ci.calIItipItem.NONE
-              : Ci.calIItipItem.AUTO,
-        }),
-    });
+              : Ci.calIItipItem.AUTO;
+
+          return host.doTransaction(
+            original ? "modify" : "add",
+            event,
+            event.calendar,
+            original,
+            null,
+            { responseMode }
+          );
+        },
+      })
+    );
   }
 
   /**
-   * Displays observed Save progress and failures for keyboard and speech users.
+   * Displays Save progress and failures for keyboard and screen reader users.
+   *
+   * @param {CalendarEventSaveViewModel} viewModel - The selected Save values.
    */
-  #renderSave() {
+  #renderSave(viewModel) {
     const body = this.querySelector(".calendar-event-create-edit-dialog-body");
 
     // Store updates can arrive before connectedCallback creates the content.
@@ -1139,42 +977,30 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       return;
     }
 
-    const operation = this.#createEditSession?.operation;
-    const isSaving = operation?.status == "pending";
+    const { isSaving } = viewModel;
 
     // Native dismissal includes Escape. Block dismissal while storage changes
     // the event, because closing would discard the draft needed after failure.
     this.setAttribute("closedby", isSaving ? "none" : "closerequest");
     body.setAttribute("aria-busy", isSaving ? "true" : "false");
 
-    this.#renderSaveButton(operation, isSaving);
-    this.#renderSaveStatus(operation, isSaving);
+    this.#renderSaveStatus(viewModel);
+    this.#renderSaveButton(viewModel);
   }
 
   /**
    * Enables or disables the Save button from the draft and operation status.
    * If Save is pending and the button has focus, moves focus to the dialog.
    *
-   * @param {CalendarEventCreateEditOperation|undefined} operation
-   *   - The observed operation.
-   * @param {boolean} isSaving - Whether Save is pending.
+   * @param {CalendarEventSaveViewModel} viewModel - The selected Save values.
    */
-  #renderSaveButton(operation, isSaving) {
+  #renderSaveButton({ isSaveDisabled, isSaving }) {
     const button = this.querySelector(".calendar-event-save");
     if (!button) {
       return;
     }
 
-    // Create Save runs field validators on each attempt. Keep the button
-    // enabled after a field error so corrected input can be checked on retry.
-    // Edit Save checks stored field results before starting the transaction.
-    const canEnableSaveButton =
-      this.#mode == "create" ? !!this.#draft : this.#editReady && this.#canSave;
-
-    // After the transaction succeeds, keep Save disabled to prevent another
-    // Save before the scheduled dialog cleanup.
-    button.disabled =
-      !canEnableSaveButton || isSaving || operation?.status == "success";
+    button.disabled = isSaveDisabled;
 
     // Move focus from the newly disabled button to the dialog so keyboard
     // users retain a focus target while Save is pending.
@@ -1186,11 +1012,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   /**
    * Sets the Save status message and the calendar error description.
    *
-   * @param {CalendarEventCreateEditOperation|undefined} operation
-   *   - The observed operation.
-   * @param {boolean} isSaving - Whether Save is pending.
+   * @param {CalendarEventSaveViewModel} viewModel - The selected Save values.
    */
-  #renderSaveStatus(operation, isSaving) {
+  #renderSaveStatus({ statusMessageId, isCalendarInvalid }) {
     // aria-busy tells assistive software that body updates are incomplete.
     // Keep the status outside that body so a screen reader can announce Save
     // progress without waiting for the body to stop being busy.
@@ -1201,24 +1025,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       return;
     }
 
-    const isCalendarInvalid =
-      operation?.error?.code == "event-validation-failed" &&
-      this.#draftState?.validation.calendar?.valid === false;
     statusMessage.id = `${this.calendarEventSessionKey}-save-status`;
-
-    if (isSaving || operation?.error?.code == "event-save-failed") {
-      document.l10n.setAttributes(
-        statusMessage,
-        isSaving ? "calendar-event-saving" : "calendar-event-save-failed"
-      );
-    } else if (isCalendarInvalid) {
-      document.l10n.setAttributes(
-        statusMessage,
-        "calendar-event-calendar-unavailable"
-      );
-    } else {
-      document.l10n.setAttributes(statusMessage, "calendar-event-save-idle");
-    }
+    document.l10n.setAttributes(statusMessage, statusMessageId);
 
     if (!this.#calendarSelect) {
       return;
@@ -1332,45 +1140,30 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   /**
    * Sets the calendar control's accessible validation state.
    *
-   * @param {?CalendarEventDraftSectionValidity} validity - The stored result,
-   *   or null when the field has not been validated.
+   * @param {boolean} isInvalid - Whether the selected calendar failed validation.
    */
-  #renderCalendarValidity(validity) {
+  #renderCalendarValidity(isInvalid) {
     if (!this.#calendarSelect) {
       return;
     }
 
-    this.#calendarSelect.setAttribute(
-      "aria-invalid",
-      validity?.valid === false ? "true" : "false"
-    );
-  }
-
-  /**
-   * Updates public getter values from the latest observed state.
-   * Copies draft data so callers cannot change Redux state through a getter.
-   */
-  #updateDraftViewModel() {
-    const draft = this.#draftState?.value ?? null;
-    this.#draft = draft ? structuredClone(draft) : null;
-    this.#dirtySections = [...(this.#draftState?.dirtySections ?? [])];
-    this.#isDirty = !!this.#dirtySections.length;
-    this.#mode = this.#createEditSession?.mode ?? null;
-    this.#renderMenu();
+    this.#calendarSelect.ariaInvalid = isInvalid ? "true" : "false";
   }
 
   /**
    * Shows the More button for an edit draft.
    * Closes the menu when the More button is hidden.
+   *
+   * @param {boolean} showMenu - Whether an edit draft exists.
    */
-  #renderMenu() {
+  #renderMenu(showMenu) {
     // Store updates can arrive before connectedCallback creates the menu button.
     if (!this.#menuButton) {
       return;
     }
 
-    this.#menuButton.hidden = !(this.#mode === "edit" && this.#draft !== null);
-    if (this.#menuButton.hidden) {
+    this.#menuButton.hidden = !showMenu;
+    if (!showMenu) {
       this.#menu.hidePopup();
       this.#menuButton.setAttribute("aria-expanded", "false");
     }
@@ -1411,14 +1204,14 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * Dispatches `deleteevent` with the source identity in `detail`.
    */
   #requestDeleteEvent() {
-    if (this.#menuButton.hidden) {
+    const identity = this.selectValue("deleteIdentity");
+
+    if (!identity) {
       return;
     }
+
     this.dispatchEvent(
-      new CustomEvent("deleteevent", {
-        bubbles: true,
-        detail: this.#sourceSession?.identity ?? null,
-      })
+      new CustomEvent("deleteevent", { bubbles: true, detail: identity })
     );
   }
 
@@ -1475,7 +1268,6 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     }
 
     this.#initializeDraft(route);
-    this.#renderSave();
 
     // Wait for localized controls before opening and measuring the dialog.
     await Promise.all([
@@ -1493,44 +1285,17 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     this.#isNavigationCurrent = route.isCurrent;
 
-    const calendars = this.selectValue("calendarChoices");
     const windowDefault = cal.view.getCompositeCalendar(window).defaultCalendar;
     const defaultCalendar =
       windowDefault && cal.manager.getCalendarById(windowDefault.id)
         ? snapshotCalendar(windowDefault)
         : null;
 
-    // Prefer the window's default calendar if allowed, then the first allowed
-    // calendar. If neither exists, keep the unavailable default for display.
-    const calendar =
-      calendars.find(candidate => candidate.id == defaultCalendar?.id) ??
-      calendars[0] ??
-      defaultCalendar;
-
     this.dispatch(
-      setCalendarSelection({
+      initializeCreateCalendar({
         sessionKey: this.calendarEventSessionKey,
-        generation: route.generation,
-        calendar,
-        canChange: true,
-      })
-    );
-
-    // Store observers run during dispatch and can replace the route. Check
-    // again before adding defaults to the draft that now belongs to the dialog.
-    if (!calendar || !route.isCurrent()) {
-      return;
-    }
-
-    this.dispatch(
-      initializeFields({
-        sessionKey: this.calendarEventSessionKey,
-        defaults: {
-          calendarId: calendar.id,
-          enabledRows: { video: false, location: false },
-          videoUrl: "",
-          location: "",
-        },
+        route,
+        defaultCalendar,
       })
     );
   }
@@ -1568,7 +1333,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
         sessionKey: this.calendarEventSessionKey,
         generation,
         calendar: snapshot.calendar,
-        canChange: this.#canChangeCalendar(snapshot),
+        canChange: canChangeSourceCalendar(snapshot),
       })
     );
 
@@ -1601,7 +1366,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     if (isCurrent()) {
       this.#isNavigationCurrent = isCurrent;
       this.#editReady = true;
-      this.#renderSave();
+      this.#renderSave(this.selectValue("saveViewModel"));
     }
   }
 
