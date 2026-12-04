@@ -7,6 +7,9 @@
 const { MessageGenerator } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/MessageGenerator.sys.mjs"
 );
+const { PromiseTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/PromiseTestUtils.sys.mjs"
+);
 const { ThreadPaneColumns } = ChromeUtils.importESModule(
   "chrome://messenger/content/ThreadPaneColumns.mjs"
 );
@@ -635,4 +638,57 @@ add_task(async function test_selectAllAndShiftDelete() {
 
   await BrowserTestUtils.closeWindow(win);
   await SpecialPowers.popPrefEnv();
+});
+
+add_task(async function test_moveWithResultsInDestination() {
+  const parentFolder = testFolder.parent
+    .QueryInterface(Ci.nsIMsgLocalMailFolder)
+    .createLocalSubfolder("searchDialogMove")
+    .QueryInterface(Ci.nsIMsgLocalMailFolder);
+  const folders = ["searchDialogMoveA", "searchDialogMoveB"].map(name =>
+    parentFolder
+      .createLocalSubfolder(name)
+      .QueryInterface(Ci.nsIMsgLocalMailFolder)
+  );
+  const generator = new MessageGenerator();
+  for (const folder of folders) {
+    for (let index = 0; index < 2; index++) {
+      folder.addMessage(
+        generator
+          .makeMessage({
+            subject: `Search dialog result in ${folder.name} ${index}`,
+          })
+          .toMessageString()
+      );
+    }
+  }
+
+  const win = await openSearchDialog();
+  win.updateSearchFolderPicker(parentFolder);
+  const tree = await searchMessages(win, 4);
+
+  // Move every result to the folder of the first one, so the messages already
+  // in the destination folder are the first to be handled.
+  tree.selectAll();
+  const destFolder = tree.view.getMsgHdrAt(0).folder;
+  const otherFolder = folders.find(folder => folder != destFolder);
+  const movePromise = PromiseTestUtils.promiseFolderEvent(
+    otherFolder,
+    "DeleteOrMoveMsgCompleted"
+  );
+  win.MoveMessageInSearch(destFolder);
+  await movePromise;
+
+  Assert.equal(
+    otherFolder.getTotalMessages(false),
+    0,
+    "Messages from the other folder should be moved"
+  );
+  Assert.equal(
+    destFolder.getTotalMessages(false),
+    4,
+    "The destination folder should keep its own messages and receive the moved ones"
+  );
+
+  await BrowserTestUtils.closeWindow(win);
 });

@@ -1170,6 +1170,9 @@ function MsgDeleteSelectedMessages(aCommandType) {
 function MoveMessageInSearch(destFolder) {
   gFolderDisplay.hintAboutToDeleteMessages();
   MailUtils.batchByFolder(gDBView.getSelectedMsgHdrs(), (folder, messages) => {
+    if (folder == destFolder) {
+      return;
+    }
     MailServices.copy.copyMessages(
       folder,
       messages,
