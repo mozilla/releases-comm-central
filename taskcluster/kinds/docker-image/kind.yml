@@ -17,6 +17,7 @@ reference-tasks:
     - debian10-arm64-packages
     - debian10-arm64-raw
     - deb12-toolchain-build
+    - deb13-toolchain-build
     - debian12-amd64-build
     - debian12-base
     - debian12-packages
@@ -25,6 +26,7 @@ reference-tasks:
     - deb13-toolchain-build
     - debian13-amd64-build
     - debian13-base
+    - debian13-packages
     - debian13-raw
     - fetch
     - fetch-more
