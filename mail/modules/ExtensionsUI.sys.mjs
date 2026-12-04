@@ -20,7 +20,6 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 import {
   PERMISSIONS_WITH_MESSAGE,
-  PERMISSION_L10N_ID_OVERRIDES,
   PERMISSION_L10N,
 } from "resource://gre/modules/ExtensionPermissionMessages.sys.mjs";
 
@@ -192,39 +191,35 @@ const ERROR_L10N_IDS = new Map([
   [-8, ["addon-install-error-invalid-domain"]],
 ]);
 
-// Add Thunderbird specific permissions so localization will work.
-for (const perm of [
-  "accountsFolders",
-  "accountsIdentities",
-  "accountsRead",
-  "addressBooks",
-  "compose",
-  "compose.send",
-  "compose.save",
-  "experiment",
-  "messagesImport",
-  "messagesModify",
-  "messagesModifyPermanent",
-  "messagesMove",
-  "messagesDelete",
-  "messagesRead",
-  "messages.save",
-  "messages.send",
-  "messagesUpdate",
-  "messagesTags",
-  "messagesTagsList",
-  "messengerSettings",
-  "sensitiveDataUpload",
+// Add Thunderbird specific permissions, mapped to their l10n identifier, so
+// localization will work. An existing entry can be overridden the same way.
+for (const [perm, l10n] of [
+  ["accountsFolders", "webext-perms-description-accountsFolders"],
+  ["accountsIdentities", "webext-perms-description-accountsIdentities"],
+  ["accountsRead", "webext-perms-description-accountsRead"],
+  ["addressBooks", "webext-perms-description-addressBooks"],
+  ["compose", "webext-perms-description-compose"],
+  ["compose.send", "webext-perms-description-compose-send"],
+  ["compose.save", "webext-perms-description-compose-save"],
+  ["experiment", "webext-perms-description-experiment"],
+  ["messagesImport", "webext-perms-description-messagesImport"],
+  ["messagesModify", "webext-perms-description-messagesModify"],
+  [
+    "messagesModifyPermanent",
+    "webext-perms-description-messagesModifyPermanent",
+  ],
+  ["messagesMove", "webext-perms-description-messagesMove"],
+  ["messagesDelete", "webext-perms-description-messagesDelete"],
+  ["messagesRead", "webext-perms-description-messagesRead2"],
+  ["messages.save", "webext-perms-description-messages-save"],
+  ["messages.send", "webext-perms-description-messages-send"],
+  ["messagesUpdate", "webext-perms-description-messagesUpdate"],
+  ["messagesTags", "webext-perms-description-messagesTags"],
+  ["messagesTagsList", "webext-perms-description-messagesTagsList"],
+  ["messengerSettings", "webext-perms-description-messengerSettings"],
+  ["sensitiveDataUpload", "webext-perms-description-sensitiveDataUpload"],
 ]) {
-  PERMISSIONS_WITH_MESSAGE.add(perm);
-}
-
-// Add entries to PERMISSION_L10N_ID_OVERRIDES here in case a permission string
-// needs to be overridden.
-for (const { perm, l10n } of [
-  { perm: "messagesRead", l10n: "webext-perms-description-messagesRead2" },
-]) {
-  PERMISSION_L10N_ID_OVERRIDES.set(perm, l10n);
+  PERMISSIONS_WITH_MESSAGE.set(perm, l10n);
 }
 
 /**
