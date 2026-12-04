@@ -363,7 +363,10 @@ var commandController = {
       } else {
         MailUtils.batchByFolder(
           gDBView.getSelectedMsgHdrs(),
-          (folder, messages) =>
+          (folder, messages) => {
+            if (folder == destFolder) {
+              return;
+            }
             MailServices.copy.copyMessages(
               folder,
               messages,
@@ -372,7 +375,8 @@ var commandController = {
               null /* listener */,
               true /* interactive */,
               true /* allowUndo */
-            )
+            );
+          }
         );
       }
       Services.prefs.setStringPref(

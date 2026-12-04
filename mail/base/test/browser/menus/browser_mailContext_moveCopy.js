@@ -12,6 +12,9 @@ const { MessageGenerator } = ChromeUtils.importESModule(
 const { PromiseTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/PromiseTestUtils.sys.mjs"
 );
+const { VirtualFolderHelper } = ChromeUtils.importESModule(
+  "resource:///modules/VirtualFolderWrapper.sys.mjs"
+);
 
 const about3Pane = document.getElementById("tabmail").currentAbout3Pane;
 const threadTree = about3Pane.threadTree;
@@ -223,4 +226,81 @@ add_task(async function testMoveAgain() {
  */
 add_task(async function testCopyAgain() {
   await subtestAgainItem("menu-copy-to-folder-again", false);
+});
+
+/**
+ * Test a copy operation from a view of several folders, to one of those
+ * folders. Only the messages from the other folders should be copied.
+ */
+add_task(async function testCopyToFolderInView() {
+  const rootFolder = sourceFolder.rootFolder;
+  const generator = new MessageGenerator();
+  const folders = [];
+  for (const name of ["mailContextViewA", "mailContextViewB"]) {
+    const folder = await rootFolder.createSubfolderAsync(name);
+    folder.QueryInterface(Ci.nsIMsgLocalMailFolder);
+    folder.addMessageBatch(
+      generator
+        .makeMessages({ count: 3 })
+        .map(message => message.toMessageString())
+    );
+    folders.push(folder);
+  }
+  const virtualFolder = VirtualFolderHelper.createNewVirtualFolder(
+    "mailContextVirtual",
+    rootFolder,
+    folders,
+    "AND (date,is after,31-Dec-1999)",
+    false
+  ).virtualFolder;
+  about3Pane.restoreState({ folderURI: virtualFolder.URI });
+  registerCleanupFunction(() => {
+    about3Pane.restoreState({ folderURI: sourceFolder.URI });
+  });
+  await TestUtils.waitForCondition(
+    () =>
+      about3Pane.dbViewWrapperListener.allMessagesLoaded &&
+      threadTree.view.rowCount == 6,
+    "The virtual folder should list the messages of both folders"
+  );
+
+  // Copy every message to the folder of the first one, so the messages already
+  // in the target folder are the first to be handled.
+  threadTree.selectAll();
+  const targetFolder = about3Pane.gDBView.getMsgHdrAt(0).folder;
+  const otherFolder = folders.find(folder => folder != targetFolder);
+  const targetCount = targetFolder.getTotalMessages(false);
+  const otherCount = otherFolder.getTotalMessages(false);
+  const notification = PromiseTestUtils.promiseFolderNotification(
+    targetFolder,
+    "msgsMoveCopyCompleted"
+  );
+  about3Pane.commandController.doCommand("cmd_copyMessage", targetFolder);
+
+  const [opIsMove, sourceMessages, opDestFolder] = await notification;
+  Assert.ok(!opIsMove, "The operation should be a copy");
+  Assert.equal(
+    opDestFolder,
+    targetFolder,
+    "The messages should be copied to the target folder"
+  );
+  Assert.ok(
+    sourceMessages.every(message => message.folder == otherFolder),
+    "Only messages from the other folder should be copied"
+  );
+  Assert.equal(
+    sourceMessages.length,
+    otherCount,
+    "All messages from the other folder should be copied"
+  );
+  Assert.equal(
+    targetFolder.getTotalMessages(false),
+    targetCount + otherCount,
+    "The target folder should gain only the copied messages"
+  );
+  Assert.equal(
+    otherFolder.getTotalMessages(false),
+    otherCount,
+    "The other folder should keep its messages"
+  );
 });
