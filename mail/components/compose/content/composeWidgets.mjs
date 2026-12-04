@@ -314,6 +314,8 @@ class MailAddressPill extends MozXULElement {
     // match.
     if (
       this.emailInput.forceComplete &&
+      this.emailInput.controller.input?.wrappedJSObject ==
+        this.emailInput.nsIAutocompleteInput &&
       this.emailInput.controller.matchCount >= 1
     ) {
       // Complete to the selected match, using its address value rather than

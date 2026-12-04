@@ -848,7 +848,15 @@ function recipientAddPills(input, automatic = false) {
   // an early return to prevent an infinite loop, therefore causing some
   // operations like SaveAsDraft to perform too soon before the addresses have
   // been pillified.
-  if (input.forceComplete && input.controller.matchCount >= 1) {
+  // Programmatically set values must never be replaced by a match. The
+  // controller is shared by all autocomplete inputs, so only use its matches
+  // if they belong to this input.
+  if (
+    !automatic &&
+    input.forceComplete &&
+    input.controller.input?.wrappedJSObject == input.nsIAutocompleteInput &&
+    input.controller.matchCount >= 1
+  ) {
     // Complete to the selected match, using its address value rather than
     // the text displayed in the autocomplete popup.
     const selectedIndex = Math.max(input.popup.selectedIndex, 0);

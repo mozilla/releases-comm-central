@@ -10,13 +10,17 @@
 
 "use strict";
 
-var { be_in_folder, get_special_folder } = ChromeUtils.importESModule(
-  "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
+var { be_in_folder, create_folder, get_special_folder, select_click_row } =
+  ChromeUtils.importESModule(
+    "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
+  );
+var { add_message_to_folder, create_message } = ChromeUtils.importESModule(
+  "resource://testing-common/mail/MessageInjectionHelpers.sys.mjs"
 );
 var { MailServices } = ChromeUtils.importESModule(
   "resource:///modules/MailServices.sys.mjs"
 );
-var { close_compose_window, open_compose_new_mail } =
+var { close_compose_window, open_compose_new_mail, open_compose_with_reply } =
   ChromeUtils.importESModule(
     "resource://testing-common/mail/ComposeHelpers.sys.mjs"
   );
@@ -97,6 +101,104 @@ add_task(async function test_pill_creation_edge_cases() {
     pills[0].label,
     "Aaarchie Mochitest <aaarchie@example.com>",
     "The address pill should have the correct label."
+  );
+
+  await close_compose_window(cwc);
+});
+
+add_task(async function test_reply_ignores_other_window_autocomplete() {
+  const folder = await create_folder("AutocompleteReply");
+  registerCleanupFunction(() => folder.deleteSelf(null));
+  await add_message_to_folder(
+    [folder],
+    create_message({ from: ["Client", "client@example.com"] })
+  );
+
+  const cwc = await open_compose_new_mail();
+  const toInput = cwc.document.getElementById("toAddrInput");
+  EventUtils.sendString("aa", cwc);
+  await BrowserTestUtils.waitForPopupEvent(toInput.popup, "shown");
+  Assert.equal(
+    toInput.controller.matchCount,
+    3,
+    "The autocomplete should have 3 matches for 'aa'"
+  );
+
+  await SimpleTest.promiseFocus(window);
+  await be_in_folder(folder);
+  await select_click_row(0, AccessibilityUtils);
+  Assert.equal(
+    toInput.controller.input?.wrappedJSObject,
+    toInput.nsIAutocompleteInput,
+    "The controller should still be attached to the other window's input"
+  );
+  Assert.equal(
+    toInput.controller.matchCount,
+    3,
+    "The other window's matches should still be present"
+  );
+  const replyWin = await open_compose_with_reply();
+
+  const pills = replyWin.document.querySelectorAll(
+    "#toAddrContainer > .address-pill"
+  );
+  Assert.deepEqual(
+    Array.from(pills, pill => pill.emailAddress),
+    ["client@example.com"],
+    "The reply should be addressed to the sender of the message"
+  );
+
+  await close_compose_window(replyWin);
+  await close_compose_window(cwc);
+});
+
+add_task(async function test_save_ignores_other_input_autocomplete() {
+  await be_in_folder(draftsFolder);
+  const cwc = await open_compose_new_mail();
+  const toInput = cwc.document.getElementById("toAddrInput");
+  const ccInput = cwc.document.getElementById("ccAddrInput");
+
+  EventUtils.synthesizeMouseAtCenter(
+    cwc.document.getElementById("addr_ccShowAddressRowButton"),
+    {},
+    cwc
+  );
+  await TestUtils.waitForCondition(
+    () => cwc.document.activeElement == ccInput,
+    "The Cc input should be focused"
+  );
+  EventUtils.sendString("aa", cwc);
+  await BrowserTestUtils.waitForPopupEvent(ccInput.popup, "shown");
+  Assert.equal(
+    ccInput.controller.matchCount,
+    3,
+    "The autocomplete should have 3 matches for 'aa'"
+  );
+
+  // Leftover text in an unfocused input, as pillified on save.
+  toInput.value = "bob@example.com";
+
+  const modifiers =
+    AppConstants.platform == "macosx" ? { accelKey: true } : { ctrlKey: true };
+  const savePromise = BrowserTestUtils.waitForEvent(cwc, "aftersave");
+  EventUtils.synthesizeKey("S", modifiers, cwc);
+  await savePromise;
+
+  Assert.deepEqual(
+    Array.from(
+      cwc.document.querySelectorAll("#toAddrContainer > .address-pill"),
+      pill => pill.emailAddress
+    ),
+    ["bob@example.com"],
+    "The To pill should keep its own address"
+  );
+  Assert.deepEqual(
+    Array.from(
+      cwc.document.querySelectorAll("#ccAddrContainer > .address-pill"),
+      pill => pill.emailAddress
+    ),
+    ["aaarchie@example.com"],
+    "The Cc pill should be completed to the selected match"
   );
 
   await close_compose_window(cwc);
