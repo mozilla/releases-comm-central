@@ -231,7 +231,7 @@ add_task(async function test_editChangesThenDisablesLocation() {
   EventUtils.synthesizeMouseAtCenter(checkbox, {}, browser.contentWindow);
 
   Assert.deepEqual(
-    dialog.dirtySections,
+    selectEventState(dialog, "selectDirtySections"),
     ["location"],
     "Turning Location off should change the location section."
   );
@@ -343,6 +343,7 @@ add_task(async function test_pendingSaveDisablesLocationControls() {
   }
 
   const result = await pending;
+  const draft = selectEventState(dialog, "selectCurrentDraft");
 
   Assert.equal(
     result.status,
@@ -358,12 +359,12 @@ add_task(async function test_pendingSaveDisablesLocationControls() {
     "A failed Save should enable the Location input again."
   );
   Assert.equal(
-    dialog.draft.location,
+    draft.location,
     newLocation,
     "A failed Save should retain the typed text in the draft."
   );
   Assert.ok(
-    dialog.draft.enabledRows.location,
+    draft.enabledRows.location,
     "A failed Save should retain the Location toggle."
   );
 

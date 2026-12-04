@@ -73,11 +73,7 @@ function setLocation(isOn, text = "") {
  */
 async function assertLocation(isOn, cause, text = "") {
   const state = isOn ? "on" : "off";
-  const { value: draft } = await redux.selectValue(
-    "moz-src:///comm/mail/components/calendar/content/state/calendarEventDraftSlice.mjs",
-    "selectCalendarEventDraftState",
-    dialog.calendarEventSessionKey
-  );
+  const draft = selectEventState(dialog, "selectCurrentDraft");
 
   Assert.equal(
     row.hasAttribute("checked"),
@@ -146,7 +142,7 @@ add_task(async function test_typingAndTogglingKeepText() {
   EventUtils.sendString(exampleLocation, browser.contentWindow);
   await assertLocation(true, "Typing a location", exampleLocation);
   Assert.deepEqual(
-    dialog.dirtySections,
+    selectEventState(dialog, "selectDirtySections"),
     ["location"],
     "Typing a location should change only the location section"
   );
@@ -167,7 +163,7 @@ add_task(async function test_draftUpdateSetsLocation() {
   setLocation(false);
   await assertLocation(false, "Another draft update");
   Assert.deepEqual(
-    dialog.dirtySections,
+    selectEventState(dialog, "selectDirtySections"),
     [],
     "Restoring the starting values should clear the location change"
   );
@@ -180,7 +176,7 @@ add_task(async function test_togglingAndTypingTrackChangedSection() {
   EventUtils.synthesizeMouseAtCenter(toggleLabel, {}, browser.contentWindow);
   await assertLocation(true, "Turning Location on");
   Assert.deepEqual(
-    dialog.dirtySections,
+    selectEventState(dialog, "selectDirtySections"),
     ["location"],
     "Turning Location on should change the location section"
   );
@@ -190,7 +186,7 @@ add_task(async function test_togglingAndTypingTrackChangedSection() {
   EventUtils.synthesizeKey("KEY_Backspace", {}, browser.contentWindow);
   await assertLocation(true, "Deleting the text");
   Assert.deepEqual(
-    dialog.dirtySections,
+    selectEventState(dialog, "selectDirtySections"),
     ["location"],
     "An empty input should keep the section changed while Location is on"
   );
@@ -198,7 +194,7 @@ add_task(async function test_togglingAndTypingTrackChangedSection() {
   EventUtils.synthesizeMouseAtCenter(toggleLabel, {}, browser.contentWindow);
   await assertLocation(false, "Turning Location off");
   Assert.deepEqual(
-    dialog.dirtySections,
+    selectEventState(dialog, "selectDirtySections"),
     [],
     "Turning Location off should restore the starting values"
   );
@@ -213,7 +209,11 @@ add_task(async function test_clearingDraftResetsLocation() {
     { sessionKey: dialog.calendarEventSessionKey }
   );
 
-  Assert.strictEqual(dialog.draft, null, "Clearing the draft should remove it");
+  Assert.strictEqual(
+    selectEventState(dialog, "selectCurrentDraft"),
+    null,
+    "Clearing the draft should remove it"
+  );
   Assert.ok(
     !row.hasAttribute("checked"),
     "Clearing the draft should turn the Location toggle off"
@@ -227,7 +227,7 @@ add_task(async function test_clearingDraftResetsLocation() {
   locationInput.dispatchEvent(new browser.contentWindow.Event("input"));
 
   Assert.strictEqual(
-    dialog.draft,
+    selectEventState(dialog, "selectCurrentDraft"),
     null,
     "A late input event should not recreate the cleared draft"
   );
