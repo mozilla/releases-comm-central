@@ -36,7 +36,7 @@ class nsDBFolderInfo : public nsIDBFolderInfo {
   // interface methods.
   NS_DECL_NSIDBFOLDERINFO
   // create the appropriate table and row in a new db.
-  nsresult AddToNewMDB();
+  nsresult AddToNewMDB(uint32_t dbVersion);
   // accessor methods.
 
   bool TestFlag(int32_t flags);
@@ -89,6 +89,7 @@ class nsDBFolderInfo : public nsIDBFolderInfo {
   void
   ReleaseExternalReferences();  // let go of any references to other objects.
 
+  bool m_valid;  // Is the database valid?
   int64_t m_folderSize;
   int64_t m_expungedBytes;  // sum of size of deleted messages in folder
   uint32_t m_folderDate;
@@ -141,6 +142,7 @@ class nsDBFolderInfo : public nsIDBFolderInfo {
   mdb_token m_totalPendingMessagesColumnToken;
   mdb_token m_unreadPendingMessagesColumnToken;
   mdb_token m_versionColumnToken;
+  mdb_token m_validColumnToken;
 };
 
 #endif  // COMM_MAILNEWS_DB_MSGDB_SRC_NSDBFOLDERINFO_H_

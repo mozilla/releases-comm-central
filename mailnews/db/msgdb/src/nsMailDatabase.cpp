@@ -66,6 +66,10 @@ NS_IMETHODIMP nsMailDatabase::DeleteMessages(
 }
 
 NS_IMETHODIMP nsMailDatabase::GetSummaryValid(bool* aResult) {
+  m_dbFolderInfo->GetValid(aResult);
+  if (!*aResult) {
+    return NS_OK;
+  }
   uint32_t version;
   m_dbFolderInfo->GetVersion(&version);
   if (version != kMsgDBVersion) {

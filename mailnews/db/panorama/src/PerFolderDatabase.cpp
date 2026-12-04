@@ -1387,9 +1387,15 @@ NS_IMETHODIMP FolderInfo::SetImapUidValidity(ImapUid imapUidValidity) {
 NS_IMETHODIMP FolderInfo::GetVersion(uint32_t* aVersion) {
   return NS_ERROR_NOT_IMPLEMENTED;
 }
-NS_IMETHODIMP FolderInfo::SetVersion(uint32_t aVersion) {
+
+NS_IMETHODIMP FolderInfo::GetValid(bool* valid) {
   return NS_ERROR_NOT_IMPLEMENTED;
 }
+
+NS_IMETHODIMP FolderInfo::SetValid(bool valid) {
+  return NS_ERROR_NOT_IMPLEMENTED;
+}
+
 NS_IMETHODIMP FolderInfo::GetImapTotalPendingMessages(
     int32_t* aImapTotalPendingMessages) {
   return NS_ERROR_NOT_IMPLEMENTED;

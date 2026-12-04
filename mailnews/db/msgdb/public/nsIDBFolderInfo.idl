@@ -37,6 +37,13 @@ interface nsIDBFolderInfo : nsISupports {
    */
   void  onKeyAdded(in nsMsgKey aNewKey);
 
+  /**
+   * An attribute for marking the database valid or invalid.
+   * No fancy underlying logic or side effects - this can be set to
+   * invalidate a DB, or cleared to rehabilitate it.
+   */
+  attribute boolean valid;
+
   attribute nsMsgKey highWater;
   attribute long long folderSize;
   attribute unsigned long folderDate;
@@ -54,7 +61,7 @@ interface nsIDBFolderInfo : nsISupports {
 
   attribute long long expungedBytes;
   attribute ImapUid imapUidValidity;
-  attribute unsigned long version;
+  readonly attribute unsigned long version;
   attribute long imapTotalPendingMessages;
   attribute long imapUnreadPendingMessages;
 

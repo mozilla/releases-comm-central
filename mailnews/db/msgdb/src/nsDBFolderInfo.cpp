@@ -34,6 +34,7 @@ static const char* kMailboxNameColumnName = "mailboxName";
 static const char* kKnownArtsSetColumnName = "knownArts";
 static const char* kVersionColumnName = "version";
 static const char* kLocaleColumnName = "locale";
+static const char* kValidColumnName = "valid";
 
 NS_IMPL_ADDREF(nsDBFolderInfo)
 NS_IMPL_RELEASE(nsDBFolderInfo)
@@ -70,6 +71,7 @@ nsDBFolderInfo::nsDBFolderInfo(nsMsgDatabase* mdb)
   m_ImapUidValidity = 0;
   m_totalPendingMessages = 0;
   m_unreadPendingMessages = 0;
+  m_valid = false;
 
   m_mdbTokensInitialized = false;
 
@@ -112,8 +114,10 @@ void nsDBFolderInfo::ReleaseExternalReferences() {
   }
 }
 
-// this routine sets up a new db to know about the dbFolderInfo stuff...
-nsresult nsDBFolderInfo::AddToNewMDB() {
+// This routine sets up a new db to know about the dbFolderInfo stuff.
+nsresult nsDBFolderInfo::AddToNewMDB(uint32_t dbVersion) {
+  MOZ_ASSERT(dbVersion > 0);           // Legacy: 0 indicated invalid db.
+  MOZ_ASSERT(m_mdbTokensInitialized);  // ctor sets these up.
   nsresult ret = NS_OK;
   if (m_mdb && m_mdb->GetStore()) {
     nsIMdbStore* store = m_mdb->GetStore();
@@ -129,12 +133,20 @@ nsresult nsDBFolderInfo::AddToNewMDB() {
     if (m_mdbRow && NS_SUCCEEDED(err))
       err = m_mdbTable->AddRow(m_mdb->GetEnv(), m_mdbRow);
 
+    if (NS_SUCCEEDED(err)) {
+      m_valid = true;
+      SetUint32PropertyWithToken(m_validColumnToken, 1);
+      m_version = dbVersion;
+      SetInt32PropertyWithToken(m_versionColumnToken, dbVersion);
+    }
     ret = err;  // what are we going to do about nsresult's?
   }
   return ret;
 }
 
 nsresult nsDBFolderInfo::InitFromExistingDB() {
+  MOZ_ASSERT(m_mdbTokensInitialized);  // ctor sets these up.
+
   nsresult ret = NS_OK;
   if (m_mdb && m_mdb->GetStore()) {
     nsIMdbStore* store = m_mdb->GetStore();
@@ -199,6 +211,7 @@ nsresult nsDBFolderInfo::InitMDBInfo() {
     store->StringToToken(env, kUnreadPendingMessagesColumnName,
                          &m_unreadPendingMessagesColumnToken);
     store->StringToToken(env, kVersionColumnName, &m_versionColumnToken);
+    store->StringToToken(env, kValidColumnName, &m_validColumnToken);
     m_mdbTokensInitialized = true;
   }
 
@@ -215,6 +228,10 @@ nsresult nsDBFolderInfo::LoadMemberVariables() {
   GetUint32PropertyWithToken(m_folderDateColumnToken, m_folderDate);
   GetUint32PropertyWithToken(m_imapUidValidityColumnToken, m_ImapUidValidity,
                              0);
+  // Valid by default
+  uint32_t isValid;
+  GetUint32PropertyWithToken(m_validColumnToken, isValid, 1);
+  m_valid = (isValid != 0);
 
   // Hack to handle cases where nsMsgKey_None was stored as the UidValidity in
   // the db. https://bugzilla.mozilla.org/show_bug.cgi?id=1806770
@@ -227,18 +244,31 @@ nsresult nsDBFolderInfo::LoadMemberVariables() {
   int32_t version;
 
   GetInt32PropertyWithToken(m_versionColumnToken, version);
+  if (version == 0) {
+    // Legacy support. The old code used to set version to 0 to invalidate DB.
+    m_valid = false;
+    SetUint32PropertyWithToken(m_validColumnToken, 0);
+    version = 1;  // Legacy version number.
+    SetInt32PropertyWithToken(m_versionColumnToken, version);
+  }
   m_version = (uint16_t)version;
 
   return NS_OK;
 }
 
-NS_IMETHODIMP nsDBFolderInfo::SetVersion(uint32_t version) {
-  m_version = version;
-  return SetUint32PropertyWithToken(m_versionColumnToken, (uint32_t)m_version);
-}
-
 NS_IMETHODIMP nsDBFolderInfo::GetVersion(uint32_t* version) {
   *version = m_version;
+  return NS_OK;
+}
+
+NS_IMETHODIMP nsDBFolderInfo::GetValid(bool* valid) {
+  *valid = m_valid;
+  return NS_OK;
+}
+
+NS_IMETHODIMP nsDBFolderInfo::SetValid(bool valid) {
+  m_valid = valid;
+  SetUint32PropertyWithToken(m_validColumnToken, valid ? 1 : 0);
   return NS_OK;
 }
 

@@ -22,18 +22,14 @@ nsImapMailDatabase::~nsImapMailDatabase() {}
 NS_IMETHODIMP nsImapMailDatabase::GetSummaryValid(bool* aResult) {
   NS_ENSURE_ARG_POINTER(aResult);
   if (m_dbFolderInfo) {
-    uint32_t version;
-    m_dbFolderInfo->GetVersion(&version);
-    *aResult = (version == kMsgDBVersion);
-  } else
-    *aResult = false;
-
+    m_dbFolderInfo->GetValid(aResult);
+  }
   return NS_OK;
 }
 
 NS_IMETHODIMP nsImapMailDatabase::SetSummaryValid(bool valid) {
   if (m_dbFolderInfo) {
-    m_dbFolderInfo->SetVersion(valid ? kMsgDBVersion : 0);
+    m_dbFolderInfo->SetValid(valid);
     Commit(nsMsgDBCommitType::kLargeCommit);
   }
   return NS_OK;

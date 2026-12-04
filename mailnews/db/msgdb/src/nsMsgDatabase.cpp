@@ -1160,9 +1160,11 @@ nsresult nsMsgDatabase::CheckForErrors(nsresult err, bool create,
         }
       }
       // compare current version of db versus filed out version info.
+      bool valid;
+      m_dbFolderInfo->GetValid(&valid);
       uint32_t version;
       m_dbFolderInfo->GetVersion(&version);
-      if (version != kMsgDBVersion) {
+      if (!valid || version != kMsgDBVersion) {
         err = NS_MSG_ERROR_FOLDER_SUMMARY_OUT_OF_DATE;
       }
 
@@ -1546,8 +1548,7 @@ nsresult nsMsgDatabase::InitNewDB() {
   err = InitMDBInfo();
   if (NS_SUCCEEDED(err)) {
     nsDBFolderInfo* dbFolderInfo = new nsDBFolderInfo(this);
-    err = dbFolderInfo->AddToNewMDB();
-    dbFolderInfo->SetVersion(kMsgDBVersion);
+    err = dbFolderInfo->AddToNewMDB(kMsgDBVersion);
     dbFolderInfo->SetBooleanProperty("forceReparse", false);
     dbFolderInfo->SetBooleanProperty(kFixedBadRefThreadingProp, true);
 
@@ -3562,9 +3563,8 @@ NS_IMETHODIMP nsMsgDatabase::SetSummaryValid(bool valid /* = true */) {
         do_GetService("@mozilla.org/msgDatabase/msgDBService;1");
     static_cast<nsMsgDBService*>(serv.get())->EnsureCached(this);
   }
-  // setting the version to 0 ought to make it pretty invalid.
   if (m_dbFolderInfo) {
-    m_dbFolderInfo->SetVersion(valid ? kMsgDBVersion : 0);
+    m_dbFolderInfo->SetValid(valid);
   }
 
   // for default db (and news), there's no nothing to set to make it it valid
