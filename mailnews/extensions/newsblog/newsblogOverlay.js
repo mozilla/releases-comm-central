@@ -152,6 +152,16 @@ var FeedMessageHandler = {
           );
           return;
         }
+        // Any message in a feed folder is shown this way, and the header comes
+        // from the sender.
+        if (!uri.schemeIs("http") && !uri.schemeIs("https")) {
+          FeedUtils.log.info(
+            "FeedMessageHandler.loadWebPage: " +
+              "not loading non-http Content-Base header url - " +
+              url
+          );
+          return;
+        }
         //TODO browser currently only used from SearchDialog for kOpenLoadInBrowser
         if (aWhere.browser) {
           openLinkExternally(uri, { addToHistory: false });

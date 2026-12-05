@@ -24,6 +24,8 @@ support-files = [
 
 ["browser_feedLegacyWebPageMarker.js"]
 
+["browser_feedWebPageContentBase.js"]
+
 ["browser_findbar.js"]
 
 ["browser_folderColorPersistence.js"]
