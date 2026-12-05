@@ -426,8 +426,6 @@ toolbar[mode="text"] .toolbarbutton-text {
   }
 }
 
-/* ::::: groupbox ::::: */
-
 fieldset {
   border: 0.5px groove ThreeDLightShadow;
   border-radius: 3px;

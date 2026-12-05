@@ -419,7 +419,7 @@ async function scrollAndHighlight(subcategory) {
  * @returns {Element} The closest displayed header.
  */
 function getClosestDisplayedHeader(element) {
-  let header = element.closest("groupbox, fieldset");
+  let header = element.closest("fieldset");
   const searchHeader = header.querySelector(".search-header");
   if (
     searchHeader &&
@@ -475,8 +475,8 @@ async function selectPrefPane(paneID, scrollPaneTo, otherArgs) {
 function showTab(scrollPaneTo, subdialogID) {
   setTimeout(function () {
     let scrollTarget = document.getElementById(scrollPaneTo);
-    if (scrollTarget.closest("groupbox")) {
-      scrollTarget = scrollTarget.closest("groupbox");
+    if (scrollTarget.closest("fieldset")) {
+      scrollTarget = scrollTarget.closest("fieldset");
     }
     scrollTarget.scrollIntoView();
     if (subdialogID) {

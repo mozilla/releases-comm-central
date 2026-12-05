@@ -317,11 +317,9 @@ var gSearchResultsPane = {
           child.classList.remove("visually-hidden");
 
           // Show the preceding search-header if one exists.
-          const groupbox = child.closest("groupbox");
-          const groupHeader =
-            groupbox && groupbox.querySelector(".search-header");
-          if (groupHeader) {
-            groupHeader.hidden = false;
+          const searchHeader = child.closest("fieldset .search-header");
+          if (searchHeader) {
+            searchHeader.hidden = false;
           }
 
           resultsFound = true;

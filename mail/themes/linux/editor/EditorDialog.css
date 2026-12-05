@@ -4,11 +4,6 @@
 
 @import url("chrome://messenger/skin/shared/EditorDialog.css");
 
-groupbox {
-  margin: 5px;
-  padding: 5px;
-}
-
 .spell-check {
   min-inline-size: 8.5em;
 }

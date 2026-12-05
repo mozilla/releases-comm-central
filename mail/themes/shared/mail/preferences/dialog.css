@@ -67,16 +67,6 @@ caption {
   padding-inline-start: 0;
 }
 
-groupbox {
-  margin-block-start: 0;
-  margin-inline: 4px;
-  padding-block: 0 5px;
-
-  & description {
-    margin-inline: 0;
-  }
-}
-
 menulist label {
   font-weight: unset;
 }

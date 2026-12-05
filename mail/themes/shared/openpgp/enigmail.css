@@ -4,19 +4,6 @@
  * file, You can obtain one at https://mozilla.org/MPL/2.0/.
  */
 
-.enigmailGroupbox {
-  border-radius: 4px;
-  border-style: groove;
-  border-width: thin;
-  padding: 3px;
-  margin: 3px;
-  border-color: lightgrey;
-}
-
-.enigmailGroupboxMargin {
-  margin: 10px 3px;
-}
-
 .enigmailKeyImportHeader {
   font-weight: bold;
   color: #888;
