@@ -49,6 +49,7 @@
 
 #messagepanebox {
   color: var(--color-text-base);
+  background-color: var(--color-surface-base);
   min-inline-size: 0;
 }
 
