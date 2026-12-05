@@ -123,6 +123,9 @@ var Files = [
   "../../../data/qp-trailing-equals-plain.eml",
   "../../../data/qp-trailing-equals-html.eml",
 
+  // Quoted-printable body whose decoded text starts with a line break.
+  "../../../data/qp-leading-newline.eml",
+
   // TODO: apparently search opaque does not work
   //"../../../../mail/test/browser/smime/data/alice.sig.SHA256.opaque.env.eml",
 ];
@@ -247,6 +250,10 @@ var Tests = [
   // still be searched when the message ends on one.
   { value: "qptrailingplain", op: Contains, count: 1 },
   { value: "qptrailinghtml", op: Contains, count: 1 },
+
+  // Body text must be searched even when it starts with an encoded line break.
+  { value: "qpleadingnewline", op: Contains, count: 1 },
+  { value: "IP-Top 20", op: Contains, count: 1 },
 
   // With the default diacritics handling an unaccented search term also finds
   // accented text, so "huhu" matches the ten "huhu" messages plus the nine

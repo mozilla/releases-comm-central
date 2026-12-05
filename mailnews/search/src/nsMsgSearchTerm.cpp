@@ -858,11 +858,8 @@ nsresult nsMsgSearchTerm::MatchBody(nsIMsgSearchScopeTerm* scope,
       if (softLineBreak && compare.Length() < limit) continue;
     }
     if (!compare.IsEmpty()) {
-      char startChar = (char)compare.CharAt(0);
-      if (startChar != '\r' && startChar != '\n') {
-        rv = MatchString(
-            compare, charset.IsEmpty() ? msgCharset : charset.get(), &result);
-      }
+      rv = MatchString(compare, charset.IsEmpty() ? msgCharset : charset.get(),
+                       &result);
       compare.Truncate();
     }
     if (eof) {

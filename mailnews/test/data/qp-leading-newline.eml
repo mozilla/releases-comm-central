@@ -1,0 +1,11 @@
+To: recipient@example.invalid
+From: sender@example.invalid
+Subject: Plaintext quoted-printable body starting with an encoded line break
+Message-ID: <qp-leading-newline@example.invalid>
+Date: Fri, 4 Dec 2026 08:49:01 +0000
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+=0A The needle qpleadingnewline sits after an encoded line break=0A=0AIP-To=
+p 20:=0A
