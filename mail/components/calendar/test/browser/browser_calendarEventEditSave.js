@@ -595,6 +595,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   const videoRow = dialog.querySelector("calendar-event-video-row");
   const guestsRow = dialog.querySelector("#guestsNavigationRow");
   const descriptionRow = dialog.querySelector("#descriptionNavigationRow");
+  const attachmentsRow = dialog.querySelector("calendar-event-attachments-row");
   const availability = dialog.querySelector(".availability-selector");
   const categoryRow = dialog.querySelector(".calendar-event-category-row");
 
@@ -635,6 +636,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, videoRow, "Tab should reach Video."],
     [{}, guestsRow, "Tab should reach Guests."],
     [{}, descriptionRow, "Tab should reach Description."],
+    [{}, attachmentsRow, "Tab should reach Attachments."],
     [{}, addCategory, "Tab should reach Add category."],
     [{}, availability, "Tab should reach Availability."],
     [{}, button, "Tab should reach Save."],
@@ -647,6 +649,11 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
       { shiftKey: true },
       addCategory,
       "Shift+Tab should return to Add category.",
+    ],
+    [
+      { shiftKey: true },
+      attachmentsRow,
+      "Shift+Tab should return to Attachments.",
     ],
     [
       { shiftKey: true },
@@ -671,6 +678,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, videoRow, "Tab should reach Video again."],
     [{}, guestsRow, "Tab should reach Guests again."],
     [{}, descriptionRow, "Tab should reach Description again."],
+    [{}, attachmentsRow, "Tab should reach Attachments again."],
     [{}, addCategory, "Tab should reach Add category again."],
     [{}, availability, "Tab should reach Availability again."],
     [{}, button, "Tab should reach Save again."],

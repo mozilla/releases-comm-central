@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { getTemplate } from "moz-src:///comm/mail/base/content/modules/TemplateLoader.mjs";
 import {
   DEFAULT_DIALOG_MARGIN,
   PositionedDialog,
@@ -70,9 +71,17 @@ import "./calendar-event-category-row.mjs"; // eslint-disable-line import-x/no-u
 import "./calendar-event-video-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-event-guests-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-event-create-edit-location-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "./calendar-event-attachments-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
+
+import attachmentsSubviewMarkup from "./calendar-event-create-edit-attachments-subview.html" with { type: "text" };
 
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
+);
+
+const lazy = {};
+ChromeUtils.defineLazyGetter(lazy, "attachmentsSubviewTemplate", () =>
+  getTemplate(attachmentsSubviewMarkup)
 );
 
 /**
@@ -334,6 +343,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       );
 
       this.#guestsRow.bindEventSession(this.calendarEventSessionKey);
+      this.querySelector("calendar-event-attachments-row").bindEventSession(
+        this.calendarEventSessionKey
+      );
       this.#calendarSelect = this.querySelector(".calendar-selector");
       this.#availabilitySelect = this.querySelector(".availability-selector");
       this.addEventListener("cancel", this);
@@ -343,6 +355,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
       this.#subviewManager = this.querySelector(
         "calendar-dialog-subview-manager"
+      );
+      this.#subviewManager.append(
+        this.ownerDocument.importNode(lazy.attachmentsSubviewTemplate, true)
       );
 
       this.addEventListener("change", this);

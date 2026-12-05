@@ -273,6 +273,28 @@ function resetCalendarEventCreateDraft(dialog, calendar, overrides) {
 }
 
 /**
+ * Closes the dialog and waits for it to lose its `open` attribute.
+ * Returns immediately if the dialog is already closed.
+ *
+ * @param {CalendarEventCreateEditDialog} element - The create/edit dialog.
+ */
+async function closeDialog(element) {
+  if (!element.open) {
+    return;
+  }
+  element.close();
+  await BrowserTestUtils.waitForMutationCondition(
+    element,
+    {
+      attributes: true,
+      attributeFilter: ["open"],
+    },
+    () => !element.open,
+    { msg: "Waiting for the create/edit dialog to close" }
+  );
+}
+
+/**
  * Opens an event on the calendar.
  *
  * @param {HTMLElement} eventBox - Event box element to interact with.

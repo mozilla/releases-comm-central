@@ -70,7 +70,8 @@
       }
 
       #calendarCell {
-        inset: 200px auto auto 100px;
+        /* Leave room below the cell for all dialog rows. */
+        inset: 100px auto auto 100px;
       }
 
       #calendarEvent {
@@ -277,6 +278,10 @@
                   <img class="icon-nav-right" slot="action" src="" alt="" />
                   <span class="calendar-event-description-preview"></span>
                 </calendar-dialog-navigation-row>
+                <calendar-event-attachments-row
+                  class="calendar-event-attachments-row"
+                  subview-id="calendarEventCreateEditAttachmentsSubview"
+                ></calendar-event-attachments-row>
                 <calendar-event-category-row
                   class="calendar-event-category-row labelless full-width"
                 >

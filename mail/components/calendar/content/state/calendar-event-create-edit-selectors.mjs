@@ -751,6 +751,16 @@ export const selectCategoryViewModel = createSelector(
 );
 
 /**
+ * Returns the saved attachment count, or zero when there is no loaded event.
+ *
+ * @type {CalendarEventCreateEditSelector<number>}
+ */
+export const selectAttachmentCount = createSelector(
+  [selectCalendarEventSourceSession],
+  session => session?.snapshot?.event.attachmentCount ?? 0
+);
+
+/**
  * Returns whether the Video row is on in the draft. Returns false when the
  * draft or the flag is absent.
  *

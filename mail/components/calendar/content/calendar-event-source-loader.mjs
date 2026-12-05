@@ -50,6 +50,7 @@ const { cal } = ChromeUtils.importESModule(
  * @property {CalendarEventAvailability} availability - The saved availability.
  * @property {string[]} categories - A copy of all selected names, including
  *   names absent from category preferences.
+ * @property {number} attachmentCount - Number of event attachments.
  * @property {string} description - The Description document as HTML.
  * @property {string} videoUrl - The URL of the video conference, or an empty
  *   string. A CONFERENCE property without FEATURE=VIDEO gives an empty string.
@@ -200,6 +201,7 @@ function snapshotEvent(identity, event) {
       title: event.title,
       availability: availabilityFromTransparency(event.getProperty("TRANSP")),
       categories: [...event.getCategories()],
+      attachmentCount: event.getAttachments().length,
       description: descriptionFromSource(
         descriptionHTML,
         event.descriptionText ?? ""

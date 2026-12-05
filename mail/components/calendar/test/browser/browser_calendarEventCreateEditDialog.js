@@ -105,23 +105,6 @@ async function resetToCreateMode(element = dialog) {
   await waitForMode("create", element);
 }
 
-async function closeDialog(element = dialog) {
-  if (!element.open) {
-    return;
-  }
-  const closed = BrowserTestUtils.waitForMutationCondition(
-    element,
-    {
-      attributes: true,
-      attributeFilter: ["open"],
-    },
-    () => !element.open,
-    "Waiting for the create/edit dialog to close"
-  );
-  element.close();
-  await closed;
-}
-
 function assertCenteredInCalendarView(message) {
   const container =
     browser.contentWindow.document.getElementById("calendarDisplayBox");
@@ -273,7 +256,7 @@ add_task(async function test_reopeningDialogResetsSubview() {
     "Description should open before closing the dialog."
   );
 
-  await closeDialog();
+  await closeDialog(dialog);
 
   Assert.ok(
     manager.isDefaultSubviewVisible(),
@@ -289,7 +272,7 @@ add_task(async function test_reopeningDialogResetsSubview() {
     BrowserTestUtils.isHidden(subview),
     "Description should be hidden after reopening the dialog."
   );
-  await closeDialog();
+  await closeDialog(dialog);
 });
 
 add_task(async function test_accessibleStaticDialogShell() {
@@ -686,7 +669,7 @@ add_task(async function test_opensToLeftOfExistingEvent() {
       "The dialog top should be slightly above the existing calendar event"
     );
   } finally {
-    await closeDialog();
+    await closeDialog(dialog);
   }
 });
 
@@ -719,7 +702,7 @@ add_task(async function test_opensToRightOfCalendarCell() {
       "The dialog top should be slightly above the calendar cell"
     );
   } finally {
-    await closeDialog();
+    await closeDialog(dialog);
   }
 });
 
@@ -757,7 +740,7 @@ add_task(async function test_opensNextToSelectedRangeWithoutOverflow() {
       "The dialog should sit slightly above the range, or higher if needed to fit inside the calendar view"
     );
   } finally {
-    await closeDialog();
+    await closeDialog(dialog);
   }
 });
 
@@ -774,7 +757,7 @@ add_task(async function test_createRouteWithoutCalendarTargetCenters() {
     ]) {
       await dialog.show(event);
       assertCenteredInCalendarView(entryPoint);
-      await closeDialog();
+      await closeDialog(dialog);
     }
 
     const containerRect = container.getBoundingClientRect();
@@ -792,7 +775,7 @@ add_task(async function test_createRouteWithoutCalendarTargetCenters() {
       "The maximum-width dialog has the expected right margin"
     );
   } finally {
-    await closeDialog();
+    await closeDialog(dialog);
     dialog.style.removeProperty("width");
   }
 });
@@ -825,7 +808,7 @@ add_task(async function test_createRouteKeepsItsOpenPositionWhenScrolled() {
     );
   } finally {
     container.scrollTop = 0;
-    await closeDialog();
+    await closeDialog(dialog);
   }
 });
 
