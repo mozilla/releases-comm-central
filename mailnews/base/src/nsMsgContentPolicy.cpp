@@ -322,6 +322,19 @@ nsMsgContentPolicy::ShouldLoad(nsIURI* aContentLocation, nsILoadInfo* aLoadInfo,
     return NS_OK;  // (2) and (3)
   }
 
+    // Allow an ai: page to load resources from its own origin.
+  if (aContentLocation->SchemeIs("ai")) {
+    bool isSameOrigin = false;
+    if (loadingPrincipal && loadingPrincipal->GetIsContentPrincipal() &&
+        aRequestingLocation->SchemeIs("ai") &&
+        NS_SUCCEEDED(
+            loadingPrincipal->IsSameOrigin(aContentLocation, &isSameOrigin)) &&
+        isSameOrigin) {
+      return acceptContent();
+    }
+    return NS_OK;
+  }
+
   // If exposed protocol not covered by the test above or protocol that has been
   // specifically exposed by an add-on, or is a chrome url, then allow the load.
   if (IsExposedProtocol(aContentLocation)) {
