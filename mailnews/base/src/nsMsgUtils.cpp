@@ -29,6 +29,7 @@
 #include "nsDirectoryServiceDefs.h"
 #include "nsDirectoryServiceUtils.h"
 #include "nsIConsoleService.h"
+#include "nsIDBFolderInfo.h"
 #include "nsIDocumentEncoder.h"
 #include "nsIFileURL.h"
 #include "nsIFolderLookupService.h"
@@ -46,6 +47,7 @@
 #include "nsIMsgMailNewsUrl.h"
 #include "nsIMsgMailSession.h"
 #include "nsIMsgMessageService.h"
+#include "nsIMsgSearchSession.h"
 #include "nsIMsgSearchTerm.h"
 #include "nsIMsgUserFeedbackListener.h"
 #include "nsIOutputStream.h"
@@ -1353,6 +1355,37 @@ nsresult MsgTermListToString(
     aOutString += ')';
   }
   return rv;
+}
+
+nsresult MsgSearchHasOnlyVirtualFolderTerms(nsIMsgSearchSession* session,
+                                            nsIMsgFolder* virtualFolder,
+                                            bool* result) {
+  NS_ENSURE_ARG_POINTER(session);
+  NS_ENSURE_ARG_POINTER(virtualFolder);
+  NS_ENSURE_ARG_POINTER(result);
+
+  nsCOMPtr<nsIMsgDatabase> virtDatabase;
+  nsCOMPtr<nsIDBFolderInfo> dbFolderInfo;
+  nsresult rv = virtualFolder->GetDBFolderInfoAndDB(
+      getter_AddRefs(dbFolderInfo), getter_AddRefs(virtDatabase));
+  NS_ENSURE_SUCCESS(rv, rv);
+
+  nsCString folderTerms;
+  dbFolderInfo->GetCharProperty("searchStr", folderTerms);
+  nsTArray<RefPtr<nsIMsgSearchTerm>> searchTerms;
+  rv = session->GetSearchTerms(searchTerms);
+  NS_ENSURE_SUCCESS(rv, rv);
+  nsCString sessionTerms;
+  rv = MsgTermListToString(searchTerms, sessionTerms);
+  NS_ENSURE_SUCCESS(rv, rv);
+
+  // Trim off the initial AND/OR, which is irrelevant and inconsistent between
+  // what SearchSpec.sys.mjs generates, and what's in virtualFolders.dat.
+  sessionTerms.Cut(0, StringBeginsWith(sessionTerms, "AND"_ns) ? 3 : 2);
+  folderTerms.Cut(0, StringBeginsWith(folderTerms, "AND"_ns) ? 3 : 2);
+
+  *result = sessionTerms.Equals(folderTerms);
+  return NS_OK;
 }
 
 uint64_t ParseUint64Str(const char* str) {

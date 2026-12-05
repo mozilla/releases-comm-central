@@ -22,6 +22,9 @@ initViewWrapperTestUtils({ mode: "local" });
 var { MessageGenerator, SyntheticMessageSet } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/MessageGenerator.sys.mjs"
 );
+var { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
 
 // -- single-folder backed virtual folder
 
@@ -544,6 +547,7 @@ add_task(
     // everything is unread to start with!
     await view_open(viewWrapper, virtFolder);
     await view_set_mail_view(viewWrapper, MailViewConstants.kViewItemUnread);
+    await wait_for_search_done(viewWrapper);
     verify_messages_in_view([fooOne, fooTwo], viewWrapper);
 
     // add some more things (unread!), make sure they appear.
@@ -588,6 +592,7 @@ add_task(
     // everything is unread to start with!
     await view_open(viewWrapper, virtFolder);
     await view_set_mail_view(viewWrapper, MailViewConstants.kViewItemUnread);
+    await wait_for_search_done(viewWrapper);
     verify_messages_in_view([fooOne, fooTwo], viewWrapper);
 
     // add some more things (unread!), make sure they appear.
@@ -930,4 +935,163 @@ add_task(async function test_virtual_folder_threading_persistence() {
     Ci.nsMsgViewFlagsType.kGroupBySort,
     "View group-by-sort bit should be set."
   );
+});
+
+// -- narrowing a virtual folder with quick filter or mail view terms
+
+/**
+ * Wait for the search of a view wrapper to complete. The wrapper may report
+ * all messages as loaded before its db view has processed the end of the
+ * search, which is when the db view updates the virtual folder.
+ *
+ * @param {DBViewWrapper} viewWrapper - The view wrapper.
+ */
+async function wait_for_search_done(viewWrapper) {
+  await TestUtils.waitForCondition(
+    () => !viewWrapper.searching,
+    "search should complete"
+  );
+}
+
+/**
+ * Set the quick filter terms of a view wrapper and wait for the resulting
+ * search to complete.
+ *
+ * @param {DBViewWrapper} viewWrapper - The view wrapper.
+ * @param {?nsIMsgSearchTerm[]} terms - The terms, or null to clear them.
+ */
+async function view_set_user_terms(viewWrapper, terms) {
+  viewWrapper.listener.pendingLoad = true;
+  viewWrapper.search.userTerms = terms;
+  await gMockViewWrapperListener.promise;
+  gMockViewWrapperListener.resetPromise();
+  await wait_for_search_done(viewWrapper);
+}
+
+/**
+ * Create a search term matching messages with a word in their subject.
+ *
+ * @param {string} word - The word.
+ * @returns {nsIMsgSearchTerm} A term that matches a subject containing `word`.
+ */
+function make_subject_term(word) {
+  const term = Cc["@mozilla.org/messenger/searchSession;1"]
+    .createInstance(Ci.nsIMsgSearchSession)
+    .createTerm();
+  const value = term.value;
+  value.str = word;
+  term.value = value;
+  term.attrib = Ci.nsMsgSearchAttrib.Subject;
+  term.op = Ci.nsMsgSearchOp.Contains;
+  term.booleanAnd = true;
+  return term;
+}
+
+/**
+ * Check that narrowing down a virtual folder with quick filter or mail view
+ * terms neither changes the message counts of the virtual folder nor the hits
+ * cached for it, while real changes still update the counts.
+ *
+ * @param {integer} folderCount - The number of folders the virtual folder
+ *   searches.
+ */
+async function subtest_narrowing_keeps_virtual_folder_state(folderCount) {
+  const viewWrapper = make_view_wrapper();
+
+  const folders = [];
+  const fooBarSets = [];
+  const fooSets = [];
+  for (let i = 0; i < folderCount; i++) {
+    const [[folder], fooBarSet, fooSet] =
+      await messageInjection.makeFoldersWithSets(1, [
+        { subject: "foo bar" },
+        { subject: "foo" },
+        {},
+      ]);
+    folders.push(folder);
+    fooBarSets.push(fooBarSet);
+    fooSets.push(fooSet);
+  }
+  const allSets = [...fooBarSets, ...fooSets];
+  const total = allSets.reduce((sum, set) => sum + set.synMessages.length, 0);
+
+  const virtFolder = messageInjection.makeVirtualFolder(folders, {
+    subject: "foo",
+  });
+  await view_open(viewWrapper, virtFolder);
+  await wait_for_search_done(viewWrapper);
+  verify_messages_in_view(allSets, viewWrapper);
+
+  const checkFolderState = (expectedUnread, when) => {
+    Assert.equal(
+      virtFolder.getTotalMessages(false),
+      total,
+      `total count should match the saved search ${when}`
+    );
+    Assert.equal(
+      virtFolder.getNumUnread(false),
+      expectedUnread,
+      `unread count should match the saved search ${when}`
+    );
+    for (const [i, folder] of folders.entries()) {
+      const cachedHits = [...folder.msgDatabase.getCachedHits(virtFolder.URI)];
+      Assert.equal(
+        cachedHits.length,
+        fooBarSets[i].synMessages.length + fooSets[i].synMessages.length,
+        `hits cached for folder ${i} should match the saved search ${when}`
+      );
+    }
+  };
+  checkFolderState(total, "after opening");
+
+  await view_set_user_terms(viewWrapper, [make_subject_term("bar")]);
+  verify_messages_in_view(fooBarSets, viewWrapper);
+  checkFolderState(total, "with a quick filter applied");
+
+  fooBarSets[0].setRead(true, fooBarSets[0].getMsgHdr(0));
+  // The virtual folder's totals are refreshed asynchronously.
+  await TestUtils.waitForTick();
+  checkFolderState(total - 1, "after marking a filtered message as read");
+
+  await view_set_user_terms(viewWrapper, null);
+  verify_messages_in_view(allSets, viewWrapper);
+  checkFolderState(total - 1, "after clearing the quick filter");
+
+  await view_set_mail_view(viewWrapper, MailViewConstants.kViewItemUnread);
+  await wait_for_search_done(viewWrapper);
+  Assert.equal(
+    viewWrapper.dbView.numMsgsInView,
+    total - 1,
+    "unread mail view should hide the read message"
+  );
+  checkFolderState(total - 1, "with the unread mail view applied");
+
+  await view_set_mail_view(viewWrapper, MailViewConstants.kViewItemAll);
+  await wait_for_search_done(viewWrapper);
+  verify_messages_in_view(allSets, viewWrapper);
+  checkFolderState(total - 1, "after resetting the mail view");
+
+  // The search session searches the first folder before refresh() returns, and
+  // completes the search later. Applying a quick filter interrupts the search.
+  viewWrapper.refresh();
+  Assert.ok(
+    viewWrapper.searching,
+    "the unfiltered search should not be complete yet"
+  );
+  await view_set_user_terms(viewWrapper, [make_subject_term("bar")]);
+  verify_messages_in_view(fooBarSets, viewWrapper);
+  checkFolderState(
+    total - 1,
+    "after a quick filter interrupted the unfiltered search"
+  );
+
+  virtFolder.parent.propagateDelete(virtFolder, true);
+}
+
+add_task(async function test_virtual_folder_single_narrowing_keeps_state() {
+  await subtest_narrowing_keeps_virtual_folder_state(1);
+});
+
+add_task(async function test_virtual_folder_multi_narrowing_keeps_state() {
+  await subtest_narrowing_keeps_virtual_folder_state(2);
 });

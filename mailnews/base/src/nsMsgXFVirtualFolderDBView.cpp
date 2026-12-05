@@ -13,7 +13,6 @@
 #include "nsIMsgCopyService.h"
 #include "nsMsgUtils.h"
 #include "nsIMsgSearchSession.h"
-#include "nsIMsgSearchTerm.h"
 #include "nsMsgMessageFlags.h"
 #include "nsServiceManagerUtils.h"
 
@@ -283,9 +282,14 @@ nsMsgXFVirtualFolderDBView::OnSearchDone(nsresult status) {
 
   NS_ENSURE_TRUE(m_viewFolder, NS_ERROR_NOT_INITIALIZED);
 
+  // A quick search or a search that didn't complete only finds some of the
+  // virtual folder's messages, so the view can't tell the folder's cached hits
+  // and counts then.
+  bool foundAllHits = NS_SUCCEEDED(status) &&
+                      status != NS_MSG_SEARCH_INTERRUPTED && !m_doingQuickSearch;
+
   // Handle any non verified hits we haven't handled yet.
-  if (NS_SUCCEEDED(status) && !m_doingQuickSearch &&
-      status != NS_MSG_SEARCH_INTERRUPTED) {
+  if (foundAllHits) {
     if (mJSTree) mJSTree->BeginUpdateBatch();
     UpdateCacheAndViewForPrevSearchedFolders(nullptr);
     if (mJSTree) mJSTree->EndUpdateBatch();
@@ -293,35 +297,38 @@ nsMsgXFVirtualFolderDBView::OnSearchDone(nsresult status) {
 
   m_doingSearch = false;
 
-  nsCOMPtr<nsIMsgDatabase> virtDatabase;
-  nsCOMPtr<nsIDBFolderInfo> dbFolderInfo;
-  nsresult rv = m_viewFolder->GetDBFolderInfoAndDB(
-      getter_AddRefs(dbFolderInfo), getter_AddRefs(virtDatabase));
-  NS_ENSURE_SUCCESS(rv, rv);
-  // Count up the number of unread and total messages from the view, and set
-  // those in the folder - easier than trying to keep the count up to date in
-  // the face of search hits coming in while the user is reading/deleting
-  // messages.
-  uint32_t numUnread = 0;
-  for (uint32_t i = 0; i < m_flags.Length(); i++) {
-    if (m_flags[i] & nsMsgMessageFlags::Elided) {
-      nsCOMPtr<nsIMsgThread> thread;
-      GetThreadContainingIndex(i, getter_AddRefs(thread));
-      if (thread) {
-        uint32_t unreadInThread;
-        thread->GetNumUnreadChildren(&unreadInThread);
-        numUnread += unreadInThread;
+  if (foundAllHits) {
+    nsCOMPtr<nsIMsgDatabase> virtDatabase;
+    nsCOMPtr<nsIDBFolderInfo> dbFolderInfo;
+    nsresult rv = m_viewFolder->GetDBFolderInfoAndDB(
+        getter_AddRefs(dbFolderInfo), getter_AddRefs(virtDatabase));
+    NS_ENSURE_SUCCESS(rv, rv);
+    // Count up the number of unread and total messages from the view, and set
+    // those in the folder - easier than trying to keep the count up to date in
+    // the face of search hits coming in while the user is reading/deleting
+    // messages.
+    uint32_t numUnread = 0;
+    for (uint32_t i = 0; i < m_flags.Length(); i++) {
+      if (m_flags[i] & nsMsgMessageFlags::Elided) {
+        nsCOMPtr<nsIMsgThread> thread;
+        GetThreadContainingIndex(i, getter_AddRefs(thread));
+        if (thread) {
+          uint32_t unreadInThread;
+          thread->GetNumUnreadChildren(&unreadInThread);
+          numUnread += unreadInThread;
+        }
+      } else {
+        if (!(m_flags[i] & nsMsgMessageFlags::Read)) numUnread++;
       }
-    } else {
-      if (!(m_flags[i] & nsMsgMessageFlags::Read)) numUnread++;
     }
+
+    dbFolderInfo->SetNumUnreadMessages(numUnread);
+    dbFolderInfo->SetNumMessages(m_totalMessagesInView);
+    // Force update from db.
+    m_viewFolder->UpdateSummaryTotals(true);
+    virtDatabase->Commit(nsMsgDBCommitType::kLargeCommit);
   }
 
-  dbFolderInfo->SetNumUnreadMessages(numUnread);
-  dbFolderInfo->SetNumMessages(m_totalMessagesInView);
-  // Force update from db.
-  m_viewFolder->UpdateSummaryTotals(true);
-  virtDatabase->Commit(nsMsgDBCommitType::kLargeCommit);
   if (!m_sortValid && m_sortType != nsMsgViewSortType::byThread &&
       !(m_viewFlags & nsMsgViewFlagsType::kThreadedDisplay)) {
     // Sort the results.
@@ -331,7 +338,7 @@ nsMsgXFVirtualFolderDBView::OnSearchDone(nsresult status) {
 
   m_foldersSearchingOver.Clear();
   m_curFolderGettingHits = nullptr;
-  return rv;
+  return NS_OK;
 }
 
 NS_IMETHODIMP
@@ -367,32 +374,14 @@ nsMsgXFVirtualFolderDBView::OnNewSearch() {
       do_GetService("@mozilla.org/msgDatabase/msgDBService;1");
   searchSession->CountSearchScopes(&scopeCount);
 
-  // Figure out how many search terms the virtual folder has.
-  nsCOMPtr<nsIMsgDatabase> virtDatabase;
-  nsCOMPtr<nsIDBFolderInfo> dbFolderInfo;
-  nsresult rv = m_viewFolder->GetDBFolderInfoAndDB(
-      getter_AddRefs(dbFolderInfo), getter_AddRefs(virtDatabase));
+  // If the session searches with more than the virtual folder's terms, then
+  // we're doing quick search, which means we don't want to invalidate cached
+  // results, use cached results, or update the folder's counts.
+  bool onlyVirtualFolderTerms;
+  nsresult rv = MsgSearchHasOnlyVirtualFolderTerms(searchSession, m_viewFolder,
+                                                   &onlyVirtualFolderTerms);
   NS_ENSURE_SUCCESS(rv, rv);
-
-  nsCString terms;
-  dbFolderInfo->GetCharProperty("searchStr", terms);
-  nsTArray<RefPtr<nsIMsgSearchTerm>> searchTerms;
-  rv = searchSession->GetSearchTerms(searchTerms);
-  NS_ENSURE_SUCCESS(rv, rv);
-  nsCString curSearchAsString;
-
-  rv = MsgTermListToString(searchTerms, curSearchAsString);
-  // Trim off the initial AND/OR, which is irrelevant and inconsistent between
-  // what SearchSpec.sys.mjs generates, and what's in virtualFolders.dat.
-  curSearchAsString.Cut(0,
-                        StringBeginsWith(curSearchAsString, "AND"_ns) ? 3 : 2);
-  terms.Cut(0, StringBeginsWith(terms, "AND"_ns) ? 3 : 2);
-
-  NS_ENSURE_SUCCESS(rv, rv);
-  // If the search session search string doesn't match the vf search str,
-  // then we're doing quick search, which means we don't want to invalidate
-  // cached results, or used cached results.
-  m_doingQuickSearch = !curSearchAsString.Equals(terms);
+  m_doingQuickSearch = !onlyVirtualFolderTerms;
 
   if (!m_doingQuickSearch) {
     if (mTree) mTree->BeginUpdateBatch();

@@ -18,6 +18,7 @@
 nsMsgQuickSearchDBView::nsMsgQuickSearchDBView() {
   m_usingCachedHits = false;
   m_cacheEmpty = true;
+  m_doingQuickSearch = false;
 }
 
 nsMsgQuickSearchDBView::~nsMsgQuickSearchDBView() {}
@@ -274,8 +275,10 @@ nsMsgQuickSearchDBView::OnSearchDone(nsresult status) {
   if (mJSTree) mJSTree->EndUpdateBatch();
   // We're a single-folder virtual folder if viewFolder != folder, and that is
   // the only case in which we want to be messing about with a results cache
-  // or unread counts.
-  if (m_db && m_viewFolder && m_viewFolder != m_folder) {
+  // or unread counts. A quick search or a search that didn't complete only
+  // finds some of the folder's messages though, so it must not touch either.
+  if (m_db && m_viewFolder && m_viewFolder != m_folder && !m_doingQuickSearch &&
+      NS_SUCCEEDED(status) && status != NS_MSG_SEARCH_INTERRUPTED) {
     nsTArray<nsMsgKey> keyArray;
     nsCString searchUri;
     m_viewFolder->GetURI(searchUri);
@@ -340,9 +343,24 @@ nsMsgQuickSearchDBView::OnNewSearch() {
   if (mJSTree) mJSTree->RowCountChanged(0, -oldSize);
   uint32_t folderFlags = 0;
   if (m_viewFolder) m_viewFolder->GetFlags(&folderFlags);
+  // If the session searches a virtual folder with more than the folder's
+  // terms, then we're doing quick search, which means we neither want to use
+  // nor to update the folder's cached hits and counts.
+  m_doingQuickSearch = false;
+  if (folderFlags & nsMsgFolderFlags::Virtual) {
+    nsCOMPtr<nsIMsgSearchSession> searchSession =
+        do_QueryReferent(m_searchSession);
+    bool onlyVirtualFolderTerms;
+    if (searchSession &&
+        NS_SUCCEEDED(MsgSearchHasOnlyVirtualFolderTerms(
+            searchSession, m_viewFolder, &onlyVirtualFolderTerms))) {
+      m_doingQuickSearch = !onlyVirtualFolderTerms;
+    }
+  }
+  m_cacheEmpty = true;
   // check if it's a virtual folder - if so, we should get the cached hits
   // from the db, and set a flag saying that we're using cached values.
-  if (folderFlags & nsMsgFolderFlags::Virtual) {
+  if ((folderFlags & nsMsgFolderFlags::Virtual) && !m_doingQuickSearch) {
     nsCOMPtr<nsIMsgEnumerator> cachedHits;
     nsCString searchUri;
     m_viewFolder->GetURI(searchUri);

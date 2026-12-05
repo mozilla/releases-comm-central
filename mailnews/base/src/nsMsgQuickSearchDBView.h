@@ -55,6 +55,9 @@ class nsMsgQuickSearchDBView : public nsMsgThreadedDBView,
   nsTArray<nsMsgKey> m_origKeys;
   bool m_usingCachedHits;
   bool m_cacheEmpty;
+  // True if a virtual folder is narrowed down by quick filter or mail view
+  // terms in addition to its own.
+  bool m_doingQuickSearch;
   nsCOMArray<nsIMsgDBHdr> m_hdrHits;
   virtual nsresult AddHdr(nsIMsgDBHdr* msgHdr,
                           nsMsgViewIndex* resultIndex = nullptr) override;

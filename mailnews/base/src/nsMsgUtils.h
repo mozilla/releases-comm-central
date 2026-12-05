@@ -22,6 +22,7 @@ class nsIOutputStream;
 class nsIInputStream;
 class nsIMsgDatabase;
 class nsIStreamListener;
+class nsIMsgSearchSession;
 class nsIMsgSearchTerm;
 class nsIURL;
 
@@ -291,6 +292,19 @@ PRTime MsgConvertAgeInDaysToCutoffDate(int32_t ageInDays);
  */
 nsresult MsgTermListToString(
     nsTArray<RefPtr<nsIMsgSearchTerm>> const& aTermList, nsCString& aOutString);
+
+/**
+ * Determines whether a search session searches with exactly the terms of a
+ * virtual folder, rather than with those terms narrowed down by additional
+ * ones, like the terms of a quick filter or of a mail view.
+ *
+ * @param      session        The search session.
+ * @param      virtualFolder  The virtual folder.
+ * @param[out] result         true if the session only uses the folder's terms.
+ */
+nsresult MsgSearchHasOnlyVirtualFolderTerms(nsIMsgSearchSession* session,
+                                            nsIMsgFolder* virtualFolder,
+                                            bool* result);
 
 nsresult MsgStreamMsgHeaders(nsIInputStream* aInputStream,
                              nsIStreamListener* aConsumer);
