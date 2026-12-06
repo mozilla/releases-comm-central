@@ -8050,9 +8050,9 @@ function ComposeCanClose() {
     );
     let draftsFolderName =
       messengerBundle.GetStringFromName("draftsFolderName");
-    if (gCurrentIdentity.fccFolderURI) {
+    if (gCurrentIdentity.draftsFolderURI) {
       const draftsFolder = MailUtils.getExistingFolder(
-        gCurrentIdentity.fccFolderURI
+        gCurrentIdentity.draftsFolderURI
       );
       if (draftsFolder) {
         draftsFolderName = draftsFolder.localizedName;

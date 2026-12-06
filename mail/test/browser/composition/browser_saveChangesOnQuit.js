@@ -266,6 +266,43 @@ add_task(async function test_prompt_on_close_for_modified() {
 });
 
 /**
+ * Bug 2077642 - test that the save prompt names the Drafts folder, not the
+ * Sent folder.
+ */
+add_task(async function test_prompt_on_close_names_drafts_folder() {
+  const cwc = await open_compose_new_mail(window);
+  const identityKey = cwc.gCurrentIdentity.key;
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [`mail.identity.${identityKey}.draft_folder`, gDraftFolder.URI],
+      [`mail.identity.${identityKey}.fcc_folder`, folder.URI],
+    ],
+  });
+
+  cwc.document.getElementById("messageEditor").focus();
+  EventUtils.sendString("Where will this be saved?", cwc);
+
+  let promptText;
+  const promptPromise = BrowserTestUtils.promiseAlertDialog(null, undefined, {
+    callback(win) {
+      promptText = win.document.getElementById("infoBody").textContent;
+      win.document.querySelector("dialog").getButton("cancel").click();
+    },
+  });
+  cwc.goDoCommand("cmd_close");
+  await promptPromise;
+
+  Assert.stringContains(
+    promptText,
+    `(${gDraftFolder.localizedName})`,
+    "prompt should name the Drafts folder"
+  );
+
+  await close_compose_window(cwc, true);
+  await SpecialPowers.popPrefEnv();
+});
+
+/**
  * Test there's no prompt on close when no changes was made in reply/forward
  * windows - for the case the original msg had content type "text".
  */
