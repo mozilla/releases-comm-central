@@ -37,6 +37,13 @@ origin:
   # optional
   license-file: LICENSE
 
+updatebot:
+  maintainer-bz: ebaginski@thunderbird.net
+  maintainer-phab: "#thunderbird-reviewers"
+  tasks:
+    - type: vendoring
+      enabled: true
+
 # Configuration for the automated vendoring system.
 # optional
 vendoring:
