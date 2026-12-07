@@ -265,5 +265,9 @@ module.exports = {
     "csstools/use-logical": "always",
 
     "selector-pseudo-element-colon-notation": "double",
+
+    "declaration-property-unit-allowed-list": {
+      "font-size": ["em", "rem", "%", "larger", "smaller"],
+    },
   },
 };
