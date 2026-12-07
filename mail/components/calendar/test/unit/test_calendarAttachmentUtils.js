@@ -89,7 +89,7 @@ add_task(function test_getAttachmentIcon_remoteGuess() {
 
   Assert.equal(
     result,
-    "moz-icon://document.pdf?page=23",
+    "moz-icon://document.pdf",
     "Should get the extracted file name as moz-icon URI"
   );
 });
@@ -104,5 +104,29 @@ add_task(function test_getAttachmentIcon_fallback() {
     result,
     "moz-icon://dummy.html",
     "Should get the fallback as moz-icon URI"
+  );
+});
+
+add_task(function test_getAttachmentIcon_fallbackForEmptyPath() {
+  const attachment = new CalAttachment();
+  attachment.uri = Services.io.newURI("https://example.com/foo/?query=param");
+
+  const result = getAttachmentIcon(attachment);
+  Assert.equal(
+    result,
+    "moz-icon://dummy.html",
+    "Should get the fallback as moz-icon URI for empty subpath path with query params"
+  );
+
+  const attachmentWithoutPath = new CalAttachment();
+  attachmentWithoutPath.uri = Services.io.newURI(
+    "https://example.com/?query=param"
+  );
+
+  const resultWithoutPath = getAttachmentIcon(attachmentWithoutPath);
+  Assert.equal(
+    resultWithoutPath,
+    "moz-icon://dummy.html",
+    "Should get the fallback as moz-icon URI for empty path with query params"
   );
 });

@@ -8,7 +8,7 @@
  * provided an explicit mime type and then generates the special moz-icon URI
  * for it. The exception are cloud file/FileLink attachments, where we prefer to
  * show the service icon if we don't have a mime type for the attachment. That's
- * because the attachment willthen  often point at a web page to download the
+ * because the attachment will then often point at a web page to download the
  * file instead of a direct link to a file.
  *
  * @param {calIAttachment} attachment - The attachment to get an icon URL for.
@@ -28,7 +28,7 @@ export function getAttachmentIcon(attachment) {
       return attachment.getParameter("X-SERVICE-ICONURL");
     } else {
       // Let's try to auto-detect.
-      const parts = iconSrc.slice(attachment.uri.scheme.length + 2).split("/");
+      const parts = attachment.uri.filePath.split("/");
       iconSrc = parts.at(-1) || "dummy.html";
     }
   }
