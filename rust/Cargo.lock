@@ -602,6 +602,7 @@ dependencies = [
  "bits",
  "comedy",
  "guid_win",
+ "log",
  "thiserror 1.999.999",
 ]
 
