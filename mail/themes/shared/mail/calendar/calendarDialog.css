@@ -435,7 +435,7 @@ li[is="calendar-dialog-attachment"] {
       background-size: 16px;
       /* Keep the system font. Text widths can differ from Zeplin's Inter font. */
       font: inherit;
-      font-size: 13px;
+      font-size: 1rem;
       font-weight: 400;
       line-height: 16px;
 

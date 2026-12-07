@@ -13,8 +13,6 @@ html {
   color: var(--color-text-base);
   background: var(--color-surface-base);
   font: message-box;
-  font-size: 13px;
-  line-height: 16px;
 
   @media not (prefers-contrast) {
     color: light-dark(#1a202c, var(--color-text-base-dark));

@@ -20,7 +20,7 @@
   color: FieldText;
   background-color: Field;
   overflow: auto;
-  font-size: 15px;
+  font-size: 1.15rem;
   font-weight: normal;
 
   :root[lwt-tree-brighttext] & {
