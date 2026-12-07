@@ -40,13 +40,20 @@ class Advisory:
         advisory = entry.get("advisory") or {}
         package = entry["package"]
 
+        # If we have an ID, try to build a rustsec.org URL as these pages will
+        # usually provide more helpful information to maintainers (e.g.
+        # vulnerable and patched versions, etc.). Otherwise, fall back on any
+        # URL provided in the advisory.
+        id = advisory.get("id")
+        url = f"https://rustsec.org/advisories/{id}" if id else advisory.get("url")
+
         return cls(
-            id=advisory.get("id"),
+            id=id,
             kind=entry.get("kind", "vulnerability"),
             package=package["name"],
             version=package["version"],
             title=advisory.get("title"),
-            url=advisory.get("url"),
+            url=url,
         )
 
     def summary(self) -> str:
