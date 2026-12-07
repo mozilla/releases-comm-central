@@ -510,14 +510,8 @@ add_task(async function testSmartFolders() {
   const smartInbox = smartServer.rootFolder.getChildNamed("Inbox");
   const smartInboxFolders = [smartInbox, inboxFolder];
   const smartArchives = smartServer.rootFolder.getChildNamed("Archives");
-  const otherSmartFolders = [
-    smartServer.rootFolder.getChildNamed("Drafts"),
-    smartServer.rootFolder.getChildNamed("Templates"),
-    smartServer.rootFolder.getChildNamed("Sent"),
-    smartArchives,
-    smartServer.rootFolder.getChildNamed("Junk"),
-    smartServer.rootFolder.getChildNamed("Trash"),
-  ];
+  // Smart folders without folders of their type, like Archives, are not shown.
+  const otherSmartFolders = [smartServer.rootFolder.getChildNamed("Trash")];
   await checkModeListItems("smart", [
     ...smartInboxFolders,
     ...otherSmartFolders,
@@ -605,18 +599,15 @@ add_task(async function testSmartFolders() {
     "folderTreeQuirksZ row should be named after the folder"
   );
 
-  // Check that a folder given a special flag is moved into the smart folder.
+  // Check that a folder given a special flag is moved into the smart folder,
+  // and that the previously hidden smart folder is shown.
   folderX.setFlag(Ci.nsMsgFolderFlags.Archive);
   await checkModeListItems("smart", [
     ...smartInboxFolders,
     folderY,
     folderYY,
-    smartServer.rootFolder.getChildNamed("Drafts"),
-    smartServer.rootFolder.getChildNamed("Templates"),
-    smartServer.rootFolder.getChildNamed("Sent"),
     smartArchives,
     folderX,
-    smartServer.rootFolder.getChildNamed("Junk"),
     smartServer.rootFolder.getChildNamed("Trash"),
     trashFolder,
     ...localExtraFolders,
@@ -629,7 +620,10 @@ add_task(async function testSmartFolders() {
     "special folder with non-localised name should be named after the folder AND the server"
   );
 
-  // Check that a folder losing its special flag is removed from the smart folder.
+  // Check that a folder losing its special flag is removed from the smart
+  // folder, and that the now empty smart folder is hidden again, even if it
+  // is selected.
+  await selectFolder(smartArchives, "smart");
   folderX.clearFlag(Ci.nsMsgFolderFlags.Archive);
   await checkModeListItems("smart", [
     ...smartInboxFolders,
@@ -641,6 +635,11 @@ add_task(async function testSmartFolders() {
     folderZ,
     folderX,
   ]);
+  Assert.equal(
+    folderTree.selectedRow,
+    folderPane.getRowForFolder(otherSmartFolders[0], "smart"),
+    "selection should move to the next smart folder when the selected one is hidden"
+  );
   rowX = folderPane.getRowForFolder(folderX);
   Assert.equal(
     rowX.nameLabel.textContent,
@@ -712,6 +711,37 @@ add_task(async function testSmartFolders() {
     rowY,
     "folderYY should be displayed as a child of folderY"
   );
+
+  // Stop searching any folder in the smart inbox. It should be hidden, and
+  // its folders should appear under the root folder.
+  wrappedInbox.searchFolders = [];
+  await checkModeListItems("smart", [
+    ...otherSmartFolders,
+    trashFolder,
+    rootFolder,
+    inboxFolder,
+    folderY,
+    folderYY,
+    outboxFolder,
+    folderA,
+    folderB,
+    folderC,
+    folderZ,
+    folderX,
+  ]);
+
+  // Search them again. The smart inbox should be shown first again.
+  wrappedInbox.searchFolders = [inboxFolder, folderY, folderYY];
+  await checkModeListItems("smart", [
+    ...smartInboxFolders,
+    folderY,
+    folderYY,
+    ...otherSmartFolders,
+    trashFolder,
+    ...localExtraFolders,
+    folderZ,
+    folderX,
+  ]);
 
   // Delete the added folders.
   folderX.deleteSelf(false);
@@ -1548,11 +1578,7 @@ add_task(async function testAccountOrder() {
   const smartFolders = [
     smartServer.rootFolder.getChildNamed("Inbox"),
     inboxFolder,
-    smartServer.rootFolder.getChildNamed("Drafts"),
-    smartServer.rootFolder.getChildNamed("Templates"),
-    smartServer.rootFolder.getChildNamed("Sent"),
-    smartServer.rootFolder.getChildNamed("Archives"),
-    smartServer.rootFolder.getChildNamed("Junk"),
+    // Smart folders without folders of their type are not shown.
     smartServer.rootFolder.getChildNamed("Trash"),
     // There are trash folders in each account, they go here.
   ];

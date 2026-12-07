@@ -1113,11 +1113,13 @@ var folderPane = {
           const row = folderPane._createFolderRow(this.name, folder);
           this.containerList.appendChild(row);
           folderType.folderURI = folder.URI;
+          folderType.row = row;
           folderType.list = row.childList;
 
           // Display the searched folders for this type.
           const wrappedFolder = VirtualFolderHelper.wrapVirtualFolder(folder);
-          for (const searchFolder of wrappedFolder.searchFolders) {
+          const searchFolders = wrappedFolder.searchFolders;
+          for (const searchFolder of searchFolders) {
             if (searchFolder != folder) {
               this._addSearchedFolder(
                 folderType,
@@ -1126,8 +1128,46 @@ var folderPane = {
               );
             }
           }
+          this._updateSmartFolderRowVisibility(folderType, searchFolders);
         }
         MailServices.accounts.saveVirtualFolders();
+      },
+
+      /**
+       * Detaches the row of a smart folder from the tree when the smart folder
+       * searches no other folders, e.g. the Templates smart folder when no
+       * account has a Templates folder. `folderType.row` keeps the detached
+       * row. When the smart folder searches another folder again, inserts the
+       * row in `_folderTypes` order.
+       *
+       * @param {object} folderType - One of the types in `_folderTypes`.
+       * @param {nsIMsgFolder[]} searchFolders - The folders searched by the
+       *   smart folder of this type.
+       */
+      _updateSmartFolderRowVisibility(folderType, searchFolders) {
+        const row = folderType.row;
+        const isShown = row.parentNode == this.containerList;
+        const shouldShow = searchFolders.some(
+          searchFolder => searchFolder.URI != folderType.folderURI
+        );
+        if (isShown == shouldShow) {
+          return;
+        }
+        if (!shouldShow) {
+          row.remove();
+          return;
+        }
+
+        // Keep the smart folders in the order of their types.
+        const index = this._folderTypes.indexOf(folderType);
+        const previousRow = this._folderTypes
+          .slice(0, index)
+          .findLast(ft => ft.row?.parentNode == this.containerList)?.row;
+        if (previousRow) {
+          previousRow.after(row);
+        } else {
+          this.containerList.prepend(row);
+        }
       },
 
       regenerateMode() {
@@ -1215,12 +1255,15 @@ var folderPane = {
 
         const wrappedFolder =
           VirtualFolderHelper.wrapVirtualFolder(smartFolder);
-        const smartFolderRow = folderPane.getRowForFolder(
-          smartFolder,
-          this.name
-        );
-        const searchFolderURIs = wrappedFolder.searchFolders.map(sf => sf.URI);
+        // The row isn't found by `getRowForFolder` while it is hidden.
+        const smartFolderRow = folderType.row;
+        const searchFolders = wrappedFolder.searchFolders;
+        const searchFolderURIs = searchFolders.map(sf => sf.URI);
         const serversToCheck = new Set();
+
+        // Update the row's visibility first, as it must be in the tree before
+        // searched folders can be added beneath it.
+        this._updateSmartFolderRowVisibility(folderType, searchFolders);
 
         // Remove any rows which may belong to folders that aren't searched.
         for (const row of [...smartFolderRow.querySelectorAll("li")]) {
@@ -1238,7 +1281,7 @@ var folderPane = {
           smartFolderRow.querySelectorAll("li"),
           row => row.uri
         );
-        for (const searchFolder of wrappedFolder.searchFolders) {
+        for (const searchFolder of searchFolders) {
           if (
             searchFolder == smartFolder ||
             existingRowURIs.includes(searchFolder.URI)

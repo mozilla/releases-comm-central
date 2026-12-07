@@ -18,7 +18,8 @@ The folder pane contains a tree of folders, which can be displayed in various di
   unless the user has reordered them.
 - **Unified Folders** - Folders grouped by folder type. First the inboxes from all accounts, then
   the drafts, sent, trash, etc.. Any folders without a special type are listed last. Each folder
-  type also has a "unified" folder which displays all the mail from folders of that type.
+  type that has at least one folder also has a "unified" folder which displays all the mail from
+  folders of that type.
 - **Unread Folders** - Folders with unread mail in them, grouped by account or as a flat list.
 - **Favourite Folders** - Folders with the `Favorite` flag, grouped by account or as a flat list.
 - **Recent Folders** - A flat list of recently open folders.

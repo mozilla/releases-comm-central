@@ -408,13 +408,14 @@ function hexToRgb(hexColor) {
 
 add_task(async function test_account_indicator_hidden() {
   info("Test that the account indicator is hidden in regular folder mode");
-  about3Pane.folderTree.selectedIndex = 18;
+  const inbox = addedAccounts
+    .at(0)
+    .incomingServer.rootFolder.getFolderWithFlags(Ci.nsMsgFolderFlags.Inbox);
+  const folderRow = about3Pane.folderPane.getRowForFolder(inbox, "all");
+  about3Pane.folderTree.selectedIndex =
+    about3Pane.folderTree.rows.indexOf(folderRow);
   Assert.ok(
-    BrowserTestUtils.isHidden(
-      about3Pane.folderTree
-        .getRowAtIndex(18)
-        .querySelector(".account-indicator")
-    ),
+    BrowserTestUtils.isHidden(folderRow.querySelector(".account-indicator")),
     "The account indicator for the single folder should be hidden"
   );
 
