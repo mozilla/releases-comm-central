@@ -106,6 +106,13 @@ async function checkServer(expectedDescendants) {
   const server = account.incomingServer;
   const root = server.rootFolder;
 
+  Assert.equal(
+    server.serverURI,
+    `${serverType}://user@test.test`,
+    "server serverURI"
+  );
+  Assert.equal(root.URI, `${serverType}://user@test.test`, "root URI");
+
   Assert.equal(server.key, "server1", "server key sanity check");
   Assert.equal(
     server.getStringValue("storeContractID"),
@@ -150,6 +157,13 @@ async function checkInbox(expectedStoreTokens) {
   const server = account.incomingServer;
   const root = server.rootFolder;
   const inbox = root.getFolderWithFlags(Ci.nsMsgFolderFlags.Inbox);
+
+  Assert.equal(inbox.URI, `${serverType}://user@test.test/Inbox`, "inbox URI");
+  Assert.equal(
+    inbox.baseMessageURI,
+    `${serverType}-message://user@test.test/Inbox`,
+    "inbox baseMessageURI"
+  );
 
   Assert.equal(
     inbox.flags,

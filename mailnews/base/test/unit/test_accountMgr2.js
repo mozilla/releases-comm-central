@@ -132,6 +132,21 @@ add_task(async function testAccountManager() {
     3,
     "acc4 should be in accounts"
   );
+  Assert.equal(
+    acc4.incomingServer.serverURI,
+    "mailbox://bob_unavail@0.0.0.0.",
+    "acc4 serverURI hostname should match"
+  );
+  Assert.equal(
+    acc4.incomingServer.rootFolder.URI,
+    "mailbox://bob_unavail@0.0.0.0.",
+    "acc4 root folder URI hostname should match"
+  );
+  Assert.equal(
+    acc4.incomingServer.rootFolder.baseMessageURI,
+    "mailbox-message://bob_unavail@0.0.0.0.",
+    "acc4 root folder base message URI hostname should match"
+  );
 
   // Test that an account with empty server hostname doesn't even get listed.
   const serverKey = acc4.incomingServer.key;
@@ -159,6 +174,22 @@ add_task(async function testAccountManager() {
   const id5 = MailServices.accounts.createIdentity();
   id5.email = "bob_imap5@xn--thnderbird-beb.test";
   acc5.addIdentity(id5);
+
+  Assert.equal(
+    acc5.incomingServer.serverURI,
+    "imap://bob_imap5@xn--thnderbird-beb.test",
+    "acc5 serverURI hostname should match"
+  );
+  Assert.equal(
+    acc5.incomingServer.rootFolder.URI,
+    "imap://bob_imap5@xn--thnderbird-beb.test",
+    "acc5 root folder URI hostname should match"
+  );
+  Assert.equal(
+    acc5.incomingServer.rootFolder.baseMessageURI,
+    "imap-message://bob_imap5@xn--thnderbird-beb.test",
+    "acc5 root folder base message URI hostname should match"
+  );
 
   MailServices.accounts.unloadAccounts();
   MailServices.accounts.loadAccounts();
@@ -200,6 +231,22 @@ add_task(async function testAccountManager() {
   const id6 = MailServices.accounts.createIdentity();
   id6.email = "bob_imap6@thünderbird.example";
   acc6.addIdentity(id6);
+
+  Assert.equal(
+    acc6.incomingServer.serverURI,
+    "imap://bob_imap6@th%C3%BCnderbird.example",
+    "acc6 serverURI hostname should be encoded correctly"
+  );
+  Assert.equal(
+    acc6.incomingServer.rootFolder.URI,
+    "imap://bob_imap6@th%C3%BCnderbird.example",
+    "acc6 root folder URI hostname should be encoded correctly"
+  );
+  Assert.equal(
+    acc6.incomingServer.rootFolder.baseMessageURI,
+    "imap-message://bob_imap6@th%C3%BCnderbird.example",
+    "acc6 root folder base message URI hostname should be encoded correctly"
+  );
 
   MailServices.accounts.unloadAccounts();
   MailServices.accounts.loadAccounts();
@@ -244,6 +291,21 @@ add_task(async function testAccountManager() {
     5,
     "acc7 should be in accounts"
   );
+  Assert.equal(
+    acc7.incomingServer.serverURI,
+    "imap://bob_2@2",
+    "acc7 serverURI hostname should match"
+  );
+  Assert.equal(
+    acc7.incomingServer.rootFolder.URI,
+    "imap://bob_2@2",
+    "acc7 root folder URI hostname should match"
+  );
+  Assert.equal(
+    acc7.incomingServer.rootFolder.baseMessageURI,
+    "imap-message://bob_2@2",
+    "acc7 root folder base message URI hostname should match"
+  );
 
   const twoServer = MailServices.accounts.findServerByURI(
     Services.io.newURI("imap://2:143/INBOX")
@@ -256,6 +318,20 @@ add_task(async function testAccountManager() {
   Assert.ok(
     twoServerNorm?.hostname,
     "should find server by uri for normalized hostname '2'"
+  );
+
+  // Test a hostname with upper-case letters. These should not be converted to
+  // lower-case letters.
+  const server8 = MailServices.accounts.createIncomingServer(
+    "test",
+    "UpperCaseLetters",
+    "none"
+  );
+  Assert.equal(server8.serverURI, "mailbox://test@UpperCaseLetters");
+  Assert.equal(server8.rootFolder.URI, "mailbox://test@UpperCaseLetters");
+  Assert.equal(
+    server8.rootFolder.baseMessageURI,
+    "mailbox-message://test@UpperCaseLetters"
   );
 
   // Now, general Testing of bad hostnames.

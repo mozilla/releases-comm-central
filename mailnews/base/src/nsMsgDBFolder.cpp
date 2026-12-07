@@ -2702,12 +2702,12 @@ NS_IMETHODIMP nsMsgDBFolder::InitWithFolderId(uint64_t folderId) {
   NS_ENSURE_SUCCESS(rv, rv);
   mURI.Append(Substring(path, path.FindChar('/')));
 
-  nsCOMPtr<nsIURI> uri;
-  MOZ_TRY(NS_NewURI(getter_AddRefs(uri), mURI));
-  nsAutoCString scheme;
-  uri->GetScheme(scheme);
-  MOZ_TRY(NS_MutateURI(uri).SetScheme(scheme + "-message"_ns).Finalize(uri));
-  uri->GetSpec(mBaseMessageURI);
+  // Ideally, this would be done by converting mURI to an nsIURI, then mutating
+  // the scheme. But that normalises the hostname, and we haven't done that in
+  // the past, so things would break.
+  int32_t colon = mURI.FindChar(':');
+  mBaseMessageURI.Assign(mURI);
+  mBaseMessageURI.Replace(colon, 0, "-message");
 
   mHaveParsedURI = true;
   mInitializedFromCache = true;
