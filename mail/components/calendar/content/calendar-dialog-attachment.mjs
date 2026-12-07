@@ -54,9 +54,12 @@ export default class CalendarDialogAttachment extends HTMLLIElement {
       return;
     }
     switch (attribute) {
-      case "label":
-        this.querySelector("a").textContent = newValue;
+      case "label": {
+        const linkElement = this.querySelector("a");
+        linkElement.textContent = newValue;
+        linkElement.title = newValue;
         break;
+      }
       case "url":
         this.querySelector("a").href = newValue;
         break;

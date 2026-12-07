@@ -80,9 +80,12 @@ class CalendarDialogAttendee extends HTMLLIElement {
       this.#name.hidden = true;
     } else {
       this.#name.textContent = attendee.commonName;
+      this.#name.title = attendee.commonName;
     }
 
-    this.#email.textContent = attendee.id.split(":", 2)[1];
+    const email = attendee.id.split(":", 2)[1];
+    this.#email.textContent = email;
+    this.#email.title = email;
 
     if (attendee.isOrganizer) {
       document.l10n.setAttributes(
