@@ -253,8 +253,8 @@ mail-tagfield[collapsed] {
   align-self: normal;
   display: flex;
   flex-direction: column;
+  gap: 3px;
   justify-content: space-between;
-  flex: 1 1 auto;
 }
 
 #buttonsBox {
@@ -998,6 +998,10 @@ button.email-action-flagged {
 .in-conversation {
   & #expandedsubjectRow {
     display: none;
+  }
+
+  & #expandedButtonsBox {
+    flex: 1 1 auto;
   }
 }
 
