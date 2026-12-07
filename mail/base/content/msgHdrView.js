@@ -2503,7 +2503,7 @@ function HandleMultipleAttachments(attachments, action) {
       if (attachments.length == 1) {
         attachments[0].deleteFromMessage();
       } else {
-        AttachmentInfo.deleteAttachments(gMessage, attachments, false);
+        AttachmentInfo.deleteAttachments(gMessage, attachments, true);
       }
       return;
     case "open": {

@@ -53,6 +53,8 @@ tags = ["foldernames"]
 
 ["test_imapAlertRepeated.js"]
 
+["test_imapAttachmentDeleteFailure.js"]
+
 ["test_imapAttachmentSaves.js"]
 
 ["test_imapAuthStaleChallenge.js"]

@@ -298,7 +298,7 @@ add_task(
         uri: msgUri,
         message: msgHdr,
       });
-      await AttachmentInfo.deleteAttachments(msgHdr, [attachment], true);
+      await AttachmentInfo.deleteAttachments(msgHdr, [attachment]);
       extension.sendMessage();
     });
 

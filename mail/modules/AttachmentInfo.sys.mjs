@@ -655,7 +655,7 @@ export class AttachmentInfo {
    * to contain an attachment.
    */
   async deleteFromMessage() {
-    return AttachmentInfo.deleteAttachments(this.message, [this], false);
+    return AttachmentInfo.deleteAttachments(this.message, [this], true);
   }
 
   /**
@@ -664,14 +664,15 @@ export class AttachmentInfo {
    * to contain an attachment.
    *
    * @param {nsIMsgDBHdr} msgHdr - The message holding the attachments.
-   * @param {AttachmentInfo[]} attachments - Attachments to detach.
-   * @param {boolean} [silent=true] - If true, ask for confirmation to proceed.
+   * @param {AttachmentInfo[]} attachments - Attachments to delete.
+   * @param {boolean} [interactive=false] - Whether to ask for confirmation, and
+   *   alert the user when the server refuses the modified message.
    */
-  static async deleteAttachments(msgHdr, attachments, silent = true) {
+  static async deleteAttachments(msgHdr, attachments, interactive = false) {
     if (attachments.some(a => a.contentType == "text/x-moz-deleted")) {
       throw new Error(`An attachment was already deleted.`);
     }
-    if (!silent) {
+    if (interactive) {
       // Confirm to proceed.
       const message = await lazy.l10n.formatValue("attachment-delete-confirm", {
         attachments: attachments.map(a => a.name).join("\n"),
@@ -681,7 +682,12 @@ export class AttachmentInfo {
       }
     }
     const attachmentsMap = new Map(attachments.map(a => [a.url, null]));
-    await AttachmentInfo.#modifyMessage(msgHdr, attachmentsMap, "DELETE");
+    await AttachmentInfo.#modifyMessage(
+      msgHdr,
+      attachmentsMap,
+      "DELETE",
+      interactive
+    );
   }
 
   /**
@@ -713,7 +719,8 @@ export class AttachmentInfo {
     await AttachmentInfo.#modifyMessage(
       this.message,
       new Map([[this.url, path]]),
-      "DETACH"
+      "DETACH",
+      true
     );
   }
 
@@ -724,7 +731,9 @@ export class AttachmentInfo {
    *
    * @param {nsIMsgDBHdr} msgHdr - The message holding the attachments.
    * @param {AttachmentInfo[]} attachments - Attachments to detach.
-   * @param {string} [detachDir] - Base directory to use for detach.
+   * @param {string} [detachDir] - Base directory to use for detach. When set,
+   *   saves without a file picker or confirmation, and does not alert the user
+   *   when the server refuses the modified message.
    * @param {BrowsingContext} [browsingContext] - The browsing context to use.
    *   Must be set if detachDir is not set.
    */
@@ -737,9 +746,9 @@ export class AttachmentInfo {
     if (attachments.some(a => a.contentType == "text/x-moz-deleted")) {
       throw new Error(`An attachment was already deleted.`);
     }
-    const silent = !!detachDir;
-    if (!silent) {
-      // Non-silent mode. No dir provided - need to ask for dir where to save.
+    const interactive = !detachDir;
+    if (interactive) {
+      // Interactive mode. No dir provided - need to ask for dir where to save.
       const fpDialogTitle = await lazy.l10n.formatValue(
         "attachment-detach-all-dialog-title"
       );
@@ -759,20 +768,25 @@ export class AttachmentInfo {
         PathUtils.join(detachDir, filenames.get(a.url)),
       ])
     );
-    if (silent) {
-      for (const attachment of attachments) {
-        await attachment.saveToFile(attachmentsMap.get(attachment.url));
-      }
-    } else {
-      // Non-silent mode. Confirm before delete.
+    if (interactive) {
+      // Interactive mode. Confirm before delete.
       const message = await lazy.l10n.formatValue("attachment-detach-confirm", {
         attachments: attachments.map(a => a.name).join("\n"),
       });
       if (!Services.prompt.confirm(null, null, message)) {
         return;
       }
+    } else {
+      for (const attachment of attachments) {
+        await attachment.saveToFile(attachmentsMap.get(attachment.url));
+      }
     }
-    await AttachmentInfo.#modifyMessage(msgHdr, attachmentsMap, "DETACH");
+    await AttachmentInfo.#modifyMessage(
+      msgHdr,
+      attachmentsMap,
+      "DETACH",
+      interactive
+    );
   }
 
   /**
@@ -785,8 +799,10 @@ export class AttachmentInfo {
    *   full path were each attachment has been stored.
    *   For deletion, paths will be null.
    * @param {"DELETE"|"DETACH"} operation - Delete or detach.
+   * @param {boolean} interactive - Whether to alert the user when the server
+   *   refuses the modified message.
    */
-  static async #modifyMessage(msgHdr, attachmentsMap, operation) {
+  static async #modifyMessage(msgHdr, attachmentsMap, operation, interactive) {
     const data = await AttachmentInfo.stripAttachments(
       msgHdr,
       attachmentsMap,
@@ -796,7 +812,11 @@ export class AttachmentInfo {
       return;
     }
 
-    await AttachmentInfo.#copyMessageToOriginalFolder(data, msgHdr);
+    await AttachmentInfo.#copyMessageToOriginalFolder(
+      data,
+      msgHdr,
+      interactive
+    );
     await AttachmentInfo.#deleteOriginal(msgHdr);
     await AttachmentInfo.#updateFolder(msgHdr.folder);
   }
@@ -910,19 +930,10 @@ export class AttachmentInfo {
    *
    * @param {string} data - The modified message data.
    * @param {nsIMsgDBHdr} msgHdr - The message to replace.
+   * @param {boolean} interactive - Whether to alert the user when the server
+   *   refuses the modified message.
    */
-  static async #copyMessageToOriginalFolder(data, msgHdr) {
-    const msgFilePath = await IOUtils.createUniqueFile(
-      PathUtils.tempDir,
-      "tmp-msg.eml",
-      0o600
-    );
-    await IOUtils.write(
-      msgFilePath,
-      lazy.MailStringUtils.byteStringToUint8Array(data)
-    );
-    const msgFile = await IOUtils.getFile(msgFilePath);
-
+  static async #copyMessageToOriginalFolder(data, msgHdr, interactive) {
     const { promise, resolve, reject } = Promise.withResolvers();
     /** @implements {nsIMsgCopyServiceListener} */
     const copyServiceListener = {
@@ -951,18 +962,34 @@ export class AttachmentInfo {
       },
     };
 
-    MailServices.copy.copyFileMessage(
-      msgFile,
-      msgHdr.folder,
-      msgHdr,
-      false,
-      msgHdr.flags,
-      msgHdr.getStringProperty("keywords"),
-      copyServiceListener,
-      false
+    const msgFilePath = await IOUtils.createUniqueFile(
+      PathUtils.tempDir,
+      "tmp-msg.eml",
+      0o600
     );
-    await promise;
-    await IOUtils.remove(msgFilePath); // Cleanup.
+    try {
+      await IOUtils.write(
+        msgFilePath,
+        lazy.MailStringUtils.byteStringToUint8Array(data)
+      );
+      const msgFile = await IOUtils.getFile(msgFilePath);
+      MailServices.copy.copyFileMessage(
+        msgFile,
+        msgHdr.folder,
+        msgHdr,
+        false,
+        msgHdr.flags,
+        msgHdr.getStringProperty("keywords"),
+        copyServiceListener,
+        interactive
+      );
+      await promise;
+    } finally {
+      // Remove the temporary file even if the copy fails. Only log a failure
+      // to remove it, so it doesn't replace the copy error or prevent the
+      // deletion of the original message.
+      await IOUtils.remove(msgFilePath).catch(console.warn);
+    }
   }
 
   /**
