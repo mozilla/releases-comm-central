@@ -17,6 +17,9 @@ body {
   overflow: hidden;
 
   font: message-box;
+  /* TODO if we actually use this, we should try and get the system font size
+   * infrastructure working in this (UIFontSize.sys.mjs). */
+  /* stylelint-disable-next-line declaration-property-unit-allowed-list */
   font-size: 15px;
 }
 

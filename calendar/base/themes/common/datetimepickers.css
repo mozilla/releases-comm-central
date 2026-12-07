@@ -67,6 +67,9 @@ timepicker > menulist::part(text-input) {
 
 .time-picker-grids {
   background-color: var(--tpMainBackground);
+  /* TODO I'm afraid of disturbing some JS size calculations, so this gets an
+   * exception for now. If convenient, please avoid this exception here. */
+  /* stylelint-disable-next-line declaration-property-unit-allowed-list */
   font-size: 8pt;
   margin: 1px 1px 2px;
 }

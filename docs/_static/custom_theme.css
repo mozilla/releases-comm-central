@@ -15,6 +15,8 @@ table.docutils {
 /* Override the default values for multiline text in a table */
 table.docutils td,
 table.docutils th {
+  /* This isn't shown in the application, so different font-size rules. */
+  /* stylelint-disable-next-line declaration-property-unit-allowed-list */
   font-size: 16px !important;
 }
 

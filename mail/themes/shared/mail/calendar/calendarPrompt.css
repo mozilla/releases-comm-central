@@ -13,6 +13,7 @@
 }
 
 /* Font-size and density changes don't affect the dialog */
+/* stylelint-disable declaration-property-unit-allowed-list */
 
 dialog {
   min-inline-size: 422px;
