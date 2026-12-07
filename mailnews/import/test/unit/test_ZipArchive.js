@@ -24,6 +24,13 @@ const LARGE_SIZE = 9 * 1024 * 1024 + 7;
 const TIMESTAMP_PRECISION_MS = 2000;
 const MODIFIED_TIME = Date.UTC(2020, 1, 29, 12, 34, 56);
 
+// Random data takes this long to compress for long enough that a file can
+// be removed while it is being added, after the files have been listed.
+const SLOW_SIZE = 32 * 1024 * 1024;
+
+// The most bytes crypto.getRandomValues() fills in one call.
+const MAX_RANDOM_BYTES = 65536;
+
 // Permissions of a file anyone may read, and of one only its owner may.
 const READABLE_BY_ALL = 0o644;
 const OWNER_ONLY = 0o600;
@@ -55,6 +62,18 @@ add_setup(async function () {
   tmpDir = await IOUtils.createUniqueDirectory(PathUtils.tempDir, "ziparchive");
   registerCleanupFunction(() => IOUtils.remove(tmpDir, { recursive: true }));
 });
+
+/**
+ * @param {number} size
+ * @returns {Uint8Array} Data that deflate cannot make much smaller.
+ */
+function random(size) {
+  const data = new Uint8Array(size);
+  for (let i = 0; i < size; i += MAX_RANDOM_BYTES) {
+    crypto.getRandomValues(data.subarray(i, i + MAX_RANDOM_BYTES));
+  }
+  return data;
+}
 
 /**
  * Write FILES under a new directory.
@@ -273,15 +292,54 @@ add_task(async function testUnreadableSourceFailsCreate() {
   );
 });
 
-add_task(async function testRemovedSourceFailsCreate() {
+add_task(async function testRemovedSourceIsLeftOut() {
   const [first, ...others] = await writeSourceFiles();
   const archivePath = PathUtils.join(tmpDir, "removed.zip");
   await IOUtils.remove(first.path);
-  await Assert.rejects(
-    ZipArchive.create(archivePath, [...others, first]),
-    new RegExp(`Failed to add ${first.name}`),
-    "File removed since it was listed should fail the archive, naming it"
+  const removed = await ZipArchive.create(archivePath, [...others, first]);
+  Assert.deepEqual(
+    removed,
+    [first.name],
+    "File removed since it was listed should be named as left out"
   );
+  const names = (await ZipArchive.listEntries(archivePath)).map(e => e.name);
+  Assert.deepEqual(
+    names,
+    others.map(e => e.name),
+    "Archive should have the other files"
+  );
+});
+
+add_task(async function testSourceRemovedWhileCreatingIsLeftOut() {
+  const slow = PathUtils.join(tmpDir, "slow");
+  await IOUtils.write(slow, random(SLOW_SIZE));
+  const temporary = PathUtils.join(tmpDir, "temporary");
+  await IOUtils.writeUTF8(temporary, "temporary");
+  registerCleanupFunction(() => IOUtils.remove(slow));
+
+  const archivePath = PathUtils.join(tmpDir, "removed-while-creating.zip");
+  // Progress is first reported while the slow file is being added, after
+  // every file has been looked at, as when a program deletes its temporary
+  // file part way through an export.
+  let removing;
+  const removed = await ZipArchive.create(
+    archivePath,
+    [
+      { name: "slow", path: slow },
+      { name: "temporary", path: temporary },
+    ],
+    () => {
+      removing ??= IOUtils.remove(temporary);
+    }
+  );
+  await removing;
+  Assert.deepEqual(
+    removed,
+    ["temporary"],
+    "File removed while the archive was being created should be named as left out"
+  );
+  const names = (await ZipArchive.listEntries(archivePath)).map(e => e.name);
+  Assert.deepEqual(names, ["slow"], "Archive should have the other file");
 });
 
 add_task(async function testAbortCreate() {

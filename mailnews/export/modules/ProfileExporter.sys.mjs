@@ -18,6 +18,14 @@ const PARTIAL_SUFFIX = ".part";
 // short by a crash. Never part of the profile, so it is not backed up.
 const STALE_PARTIAL_SUFFIX = ".zip" + PARTIAL_SUFFIX;
 
+// SQLite keeps a rollback journal next to a database only while it writes to
+// it, and deletes it when the write is done. The export copies the two at
+// different moments, so the journal could never restore the copied database.
+const SQLITE_JOURNAL_SUFFIX = "-journal";
+
+// The error IOUtils throws for a file that does not exist.
+const NOT_FOUND_ERROR = "NotFoundError";
+
 // No need to backup those paths, they are not used when importing.
 const IGNORE_PATHS = [
   ".startup-incomplete",
@@ -123,12 +131,15 @@ export class ProfileExporter {
   async #writeArchive(partialPath, targetPath, entries, signal) {
     lazy.MailTelemetry.recordProfileExport("started");
     try {
-      await lazy.ZipArchive.create(
+      const removed = await lazy.ZipArchive.create(
         partialPath,
         entries,
         (done, total) => this.onProgress(done, total),
         { signal }
       );
+      for (const name of removed) {
+        this._logger.warn(`${name} was removed during the export, left out`);
+      }
       await IOUtils.move(partialPath, targetPath);
     } catch (e) {
       await IOUtils.remove(partialPath, { ignoreAbsent: true });
@@ -150,10 +161,17 @@ export class ProfileExporter {
   async #collectFilesToZip(rootPathCount, folder) {
     const zipEntryMap = new Map();
     for (const file of folder.directoryEntries) {
-      if (!(await IOUtils.exists(file.path))) {
-        continue;
+      let stat;
+      try {
+        stat = await IOUtils.stat(file.path);
+      } catch (e) {
+        // Removed since the folder was listed.
+        if (e.name == NOT_FOUND_ERROR) {
+          continue;
+        }
+        throw e;
       }
-      if ((await IOUtils.stat(file.path)).type == "directory") {
+      if (stat.type == "directory") {
         for (const [key, value] of await this.#collectFilesToZip(
           rootPathCount,
           file
@@ -166,7 +184,8 @@ export class ProfileExporter {
         // Parts look like this: ["profile-default", "lock"].
         if (
           IGNORE_PATHS.includes(parts[1]) ||
-          file.leafName.endsWith(STALE_PARTIAL_SUFFIX)
+          file.leafName.endsWith(STALE_PARTIAL_SUFFIX) ||
+          file.leafName.endsWith(SQLITE_JOURNAL_SUFFIX)
         ) {
           continue;
         }

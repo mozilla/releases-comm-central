@@ -78,8 +78,9 @@ export const ZipArchive = {
    * @param {object} [options]
    * @param {AbortSignal} [options.signal] - Stops creating the archive when
    *   aborted. The partial archive is left for the caller to remove.
-   * @returns {Promise} Rejects if any file could not be added, or with an
-   *   AbortError if stopped.
+   * @returns {Promise<string[]>} The names of the entries left out because
+   *   their files were removed after they were listed. Rejects if any other
+   *   file could not be added, or with an AbortError if stopped.
    */
   create(archivePath, entries, onProgress, { signal } = {}) {
     return run("create", { archivePath, entries }, onProgress, signal);

@@ -84,6 +84,12 @@ add_task(async function testExportRoundTrip() {
   // Left behind by an earlier export to another name.
   await IOUtils.writeUTF8(profilePath("older.zip.part"), "partial");
   registerCleanupFunction(() => IOUtils.remove(profilePath("older.zip.part")));
+  // Kept by SQLite only while it writes to a database, so it can be gone by
+  // the time the export reaches it.
+  await IOUtils.writeUTF8(profilePath("places.sqlite-journal"), "journal");
+  registerCleanupFunction(() =>
+    IOUtils.remove(profilePath("places.sqlite-journal"))
+  );
   const exporter = new ProfileExporter();
   const progress = [];
   exporter.onProgress = (current, total) => progress.push([current, total]);
@@ -142,6 +148,10 @@ add_task(async function testExportRoundTrip() {
   Assert.ok(
     !names.includes(`${profileName}/older.zip.part`),
     "Archive should not contain a partial archive of an earlier export"
+  );
+  Assert.ok(
+    !names.includes(`${profileName}/places.sqlite-journal`),
+    "Archive should not contain a SQLite journal"
   );
   Assert.ok(
     !(await IOUtils.exists(profilePath("export.zip.part"))),

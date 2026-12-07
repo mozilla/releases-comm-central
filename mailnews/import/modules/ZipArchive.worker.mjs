@@ -37,6 +37,9 @@ const MAX_32_BIT_OFFSET = 0xffffffff;
 // Must match ZipArchive.TRUNCATED_ERROR.
 const TRUNCATED_ERROR = "ZipTruncatedError";
 
+// The error IOUtils throws for a file that does not exist.
+const NOT_FOUND_ERROR = "NotFoundError";
+
 // Entries are compressed and decompressed on this worker's own thread, by
 // Gecko's CompressionStream and DecompressionStream. The vendored zip.js has
 // no codec of its own, so it is never given a compression level: it only
@@ -316,8 +319,13 @@ async function extract({ archivePath, entries }) {
 
 /**
  * Write files into a new archive, compressing them with deflate. Any file
- * that cannot be read, including one removed since it was listed, fails the
- * archive: a backup that quietly lacks a file looks complete but is not.
+ * that cannot be read fails the archive, since a backup missing a file would
+ * still look complete.
+ *
+ * A file removed since it was listed is left out, and named in the result.
+ * Programs delete their temporary files all the time, so any file of a
+ * profile in use can be gone by the time its turn comes. Nothing of it is in
+ * the archive by then.
  *
  * @param {object} args
  * @param {string} args.archivePath - Absolute path of the archive to create.
@@ -325,9 +333,12 @@ async function extract({ archivePath, entries }) {
  * @param {{name: string, path: string}[]} args.entries - Names for the
  *   entries, and absolute paths of the files to read each one from.
  * @param {AbortSignal} signal - Stops the archive part way when aborted.
+ * @returns {Promise<string[]>} The names of the entries left out because
+ *   their files were removed.
  */
 async function create({ archivePath, entries }, signal) {
   const sources = [];
+  const removed = [];
   let totalBytes = 0;
   for (const { name: entryName, path } of entries) {
     // A large profile has many files, so listing them can take a while.
@@ -336,6 +347,10 @@ async function create({ archivePath, entries }, signal) {
     try {
       stat = await IOUtils.stat(path);
     } catch (e) {
+      if (e.name == NOT_FOUND_ERROR) {
+        removed.push(entryName);
+        continue;
+      }
       throw new Error(`Failed to add ${entryName}: ${e}`, { cause: e });
     }
     sources.push({
@@ -353,11 +368,22 @@ async function create({ archivePath, entries }, signal) {
   const zipWriter = new ZipWriter(new DiskFileWriter(archivePath));
   // Entries are added one at a time. Added together, zip.js would hold all
   // but one of them in memory until its turn to be written.
-  for (const { entryName, path, lastModified } of sources) {
+  for (const { entryName, path, size, lastModified } of sources) {
     signal.throwIfAborted();
     const reader = new DiskFileReader(path);
     try {
       reader.open();
+    } catch (e) {
+      // Opening reports a missing file as an OperationError, so look for it.
+      if (await IOUtils.exists(path)) {
+        throw new Error(`Failed to add ${entryName}: ${e}`, { cause: e });
+      }
+      removed.push(entryName);
+      // Count its bytes as done, so that progress still reaches the total.
+      progress.add(size);
+      continue;
+    }
+    try {
       await zipWriter.add(entryName, reader, {
         lastModDate: new Date(lastModified),
         onprogress: progress.forEntry(),
@@ -372,6 +398,7 @@ async function create({ archivePath, entries }, signal) {
   }
   await zipWriter.close();
   progress.finish();
+  return removed;
 }
 
 const OPERATIONS = { listEntries, extract, create };
