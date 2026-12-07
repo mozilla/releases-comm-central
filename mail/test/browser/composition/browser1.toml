@@ -76,6 +76,9 @@ run-if = [
 ["browser_attachmentReminder.js"]
 
 ["browser_autosaveFocus.js"]
+skip-if = [
+  "macos_vm",
+]
 
 ["browser_base64Display.js"]
 

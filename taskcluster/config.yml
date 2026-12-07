@@ -315,6 +315,11 @@ workers:
             implementation: generic-worker
             os: macosx
             worker-type: 'gecko-{alias}'
+        t-osx-1500-m-vms:
+            provisioner: releng-hardware
+            implementation: generic-worker
+            os: macosx
+            worker-type: 'gecko-{alias}'
         win11-64-25h2:
             provisioner: '{trust-domain}-t'
             implementation: generic-worker

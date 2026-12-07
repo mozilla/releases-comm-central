@@ -96,6 +96,9 @@ tags = ["contextmenu"]
 tags = ["contextmenu"]
 
 ["browser_mailContext_threadTree.js"]
+skip-if = [
+  "macos_vm",
+]
 tags = ["contextmenu"]
 
 ["browser_markMenus.js"]

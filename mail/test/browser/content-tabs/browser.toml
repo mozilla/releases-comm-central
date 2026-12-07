@@ -45,6 +45,9 @@ subsuite = "thunderbird"
 support-files = ["html/**"]
 
 ["browser_aboutSupport.js"]
+skip-if = [
+  "macos_vm",
+]
 
 ["browser_addonsMgr.js"]
 

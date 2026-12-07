@@ -13,5 +13,8 @@ prefs = [
 subsuite = "thunderbird"
 
 ["browser_spacesToolbar.js"]
+skip-if = [
+  "macos_vm",
+]
 
 ["browser_spacesToolbarCustomize.js"]

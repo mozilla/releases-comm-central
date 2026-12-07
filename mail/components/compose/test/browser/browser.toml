@@ -24,6 +24,9 @@ support-files = ["data/attachment.pdf"]
 ["browser_sendMessage_certError.js"]
 
 ["browser_sendMessage_copies.js"]
+skip-if = [
+  "macos_vm",
+]
 
 ["browser_sendMessage_oAuth2.js"]
 tags = ["oauth"]

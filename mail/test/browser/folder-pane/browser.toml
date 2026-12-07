@@ -51,5 +51,8 @@ skip-if = [
 ]
 
 ["browser_folderPaneHeader.js"]
+skip-if = [
+  "macos_vm",
+]
 
 ["browser_folderPaneModeContextMenu.js"]
