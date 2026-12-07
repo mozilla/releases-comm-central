@@ -28,7 +28,6 @@
   @media (prefers-contrast) {
     --lwt-tabs-border-color: ThreeDShadow;
     --item-focus-selected-border-color: SelectedItemText;
-    --new-folder-color: Highlight;
     --menuitem-vertical-padding: 3px;
     --panel-background-color-dimmed: SelectedItem;
     --panel-background-color-dimmed-further: SelectedItem;

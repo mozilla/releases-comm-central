@@ -6,7 +6,7 @@
   --dialog-background: light-dark(#fefefe, #222);
   --dialog-box-color: light-dark(#222, #f7f7f7);
   --client-box-background: light-dark(#f7f7f7, #444);
-  --link-color: light-dark(LinkText, #f7f7f7);
+  --link-color: var(--color-text-base);
   --link-decoration: inherit;
 
   @media (prefers-color-scheme: dark) {
@@ -147,10 +147,7 @@ body {
 
 .text-link {
   color: var(--link-color);
-
-  &:not(:hover) {
-    text-decoration: var(--link-decoration);
-  }
+  text-decoration: var(--link-decoration);
 }
 
 #currentChannel {

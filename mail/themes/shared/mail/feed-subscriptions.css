@@ -15,8 +15,8 @@
     block-size: 16px;
     margin-inline-end: 2px;
     -moz-context-properties: fill, fill-opacity, stroke;
-    fill: color-mix(in srgb, var(--default) 20%, transparent);
-    stroke: var(--default);
+    fill: color-mix(in srgb, var(--color-text-base) 20%, transparent);
+    stroke: var(--color-text-base);
   }
 
   & treechildren::-moz-tree-image(selected, focus) {

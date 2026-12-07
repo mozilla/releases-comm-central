@@ -241,7 +241,7 @@ calendar-dialog-date-row {
 }
 
 .button.icon-button.add-reminder-button {
-  color: var(--color-primary-default);
+  color: var(--selected-item-color);
   background-image: var(--icon-circle-add-sm);
   margin-inline: 0;
   margin-block-start: calc(3 * var(--space-step));

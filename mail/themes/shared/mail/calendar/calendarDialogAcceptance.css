@@ -84,13 +84,13 @@
     & ~ .toggle {
       inset-inline: 2px var(--space-available);
       background-color: var(--color-surface-base);
-      border: 1px solid var(--color-primary-default);
+      border: 1px solid var(--selected-item-color);
     }
     & ~ label[for="going"] {
-      color: var(--color-primary-default);
+      color: var(--selected-item-color);
 
       & img {
-        --icon-stroke: var(--color-primary-default);
+        --icon-stroke: var(--selected-item-color);
         display: inline-block;
       }
     }

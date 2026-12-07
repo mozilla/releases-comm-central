@@ -786,8 +786,8 @@
   text-align: center;
   display: inline-block;
 
-  color: var(--color-surface-base);
-  background-color: var(--color-primary-default);
+  color: var(--selected-item-text-color);
+  background-color: var(--selected-item-color);
 
   &.beta {
     color: var(--color-secondary-soft);

@@ -96,7 +96,7 @@
 
     :not(.selected) & .tree-button-unread img {
       fill: transparent;
-      stroke: var(--primary);
+      stroke: var(--selected-item-color);
     }
 
     & .tree-button-unread img {
