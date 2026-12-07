@@ -6,12 +6,12 @@
 #define COMM_MAILNEWS_MIME_SRC_MIMEMREL_H_
 
 #include "mimemult.h"
+#include "mimepbuf.h"
 #include "plhash.h"
 #include "prio.h"
 #include "nsNetUtil.h"
+#include "nsTArray.h"
 #include "modmimee.h"  // for MimeConverterOutputCallback
-
-struct MimePartBufferData;
 
 /* The MimeMultipartRelated class implements the multipart/related MIME
    container, which allows `sibling' sub-parts to refer to each other.
@@ -30,18 +30,6 @@ struct MimeMultipartRelated {
   MimeMultipart multipart;  // superclass variables.
 
   char* base_url;  // Base URL (if any) for the whole multipart/related.
-
-  char* head_buffer;          // Buffer used to remember the text/html 'head'
-                              // part.
-  uint32_t head_buffer_fp;    // Active length.
-  uint32_t head_buffer_size;  // How big it is.
-
-  nsCOMPtr<nsIFile> file_buffer;  // The nsIFile of a temp file used when we
-                                  // run out of room in the head_buffer.
-  nsCOMPtr<nsIInputStream> input_file_stream;    // A stream to it.
-  nsCOMPtr<nsIOutputStream> output_file_stream;  // A stream to it.
-
-  MimeHeaders* buffered_hdrs;  // The headers of the 'head' part. */
 
   bool head_loaded;     // Whether we've already passed the 'head' part.
   MimeObject* headobj;  // The actual text/html head object.
@@ -62,12 +50,10 @@ struct MimeMultipartRelated {
   const char* rawtext_end;
   int32_t rawtext_end_matched;
 
-  // Per-child buffering for non-head parts during draft decomposition.
-  // Content is replayed in parse_eof for parts the reader marks as attachments.
-  MimeHeaders** child_hdrs;
-  MimePartBufferData** child_bufs;
-  MimeObject** child_objs;
-  int32_t child_bufs_count;
+  // Per-child buffering of the head and, during draft decomposition, of the
+  // other parts. Replayed in parse_eof, the latter only for parts the reader
+  // marks as attachments.
+  nsTArray<MimePartBufferPtr> child_bufs;
 };
 
 #define MimeMultipartRelatedClassInitializer(ITYPE, CSUPER) \

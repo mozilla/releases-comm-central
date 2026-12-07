@@ -99,3 +99,42 @@ add_task(async function test_cidSubstitution() {
     "the cid: URL in the comment should not be replaced"
   );
 });
+
+add_task(async function test_largeHeadDiskBuffer() {
+  const contentId = "large-head@example.invalid";
+  // Exceed the 50 KiB in-memory MimePartBuffer so the head spills to disk.
+  const htmlPart = new SyntheticPartLeaf(
+    `<html><body><!-- ${"x".repeat(60 * 1024)} --><img id="logo" src="cid:${contentId}"></body></html>`,
+    { contentType: "text/html" }
+  );
+  const imagePart = new SyntheticPartLeaf("R0lGODlhAQABAAAAACw=", {
+    contentType: "image/gif",
+    contentId,
+    disposition: "inline",
+    encoding: "base64",
+    filename: "logo.gif",
+  });
+  const relatedPart = new SyntheticPartMultiRelated([htmlPart, imagePart]);
+  const message = messageGenerator.makeMessage({ bodyPart: relatedPart });
+  const messageSet = new SyntheticMessageSet([message]);
+  await messageInjection.addSetsToFolders([inbox], [messageSet]);
+
+  const messageURI = messageSet.getMsgURI(0);
+  const messageService = MailServices.messageServiceFromURI(messageURI);
+  const streamListener = new PromiseTestUtils.PromiseStreamListener();
+  messageService.streamMessage(
+    messageURI,
+    streamListener,
+    null,
+    true,
+    "filter",
+    false
+  );
+  const html = await streamListener.promise;
+  const document = new DOMParser().parseFromString(html, "text/html");
+  const src = document.getElementById("logo")?.getAttribute("src");
+  Assert.ok(
+    src?.startsWith("mailbox:"),
+    `a disk-buffered related head should still rewrite cid: URLs: ${src}`
+  );
+});

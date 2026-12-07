@@ -1,0 +1,67 @@
+From: sender@example.invalid
+To: recipient@example.invalid
+Date: Wed, 29 Oct 1969 22:30:00 -0800
+Subject: Related message with alternative mixed root
+Message-ID: <related-alternative-mixed-root@example.invalid>
+MIME-Version: 1.0
+Content-Type: Multipart/Related; type="multipart/alternative"; boundary="related"
+
+--related
+Content-Type: multipart/alternative; boundary="alternative"
+
+--alternative
+Content-Type: text/plain; charset=UTF-8
+
+Plain text alternative
+--alternative
+Content-Type: Multipart/Mixed; boundary="mixed"
+
+--mixed
+Content-Type: text/html; charset=UTF-8
+Content-Transfer-Encoding: 7bit
+
+<html><body><p id="greeting">Gr&uuml;&szlig;e</p><img alt="" src="CID:logo@example.invalid"></body></html>
+--mixed
+Content-Type: application/pdf; name="first.pdf"
+Content-ID: <first.pdf@example.invalid>
+Content-Disposition: attachment; filename="first.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjcKMSAwIG9iago8PCAvVHlwZSAvQ2F0YWxvZyAvUGFnZXMgMiAwIFIgPj4KZW5kb2Jq
+CjIgMCBvYmoKPDwgL1R5cGUgL1BhZ2VzIC9NZWRpYUJveCBbMCAwIDYxMiA3OTJdIC9SZXNvdXJj
+ZXMgPDwgPj4KL0NvdW50IDEKL0tpZHMgWwozIDAgUgpdID4+CmVuZG9iagozIDAgb2JqCjw8IC9U
+eXBlIC9QYWdlIC9QYXJlbnQgMiAwIFIgPj4KZW5kb2JqCnhyZWYKMCA0CjAwMDAwMDAwMDAgNjU1
+MzUgZiAKMDAwMDAwMDAwOSAwMDAwMCBuIAowMDAwMDAwMDU4IDAwMDAwIG4gCjAwMDAwMDAxNTgg
+MDAwMDAgbiAKdHJhaWxlcgo8PCAvU2l6ZSA0IC9Sb290IDEgMCBSID4+CnN0YXJ0eHJlZgoyMDUK
+JSVFT0YK
+--mixed
+Content-Type: application/pdf; name="second.pdf"
+Content-ID: <second.pdf@example.invalid>
+Content-Disposition: attachment; filename="second.pdf"
+Content-Transfer-Encoding: base64
+
+JVBERi0xLjQKMSAwIG9iaiA8PC9UeXBlIC9DYXRhbG9nIC9QYWdlcyAyIDAgUj4+CmVuZG9iagoy
+IDAgb2JqIDw8L1R5cGUgL1BhZ2VzIC9LaWRzIFszIDAgUl0gL0NvdW50IDE+PgplbmRvYmoKMyAw
+IG9iajw8L1R5cGUgL1BhZ2UgL1BhcmVudCAyIDAgUiAvTWVkaWFCb3ggWzAgMCAzIDNdIC9Db250
+ZW50cyA0IDAgUj4+CmVuZG9iago0IDAgb2JqCjw8L0xlbmd0aCAxMj4+CnN0cmVhbQowLjUgdyAw
+IDAgMCBSRyAwIDIuNzUgbSAwLjUgMi43NSBsIHMKZW5kc3RyZWFtCmVuZG9iagp4cmVmCjAgNQow
+MDAwMDAwMDAwIDY1NTM1IGYKMDAwMDAwMDAwOSAwMDAwMCBuCjAwMDAwMDAwNTYgMDAwMDAgbgow
+MDAwMDAwMTExIDAwMDAwIG4KMDAwMDAwMDE5MSAwMDAwMCBuCnRyYWlsZXIgPDwvU2l6ZSA1L1Jv
+b3QgMSAwIFI+PgpzdGFydHhyZWYKMjc1CiUlRU9GCg==
+--mixed--
+--alternative--
+--related
+Content-Type: image/png; name="logo.png"
+Content-ID: <logo@example.invalid>
+Content-Disposition: inline; filename="logo.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAYAAAAGCAIAAABvrngfAAAAFklEQVQImWMwjWhCQwxECoW3oCHihAB0LyYv5/oAHwAAAABJRU5ErkJggg==
+--related
+Content-Type: image/png; name="orphan.png"
+Content-ID: <orphan@example.invalid>
+Content-Disposition: inline; filename="orphan.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAYAAAAGCAIAAABvrngfAAAAFklEQVQImWMwjWhCQwxECoW3oCHihAB0LyYv5/oAHwAAAABJRU5ErkJggg==
+--related--

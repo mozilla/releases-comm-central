@@ -323,6 +323,11 @@ class MimeDisplayOptions {
 
   int (*decompose_file_close_fn)(MimeClosure stream_closure);
 
+  /* Filter for the decoded HTML message body. Set by multipart/related while
+     the parts in its multipart root are decomposed separately. */
+  MimeConverterOutputCallback decompose_html_body_fn;
+  MimeClosure decompose_html_body_closure;
+
   int32_t attachment_icon_layer_id; /* Hackhackhack.  This is zero if we have
                                        not yet emitted the attachment layer
                                        stuff.  If we have, then this is the

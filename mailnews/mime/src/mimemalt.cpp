@@ -517,14 +517,6 @@ static int MimeMultipartAlternative_display_cached_part(
     }
   }
 
-  /* if this object is a child of a multipart/related object, the parent is
-     taking care of decomposing the whole part, don't need to do it at this
-     level. However, we still have to call decompose_file_init_fn and
-     decompose_file_close_fn in order to set the correct content-type. But don't
-     call MimePartBufferRead
-  */
-  bool multipartRelatedChild =
-      mime_typep(obj->parent, (MimeObjectClass*)&mimeMultipartRelatedClass);
   bool decomposeFile = do_display && obj->options &&
                        obj->options->decompose_file_p &&
                        obj->options->decompose_file_init_fn &&
@@ -543,7 +535,7 @@ static int MimeMultipartAlternative_display_cached_part(
   status = body->clazz->parse_begin(body);
   if (status < 0) return status;
 
-  if (decomposeFile && !multipartRelatedChild)
+  if (decomposeFile)
     status = MimePartBufferRead(buffer, obj->options->decompose_file_output_fn,
                                 obj->options->stream_closure);
   else

@@ -6,6 +6,7 @@
 #define COMM_MAILNEWS_MIME_SRC_MIMEPBUF_H_
 
 #include "modmimee.h"  // for MimeConverterOutputCallback
+#include "mozilla/UniquePtr.h"
 
 /* This file provides the ability to save up the entire contents of a MIME
    object (of arbitrary size), and then emit it all at once later.  The
@@ -57,5 +58,13 @@ extern int MimePartBufferWrite(MimePartBufferData* data, const char* buf,
 extern int MimePartBufferRead(MimePartBufferData* data,
                               MimeConverterOutputCallback read_fn,
                               MimeClosure closure);
+
+struct MimePartBufferDeleter {
+  void operator()(MimePartBufferData* data) const {
+    MimePartBufferDestroy(data);
+  }
+};
+using MimePartBufferPtr =
+    mozilla::UniquePtr<MimePartBufferData, MimePartBufferDeleter>;
 
 #endif  // COMM_MAILNEWS_MIME_SRC_MIMEPBUF_H_

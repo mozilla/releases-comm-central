@@ -1,0 +1,37 @@
+From: sender@example.invalid
+To: recipient@example.invalid
+Date: Fri, 19 Mar 1999 12:00:00 -0800
+Subject: Related message with alternative root
+Message-ID: <related-alternative-root@example.invalid>
+MIME-Version: 1.0
+Content-Type: Multipart/Related; type="multipart/alternative"; boundary="related"
+
+--related
+Content-Type: multipart/alternative; boundary="alternative"
+
+--alternative
+Content-Type: text/plain; charset=UTF-8
+
+Plain text alternative
+--alternative
+Content-Type: text/html; charset=ISO-8859-1
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p id=3D"greeting">Gr=FC=DFe</p><img alt=3D"" src=3D"CID:logo@ex=
+ample.invalid"></body></html>
+--alternative--
+--related
+Content-Type: image/png; name="logo.png"
+Content-ID: <logo@example.invalid>
+Content-Disposition: inline; filename="logo.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAYAAAAGCAIAAABvrngfAAAAFklEQVQImWMwjWhCQwxECoW3oCHihAB0LyYv5/oAHwAAAABJRU5ErkJggg==
+--related
+Content-Type: image/png; name="orphan.png"
+Content-ID: <orphan@example.invalid>
+Content-Disposition: inline; filename="orphan.png"
+Content-Transfer-Encoding: base64
+
+iVBORw0KGgoAAAANSUhEUgAAAAYAAAAGCAIAAABvrngfAAAAFklEQVQImWMwjWhCQwxECoW3oCHihAB0LyYv5/oAHwAAAABJRU5ErkJggg==
+--related--

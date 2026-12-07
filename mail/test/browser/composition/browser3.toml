@@ -93,4 +93,6 @@ support-files = [
 
 ["browser_malformedMultipartMixedForward.js"]
 
+["browser_relatedMixedRootForward.js"]
+
 ["browser_sandwichedImageForward.js"]

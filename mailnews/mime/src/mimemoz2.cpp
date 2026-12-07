@@ -1271,6 +1271,8 @@ MimeDisplayOptions::MimeDisplayOptions() {
   decompose_file_init_fn = nullptr;
   decompose_file_output_fn = nullptr;
   decompose_file_close_fn = nullptr;
+  decompose_html_body_fn = nullptr;
+  decompose_html_body_closure = MimeClosure::zero();
 
   attachment_icon_layer_id = 0;
 

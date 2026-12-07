@@ -418,6 +418,15 @@ nsresult CreateCompositionFields(const char* from, const char* reply_to,
   return rv;
 }
 
+// Whether the decoded data of the current part is an HTML message body to be
+// passed through the filter, which hands its result back to
+// mime_decompose_file_output_fn with itself disabled.
+static bool mime_draft_should_filter_html_body(mime_draft_data* mdd) {
+  return mdd->options->decompose_html_body_fn && mdd->messageBody &&
+         mdd->curAttachment == mdd->messageBody &&
+         mdd->messageBody->m_type.LowerCaseFindASCII("text/html") != kNotFound;
+}
+
 static int dummy_file_write(const char* buf, int32_t size,
                             MimeClosure draftData) {
   if (!draftData) return -1;
@@ -425,6 +434,11 @@ static int dummy_file_write(const char* buf, int32_t size,
   mime_draft_data* mdd = draftData.AsMimeDraftData();
   if (!mdd) {
     return -1;
+  }
+
+  if (mime_draft_should_filter_html_body(mdd)) {
+    return mdd->options->decompose_html_body_fn(
+        buf, size, mdd->options->decompose_html_body_closure);
   }
 
   uint32_t bytesWritten;
@@ -2025,8 +2039,13 @@ int mime_decompose_file_output_fn(const char* buf, int32_t size,
   if (mdd->decoder_data) {
     int32_t outsize;
     ret = MimeDecoderWrite(mdd->decoder_data, buf, size, &outsize);
-    if (ret == -1) return -1;
-    mdd->curAttachment->m_size += outsize;
+    if (ret < 0) return ret;
+    if (!mime_draft_should_filter_html_body(mdd)) {
+      mdd->curAttachment->m_size += outsize;
+    }
+  } else if (mime_draft_should_filter_html_body(mdd)) {
+    return mdd->options->decompose_html_body_fn(
+        buf, size, mdd->options->decompose_html_body_closure);
   } else {
     uint32_t bytesWritten;
     mdd->tmpFileStream->Write(buf, size, &bytesWritten);
