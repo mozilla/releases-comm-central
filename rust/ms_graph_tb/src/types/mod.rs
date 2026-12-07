@@ -7,6 +7,7 @@
 pub mod attendee;
 pub mod attendee_base;
 pub mod attendee_type;
+pub mod body_type;
 pub mod calendar;
 pub mod calendar_collection_response;
 pub mod date_time_time_zone;

@@ -45,6 +45,44 @@ function graphDateTime(value, timeZone) {
 const SYNC_TOKEN_METADATA_KEY = "graph-sync-state-token";
 
 /**
+ * The description/body of an event in a Graph calendar.
+ *
+ * This class is used to synchronize changes that originated locally and are
+ * shared with a `GraphCalendar` in the form of `calIItemBase` objects. As per
+ * their documentation, these objects do not differentiate between events that
+ * have an HTML description and events that only have a text one (if no HTML
+ * description is available, the text description is converted to HTML).
+ * Therefore, in this direction, we're always working with HTML descriptions,
+ * and the `contentType` getter always return `ContentTypeHTML`.
+ */
+class GraphEventDescription {
+  QueryInterface = ChromeUtils.generateQI(["IGraphEventDescription"]);
+
+  #content;
+
+  constructor(content) {
+    this.#content = content;
+  }
+
+  /**
+   * The string representation of the event description.
+   *
+   * @type {string}
+   * @readonly
+   */
+  get content() {
+    return this.#content;
+  }
+
+  /**
+   * The description's content type.
+   */
+  get contentType() {
+    return Ci.IGraphEventDescription.ContentTypeHTML;
+  }
+}
+
+/**
  * GraphCalendar class implementing calICalendar
  */
 export class GraphCalendar extends cal.provider.BaseClass {
@@ -213,18 +251,30 @@ export class GraphCalendar extends cal.provider.BaseClass {
    * @returns {Promise<calIItemBase>}
    */
   async addItem(item) {
-    const newItem = item.clone();
+    return this.adoptItem(item.clone());
+  }
+
+  /**
+   * Adopt an item (without cloning).
+   *
+   * @param {calIItemBase} item - Item to adopt. It should be safe to assume
+   *   that the item is new and results from a previous clone, and can be safely
+   *   edited in place.
+   * @returns {Promise<calIItemBase>}
+   */
+  async adoptItem(item) {
     const client = MailServices.protocolClient
       .getClient("graph", this.location, this.username)
       .QueryInterface(Ci.IGraphCalendarClient);
     const listener = new EventCreateListener();
     client.createCalendarEvent(
       this.id,
-      newItem.title,
-      newItem.startDate.toString(),
-      newItem.startDate.timezone.toString(),
-      newItem.endDate.toString(),
-      newItem.endDate.timezone.toString(),
+      item.title,
+      item.startDate.toString(),
+      item.startDate.timezone.toString(),
+      item.endDate.toString(),
+      item.endDate.timezone.toString(),
+      new GraphEventDescription(item.descriptionHTML),
       listener
     );
     const newIds = await listener.getNewIds();
@@ -234,19 +284,9 @@ export class GraphCalendar extends cal.provider.BaseClass {
         Cr.NS_ERROR_UNEXPECTED
       );
     }
-    newItem.id = newIds[0];
-    this.backingCalendar.addItem(newItem);
-    return newItem;
-  }
-
-  /**
-   * Adopt an item (without cloning).
-   *
-   * @param {calIItemBase} _item - Item to adopt
-   * @returns {Promise<calIItemBase>}
-   */
-  async adoptItem(_item) {
-    throw new Components.Exception("adoptItem", Cr.NS_ERROR_NOT_IMPLEMENTED);
+    item.id = newIds[0];
+    this.backingCalendar.addItem(item);
+    return item;
   }
 
   /**
@@ -430,6 +470,7 @@ class EventSyncListener extends cal.data.OperationGroup {
    * @param {string[]} attendeeCommonNames
    * @param {string[]} attendeeResponseStatuses
    * @param {string[]} attendeeTypes
+   * @param {IGraphEventDescription} description
    */
   onEventPresent(
     id,
@@ -441,7 +482,8 @@ class EventSyncListener extends cal.data.OperationGroup {
     attendeeEmailAddresses,
     attendeeCommonNames,
     attendeeResponseStatuses,
-    attendeeTypes
+    attendeeTypes,
+    description
   ) {
     this.#queueChange(async () => {
       const oldEvent = await this.#calendar.backingCalendar.getItem(id);
@@ -473,6 +515,12 @@ class EventSyncListener extends cal.data.OperationGroup {
         newAttendee.role = mapGraphType(type);
         newAttendee.participationStatus = mapGraphResponseStatus(status);
         newEvent.addAttendee(newAttendee);
+      }
+
+      if (description.contentType == Ci.IGraphEventDescription.ContentTypeHTML) {
+        newEvent.descriptionHTML = description.content;
+      } else {
+        newEvent.descriptionText = description.content;
       }
 
       if (oldEvent) {

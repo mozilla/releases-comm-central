@@ -5,12 +5,9 @@
 use nserror::nsresult;
 use nsstring::nsCString;
 use thin_vec::ThinVec;
-use xpcom::interfaces::IGraphCalendarEventListener;
+use xpcom::{RefPtr, interfaces::IGraphCalendarEventListener};
 
-use crate::safe_xpcom::{SafeListener, SafeListenerWrapper};
-
-/// See [`SafeListenerWrapper`].
-pub type SafeGraphCalendarEventListener = SafeListenerWrapper<IGraphCalendarEventListener>;
+use crate::safe_xpcom::{SafeListener, SafeListenerWrapper, event_description::EventDescription};
 
 /// The data associated with a calendar event.
 pub struct CalendarEventData {
@@ -24,7 +21,11 @@ pub struct CalendarEventData {
     pub attendee_common_names: Vec<String>,
     pub attendee_response_statuses: Vec<String>,
     pub attendee_types: Vec<String>,
+    pub description: RefPtr<EventDescription>,
 }
+
+/// See [`SafeListenerWrapper`].
+pub type SafeGraphCalendarEventListener = SafeListenerWrapper<IGraphCalendarEventListener>;
 
 impl SafeGraphCalendarEventListener {
     /// Convert types and forward to [`IGraphCalendarEventListener::OnEventPresent`]`.
@@ -39,6 +40,7 @@ impl SafeGraphCalendarEventListener {
         let attendee_common_names = into_xpcom_array(data.attendee_common_names);
         let attendee_response_statuses = into_xpcom_array(data.attendee_response_statuses);
         let attendee_types = into_xpcom_array(data.attendee_types);
+        let description = data.description.clone();
 
         // SAFETY: all types here are safe across the Rust/C++ boundary
         unsafe {
@@ -53,6 +55,7 @@ impl SafeGraphCalendarEventListener {
                 &raw const attendee_common_names,
                 &raw const attendee_response_statuses,
                 &raw const attendee_types,
+                description.coerce(),
             )
         }
     }

@@ -6,6 +6,7 @@
 
 #![doc = "Types related to ItemBody.\n\nAuto-generated from [Microsoft OpenAPI metadata](https://github.com/microsoftgraph/msgraph-metadata/blob/master/openapi/v1.0/openapi.yaml) via `ms_graph_tb_extract openapi.yaml ms_graph_tb/`."]
 use crate::Nullable;
+use crate::types::body_type::BodyType;
 use serde::{Deserialize, Serialize};
 use serde_with::skip_serializing_none;
 use strum::Display;
@@ -14,6 +15,7 @@ use strum::Display;
 #[strum(serialize_all = "camelCase")]
 pub enum ItemBodySelection {
     Content,
+    ContentType,
 }
 #[skip_serializing_none]
 #[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq, Eq)]
@@ -21,4 +23,6 @@ pub enum ItemBodySelection {
 pub struct ItemBody {
     #[doc = "The content of the item."]
     pub content: Option<Nullable<String>>,
+    #[doc = "The type of the content.\n\n Possible values are text and html."]
+    pub content_type: Option<BodyType>,
 }

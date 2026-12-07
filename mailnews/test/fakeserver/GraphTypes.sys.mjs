@@ -104,7 +104,6 @@ export class GraphCalendarAttendee {
   type;
 
   /**
-   *
    * @param {EmailAddress} emailAddress
    * @param {string} status
    * @param {string} type
@@ -134,6 +133,42 @@ export class GraphCalendarAttendee {
  */
 
 /**
+ * Representation of a calendar event body, which in Graph is represented as an
+ * `ItemBody`.
+ *
+ * See
+ * https://learn.microsoft.com/en-us/graph/api/resources/itembody?view=graph-rest-1.0
+ */
+export class GraphCalendarBody {
+  /**
+   * @type {string}
+   */
+  content;
+
+  /**
+   * The content type of the event's description. Must be either "text" or
+   * "html".
+   */
+  contentType;
+
+  /**
+   * @param {string} content - The event's description.
+   * @param {string} contentType - Either "text" or "html".
+   */
+  constructor(content, contentType) {
+    this.content = content;
+    this.contentType = contentType;
+  }
+
+  toJSON() {
+    return {
+      content: this.content,
+      contentType: this.contentType,
+    };
+  }
+}
+
+/**
  * Graph's representation of a calendar event.
  */
 export class GraphCalendarEvent {
@@ -149,13 +184,22 @@ export class GraphCalendarEvent {
    * @param {GraphDateTimeTimeZone} startDateTime
    * @param {GraphDateTimeTimeZone} endDateTime
    * @param {GraphCalendarAttendee[]} attendees
+   * @param {GraphCalendarBody} body
    */
-  constructor(id, subject, startDateTime, endDateTime, attendees = []) {
+  constructor(
+    id,
+    subject,
+    startDateTime,
+    endDateTime,
+    attendees = [],
+    body = new GraphCalendarBody("", "html")
+  ) {
     this.id = id;
     this.subject = subject;
     this.startDateTime = startDateTime;
     this.endDateTime = endDateTime;
     this.attendees = attendees;
+    this.body = body;
   }
 
   toJSON() {
@@ -166,6 +210,7 @@ export class GraphCalendarEvent {
       start: this.startDateTime,
       end: this.endDateTime,
       attendees: this.attendees.map(x => x.toJSON()),
+      body: this.body.toJSON(),
     };
   }
 }

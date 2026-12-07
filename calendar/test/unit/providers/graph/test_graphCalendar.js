@@ -4,9 +4,8 @@
 
 /* import-globals-from ../head.js */
 
-const { GraphCalendarEvent, GraphCalendarAttendee, EmailAddress } = ChromeUtils.importESModule(
-  "resource://testing-common/mailnews/GraphTypes.sys.mjs"
-);
+const { GraphCalendarEvent, GraphCalendarAttendee, EmailAddress, GraphCalendarBody } =
+  ChromeUtils.importESModule("resource://testing-common/mailnews/GraphTypes.sys.mjs");
 
 let graphServer;
 let incomingServer;
@@ -33,7 +32,8 @@ function generateEvents(calendarId, count) {
       `subject ${index}`,
       { dateTime: "2039-01-01T01:00:00.0000000" },
       { dateTime: "2039-01-01T02:00:00.0000000" },
-      [attendee]
+      [attendee],
+      new GraphCalendarBody(`description ${index}`, "html")
     );
 
     graphServer.addCalendarEvent(calendarId, event);
@@ -397,6 +397,11 @@ async function testSyncChangesWithClient(server, calendar) {
     items1.map(e => e.title),
     events.map(e => e.subject),
     "events should have been created with expected titles"
+  );
+  Assert.deepEqual(
+    items1.map(e => e.descriptionHTML),
+    events.map(e => e.body.content),
+    "events should have been created with expected descriptions"
   );
 
   const graphCal = getGraphCalendar(calendar);

@@ -11,6 +11,7 @@ import {
 
 import {
   EmailAddress,
+  GraphCalendarBody,
   GraphCalendarEvent,
   GraphMessage,
   HttpResponseData,
@@ -271,6 +272,21 @@ export class GraphServer extends MockServer {
   deleteCalendarEvent(eventId) {
     this.#calendarEventsById.delete(eventId);
     this.deleteItem(eventId);
+  }
+
+  /**
+   * Attempts to fetch a calendar event with the given ID.
+   *
+   * @param {string} eventId
+   * @returns {GraphCalendarEvent}
+   */
+  getCalendarEvent(eventId) {
+    const item = this.#calendarEventsById.get(eventId);
+    if (!item) {
+      throw new Error(`Cannot find calendar event with ID ${eventId}`);
+    }
+
+    return item;
   }
 
   /**
@@ -1275,13 +1291,17 @@ export class GraphServer extends MockServer {
     const parsedReq = JSON.parse(requestBody);
 
     const newEvent = new GraphCalendarEvent(
-      `create-event-${this.#calendarEvents.length}`,
+      `create-event-${this.#calendarEventsById.size}`,
       parsedReq.subject,
       {
         dateTime: parsedReq.start.dateTime,
         timeZone: parsedReq.start.timezone,
       },
-      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timezone }
+      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timezone },
+      // Current tests don't rely on attendees being properly persisted on the
+      // server, but we'll probably want to revisit this in the future.
+      [],
+      new GraphCalendarBody(parsedReq.body.content, parsedReq.body.contentType)
     );
 
     this.addCalendarEvent(calendarId, newEvent);

@@ -7,13 +7,20 @@ use std::sync::Arc;
 use ms_graph_tb::{
     OperationBody, notnull,
     paths::users::user_id::calendars::calendar_id::events,
-    types::{date_time_time_zone::DateTimeTimeZone, event::Event},
+    types::{
+        body_type::BodyType, date_time_time_zone::DateTimeTimeZone, event::Event,
+        item_body::ItemBody,
+    },
 };
 use protocol_shared::{
     ServerType,
     client::DoOperation,
-    safe_xpcom::{SafeExchangeSimpleOperationListener, UseLegacyFallback},
+    safe_xpcom::{
+        SafeExchangeSimpleOperationListener, UseLegacyFallback,
+        event_description::{EventDescription, EventDescriptionContentType},
+    },
 };
+use xpcom::RefPtr;
 
 use crate::{client::XpComGraphClient, error::XpComGraphError};
 
@@ -24,6 +31,7 @@ struct DoCreateCalendarEvent {
     start_timezone: String,
     end_date_time: String,
     end_timezone: String,
+    description: RefPtr<EventDescription>,
 }
 
 impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError>
@@ -37,6 +45,16 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
         &mut self,
         client: &XpComGraphClient<ServerT>,
     ) -> Result<Self::Okay, XpComGraphError> {
+        let body_type = match self.description.content_type {
+            EventDescriptionContentType::Html => BodyType::Html,
+            EventDescriptionContentType::Text => BodyType::Text,
+        };
+
+        let body = ItemBody {
+            content: Some(Some(self.description.content.clone())),
+            content_type: Some(body_type),
+        };
+
         let event = Event {
             subject: notnull!(self.title.clone()),
             start: Some(DateTimeTimeZone {
@@ -47,6 +65,7 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                 date_time: Some(self.end_date_time.clone()),
                 time_zone: notnull!(self.end_timezone.clone()),
             }),
+            body: Some(body),
             ..Default::default()
         };
 
@@ -92,6 +111,7 @@ impl<ServerT: ServerType> XpComGraphClient<ServerT> {
         start_timezone: String,
         end_date_time: String,
         end_timezone: String,
+        description: RefPtr<EventDescription>,
         listener: SafeExchangeSimpleOperationListener,
     ) {
         let operation = DoCreateCalendarEvent {
@@ -101,6 +121,7 @@ impl<ServerT: ServerType> XpComGraphClient<ServerT> {
             start_timezone,
             end_date_time,
             end_timezone,
+            description,
         };
         operation.handle_operation(&self, &listener).await;
     }

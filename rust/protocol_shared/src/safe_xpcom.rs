@@ -16,6 +16,7 @@ pub use url_listener::*;
 
 mod account_info;
 pub mod calendar_listener;
+pub mod event_description;
 pub mod event_listener;
 mod folder_info;
 mod folder_listener;

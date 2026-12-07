@@ -8,12 +8,18 @@ use ms_graph_tb::{
     Select, notnull,
     pagination::{DeltaItem, DeltaResponse},
     paths::users::user_id::calendars::calendar_id::events,
-    types::{attendee_type::AttendeeType, event::EventSelection, response_type::ResponseType},
+    types::{
+        attendee_type::AttendeeType, body_type::BodyType, event::EventSelection,
+        response_type::ResponseType,
+    },
 };
 use protocol_shared::{
     EXCHANGE_MAX_PAGE_SIZE, ServerType,
     client::DoOperation,
-    safe_xpcom::event_listener::{CalendarEventData, SafeGraphCalendarEventListener},
+    safe_xpcom::{
+        event_description::{EventDescription, EventDescriptionContentType},
+        event_listener::{CalendarEventData, SafeGraphCalendarEventListener},
+    },
 };
 
 use crate::{client::XpComGraphClient, error::XpComGraphError};
@@ -49,6 +55,7 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                     EventSelection::Start,
                     EventSelection::End,
                     EventSelection::Attendees,
+                    EventSelection::Body,
                 ];
                 let base_url = client.base_api_url()?;
                 let mut request = events::delta::Get::new(
@@ -144,6 +151,26 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                             );
                         }
 
+                        // From manual testing, events that are created without
+                        // specifying a description come down with empty HTML
+                        // descriptions (even those created via the API without
+                        // specifying a `body` object), so we should not error
+                        // here.
+                        let body = event.body.ok_or(XpComGraphError::Processing {
+                            message: "Event body not present.".to_string(),
+                        })?;
+                        let body_content = body.content.flatten().unwrap_or_default();
+
+                        let body_type = body.content_type.ok_or(XpComGraphError::Processing {
+                            message: "Event body content-type not present.".to_string(),
+                        })?;
+                        let body_type = match body_type {
+                            BodyType::Html => EventDescriptionContentType::Html,
+                            BodyType::Text => EventDescriptionContentType::Text,
+                        };
+
+                        let description = EventDescription::new(body_content, body_type);
+
                         self.listener.on_event_present(CalendarEventData {
                             id,
                             title,
@@ -161,6 +188,7 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                             attendee_common_names,
                             attendee_response_statuses,
                             attendee_types,
+                            description,
                         });
                     }
                     DeltaItem::Removed(event) => {

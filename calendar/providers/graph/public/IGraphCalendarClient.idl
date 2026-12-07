@@ -7,6 +7,7 @@
 interface IGraphCalendarDiscoveryListener;
 interface IGraphCalendarEventListener;
 interface IGraphCalendarInfo;
+interface IGraphEventDescription;
 
 interface IExchangeSimpleOperationListener;
 
@@ -14,10 +15,18 @@ interface IExchangeSimpleOperationListener;
 interface IGraphCalendarClient : nsISupports
 {
     void detectCalendars(in IGraphCalendarDiscoveryListener listener);
+
+    /**
+     * Synchronize a local calendar with changes made on the remote server.
+     *
+     * @param calendarId - The calendar to synchronize.
+     * @param listener - The listener to inform of changes to the calendar.
+     * @param syncStateToken - The sync state token for the calendar.
+     */
     void syncCalendarEvents(
         in AUTF8String calendarId,
         in IGraphCalendarEventListener listener,
-        in AUTF8String syncState);
+        in AUTF8String syncStateToken);
 
     /**
      * Create a calendar event on the remote server.
@@ -38,7 +47,32 @@ interface IGraphCalendarClient : nsISupports
         in AUTF8String startTimezone,
         in AUTF8String endDateTime,
         in AUTF8String endTimeZone,
+        in IGraphEventDescription description,
         in IExchangeSimpleOperationListener listener);
+};
+
+/**
+ * The description/body of a calendar.
+ */
+[scriptable, uuid(fda27d50-b9bb-45a8-b719-0ee60cfa73ba)]
+interface IGraphEventDescription : nsISupports {
+    /**
+     * The description's content type. Supported content types are plain text
+     * and HTML.
+     */
+    const long ContentTypeText = 0;
+    const long ContentTypeHTML = 1;
+
+    /**
+     * The text content of the description.
+     */
+    readonly attribute AUTF8String content;
+
+    /**
+     * The content type for the description. MUST be one of the `ContentType*`
+     * consts/enum variants described in this interface.
+     */
+    readonly attribute long contentType;
 };
 
 [scriptable, uuid(54e4b644-a8a3-4d46-8920-81880f9208ec)]
@@ -65,7 +99,8 @@ interface IGraphCalendarEventListener : nsISupports {
       in Array<AUTF8String> attendeeEmailAddresses,
       in Array<AUTF8String> attendeeCommonNames,
       in Array<AUTF8String> attendeeResponseStatuses,
-      in Array<AUTF8String> attendeeTypes);
+      in Array<AUTF8String> attendeeTypes,
+      in IGraphEventDescription description);
     void onEventDeleted(in AUTF8String id);
     void onComplete(in nsresult statusCode);
     void onSyncStateTokenChanged(in AUTF8String syncStateToken);

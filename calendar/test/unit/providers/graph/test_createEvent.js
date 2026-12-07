@@ -46,3 +46,29 @@ add_task(async function testCreateEventUTC() {
     "Retrieved and created events should have the same data."
   );
 });
+
+/**
+ * Tests that the description of a locally-created event is correctly
+ * communicated to the server.
+ */
+add_task(async function testCreateEventWithDescription() {
+  const newEvent = new CalEvent();
+  newEvent.title = "Test event with description";
+  newEvent.startDate = new CalDateTime();
+  newEvent.endDate = new CalDateTime();
+
+  newEvent.descriptionHTML = "Test description";
+
+  calendar.startBatch();
+  const addedEvent = await calendar.addItem(newEvent);
+  calendar.endBatch();
+
+  Assert.ok(!!addedEvent.id, "Event should have been assigned an ID by the server");
+  const serverItem = graphServer.getCalendarEvent(addedEvent.id);
+
+  Assert.equal(
+    serverItem.body.content,
+    newEvent.descriptionHTML,
+    "Server-side copy of the event should have the right description"
+  );
+});

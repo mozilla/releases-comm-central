@@ -1,6 +1,7 @@
 # One Graph enum schema base name per line.
 
 attendeeType
+bodyType
 followupFlagStatus
 importance
 responseType
