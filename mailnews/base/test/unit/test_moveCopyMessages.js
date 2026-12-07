@@ -26,6 +26,13 @@ const generator = new MessageGenerator();
 let ewsServer, graphServer;
 
 add_setup(async function () {
+  // Background offline downloads lock the source folder and fetch items by
+  // IDs that a move may already have changed, making moves fail.
+  Services.prefs.setBoolPref(
+    "mail.server.default.autosync_offline_stores",
+    false
+  );
+
   ewsServer = await ServerTestUtils.createServer({
     type: "ews",
     options: { username: "ewsUser" },
