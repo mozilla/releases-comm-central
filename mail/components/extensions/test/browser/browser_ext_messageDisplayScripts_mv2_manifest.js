@@ -158,9 +158,12 @@ add_task(async function test_manifest_message_display_scripts_runAt() {
   const startResult = await extension.awaitMessage(
     "ScriptLoaded:document_start"
   );
-  Assert.ok(
-    ["loading", "interactive", "complete"].includes(startResult.readyState),
-    "The 'readyState' value at document_start should be one of [loading, interactive, complete]"
+  Assert.report(
+    !["loading", "interactive", "complete"].includes(startResult.readyState),
+    ["loading", "interactive", "complete"],
+    startResult.readyState,
+    "The 'readyState' value at document_start",
+    "includes"
   );
   Assert.equal(
     startResult.body,
@@ -169,17 +172,22 @@ add_task(async function test_manifest_message_display_scripts_runAt() {
   );
 
   const endResult = await extension.awaitMessage("ScriptLoaded:document_end");
-  Assert.ok(
-    ["interactive", "complete"].includes(endResult.readyState),
-    "The 'readyState' value at document_end should be one of [interactive, complete]"
+  Assert.report(
+    !["interactive", "complete"].includes(endResult.readyState),
+    ["interactive", "complete"],
+    endResult.readyState,
+    "The 'readyState' value at document_end",
+    "includes"
   );
   Assert.equal(endResult.body, true, "document_end should have a body");
 
   const idleResult = await extension.awaitMessage("ScriptLoaded:document_idle");
-  Assert.equal(
+  Assert.report(
+    !["interactive", "complete"].includes(idleResult.readyState),
+    ["interactive", "complete"],
     idleResult.readyState,
-    "complete",
-    "The 'readyState' value at document_idle should be complete"
+    "The 'readyState' value at document_idle should be complete",
+    "includes"
   );
   Assert.equal(idleResult.body, true, "document_idle should have a body");
 

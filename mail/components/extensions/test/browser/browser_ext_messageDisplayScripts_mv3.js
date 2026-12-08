@@ -877,6 +877,7 @@ add_task(async function testRunAt() {
       },
       "start.js": () => {
         browser.runtime.sendMessage({
+          location: document.URL,
           runAt: "document_start",
           readyState: document?.readyState,
           document: !!document,
@@ -887,6 +888,7 @@ add_task(async function testRunAt() {
       },
       "end.js": () => {
         browser.runtime.sendMessage({
+          location: document.URL,
           runAt: "document_end",
           readyState: document?.readyState,
           document: !!document,
@@ -897,6 +899,7 @@ add_task(async function testRunAt() {
       },
       "idle.js": () => {
         browser.runtime.sendMessage({
+          location: document.URL,
           runAt: "document_idle",
           readyState: document?.readyState,
           document: !!document,
@@ -921,7 +924,7 @@ add_task(async function testRunAt() {
   extension.startup();
   await extension.awaitMessage("Ready");
 
-  function verifyResult(result, expectedText) {
+  function verifyResult(result, expectedText, expectedMessage) {
     // Scripts can run at a later phase than requested, but not an earlier one.
     const runAtPhases = [
       {
@@ -929,12 +932,15 @@ add_task(async function testRunAt() {
         readyState: ["loading", "interactive", "complete"],
       },
       {
+        // After "DOMContentLoaded".
         runAt: "document_end",
         readyState: ["interactive", "complete"],
       },
       {
+        // Usually after "load", but potentially not – if everything has
+        // loaded and the document is idle.
         runAt: "document_idle",
-        readyState: ["complete"],
+        readyState: ["interactive", "complete"],
       },
     ];
     // What we expect to have, given the phase value returned.
@@ -945,26 +951,34 @@ add_task(async function testRunAt() {
     };
 
     for (let i = 0; i < result.length; i++) {
+      Assert.stringMatches(
+        result[i].location,
+        new RegExp(`number=${expectedMessage.messageKey}$`),
+        "The correct message should be loading/loaded"
+      );
       Assert.equal(
         result[i].runAt,
         runAtPhases[i].runAt,
         `The 'runAt' value at ${runAtPhases[i].runAt} should be correct`
       );
-      Assert.ok(
-        runAtPhases[i].readyState.includes(result[i].readyState),
-        `The 'readyState' value at ${runAtPhases[i].runAt} should be one of [${runAtPhases[i].readyState}]`
+      Assert.report(
+        !runAtPhases[i].readyState.includes(result[i].readyState),
+        runAtPhases[i].readyState,
+        result[i].readyState,
+        `The 'readyState' value at ${runAtPhases[i].runAt} should be correct`,
+        "includes"
       );
 
       const expectedState = documentStates[result[i].readyState];
       Assert.equal(
         result[i].document,
         expectedState.document,
-        `The document element at ${runAtPhases[i].runAt} ${runAtPhases[i].document ? "should" : "should not"} exist`
+        `The document element at ${runAtPhases[i].runAt} ${expectedState.document ? "should" : "should not"} exist`
       );
       Assert.equal(
         result[i].body,
         expectedState.body,
-        `The body element at ${runAtPhases[i].runAt} ${runAtPhases[i].body ? "should" : "should not"} exist`
+        `The body element at ${runAtPhases[i].runAt} ${expectedState.body ? "should" : "should not"} exist`
       );
       Assert.equal(
         result[i].textContent.trim(),
@@ -981,7 +995,7 @@ add_task(async function testRunAt() {
     extension.awaitMessage("ScriptLoaded:document_idle"),
   ]);
   gDefaultAbout3Pane.threadTree.selectedIndex = 3;
-  verifyResult(await firstLoadPromise, "Hello Pete Price!");
+  verifyResult(await firstLoadPromise, "Hello Pete Price!", gMessages[7]);
 
   // Select a different message.
   const secondLoadPromise = Promise.all([
@@ -990,7 +1004,7 @@ add_task(async function testRunAt() {
     extension.awaitMessage("ScriptLoaded:document_idle"),
   ]);
   gDefaultAbout3Pane.threadTree.selectedIndex = 4;
-  verifyResult(await secondLoadPromise, "Hello Neil Nagel!");
+  verifyResult(await secondLoadPromise, "Hello Neil Nagel!", gMessages[6]);
 
   // Open the message in a new tab.
   const thirdLoadPromise = Promise.all([
@@ -998,8 +1012,8 @@ add_task(async function testRunAt() {
     extension.awaitMessage("ScriptLoaded:document_end"),
     extension.awaitMessage("ScriptLoaded:document_idle"),
   ]);
-  const messageTab = await openMessageInTab(gMessages.at(-6));
-  verifyResult(await thirdLoadPromise, "Hello Lilia Lowe!");
+  const messageTab = await openMessageInTab(gMessages[5]);
+  verifyResult(await thirdLoadPromise, "Hello Lilia Lowe!", gMessages[5]);
   Assert.equal(gDefaultTabmail.tabInfo.length, 2);
 
   // Open a content tab. The message display scripts should not be injected.
@@ -1022,8 +1036,8 @@ add_task(async function testRunAt() {
     extension.awaitMessage("ScriptLoaded:document_end"),
     extension.awaitMessage("ScriptLoaded:document_idle"),
   ]);
-  const newWindow = await openMessageInWindow(gMessages.at(-7));
-  verifyResult(await fourthLoadPromise, "Hello Johnny Jones!");
+  const newWindow = await openMessageInWindow(gMessages[4]);
+  verifyResult(await fourthLoadPromise, "Hello Johnny Jones!", gMessages[4]);
 
   // Unregister.
   extension.sendMessage("Unregister");
