@@ -10,6 +10,20 @@ UNIFIED_SOURCES += [
     "MailMessageParent.cpp",
 ]
 
+if CONFIG["MOZ_REMOTE_READER"]:
+    EXPORTS += [
+        "MailMessageProtocolHandler.h",
+    ]
+
+    UNIFIED_SOURCES += [
+        "MailMessageChannel.cpp",
+        "MailMessageProtocolHandler.cpp",
+    ]
+
+    XPCOM_MANIFESTS += [
+        "components.conf",
+    ]
+
 FINAL_LIBRARY = "xul"
 
 LOCAL_INCLUDES += [
