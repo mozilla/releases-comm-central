@@ -33,8 +33,8 @@ aa-stroke = { git = "https://github.com/FirefoxGraphics/aa-stroke", rev = "5776b
 abridged_certs = { path = "../../../security/manager/ssl/abridged_certs" }
 app_collator_glue = { path = "../../../intl/app_collator_glue" }
 audio_thread_priority = { version = "0.38.0" }
-audioipc2-client = { git = "https://github.com/mozilla/audioipc", rev = "ef46a7bd05032d1577208ff048d444cc7412c7b8", optional = true }
-audioipc2-server = { git = "https://github.com/mozilla/audioipc", rev = "ef46a7bd05032d1577208ff048d444cc7412c7b8", optional = true }
+audioipc2-client = { git = "https://github.com/mozilla/audioipc", rev = "4cdfa4137f26f1fe4f61985bc2b4636aafac930d", optional = true }
+audioipc2-server = { git = "https://github.com/mozilla/audioipc", rev = "4cdfa4137f26f1fe4f61985bc2b4636aafac930d", optional = true }
 authrs_bridge = { path = "../../../dom/webauthn/authrs_bridge" }
 binary_http = { path = "../../../netwerk/protocol/http/binary_http" }
 bitsdownload = { path = "../../../toolkit/components/bitsdownload", optional = true }
@@ -47,9 +47,9 @@ content_classifier_engine = { path = "../../../toolkit/components/content-classi
 cose-c = { version = "0.1.5" }
 crash_helper_client = { path = "../../../toolkit/crashreporter/crash_helper_client", optional = true }
 crypto_hash = { path = "../../../security/manager/ssl/crypto_hash" }
-cubeb-coreaudio = { git = "https://github.com/mozilla/cubeb-coreaudio-rs", rev = "fea0321b47deec3d28a025336f379949d07b9945", optional = true }
-cubeb-pulse = { git = "https://github.com/mozilla/cubeb-pulse-rs", rev = "43e6ffe0dcaace8e02093abc738fb80cc93db8db", optional = true, features = ['pulse-dlopen'] }
-cubeb-sys = { version = "0.34", optional = true, features = ['gecko-in-tree'] }
+cubeb-coreaudio = { git = "https://github.com/mozilla/cubeb-coreaudio-rs", rev = "927f495c2d28c43e4712bc2116003b468571e4aa", optional = true }
+cubeb-pulse = { git = "https://github.com/mozilla/cubeb-pulse-rs", rev = "2d9188726b7abeff324f94b659e5abc1051be537", optional = true, features = ['pulse-dlopen'] }
+cubeb-sys = { version = "0.39", optional = true, features = ['gecko-in-tree'] }
 dap_ffi = { path = "../../../toolkit/components/dap/ffi" }
 data-encoding-ffi = { path = "../../../dom/fs/parent/rust/data-encoding-ffi" }
 data_storage = { path = "../../../security/manager/ssl/data_storage" }

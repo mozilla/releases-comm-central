@@ -61,19 +61,19 @@ git = "https://github.com/martinthomson/ohttp"
 rev = "600931b5a1e947776cbaad931ed78f1e89005352"
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/mozilla/audioipc?rev=ef46a7bd05032d1577208ff048d444cc7412c7b8"]
+[source."git+https://github.com/mozilla/audioipc?rev=4cdfa4137f26f1fe4f61985bc2b4636aafac930d"]
 git = "https://github.com/mozilla/audioipc"
-rev = "ef46a7bd05032d1577208ff048d444cc7412c7b8"
+rev = "4cdfa4137f26f1fe4f61985bc2b4636aafac930d"
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/mozilla/cubeb-coreaudio-rs?rev=fea0321b47deec3d28a025336f379949d07b9945"]
+[source."git+https://github.com/mozilla/cubeb-coreaudio-rs?rev=927f495c2d28c43e4712bc2116003b468571e4aa"]
 git = "https://github.com/mozilla/cubeb-coreaudio-rs"
-rev = "fea0321b47deec3d28a025336f379949d07b9945"
+rev = "927f495c2d28c43e4712bc2116003b468571e4aa"
 replace-with = "vendored-sources"
 
-[source."git+https://github.com/mozilla/cubeb-pulse-rs?rev=43e6ffe0dcaace8e02093abc738fb80cc93db8db"]
+[source."git+https://github.com/mozilla/cubeb-pulse-rs?rev=2d9188726b7abeff324f94b659e5abc1051be537"]
 git = "https://github.com/mozilla/cubeb-pulse-rs"
-rev = "43e6ffe0dcaace8e02093abc738fb80cc93db8db"
+rev = "2d9188726b7abeff324f94b659e5abc1051be537"
 replace-with = "vendored-sources"
 
 [source."git+https://github.com/mozilla/glean?tag=v71.0.0"]
