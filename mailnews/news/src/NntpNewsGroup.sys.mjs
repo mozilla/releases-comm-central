@@ -21,7 +21,18 @@ export class NntpNewsGroup {
     this._msgHdrs = [];
     // The msg hdrs created from the XOVER response, by article number.
     this._xoverHdrs = new Map();
-    this._commitReadKeySet = false;
+    // The articles left out in the download dialog, to mark read in cleanUp().
+    this._omittedRange = null;
+  }
+
+  /**
+   * The current read set of the database. Don't keep it, since another
+   * download of the same group replaces it when it finishes.
+   *
+   * @type {nsIMsgKeySet}
+   */
+  get _readSet() {
+    return this._db.QueryInterface(Ci.nsINewsDatabase).readSet;
   }
 
   /**
@@ -52,9 +63,6 @@ export class NntpNewsGroup {
       )
         .split(" ")
         .filter(Boolean)
-    );
-    this._readKeySet = new MsgKeySet(
-      this._folder.newsrcLine.split(":")[1].trim()
     );
 
     const groupInfo = this._db.dBFolderInfo;
@@ -102,8 +110,7 @@ export class NntpNewsGroup {
         if (this._server.markOldRead && start > firstPossible) {
           // Don't add article 0. Some news readers can't read a newsrc line
           // that starts with 0.
-          this._readKeySet.addRange(Math.max(firstPossible, 1), start - 1);
-          this._commitReadKeySet = true;
+          this._omittedRange = [Math.max(firstPossible, 1), start - 1];
         }
       }
       return [start, end];
@@ -319,7 +326,7 @@ export class NntpNewsGroup {
         this._serverFilterList.flushLogIfNecessary();
       }
       if (this._addHdrToDB && !this._db.containsKey(msgHdr.messageKey)) {
-        if (this._readKeySet.has(msgHdr.messageKey)) {
+        if (this._readSet.has(msgHdr.messageKey)) {
           msgHdr.flags |= Ci.nsMsgMessageFlags.Read;
         }
         this._db.addNewHdrToDB(msgHdr, true);
@@ -409,9 +416,13 @@ export class NntpNewsGroup {
    * Commit changes to msg db.
    */
   cleanUp() {
-    if (this._commitReadKeySet) {
-      this._folder.setReadSetFromStr(this._readKeySet);
-      this._commitReadKeySet = false;
+    if (this._omittedRange) {
+      const readSet = this._readSet;
+      readSet.addRange(...this._omittedRange);
+      // Setting the read set again also marks the headers already in the
+      // database read, unless the database was saved with the same read set.
+      this._folder.setReadSetFromStr(readSet.toString());
+      this._omittedRange = null;
     }
     this._folder.notifyFinishedDownloadinghdrs();
     this._db.commit(Ci.nsMsgDBCommitType.kSessionCommit);
