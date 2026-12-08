@@ -133,7 +133,7 @@ async function getBasePage(title, subtitle, body, rawBody = false) {
 
   doc.title = title;
   doc.dir = Services.locale.isAppLocaleRTL ? "rtl" : "ltr";
-  doc.documentElement.lang = Services.locale.appLocaleAsBCP47;
+  doc.documentElement.lang = Services.locale.appLocale;
   const favicon = doc.createElement("link");
   favicon.rel = "icon";
   favicon.setAttribute("sizes", "32");

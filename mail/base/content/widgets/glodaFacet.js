@@ -1562,13 +1562,10 @@
         if (message.recipients) {
           const MAX_RECIPIENTS = 3;
 
-          const formatter = new Intl.ListFormat(
-            Services.locale.appLocaleAsBCP47,
-            {
-              style: "long",
-              type: "conjunction",
-            }
-          );
+          const formatter = new Intl.ListFormat(Services.locale.appLocale, {
+            style: "long",
+            type: "conjunction",
+          });
           // Gloda identities expose the display name as contact.name.
           // Recipients without one are not shown, but still count towards
           // the "N others" total so that it matches the number of

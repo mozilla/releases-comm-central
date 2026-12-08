@@ -176,7 +176,7 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
       }
 
       this.#summarySlot.textContent = new Intl.ListFormat(
-        Services.locale.appLocalesAsBCP47,
+        Services.locale.appLocales,
         { style: "narrow" }
       ).format(translatedResponses);
 

@@ -148,7 +148,7 @@ export const NotificationFilter = {
     }
     if (
       Array.isArray(profile.locales) &&
-      !profile.locales.includes(Services.locale.appLocaleAsBCP47)
+      !profile.locales.includes(Services.locale.appLocale)
     ) {
       return false;
     }

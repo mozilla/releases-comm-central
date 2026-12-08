@@ -22,7 +22,7 @@ function getProfileFromAppValues() {
       ? AppConstants.unixstyle
       : AppConstants.platform;
   return {
-    locales: [Services.locale.appLocaleAsBCP47, "foo-BAR"],
+    locales: [Services.locale.appLocale, "foo-BAR"],
     versions: [AppConstants.MOZ_APP_VERSION, "0"],
     channels: [AppConstants.MOZ_UPDATE_CHANNEL, "fictional testing channel"],
     operating_systems: [platform, "LCARS"],

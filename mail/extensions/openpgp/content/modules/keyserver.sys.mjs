@@ -1083,7 +1083,7 @@ const accessVksServer = {
       keyserver = "keys.openpgp.org";
     }
 
-    const uiLocale = Services.locale.appLocalesAsBCP47[0];
+    const uiLocale = Services.locale.appLocales[0];
     const payLoad = await this.buildJsonPayload(actionFlag, keyId, uiLocale);
 
     return new Promise((resolve, reject) => {

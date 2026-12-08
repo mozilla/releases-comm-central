@@ -880,7 +880,7 @@ var gGeneralPane = {
     const osprefs = Cc["@mozilla.org/intl/ospreferences;1"].getService(
       Ci.mozIOSPreferences
     );
-    const appLocale = Services.locale.appLocalesAsBCP47[0];
+    const appLocale = Services.locale.appLocales[0];
     const rsLocale = osprefs.regionalPrefsLocales[0];
     const appLocaleRadio = document.getElementById("appLocale");
     const rsLocaleRadio = document.getElementById("rsLocale");
@@ -927,9 +927,7 @@ var gGeneralPane = {
   },
 
   initPrimaryMessengerLanguageUI() {
-    gGeneralPane.updatePrimaryMessengerLanguageUI(
-      Services.locale.appLocaleAsBCP47
-    );
+    gGeneralPane.updatePrimaryMessengerLanguageUI(Services.locale.appLocale);
   },
 
   /**
@@ -1042,8 +1040,8 @@ var gGeneralPane = {
    * @returns {"locales-match" | "requires-restart" | "live-reload"}
    */
   getLanguageSwitchTransitionType(newLocales) {
-    const { appLocalesAsBCP47 } = Services.locale;
-    if (appLocalesAsBCP47.join(",") === newLocales.join(",")) {
+    const { appLocales } = Services.locale;
+    if (appLocales.join(",") === newLocales.join(",")) {
       // The selected locales match, the order matters.
       return "locales-match";
     }
@@ -1051,7 +1049,7 @@ var gGeneralPane = {
     if (Services.prefs.getBoolPref("intl.multilingual.liveReload")) {
       if (
         gGeneralPane.getLocaleDirection(newLocales[0]) !==
-          gGeneralPane.getLocaleDirection(appLocalesAsBCP47[0]) &&
+          gGeneralPane.getLocaleDirection(appLocales[0]) &&
         !Services.prefs.getBoolPref("intl.multilingual.liveReloadBidirectional")
       ) {
         // Bug 1750852: The directionality of the text changed, which requires a restart
@@ -1085,14 +1083,14 @@ var gGeneralPane = {
         Services.locale.requestedLocales = selected;
 
         gGeneralPane.updatePrimaryMessengerLanguageUI(
-          Services.locale.appLocaleAsBCP47
+          Services.locale.appLocale
         );
         gGeneralPane.hideConfirmLanguageChangeMessageBar();
         break;
       case "locales-match":
         // They matched, so we can reset the UI.
         gGeneralPane.updatePrimaryMessengerLanguageUI(
-          Services.locale.appLocaleAsBCP47
+          Services.locale.appLocale
         );
         gGeneralPane.hideConfirmLanguageChangeMessageBar();
         break;
@@ -1203,7 +1201,7 @@ var gGeneralPane = {
 
     if (locale == "search") {
       return;
-    } else if (locale == Services.locale.appLocaleAsBCP47) {
+    } else if (locale == Services.locale.appLocale) {
       this.hideConfirmLanguageChangeMessageBar();
       return;
     }
@@ -1221,14 +1219,14 @@ var gGeneralPane = {
       case "live-reload":
         Services.locale.requestedLocales = newLocales;
         gGeneralPane.updatePrimaryMessengerLanguageUI(
-          Services.locale.appLocaleAsBCP47
+          Services.locale.appLocale
         );
         gGeneralPane.hideConfirmLanguageChangeMessageBar();
         break;
       case "locales-match":
         // They matched, so we can reset the UI.
         gGeneralPane.updatePrimaryMessengerLanguageUI(
-          Services.locale.appLocaleAsBCP47
+          Services.locale.appLocale
         );
         gGeneralPane.hideConfirmLanguageChangeMessageBar();
         break;

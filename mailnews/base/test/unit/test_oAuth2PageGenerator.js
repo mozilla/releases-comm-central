@@ -46,7 +46,7 @@ function subtest_commonPageChecks(pageSource) {
   );
   Assert.equal(
     parsed.documentElement.lang,
-    Services.locale.appLocaleAsBCP47,
+    Services.locale.appLocale,
     "Should have app language as document language"
   );
   Assert.ok(

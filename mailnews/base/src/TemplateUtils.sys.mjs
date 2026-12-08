@@ -13,13 +13,13 @@ const _timeFormatter = new Services.intl.DateTimeFormat(undefined, {
   timeStyle: "short",
 });
 const _weekdayFormatter = new Services.intl.DateTimeFormat(
-  Services.locale.appLocaleAsBCP47,
+  Services.locale.appLocale,
   {
     weekday: "long",
   }
 );
 const _relativeTimeFormatter = new Services.intl.RelativeTimeFormat(
-  Services.locale.appLocaleAsBCP47,
+  Services.locale.appLocale,
   {
     numeric: "auto",
   }

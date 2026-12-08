@@ -321,7 +321,7 @@ class CalendarFilteredTreeView extends CalendarFilteredViewMixin(PROTO_TREE_VIEW
 
 class CalendarFilteredTreeViewRow {
   static listFormatter = new Services.intl.ListFormat(
-    Services.appinfo.name == "xpcshell" ? "en-US" : Services.locale.appLocalesAsBCP47,
+    Services.appinfo.name == "xpcshell" ? "en-US" : Services.locale.appLocales,
     { type: "unit" }
   );
 

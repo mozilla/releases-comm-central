@@ -129,7 +129,7 @@ Single values are `locales`, `versions`, `channels` and `operating systems` - th
 
 If any key is missing or `null` it will not affect the filtering result. Meanwhile an empty array will behave differently for the single values, leading to the profile always matching, while it behaves like `null` for the properties for lists of values.
 
-For example the `locales` values will be compared to the current app locale (`Services.locale.appLocaleAsBCP47`) without any further locale matching logic, so `en` doesn't match `en-US`. As such, all values listed should be the BCP 47 (`fr`, `cak`, `en-US` etc.) language tags that we distribute the application with. The file [`/mail/locales/shipped-locales`](https://searchfox.org/comm-central/source/mail/locales/shipped-locales) in this repository lists locales we are currently distributing for release builds.
+For example the `locales` values will be compared to the current app locale (`Services.locale.appLocale`) without any further locale matching logic, so `en` doesn't match `en-US`. As such, all values listed should be the BCP 47 (`fr`, `cak`, `en-US` etc.) language tags that we distribute the application with. The file [`/mail/locales/shipped-locales`](https://searchfox.org/comm-central/source/mail/locales/shipped-locales) in this repository lists locales we are currently distributing for release builds.
 
 (displayed-notifications)=
 ##### displayed_notifications

@@ -41,7 +41,7 @@ const fileSizeFormatters = new Map();
 function getFileSizeFormatter(unit, fractionDigits) {
   // Pass the locale explicitly, and key the cache on it, so that a locale
   // change isn't ignored by already cached formatters.
-  const locale = Services.locale.regionalPrefsLocales[0];
+  const locale = Services.locale.regionalPrefsLocale;
   const key = `${locale}:${unit}:${fractionDigits}`;
   let formatter = fileSizeFormatters.get(key);
   if (!formatter) {

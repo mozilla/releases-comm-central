@@ -188,7 +188,7 @@ class ConversationView extends HTMLElement {
       const formatter = new Intl.ListFormat(
         Services.appinfo.name == "xpcshell"
           ? "en-US"
-          : Services.locale.appLocalesAsBCP47,
+          : Services.locale.appLocales,
         {
           style: "narrow",
           type: "conjunction",

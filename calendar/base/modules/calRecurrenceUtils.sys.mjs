@@ -56,7 +56,7 @@ export function recurrenceStringFromItem(item, l10nId) {
 function getWeekdayName(dayNumber) {
   const date = new Date(Date.UTC(2023, 0, 1)); // sunday
   date.setUTCDate(dayNumber);
-  const formatter = new Intl.DateTimeFormat(Services.locale.appLocaleAsBCP47, {
+  const formatter = new Intl.DateTimeFormat(Services.locale.appLocale, {
     weekday: "long",
     timeZone: "UTC",
   });

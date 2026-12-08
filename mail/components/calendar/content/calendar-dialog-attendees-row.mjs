@@ -225,7 +225,7 @@ class CalendarDialogAttendeesRow extends HTMLElement {
       },
     ]);
     this.#summary.textContent = new Intl.ListFormat(
-      Services.locale.appLocalesAsBCP47,
+      Services.locale.appLocales,
       {
         style: "narrow",
       }

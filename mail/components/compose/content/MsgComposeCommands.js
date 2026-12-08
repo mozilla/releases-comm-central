@@ -7924,7 +7924,7 @@ async function updateLanguageInStatusBar(dictionaries) {
   }
 
   languageStatusButton.hidden = false;
-  const listFormat = new Intl.ListFormat(Services.locale.appLocalesAsBCP47, {
+  const listFormat = new Intl.ListFormat(Services.locale.appLocales, {
     type: "conjunction",
     style: "short",
   });

@@ -34,7 +34,7 @@ add_task(async function calendarInfo_test() {
   ];
   const useOSLocaleFormat = Services.prefs.getBoolPref("intl.regional_prefs.use_os_locales", false);
   const osprefs = Cc["@mozilla.org/intl/ospreferences;1"].getService(Ci.mozIOSPreferences);
-  const appLocale = Services.locale.appLocalesAsBCP47[0];
+  const appLocale = Services.locale.appLocales[0];
   const rsLocale = osprefs.regionalPrefsLocales[0];
 
   let i = 0;
