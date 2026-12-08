@@ -352,9 +352,11 @@ static mozilla::intl::NumberFormat* GetFileSizeFormatter(
   MOZ_ASSERT(aFractionDigits <= 1);
 
   // Use the same locale as Intl.NumberFormat in JS does by default.
-  AutoTArray<nsCString, 10> locales;
-  mozilla::intl::LocaleService::GetInstance()->GetRegionalPrefsLocales(locales);
-  if (locales.IsEmpty()) {
+  nsAutoCString locale;
+  nsresult rv =
+      mozilla::intl::LocaleService::GetInstance()->GetRegionalPrefsLocale(
+          locale);
+  if (NS_FAILED(rv)) {
     return nullptr;
   }
 
@@ -369,7 +371,7 @@ static mozilla::intl::NumberFormat* GetFileSizeFormatter(
 
   // The locale is part of the key, so that a locale change isn't ignored by
   // already cached formatters.
-  nsAutoCString key(locales[0]);
+  nsAutoCString key(locale);
   key.Append(':');
   key.AppendInt(static_cast<uint32_t>(aUnitIndex));
   key.Append(':');
@@ -386,7 +388,7 @@ static mozilla::intl::NumberFormat* GetFileSizeFormatter(
                 mozilla::intl::NumberFormatOptions::UnitDisplay::Short));
             options.mFractionDigits =
                 mozilla::Some(std::make_pair(aFractionDigits, aFractionDigits));
-            return mozilla::intl::NumberFormat::TryCreate(locales[0], options)
+            return mozilla::intl::NumberFormat::TryCreate(locale, options)
                 .unwrapOr(nullptr);
           })
       .get();

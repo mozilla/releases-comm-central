@@ -662,10 +662,8 @@ nsresult nsMsgDBView::FetchDate(nsIMsgDBHdr* aHdr, nsAString& aDateString,
 
       if (!sConnectorPattern) {
         nsAutoCString locale;
-        AutoTArray<nsCString, 10> regionalPrefsLocales;
-        mozilla::intl::LocaleService::GetInstance()->GetRegionalPrefsLocales(
-            regionalPrefsLocales);
-        locale.Assign(regionalPrefsLocales[0]);
+        mozilla::intl::LocaleService::GetInstance()->GetRegionalPrefsLocale(
+            locale);
         nsAutoCString str;
         mozilla::intl::OSPreferences::GetInstance()
             ->GetDateTimeConnectorPattern(locale, str);
