@@ -61,8 +61,8 @@ dialog {
 
 .header-icon {
   -moz-context-properties: fill, stroke-opacity;
-  fill: var(--selected-item-text-color);
-  color: var(--selected-item-color);
+  fill: currentColor;
+  color: var(--color-primary-default);
   inline-size: 3.5em;
   margin: 10px;
 }

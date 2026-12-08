@@ -13,10 +13,11 @@ form {
   --hub-menulist-background-color-hover-focus-open: var(--color-surface-base);
   --hub-menulist-border-color: var(--color-surface-border);
   --hub-menulist-border-color-hover-focus-open: var(--color-surface-border-intense);
+  --hub-menulist-outline-offset-color: var(--color-primary-default);
   --hub-menulist-label-color: var(--color-text-base);
   --hub-menupopup-border-color: var(--color-surface-border);
-  --hub-menuitem-color-selected: var(--selected-item-text-color);
-  --hub-menuitem-background-color-selected: var(--selected-item-color);
+  --hub-menuitem-color-selected: var(--color-surface-base);
+  --hub-menuitem-background-color-selected: var(--color-primary-default);
   --hub-form-input-line-height: 1em;
   --hub-form-label-font-size: 1rem;
   --hub-form-label-line-height: 1.5rem;
@@ -47,9 +48,9 @@ form {
     &:checked {
       -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity;
       content: url("chrome://messenger/skin/overrides/check.svg");
-      background-color: var(--selected-item-color);
-      border-color: var(--selected-item-color);
-      fill: var(--selected-item-text-color);
+      background-color: var(--color-primary-default);
+      border-color: var(--color-primary-hover);
+      fill: var(--color-surface-base);
 
       &:disabled {
         background-color: var(--color-surface-border);
@@ -67,7 +68,7 @@ form {
   .toggle-group .toggle-label {
     font-size: 1rem;
     font-weight: 500;
-    color: var(--selected-item-color);
+    color: var(--color-primary-hover);
   }
 
   label {
@@ -222,7 +223,7 @@ form {
     }
 
     &:focus-visible {
-      outline: 2px solid AccentColor;
+      outline: 2px solid var(--hub-menulist-outline-offset-color);
       outline-offset: var(--focus-outline-offset);
 
       /* Needed to override toolkit style */
@@ -291,7 +292,7 @@ form {
   }
 
   .manual-config-server-header {
-    color: var(--selected-item-color);
+    color: var(--color-primary-pressed);
     font-size: 1.154rem;
     margin-block: 0;
     font-weight: 500;
@@ -550,7 +551,7 @@ div:has(legend) {
     }
 
     & .config-title {
-      color: var(--selected-item-color);
+      color: light-dark(var(--color-primary-default), #feffff);
       display: flex;
       align-items: center;
       flex-wrap: wrap;
@@ -598,11 +599,11 @@ div:has(legend) {
     }
 
     &.selected {
-      border-color: var(--selected-item-color);
+      border-color: var(--color-primary-default);
 
       & .config-title {
-        background-color: var(--selected-item-color);
-        color: var(--selected-item-text-color);
+        background-color: var(--color-primary-default);
+        color: var(--color-surface-base);
         padding-block: var(--hub-config-option-padding-block);
       }
 
@@ -619,8 +620,8 @@ div:has(legend) {
 
       @media (prefers-color-scheme: light) {
         & .badge:not(.experimental) {
-          background-color: var(--selected-item-color);
-          color: var(--selected-item-text-color);
+          background-color: var(--color-surface-base);
+          color: var(--color-primary-default);
         }
       }
     }
@@ -664,7 +665,7 @@ div:has(legend) {
   gap: var(--hub-space-large);
   background-color: var(--color-surface-base);
   padding: var(--hub-space-medium);
-  border: 1px solid var(--selected-item-color);
+  border: 1px solid var(--color-primary-default);
   border-radius: 10px;
 
   &.credentials-confirmation {
@@ -904,7 +905,7 @@ div:has(legend) {
 
       & .subtitle {
         font-size: 0.9rem;
-        color: var(--selected-item-color);
+        color: var(--color-primary-default);
       }
     }
 
@@ -1075,20 +1076,20 @@ button.account-hub-option-button {
     grid-column: 1;
     grid-row: 1 / span 2;
     -moz-context-properties: fill, stroke;
-    fill: color-mix(in srgb, var(--selected-item-text-color) 20%, transparent);
-    stroke: var(--selected-item-text-color);
+    fill: color-mix(in srgb, var(--color-surface-base) 20%, transparent);
+    stroke: var(--color-surface-base);
     align-self: center;
     line-height: 0;
 
     .fetching & {
-      stroke: var(--selected-item-color);
+      stroke: var(--color-primary-default);
       background-color: transparent !important;
       box-shadow: none !important;
     }
 
     &.address-book-option-icon {
       padding: 6px;
-      background-color: var(--selected-item-color);
+      background-color: var(--color-primary-default);
       box-shadow:
         0 3px 4px -2px rgba(25, 81, 143, 0.5),
         0 -2px 0 0 rgb(0, 0, 0, 0.25) inset;
@@ -1120,8 +1121,8 @@ button.account-hub-option-button {
     }
 
     &.mail-lock-icon {
-      stroke: var(--selected-item-color);
-      fill: color-mix(in srgb, var(--selected-item-color) 20%, transparent);
+      stroke: var(--color-primary-default);
+      fill: color-mix(in srgb, var(--color-primary-default) 20%, transparent);
       content: var(--icon-mail-lock-lg);
     }
   }
@@ -1130,7 +1131,7 @@ button.account-hub-option-button {
     grid-column: 2;
     grid-row: 1;
     font-size: 1.54rem;
-    color: var(--selected-item-color);
+    color: var(--color-primary-hover);
     font-weight: 400;
     text-align: start;
     text-overflow: ellipsis;
@@ -1153,7 +1154,7 @@ button.account-hub-option-button {
     text-align: start;
 
     &.account-data {
-      color: var(--selected-item-color);
+      color: var(--color-primary-hover);
     }
   }
 
@@ -1164,9 +1165,9 @@ button.account-hub-option-button {
     padding-inline: 6px;
     font-weight: 700;
     font-size: 1rem;
-    background-color: var(--selected-item-color);
+    background-color: var(--color-primary-hover);
     border-radius: 3px;
-    color: var(--selected-item-text-color);
+    color: var(--color-primary-soft);
   }
 }
 
@@ -1184,7 +1185,7 @@ button.account-hub-option-button {
     fill-opacity: 0;
     stroke-opacity: 0;
     -moz-context-properties: fill, fill-opacity, stroke, stroke-opacity;
-    border: none !important;
+    border: none;
 
     &:checked {
       fill-opacity: 1;

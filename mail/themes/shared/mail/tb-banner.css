@@ -41,8 +41,8 @@
 
   .banner {
     background-color: var(--color-primary-soft);
-    color: var(--selected-item-color);
-    border-color: var(--selected-item-color);
+    color: light-dark(var(--color-primary-pressed-light), var(--color-primary-default-dark));
+    border-color: var(--color-primary-default);
   }
 }
 

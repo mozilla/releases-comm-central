@@ -1401,7 +1401,7 @@ qr-code-wizard {
     block-size: 12px;
     inline-size: 12px;
     border-radius: 6px;
-    background-color: var(--selected-item-color);
+    background-color: AccentColor;
     box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
   }
 
@@ -1444,7 +1444,7 @@ qr-code-wizard {
       border-radius: 6px;
       margin-inline-end: 6px;
       padding-inline: 0;
-      background-color: var(--selected-item-color);
+      background-color: AccentColor;
       box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15);
       visibility: visible;
     }

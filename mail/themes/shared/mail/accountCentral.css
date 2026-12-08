@@ -141,7 +141,7 @@ aside.settings-btn-container {
   cursor: pointer;
 
   & img {
-    color: var(--selected-item-color);
+    color: var(--color-primary-default);
     -moz-context-properties: fill, stroke, stroke-opacity;
     fill: color-mix(in srgb, currentColor 20%, transparent);
     stroke: currentColor;
@@ -251,7 +251,7 @@ aside.settings-btn-container {
     margin-inline-end: 0;
     inline-size: 20px;
     block-size: 20px;
-    color: var(--selected-item-color);
+    color: var(--color-primary-default);
     background-position: center;
     background-repeat: no-repeat;
     background-size: contain;
@@ -365,14 +365,14 @@ aside.settings-btn-container {
 
 /* Custom link style */
 .donation-link {
-  color: var(--link-color);
+  color: var(--color-primary-default);
   font-style: italic;
   font-weight: 600;
   transition: color 0.2s;
   cursor: pointer;
 
   &:hover {
-    color: var(--link-color-hover);
+    color: var(--color-primary-hover);
   }
 
   &:focus-visible:not(:hover) {
@@ -424,10 +424,10 @@ aside.settings-btn-container {
 }
 
 .resource-link {
-  color: var(--link-color);
+  color: var(--color-primary-default);
   -moz-context-properties: fill, stroke, stroke-opacity;
-  fill: color-mix(in srgb, var(--selected-item-color) 20%, transparent);
-  stroke: var(--selected-item-color);
+  fill: color-mix(in srgb, currentColor 20%, transparent);
+  stroke: currentColor;
   margin-block-end: 10px;
   margin-inline: 10px 30px;
   transition: color 0.2s;
@@ -457,7 +457,7 @@ aside.settings-btn-container {
 }
 
 .resource-link:hover {
-  color: var(--link-color-hover) !important;
+  color: var(--color-primary-hover) !important;
   background-color: transparent !important;
 }
 

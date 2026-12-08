@@ -138,7 +138,7 @@ tbody[is="tree-view-table-body"] {
     font-weight: bold;
 
     & img.icon {
-      color: var(--selected-item-color);
+      color: var(--primary);
     }
   }
 

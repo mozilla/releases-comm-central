@@ -20,7 +20,7 @@
     --folderpane-unread-count-text: var(--color-white);
     --folderpane-total-count-background: light-dark(var(--color-gray-20), var(--color-gray-60));
     --folderpane-total-count-text: light-dark(var(--color-gray-90), var(--color-white));
-    --folderpane-unread-new-count-background: var(--selected-item-color);
+    --folderpane-unread-new-count-background: light-dark(var(--color-blue-60), var(--color-blue-50));
     --treeitem-background-selected: light-dark(var(--color-gray-30), var(--color-gray-70));
     --treeitem-background-hover: light-dark(var(--color-gray-20), var(--color-gray-60));
     --treeitem-text-active: var(--selected-item-text-color);
@@ -53,6 +53,7 @@
     --folderpane-unread-count-text: var(--selected-item-text-color);
     --folderpane-total-count-background: var(--selected-item-color);
     --folderpane-total-count-text: var(--selected-item-text-color);
+    --folderpane-unread-new-count-background: ButtonShadow;
     --treeitem-background-selected: transparent;
     --treeitem-background-hover: transparent;
     --treeitem-outline-hover: 2px solid var(--selected-item-color);
@@ -281,7 +282,7 @@ body {
     }
 
     &[data-server-type] > .container > .icon {
-      --icon-color: var(--color-primary-default);
+      --icon-color: var(--primary);
     }
 
     &:is([data-server-type="imap"], [data-server-type="pop3"], [data-server-type="ews"], [data-server-type="graph"]) > .container > .icon {

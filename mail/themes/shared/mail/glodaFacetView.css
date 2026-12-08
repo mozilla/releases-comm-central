@@ -22,9 +22,10 @@ body {
   --dateColor: light-dark(var(--color-gray-20), var(--color-gray-60));
   --dateTextColor: light-dark(var(--color-gray-90), var(--color-white));
   --barColor: var(--selected-item-color);
-  --barHlColor: var(--link-color);
+  --barHlColor: var(--linkColor);
   --dateHLColor: var(--selected-item-color);
   --panelHoverColor: inherit;
+  --linkColor: light-dark(var(--color-blue-70), var(--color-blue-30));
 
   @media (prefers-contrast) {
     --panelHoverColor: SelectedItemText;
@@ -352,7 +353,7 @@ facet-boolean[disabled] {
 .bar-link {
   text-decoration: none;
   display: block;
-  color: var(--link-color);
+  color: var(--linkColor);
   padding-block: 0.3em;
   padding-inline: 0.5em 4em;
   position: relative;
@@ -406,7 +407,7 @@ facet-boolean[disabled] {
 
 .results-message-showall-button {
   appearance: none !important;
-  color: var(--link-color);
+  color: var(--linkColor);
   cursor: pointer;
   padding: 4px;
   padding-inline-end: 20px;
@@ -560,7 +561,7 @@ facet-boolean[disabled] {
 }
 
 .message-subject {
-  color: var(--link-color);
+  color: var(--linkColor);
   font-size: medium;
 
   &:hover {

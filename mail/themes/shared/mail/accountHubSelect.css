@@ -10,6 +10,7 @@
   --hub-menulist-background-color-hover-focus-open: var(--color-surface-base);
   --hub-menulist-border-color: var(--color-surface-border);
   --hub-menulist-border-color-hover-focus-open: var(--color-surface-border-intense);
+  --hub-menulist-outline-offset-color: var(--color-primary-default);
   --hub-menulist-label-color: var(--color-text-base);
   --hub-form-input-line-height: 1em;
   --hub-form-label-font-size: 1rem;
@@ -61,7 +62,7 @@ select {
   }
 
   &:focus-visible {
-    outline: 2px solid AccentColor;
+    outline: 2px solid var(--hub-menulist-outline-offset-color);
     outline-offset: var(--focus-outline-offset);
 
     /* Needed to override toolkit style */

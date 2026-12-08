@@ -178,7 +178,7 @@ dd {
     -moz-context-properties: fill, stroke;
     fill: color-mix(in srgb, currentColor 20%, transparent);
     stroke: currentColor;
-    color: var(--selected-item-color);
+    color: var(--primary);
     margin-inline-end: var(--title-icon-margin);
     position: absolute;
     inset-inline-start: calc(-1 * (var(--main-title-size) + var(--title-icon-margin)));
@@ -361,7 +361,7 @@ calendar-item-summary {
   stroke: currentColor;
 
   &.info {
-    color: var(--color-primary-default);
+    color: var(--primary);
   }
 
   &.warn {
