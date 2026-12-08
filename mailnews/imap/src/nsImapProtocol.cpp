@@ -7007,10 +7007,16 @@ bool nsImapProtocol::RenameHierarchyByHand(const char* oldParentMailboxName,
       m_hostSessionList->GetDefaultNamespaceOfTypeForHost(
           GetImapServerKey(), kPersonalNamespace, ns);
   }
-  if (ns) {
-    nsCString pattern(oldParentMailboxName);
-    pattern += ns->GetDelimiter();
-    pattern += "*";
+  nsAutoCString childPrefix;
+  bool listingSucceeded = true;
+  char delimiter = ns ? ns->GetDelimiter() : '\0';
+  if (delimiter && delimiter != kOnlineHierarchySeparatorNil &&
+      delimiter != kOnlineHierarchySeparatorUnknown) {
+    onlineDirSeparator = delimiter;
+    childPrefix.Assign(oldParentMailboxName);
+    childPrefix.Append(delimiter);
+    nsAutoCString pattern(childPrefix);
+    pattern.Append('*');
     bool isUsingSubscription = false;
     m_hostSessionList->GetHostIsUsingSubscription(GetImapServerKey(),
                                                   isUsingSubscription);
@@ -7019,10 +7025,11 @@ bool nsImapProtocol::RenameHierarchyByHand(const char* oldParentMailboxName,
       Lsub(pattern.get(), false);
     else
       List(pattern.get(), false);
+    listingSucceeded = GetServerStateParser().LastCommandSuccessful();
   }
   m_hierarchyNameState = kNoOperationInProgress;
 
-  if (GetServerStateParser().LastCommandSuccessful())
+  if (listingSucceeded)
     renameSucceeded =  // rename this, and move subscriptions
         RenameMailboxRespectingSubscriptions(oldParentMailboxName,
                                              newParentMailboxName, true);
@@ -7038,15 +7045,19 @@ bool nsImapProtocol::RenameHierarchyByHand(const char* oldParentMailboxName,
       renameSucceeded = false;
       break;
     }
-    nsCString currentName = serverName;
+    // Ignore anything the server listed that isn't a child of the old parent.
+    if (childPrefix.IsEmpty() || !StringBeginsWith(serverName, childPrefix) ||
+        serverName.Length() == childPrefix.Length()) {
+      continue;
+    }
 
     // calculate the new name and do the rename
-    nsCString newChildName(newParentMailboxName);
-    newChildName += (currentName.get() + PL_strlen(oldParentMailboxName));
+    nsAutoCString newChildName(newParentMailboxName);
+    newChildName.Append(Substring(serverName, PL_strlen(oldParentMailboxName)));
     // Pass in 'nonHierarchicalRename' to determine if we should really
     // rename, or just move subscriptions.
     renameSucceeded = RenameMailboxRespectingSubscriptions(
-        currentName.get(), newChildName.get(), nonHierarchicalRename);
+        serverName.get(), newChildName.get(), nonHierarchicalRename);
   }
 
   delete m_deletableChildren;
