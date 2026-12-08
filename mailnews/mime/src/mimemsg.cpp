@@ -44,10 +44,6 @@ static char* MimeMessage_partial_message_html(const char* data,
 extern void MimeHeaders_do_unix_display_hook_hack(MimeHeaders*);
 #endif /* XP_UNIX */
 
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeMessage_debug_print(MimeObject*, PRFileDesc*, int32_t depth);
-#endif
-
 static int MimeMessageClassInitialize(MimeObjectClass* oclass) {
   MimeContainerClass* cclass = (MimeContainerClass*)oclass;
 
@@ -59,10 +55,6 @@ static int MimeMessageClassInitialize(MimeObjectClass* oclass) {
   oclass->parse_line = MimeMessage_parse_line;
   oclass->parse_eof = MimeMessage_parse_eof;
   cclass->add_child = MimeMessage_add_child;
-
-#if defined(DEBUG) && defined(XP_UNIX)
-  oclass->debug_print = MimeMessage_debug_print;
-#endif
   return 0;
 }
 
@@ -839,61 +831,5 @@ static char* MimeMessage_partial_message_html(const char* data,
 
   return ToNewCString(partialMsgHtml);
 }
-
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeMessage_debug_print(MimeObject* obj, PRFileDesc* stream,
-                                   int32_t depth) {
-  MimeMessage* msg = (MimeMessage*)obj;
-  char* addr = mime_part_address(obj);
-  int i;
-  for (i = 0; i < depth; i++) PR_Write(stream, "  ", 2);
-  /*
-    fprintf(stream, "<%s %s%s 0x%08X>\n",
-        obj->clazz->class_name,
-        addr ? addr : "???",
-        (msg->container.nchildren == 0 ? " (no body)" : ""),
-        (uint32_t) msg);
-  */
-  PR_FREEIF(addr);
-
-#  if 0
-  if (msg->hdrs)
-  {
-    char *s;
-
-    depth++;
-
-#    define DUMP(HEADER)                                     \
-      for (i = 0; i < depth; i++) PR_Write(stream, "  ", 2); \
-      s = MimeHeaders_get(msg->hdrs, HEADER, false, true);
-/**
-    \
-    PR_Write(stream, HEADER ": %s\n", s ? s : "");              \
-**/
-
-    PR_FREEIF(s)
-
-      DUMP(HEADER_SUBJECT);
-      DUMP(HEADER_DATE);
-      DUMP(HEADER_FROM);
-      DUMP(HEADER_TO);
-      /* DUMP(HEADER_CC); */
-      DUMP(HEADER_NEWSGROUPS);
-      DUMP(HEADER_MESSAGE_ID);
-#    undef DUMP
-
-    PR_Write(stream, "\n", 1);
-  }
-#  endif
-
-  PR_ASSERT(msg->container.nchildren <= 1);
-  if (msg->container.nchildren == 1) {
-    MimeObject* kid = msg->container.children[0];
-    int status = kid->clazz->debug_print(kid, stream, depth + 1);
-    if (status < 0) return status;
-  }
-  return 0;
-}
-#endif
 
 #undef MIME_SUPERCLASS

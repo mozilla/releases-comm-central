@@ -82,10 +82,6 @@ extern "C" MimeObjectClass mimeInlineTextVCardClass;
 extern "C" MimeExternalObjectClass mimeExternalObjectClass;
 extern "C" MimeSuppressedCryptoClass mimeSuppressedCryptoClass;
 
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeMultipart_debug_print(MimeObject*, PRFileDesc*, int32_t);
-#endif
-
 static int MimeMultipartClassInitialize(MimeObjectClass* oclass) {
   MimeMultipartClass* mclass = (MimeMultipartClass*)oclass;
 
@@ -100,10 +96,6 @@ static int MimeMultipartClassInitialize(MimeObjectClass* oclass) {
   mclass->output_child_p = MimeMultipart_output_child_p;
   mclass->parse_child_line = MimeMultipart_parse_child_line;
   mclass->close_child = MimeMultipart_close_child;
-
-#if defined(DEBUG) && defined(XP_UNIX)
-  oclass->debug_print = MimeMultipart_debug_print;
-#endif
 
   return 0;
 }
@@ -643,43 +635,5 @@ static int MimeMultipart_parse_eof(MimeObject* obj, bool abort_p) {
 
   return ((MimeObjectClass*)&MIME_SUPERCLASS)->parse_eof(obj, abort_p);
 }
-
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeMultipart_debug_print(MimeObject* obj, PRFileDesc* stream,
-                                     int32_t depth) {
-  /*  MimeMultipart *mult = (MimeMultipart *) obj; */
-  MimeContainer* cont = (MimeContainer*)obj;
-  char* addr = mime_part_address(obj);
-  int i;
-  for (i = 0; i < depth; i++) PR_Write(stream, "  ", 2);
-  /**
-    fprintf(stream, "<%s %s (%d kid%s) boundary=%s 0x%08X>\n",
-        obj->clazz->class_name,
-        addr ? addr : "???",
-        cont->nchildren, (cont->nchildren == 1 ? "" : "s"),
-        (mult->boundary ? mult->boundary : "(none)"),
-        (uint32_t) mult);
-  **/
-  PR_FREEIF(addr);
-
-  /*
-    if (cont->nchildren > 0)
-    fprintf(stream, "\n");
-   */
-
-  for (i = 0; i < cont->nchildren; i++) {
-    MimeObject* kid = cont->children[i];
-    int status = kid->clazz->debug_print(kid, stream, depth + 1);
-    if (status < 0) return status;
-  }
-
-  /*
-    if (cont->nchildren > 0)
-    fprintf(stream, "\n");
-   */
-
-  return 0;
-}
-#endif
 
 #undef MIME_SUPERCLASS

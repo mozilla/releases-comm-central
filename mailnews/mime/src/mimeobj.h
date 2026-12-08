@@ -120,10 +120,6 @@ struct MimeObjectClass {
   int (*parse_end)(MimeObject* obj, bool abort_p);
 
   bool (*displayable_inline_p)(MimeObjectClass* clazz, MimeHeaders* hdrs);
-
-#if defined(DEBUG) && defined(XP_UNIX)
-  int (*debug_print)(MimeObject* obj, PRFileDesc* stream, int32_t depth);
-#endif
 };
 
 extern "C" MimeObjectClass mimeObjectClass;

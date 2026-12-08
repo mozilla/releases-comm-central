@@ -20,10 +20,6 @@ static int MimeContainer_parse_end(MimeObject*, bool);
 static bool MimeContainer_displayable_inline_p(MimeObjectClass* clazz,
                                                MimeHeaders* hdrs);
 
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeContainer_debug_print(MimeObject*, PRFileDesc*, int32_t depth);
-#endif
-
 static int MimeContainerClassInitialize(MimeObjectClass* oclass) {
   MimeContainerClass* clazz = (MimeContainerClass*)oclass;
   NS_ASSERTION(!oclass->class_initialized,
@@ -34,10 +30,6 @@ static int MimeContainerClassInitialize(MimeObjectClass* oclass) {
   oclass->parse_end = MimeContainer_parse_end;
   oclass->displayable_inline_p = MimeContainer_displayable_inline_p;
   clazz->add_child = MimeContainer_add_child;
-
-#if defined(DEBUG) && defined(XP_UNIX)
-  oclass->debug_print = MimeContainer_debug_print;
-#endif
   return 0;
 }
 
@@ -174,41 +166,5 @@ static bool MimeContainer_displayable_inline_p(MimeObjectClass* clazz,
                                                MimeHeaders* hdrs) {
   return true;
 }
-
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeContainer_debug_print(MimeObject* obj, PRFileDesc* stream,
-                                     int32_t depth) {
-  MimeContainer* cont = (MimeContainer*)obj;
-  int i;
-  char* addr = mime_part_address(obj);
-  for (i = 0; i < depth; i++) PR_Write(stream, "  ", 2);
-  /*
-  PR_Write(stream, "<%s %s (%d kid%s) 0x%08X>\n",
-      obj->clazz->class_name,
-      addr ? addr : "???",
-      cont->nchildren, (cont->nchildren == 1 ? "" : "s"),
-      (uint32_t) cont);
-  */
-  PR_FREEIF(addr);
-
-  /*
-    if (cont->nchildren > 0)
-    fprintf(stream, "\n");
-   */
-
-  for (i = 0; i < cont->nchildren; i++) {
-    MimeObject* kid = cont->children[i];
-    int status = kid->clazz->debug_print(kid, stream, depth + 1);
-    if (status < 0) return status;
-  }
-
-  /*
-    if (cont->nchildren > 0)
-    fprintf(stream, "\n");
-   */
-
-  return 0;
-}
-#endif
 
 #undef MIME_SUPERCLASS

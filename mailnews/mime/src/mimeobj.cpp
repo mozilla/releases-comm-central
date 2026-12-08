@@ -40,10 +40,6 @@ static int MimeObject_parse_end(MimeObject*, bool);
 static bool MimeObject_displayable_inline_p(MimeObjectClass* clazz,
                                             MimeHeaders* hdrs);
 
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeObject_debug_print(MimeObject*, PRFileDesc*, int32_t depth);
-#endif
-
 static int MimeObjectClassInitialize(MimeObjectClass* clazz) {
   NS_ASSERTION(!clazz->class_initialized,
                "class shouldn't already be initialized");
@@ -55,10 +51,6 @@ static int MimeObjectClassInitialize(MimeObjectClass* clazz) {
   clazz->parse_eof = MimeObject_parse_eof;
   clazz->parse_end = MimeObject_parse_end;
   clazz->displayable_inline_p = MimeObject_displayable_inline_p;
-
-#if defined(DEBUG) && defined(XP_UNIX)
-  clazz->debug_print = MimeObject_debug_print;
-#endif
   return 0;
 }
 
@@ -284,19 +276,3 @@ static bool MimeObject_displayable_inline_p(MimeObjectClass* clazz,
   NS_ERROR("shouldn't call this method");
   return false;
 }
-
-#if defined(DEBUG) && defined(XP_UNIX)
-static int MimeObject_debug_print(MimeObject* obj, PRFileDesc* stream,
-                                  int32_t depth) {
-  int i;
-  char* addr = mime_part_address(obj);
-  for (i = 0; i < depth; i++) PR_Write(stream, "  ", 2);
-  /*
-    fprintf(stream, "<%s %s 0x%08X>\n", obj->clazz->class_name,
-        addr ? addr : "???",
-        (uint32_t) obj);
-  */
-  PR_FREEIF(addr);
-  return 0;
-}
-#endif
