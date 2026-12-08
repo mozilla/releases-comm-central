@@ -72,7 +72,7 @@ CalMimeConverter.prototype = {
       }
     }
 
-    this.mailChannel.imipItem = itipItem;
+    this.mailChannel.imipItemString = data;
 
     return msgOverlay;
   },

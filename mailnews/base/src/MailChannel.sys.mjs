@@ -125,12 +125,12 @@ export class MailChannel {
   imipMethod = null;
 
   /**
-   * The actual iMIP invitation, as created by CalMIMEConverter.
+   * The actual iMIP invitation, as an iCal string.
    * Not to be set after onHeadersComplete.
    *
    * @type {calIItipItem}
    */
-  imipItem = null;
+  imipItemString = null;
 
   /**
    * Set this in onStartRequest. Allows reactions based on OpenPGP

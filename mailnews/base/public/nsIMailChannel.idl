@@ -4,7 +4,6 @@
 
 #include "nsISupports.idl"
 
-interface calIItipItem;
 interface nsIMailProgressListener;
 interface nsIMimeHeaders;
 interface nsIMsgOpenPGPSink;
@@ -77,10 +76,10 @@ interface nsIMailChannel : nsISupports {
   attribute AUTF8String imipMethod;
 
   /**
-   * The actual iMIP invitation, as created by CalMIMEConverter.
+   * The actual iMIP invitation, as an iCal string.
    * Not to be set after onAttachmentsComplete.
    */
-  attribute calIItipItem imipItem;
+  attribute AUTF8String imipItemString;
 
   /**
    * Set this in onStartRequest. Allows reactions based on OpenPGP

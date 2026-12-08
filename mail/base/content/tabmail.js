@@ -1641,7 +1641,12 @@ ChromeUtils.defineESModuleGetters(this, {
         // Try to set focus where it was when the tab was last selected.
         this.panelContainer.selectedPanel.focus();
         if (tab.lastActiveElement) {
-          tab.lastActiveElement.focus();
+          try {
+            tab.lastActiveElement.focus();
+          } catch (ex) {
+            // Likely to be a "can't access dead object" error.
+            console.error(ex);
+          }
           delete tab.lastActiveElement;
         }
 

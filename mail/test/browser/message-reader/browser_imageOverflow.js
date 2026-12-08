@@ -38,6 +38,9 @@ add_setup(async () => {
   registerCleanupFunction(async () => {
     msgc.windowUtils.suppressAnimation(false);
     await BrowserTestUtils.closeWindow(msgc);
+    Services.xulStore.removeDocument(
+      "chrome://messenger/content/messageWindow.xhtml"
+    );
   });
 });
 

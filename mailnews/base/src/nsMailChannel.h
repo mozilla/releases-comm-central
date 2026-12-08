@@ -5,7 +5,6 @@
 #ifndef COMM_MAILNEWS_BASE_SRC_NSMAILCHANNEL_H_
 #define COMM_MAILNEWS_BASE_SRC_NSMAILCHANNEL_H_
 
-#include "calIItipItem.h"
 #include "nsIMailChannel.h"
 #include "nsIMimeHeaders.h"
 #include "nsIMsgOpenPGPSink.h"
@@ -26,7 +25,7 @@ class nsMailChannel : public nsIMailChannel {
   nsTArray<RefPtr<nsIWritablePropertyBag2>> mAttachments;
   nsCString mMailCharacterSet;
   nsCString mImipMethod;
-  nsCOMPtr<calIItipItem> mImipItem;
+  nsCString mImipItemString;
   nsCOMPtr<nsIMsgOpenPGPSink> mOpenPGPSink;
   nsCOMPtr<nsIMsgSMIMESink> mSmimeSink;
   nsWeakPtr mListener;

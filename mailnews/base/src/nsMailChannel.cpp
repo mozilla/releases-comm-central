@@ -108,14 +108,14 @@ nsMailChannel::SetImipMethod(const nsACString& aImipMethod) {
 }
 
 NS_IMETHODIMP
-nsMailChannel::GetImipItem(calIItipItem** aImipItem) {
-  NS_IF_ADDREF(*aImipItem = mImipItem);
+nsMailChannel::GetImipItemString(nsACString& aImipItemString) {
+  aImipItemString = mImipItemString;
   return NS_OK;
 }
 
 NS_IMETHODIMP
-nsMailChannel::SetImipItem(calIItipItem* aImipItem) {
-  mImipItem = aImipItem;
+nsMailChannel::SetImipItemString(const nsACString& aImipItemString) {
+  mImipItemString = aImipItemString;
   return NS_OK;
 }
 

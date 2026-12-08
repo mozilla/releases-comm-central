@@ -90,9 +90,7 @@ export class MailMessageChild extends JSWindowActorChild {
 
   onVisibilityChange(event) {
     if (event.target.visibilityState == "visible") {
-      this.sendAsyncMessage("MailMessage:VisibilityChange", {
-        uri: event.target.documentGlobal.location.href,
-      });
+      this.sendAsyncMessage("MailMessage:VisibilityChange");
     }
   }
 
@@ -186,5 +184,432 @@ export class MailMessageChild extends JSWindowActorChild {
       return `<pre class="moz-quote-pre" wrap="">${html}</pre>`;
     }
     return html;
+  }
+}
+
+/**
+ * Process actor that listens for docShells being created or destroyed, and
+ * sets up ProgressListeners on message pane docShells only.
+ */
+export class MailMessageObserverChild extends JSProcessActorChild {
+  static #progressListeners = new Map();
+
+  observe(subject, topic) {
+    switch (topic) {
+      case "webnavigation-create":
+        this.onCreated(subject.QueryInterface(Ci.nsIDocShell));
+        break;
+      case "webnavigation-destroy":
+        this.onDestroyed(subject.QueryInterface(Ci.nsIDocShell));
+        break;
+    }
+  }
+
+  onCreated(docShell) {
+    if (docShell.name != "messagepane") {
+      return;
+    }
+
+    if (
+      MailMessageObserverChild.#progressListeners.has(docShell.outerWindowID)
+    ) {
+      return;
+    }
+
+    const listener = new ProgressListener();
+    const webProgress = docShell
+      .QueryInterface(Ci.nsIInterfaceRequestor)
+      .getInterface(Ci.nsIWebProgress);
+    webProgress.addProgressListener(
+      listener,
+      Ci.nsIWebProgress.NOTIFY_STATE_REQUEST
+    );
+    MailMessageObserverChild.#progressListeners.set(
+      docShell.outerWindowID,
+      listener
+    );
+  }
+
+  onDestroyed(docShell) {
+    const listener = MailMessageObserverChild.#progressListeners.get(
+      docShell.outerWindowID
+    );
+    if (listener) {
+      const webProgress = docShell
+        .QueryInterface(Ci.nsIInterfaceRequestor)
+        .getInterface(Ci.nsIWebProgress);
+      webProgress.removeProgressListener(
+        listener,
+        Ci.nsIWebProgress.NOTIFY_STATE_REQUEST
+      );
+      MailMessageObserverChild.#progressListeners.delete(
+        docShell.outerWindowID
+      );
+    }
+  }
+}
+
+/**
+ * Process actors aren't automatically run in the parent process. We'll do it
+ * when this file is loaded (by importing the module in about:message).
+ */
+if (Services.appinfo.processType == Services.appinfo.PROCESS_TYPE_DEFAULT) {
+  const observer = new MailMessageObserverChild();
+  Services.obs.addObserver(
+    (subject, topic) => observer.observe(subject, topic),
+    "webnavigation-create"
+  );
+  Services.obs.addObserver(
+    (subject, topic) => observer.observe(subject, topic),
+    "webnavigation-destroy"
+  );
+}
+
+/**
+ * Receives a message's headers as we display the message through our mime converter.
+ *
+ * @see {nsIMailChannel}
+ * @implements {nsIMailProgressListener}
+ * @implements {nsIWebProgressListener}
+ * @implements {nsISupportsWeakReference}
+ */
+class ProgressListener {
+  QueryInterface = ChromeUtils.generateQI([
+    "nsIMailProgressListener",
+    "nsIWebProgressListener",
+    "nsISupportsWeakReference",
+  ]);
+
+  /**
+   * Step 1: A message has started loading (if the flags include STATE_START).
+   *
+   * @param {nsIWebProgress} webProgress
+   * @param {nsIRequest} request
+   * @param {integer} stateFlags
+   * @param {nsresult} _status
+   * @see {nsIWebProgressListener}
+   */
+  onStateChange(webProgress, request, stateFlags, _status) {
+    if (
+      !(request instanceof Ci.nsIChannel) ||
+      !(request instanceof Ci.nsIMailChannel) ||
+      !(stateFlags & Ci.nsIWebProgressListener.STATE_START)
+    ) {
+      return;
+    }
+
+    this.win = webProgress.DOMWindow;
+    request.openpgpSink = new OpenPGPSink(this);
+    request.smimeSink = new SMIMESink(this);
+    request.listener = this;
+    this.send("MailMessage:StartHeaders", { uri: request.URI.spec });
+  }
+
+  /**
+   * Step 2: The message headers are available on the channel.
+   *
+   * @param {nsIMailChannel} mailChannel
+   * @see {nsIMailProgressListener}
+   */
+  onHeadersComplete(mailChannel) {
+    this.mailChannel = mailChannel;
+    this.send("MailMessage:HeadersComplete", {
+      uri: mailChannel.QueryInterface(Ci.nsIChannel).URI.spec,
+      headerNames: mailChannel.headerNames,
+      headerValues: mailChannel.headerValues,
+    });
+
+    this.win.addEventListener(
+      "DOMContentLoaded",
+      event => this.onDOMContentLoaded(event),
+      { once: true }
+    );
+  }
+
+  /**
+   * Step 3: The parser has finished reading the body of the message.
+   *
+   * @param {nsIMailChannel} mailChannel
+   * @see {nsIMailProgressListener}
+   */
+  onBodyComplete(mailChannel) {
+    this.send("MailMessage:BodyComplete", {
+      uri: mailChannel.QueryInterface(Ci.nsIChannel).URI.spec,
+    });
+  }
+
+  /**
+   * Step 4: The attachment information is available on the channel.
+   *
+   * @param {nsIMailChannel} mailChannel
+   * @see {nsIMailProgressListener}
+   */
+  onAttachmentsComplete(mailChannel) {
+    this.send("MailMessage:AttachmentsComplete", {
+      uri: mailChannel.QueryInterface(Ci.nsIChannel).URI.spec,
+      attachments: mailChannel.attachments.map(attachment => {
+        const obj = {};
+        for (const key of [
+          // These properties always exist (see handleAttachmentFromMIME).
+          "contentType",
+          "url",
+          "displayName",
+          "uri",
+          "notDownloaded",
+          // These ones are optional (see addAttachmentFieldFromMIME).
+          "X-Mozilla-PartURL",
+          "X-Mozilla-PartSize",
+          "X-Mozilla-PartDownloaded",
+          "Content-Description",
+          "Content-Type",
+          "Content-Encoding",
+        ]) {
+          if (attachment.hasKey(key)) {
+            obj[key] = attachment.getProperty(key);
+          }
+        }
+        return obj;
+      }),
+    });
+  }
+
+  /**
+   * Step 5: The message HTML is complete, but external resources such as
+   * images may not have loaded yet. The docShell will handle them – for our
+   * purposes, message loading has finished.
+   */
+  onDOMContentLoaded(event) {
+    const doc = event.target;
+    const win = doc.documentGlobal;
+    if (!win.docShell.isTopLevelContentDocShell) {
+      return;
+    }
+    const channel = win.docShell.currentDocumentChannel;
+    channel.QueryInterface(Ci.nsIMailChannel);
+    channel.openpgpSink = null;
+    channel.smimeSink = null;
+
+    this.send("MailMessage:DOMContentLoaded", {
+      uri: this.win.location.href,
+      characterSet: channel.mailCharacterSet,
+      mimeHeaders: this.mailChannel.mimeHeaders.allHeaders,
+      imipMethod: this.mailChannel.imipMethod,
+      imipItemString: this.mailChannel.imipItemString,
+    });
+
+    // Rewrite any anchor elements' href attribute to reflect that the loaded
+    // document is a mailnews url. This will cause docShell to scroll to the
+    // element in the document rather than opening the link externally.
+    for (const linkNode of doc.links) {
+      if (!linkNode.hash) {
+        continue;
+      }
+
+      // We have a ref fragment which may reference a node in this document.
+      // Ensure html in mail anchors work as expected.
+      const anchorId = linkNode.hash.replace("#", "");
+      // Continue if an id (html5) or name attribute value for the ref is not
+      // found in this document.
+      try {
+        if (
+          !linkNode.ownerDocument.querySelector(
+            `#${anchorId},[name='${anchorId}']`
+          )
+        ) {
+          continue;
+        }
+      } catch (ex) {
+        // invalid selector
+        continue;
+      }
+
+      // Then check if the href url matches the document baseURL.
+      if (
+        Services.io.newURI(linkNode.href).specIgnoringRef !=
+        Services.io.newURI(linkNode.baseURI).specIgnoringRef
+      ) {
+        continue;
+      }
+
+      // Finally, if the document url is a message url, and the anchor href is
+      // http, it needs to be adjusted so docShell finds the node.
+      const messageURI = Services.io.newURI(linkNode.ownerDocument.URL);
+      if (
+        messageURI instanceof Ci.nsIMsgMailNewsUrl &&
+        linkNode.href.startsWith("http")
+      ) {
+        linkNode.href = messageURI.specIgnoringRef + linkNode.hash;
+      }
+    }
+
+    // Scale any overflowing images, exclude http content.
+    if (!doc.URL.startsWith("http") && doc.images.length) {
+      doc.body.clientWidth; // Force layout.
+      const adjustImg = img => {
+        img.toggleAttribute("overflowing", img.naturalWidth > img.clientWidth);
+      };
+      for (const img of doc.images) {
+        // No zooming for children of clickable links.
+        if (img.closest("[href]")) {
+          continue;
+        }
+        img.toggleAttribute("shrinktofit", true);
+        if (!img.complete) {
+          img.addEventListener("load", () => adjustImg(img), { once: true });
+        } else {
+          adjustImg(img);
+        }
+      }
+    }
+  }
+
+  /**
+   * Send a message to the parent actor.
+   *
+   * @param {string} name
+   * @param {object} [data]
+   */
+  send(name, data) {
+    const actor = this.win.windowGlobalChild.getActor("MailMessage");
+    if (actor) {
+      actor.sendAsyncMessage(name, data);
+    }
+  }
+}
+
+/**
+ * @implements {nsIMsgOpenPGPSink}
+ */
+class OpenPGPSink {
+  QueryInterface = ChromeUtils.generateQI(["nsIMsgOpenPGPSink"]);
+
+  constructor(progressListener) {
+    this.send = progressListener.send.bind(progressListener);
+  }
+  ignoreStatusFrom(originMimePartNumber) {
+    this.send("MailMessage:OpenPGPIgnoreStatusFrom", { originMimePartNumber });
+  }
+  handleSMimeMessage(uri, mimePartNumber, contentType) {
+    this.send("MailMessage:HandleSMimeMessage", {
+      uri,
+      mimePartNumber,
+      contentType,
+    });
+  }
+  modifyMessageHeaders(uri, headerData, mimePartNumber) {
+    this.send("MailMessage:ModifyMessageHeaders", {
+      uri,
+      headerData,
+      mimePartNumber,
+    });
+  }
+  updateSecurityStatus(
+    exitCode,
+    statusFlags,
+    extStatusFlags,
+    keyId,
+    userId,
+    sigDetails,
+    errorMsg,
+    blockSeparation,
+    uri,
+    extraDetails,
+    mimePartNumber
+  ) {
+    this.send("MailMessage:UpdateSecurityStatus", {
+      exitCode,
+      statusFlags,
+      extStatusFlags,
+      keyId,
+      userId,
+      sigDetails,
+      errorMsg,
+      blockSeparation,
+      uri,
+      extraDetails,
+      mimePartNumber,
+    });
+  }
+  processUnobtrusiveSignature(
+    payload,
+    sigHeaderLine,
+    fromAddr,
+    messageTime,
+    uri,
+    mimePartNumber
+  ) {
+    this.send("MailMessage:ProcessUnobtrusiveSignature", {
+      payload,
+      sigHeaderLine,
+      fromAddr,
+      messageTime,
+      uri: uri.spec,
+      mimePartNumber,
+    });
+  }
+}
+
+/**
+ * @implements {nsIMsgSMIMESink}
+ */
+class SMIMESink {
+  QueryInterface = ChromeUtils.generateQI(["nsIMsgSMIMESink"]);
+
+  constructor(progressListener) {
+    this.send = progressListener.send.bind(progressListener);
+  }
+  ignoreStatusFrom(originMimePartNumber) {
+    this.send("MailMessage:SMIMEIgnoreStatusFrom", { originMimePartNumber });
+  }
+  signatureProcessingStarted(nestingLevel, msgNeckoURL) {
+    this.send("MailMessage.SignatureProcessingStarted", {
+      nestingLevel,
+      uri: msgNeckoURL,
+    });
+  }
+  signedStatus(
+    nestingLevel,
+    signatureStatus,
+    reason,
+    signerCert,
+    msgNeckoURL,
+    originMimePartNumber,
+    signatureAlgorithm,
+    digestAlgorithm
+  ) {
+    this.send("MailMessage:SignedStatus", {
+      nestingLevel,
+      signatureStatus,
+      reason,
+      signerCert: signerCert?.getBase64DERString(),
+      uri: msgNeckoURL,
+      originMimePartNumber,
+      signatureAlgorithm,
+      digestAlgorithm,
+    });
+  }
+  resetSignedStatus(msgNeckoURL) {
+    this.send("MailMessage:ResetSignedStatus", { uri: msgNeckoURL });
+  }
+  encryptionStatus(
+    nestingLevel,
+    encryptionStatus,
+    receipientCert,
+    msgNeckoURL,
+    originMimePartNumber,
+    contentEncAlgorithm,
+    encryptionKeyBits,
+    keyEncAlgorithm
+  ) {
+    this.send("MailMessage:EncryptionStatus", {
+      nestingLevel,
+      encryptionStatus,
+      receipientCert: receipientCert?.getBase64DERString(),
+      uri: msgNeckoURL,
+      originMimePartNumber,
+      contentEncAlgorithm,
+      encryptionKeyBits,
+      keyEncAlgorithm,
+    });
   }
 }

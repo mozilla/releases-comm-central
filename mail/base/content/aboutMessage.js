@@ -15,6 +15,10 @@
      HideMessageHeaderPane initFolderDBListener OnLoadMsgHeaderPane
      OnTagsChange OnUnloadMsgHeaderPane */
 
+// Ensure progress listeners are registered. This should be unnecessary once
+// message loading happens in a child process.
+ChromeUtils.importESModule("resource:///actors/MailMessageChild.sys.mjs");
+
 var { MailServices } = ChromeUtils.importESModule(
   "resource:///modules/MailServices.sys.mjs"
 );
@@ -124,7 +128,6 @@ window.addEventListener("DOMContentLoaded", event => {
   Services.obs.addObserver(msgObserver, "ipc:network:set-offline");
 
   const browser = getMessagePaneBrowser();
-
   if (parent == top) {
     // Standalone message display? Focus the message pane.
     browser.focus();

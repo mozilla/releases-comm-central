@@ -52,7 +52,9 @@ function maybeDispatchSmimeProcessed() {
     return;
   }
   gSmimeProcessedDispatched = true;
-  window.dispatchEvent(new CustomEvent("smimeprocessed", { bubbles: true }));
+  Services.tm.dispatchToMainThread(() =>
+    window.dispatchEvent(new CustomEvent("smimeprocessed", { bubbles: true }))
+  );
 }
 
 window.addEventListener("MsgLoaded", () => {

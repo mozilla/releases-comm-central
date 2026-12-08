@@ -452,11 +452,6 @@ async function OnLoadMsgHeaderPane() {
     new Event("messagepane-loaded", { bubbles: false, cancelable: true })
   );
 
-  getMessagePaneBrowser().addProgressListener(
-    messageProgressListener,
-    Ci.nsIWebProgress.NOTIFY_STATE_REQUEST
-  );
-
   gHeaderCustomize.init();
 
   // Prevent message header view toolbar buttons (except menu popups) and
@@ -517,208 +512,11 @@ var MsgHdrViewObserver = {
 };
 
 /**
- * Receives a message's headers as we display the message through our mime converter.
+ * Receives a message's headers from MailMessageParent as we display the message.
  *
- * @see {nsIMailChannel}
- * @implements {nsIMailProgressListener}
- * @implements {nsIWebProgressListener}
- * @implements {nsISupportsWeakReference}
+ * @see {MailMessageParent}
  */
 var messageProgressListener = {
-  QueryInterface: ChromeUtils.generateQI([
-    "nsIMailProgressListener",
-    "nsIWebProgressListener",
-    "nsISupportsWeakReference",
-  ]),
-
-  /**
-   * Checks if a channel is for the currently loading message. This could
-   * return false if `displayMessage` is called again before an existing load
-   * completes (possibly before it even begins).
-   *
-   * @param {nsIChannel} channel
-   * @returns {boolean}
-   */
-  _channelIsCurrent(channel) {
-    if (!gMessageURI) {
-      return false;
-    }
-    if (gMessageURI.startsWith("file:")) {
-      // File messages always open in a new about:message, so we don't have to
-      // handle the fact that the channel has a mailbox: URI, not a file: one.
-      return true;
-    }
-    channel.QueryInterface(Ci.nsIChannel);
-    const messageService = MailServices.messageServiceFromURI(gMessageURI);
-    return channel.URI.equals(messageService.getUrlForUri(gMessageURI));
-  },
-
-  /**
-   * Step 1: A message has started loading (if the flags include STATE_START).
-   *
-   * @param {nsIWebProgress} webProgress
-   * @param {nsIRequest} request
-   * @param {integer} stateFlags
-   * @param {nsresult} _status
-   * @see {nsIWebProgressListener}
-   */
-  onStateChange(webProgress, request, stateFlags, _status) {
-    // Only the document load of the message pane itself, not loads of the
-    // same message from within the message content.
-    if (
-      !(request instanceof Ci.nsIMailChannel) ||
-      !(stateFlags & Ci.nsIWebProgressListener.STATE_START) ||
-      !webProgress.isTopLevel ||
-      request.QueryInterface(Ci.nsIChannel).loadInfo
-        .externalContentPolicyType != Ci.nsIContentPolicy.TYPE_DOCUMENT ||
-      !this._channelIsCurrent(request)
-    ) {
-      return;
-    }
-    // Clear the previously displayed message.
-    // Note: Using .hidden = true or .style.display = "none" causes white
-    // flicker in dark mode.
-    const previousBodyElement = getMessagePaneBrowser().contentDocument?.body;
-    if (previousBodyElement) {
-      previousBodyElement.innerHTML = "";
-    }
-    gMessageNotificationBar.clearMsgNotifications();
-
-    request.listener = this;
-    request.openpgpSink = openpgpSink;
-    request.smimeSink = smimeSink;
-    this.onStartHeaders();
-  },
-
-  /**
-   * Step 2: The message headers are available on the channel.
-   *
-   * @param {nsIMailChannel} mailChannel
-   * @see {nsIMailProgressListener}
-   */
-  onHeadersComplete(mailChannel) {
-    if (!this._channelIsCurrent(mailChannel)) {
-      return;
-    }
-    window.msgLoading = true;
-    window.dispatchEvent(
-      new CustomEvent("MsgLoading", { detail: gMessage, bubbles: true })
-    );
-
-    getMessagePaneBrowser().addEventListener(
-      "DOMContentLoaded",
-      event => this.onDOMContentLoaded(event),
-      { once: true }
-    );
-    this.processHeaders(mailChannel.headerNames, mailChannel.headerValues);
-  },
-
-  /**
-   * Step 3: The parser has finished reading the body of the message.
-   *
-   * @param {nsIMailChannel} mailChannel
-   * @see {nsIMailProgressListener}
-   */
-  onBodyComplete(mailChannel) {
-    if (!this._channelIsCurrent(mailChannel)) {
-      return;
-    }
-
-    if (
-      mailChannel.URI instanceof Ci.nsIMsgMailNewsUrl &&
-      mailChannel.URI.errorCode
-    ) {
-      // This appears to be an NNTP message that couldn't be successfully
-      // retrieved from the server.
-      return;
-    }
-
-    autoMarkAsRead();
-  },
-
-  /**
-   * Step 4: The attachment information is available on the channel.
-   *
-   * @param {nsIMailChannel} mailChannel
-   * @see {nsIMailProgressListener}
-   */
-  onAttachmentsComplete(mailChannel) {
-    if (!this._channelIsCurrent(mailChannel)) {
-      return;
-    }
-    for (const attachment of mailChannel.attachments) {
-      this.handleAttachment(
-        attachment.getProperty("contentType"),
-        attachment.getProperty("url"),
-        attachment.getProperty("displayName"),
-        attachment.getProperty("uri"),
-        attachment.getProperty("notDownloaded")
-      );
-      for (const key of [
-        "X-Mozilla-PartURL",
-        "X-Mozilla-PartSize",
-        "X-Mozilla-PartDownloaded",
-        "Content-Description",
-        "Content-Type",
-        "Content-Encoding",
-      ]) {
-        if (attachment.hasKey(key)) {
-          this.addAttachmentField(key, attachment.getProperty(key));
-        }
-      }
-    }
-  },
-
-  /**
-   * Step 5: The message HTML is complete, but external resources such as may
-   * not have loaded yet. The docShell will handle them – for our purposes,
-   * message loading has finished.
-   */
-  onDOMContentLoaded(event) {
-    // The listener for this event outlives the message load, so it can fire
-    // for a document which isn't the message, or one which has already gone.
-    const { docShell } = event.target.documentGlobal ?? {};
-    if (!docShell?.isTopLevelContentDocShell) {
-      return;
-    }
-
-    const channel = docShell.currentDocumentChannel;
-    if (!this._channelIsCurrent(channel)) {
-      return;
-    }
-    channel.QueryInterface(Ci.nsIMailChannel);
-    currentCharacterSet = channel.mailCharacterSet;
-    channel.openpgpSink = null;
-    channel.smimeSink = null;
-    if (channel.imipItem) {
-      calImipBar.showImipBar(channel.imipItem, channel.imipMethod);
-    }
-    this.onEndAllAttachments();
-
-    // Close any notification we might have about this message.
-    Cc["@mozilla.org/system-alerts-service;1"]
-      .getService(Ci.nsIAlertsService)
-      .closeAlert(gMessageURI);
-
-    window.msgLoading = false;
-    window.msgLoaded = true;
-    window.dispatchEvent(
-      new CustomEvent("MsgLoaded", { detail: gMessage, bubbles: true })
-    );
-    window.dispatchEvent(
-      new CustomEvent("MsgsLoaded", { detail: [gMessage], bubbles: true })
-    );
-
-    if (gFolder) {
-      gMessageNotificationBar.setJunkMsg(gMessage);
-      if (channel.mimeHeaders) {
-        HandleMDNResponse(channel.mimeHeaders);
-      }
-    }
-
-    this.onEndMsgDownload(channel.URI);
-  },
-
   onStartHeaders() {
     // Every time we start to redisplay a message, check the view all headers
     // pref...
@@ -756,7 +554,6 @@ var messageProgressListener = {
       );
     }
 
-    document.title = "";
     gBuiltExpandedView = false;
     gBuildAttachmentsForCurrentMsg = false;
     gMessageNotificationBar.clearMsgNotifications();
@@ -1009,8 +806,28 @@ var messageProgressListener = {
    * corresponds to the end of the streaming process.
    *
    * @param {nsIURI} url
+   * @param {nsIMimeHeaders} mimeHeaders
    */
-  async onEndMsgDownload(url) {
+  async onEndMsgDownload(url, mimeHeaders) {
+    // Close any notification we might have about this message.
+    Cc["@mozilla.org/system-alerts-service;1"]
+      .getService(Ci.nsIAlertsService)
+      .closeAlert(gMessageURI);
+
+    window.msgLoading = false;
+    window.msgLoaded = true;
+    window.dispatchEvent(
+      new CustomEvent("MsgLoaded", { detail: gMessage, bubbles: true })
+    );
+    window.dispatchEvent(
+      new CustomEvent("MsgsLoaded", { detail: [gMessage], bubbles: true })
+    );
+
+    if (gFolder) {
+      gMessageNotificationBar.setJunkMsg(gMessage);
+      HandleMDNResponse(mimeHeaders);
+    }
+
     const browser = getMessagePaneBrowser();
     // Everything here is about the message which just loaded. The message pane
     // can navigate away before or while we do it, and once it has, there's
@@ -1098,86 +915,6 @@ var messageProgressListener = {
 
     // Notify anyone (e.g., extensions) who's interested in when a message is loaded.
     Services.obs.notifyObservers(null, "MsgMsgDisplayed", gMessageURI);
-
-    // Rewrite any anchor elements' href attribute to reflect that the loaded
-    // document is a mailnews url. This will cause docShell to scroll to the
-    // element in the document rather than opening the link externally.
-    for (const linkNode of browser.contentDocument.links) {
-      if (!linkNode.hash) {
-        continue;
-      }
-
-      // We have a ref fragment which may reference a node in this document.
-      // Ensure html in mail anchors work as expected.
-      const anchorId = linkNode.hash.replace("#", "");
-      // Continue if an id (html5) or name attribute value for the ref is not
-      // found in this document.
-      try {
-        if (
-          !linkNode.ownerDocument.querySelector(
-            `#${anchorId},[name='${anchorId}']`
-          )
-        ) {
-          continue;
-        }
-      } catch (ex) {
-        // invalid selector
-        continue;
-      }
-
-      // Then check if the href url matches the document baseURL.
-      if (
-        makeURI(linkNode.href).specIgnoringRef !=
-        makeURI(linkNode.baseURI).specIgnoringRef
-      ) {
-        continue;
-      }
-
-      // Finally, if the document url is a message url, and the anchor href is
-      // http, it needs to be adjusted so docShell finds the node.
-      const messageURI = makeURI(linkNode.ownerDocument.URL);
-      if (
-        messageURI instanceof Ci.nsIMsgMailNewsUrl &&
-        linkNode.href.startsWith("http")
-      ) {
-        linkNode.href = messageURI.specIgnoringRef + linkNode.hash;
-      }
-    }
-
-    if (
-      browser.contentDocument.readyState != "complete" ||
-      browser.contentWindow.location.href == "about:blank"
-    ) {
-      await new Promise(resolve => {
-        browser.contentWindow.addEventListener("load", resolve, {
-          once: true,
-        });
-      });
-      if (!isStillDisplayed()) {
-        return;
-      }
-    }
-
-    // Scale any overflowing images, exclude http content.
-    if (!browser.contentDocument.URL.startsWith("http")) {
-      const adjustImg = img => {
-        img.toggleAttribute("overflowing", img.naturalWidth > img.clientWidth);
-      };
-      for (const img of browser.contentDocument.images) {
-        // No zooming for children of clickable links.
-        if (img.closest("[href]")) {
-          continue;
-        }
-        img.toggleAttribute("shrinktofit", true);
-        if (!img.complete) {
-          img.addEventListener("load", event => adjustImg(event.target), {
-            once: true,
-          });
-        } else {
-          adjustImg(img);
-        }
-      }
-    }
   },
 };
 

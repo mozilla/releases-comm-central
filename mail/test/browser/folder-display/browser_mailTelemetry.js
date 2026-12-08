@@ -156,7 +156,7 @@ add_task(async function test_secure_mails_read() {
           e.extra.is_encrypted == String(is_encrypted)
       ).length,
       1,
-      `whould have one event for ${security} signed=${is_signed} encrypted=${is_encrypted}`
+      `should have one event for ${security} signed=${is_signed} encrypted=${is_encrypted}`
     );
   }
   folder.deleteSelf(false);
