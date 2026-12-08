@@ -31,9 +31,9 @@
   @media not (prefers-contrast) {
     --read-status-fill: transparent;
     --read-status-stroke: transparent;
-    --new-subject-color: light-dark(var(--color-blue-60), var(--color-blue-40));
+    --new-subject-color: AccentColor;
     --thread-line-color: light-dark(var(--color-ink-40), var(--color-ink-50));
-    --new-color: light-dark(var(--color-blue-60), var(--color-blue-40));
+    --new-color: AccentColor;
     /* Spam Colors */
     --tree-card-border-hover-spam: light-dark(var(--color-red-30), var(--color-red-80));
     --thread-card-focus-spam: light-dark(var(--color-red-70), var(--color-red-40));
@@ -55,9 +55,7 @@
   @media (prefers-contrast) {
     --read-status-fill: transparent;
     --read-status-stroke: transparent;
-    --new-subject-color: AccentColor;
     --thread-line-color: CanvasText;
-    --new-color: SelectedItem;
     /* Spam Colors */
     --focus-outline-spam: light-dark(var(--color-red-70), var(--color-red-40));
     --tree-card-border-hover-spam: var(--color-red-50);

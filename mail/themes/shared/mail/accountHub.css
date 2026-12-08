@@ -21,10 +21,10 @@ dialog {
   /* TODO: Update to use proper defined light-dark varients from colors.css */
   --hub-account-button-outline-focus: var(--color-primary-hover);
   --hub-account-button-hover-active-color: light-dark(var(--color-surface-border), var(--color-surface-lower));
-  --hub-border-color: light-dark(var(--color-primary-soft), var(--color-primary-default));
+  --hub-border-color: var(--selected-item-color);
   --hub-divider-color: var(--color-surface-base);
   --hub-loader-background: var(--color-surface-base);
-  --hub-loader-color: var(--color-primary-default);
+  --hub-loader-color: var(--selected-item-color);
   --hub-floating-button-line-height: 1.3em;
   --hub-width: 500px;
   --hub-manual-config-gap: calc(calc(4 * var(--space-step)) + var(--hub-input-error-message-font-size));
@@ -651,9 +651,13 @@ header {
     box-sizing: border-box;
     block-size: 100%;
     overflow: hidden;
-    border: 1px solid var(--color-primary-default);
+    border: 1px solid color-mix(in srgb, var(--selected-item-color) 35%, transparent);
     border-radius: 8px;
     pointer-events: none;
+  }
+
+  &:hover .account-hub-protocol-select-card-content {
+    border-color: var(--selected-item-color);
   }
 
   & .account-hub-protocol-select-card-header {
@@ -669,8 +673,8 @@ header {
     inline-size: calc(100% + 2px);
     min-inline-size: 0;
     padding-inline: 3px;
-    color: var(--color-primary-pressed);
-    background-color: var(--color-primary-soft);
+    color: var(--color-text-base);
+    background-color: color-mix(in srgb, var(--selected-item-color) 15%, transparent);
     font-size: 1.15rem;
     line-height: 1.1;
     position: relative;
@@ -680,9 +684,13 @@ header {
     overflow-wrap: anywhere;
   }
 
-  & input[type="radio"]:checked + .account-hub-protocol-select-card-content .account-hub-protocol-select-card-header {
-    background-color: var(--color-primary-default);
-    color: var(--color-surface-base);
+  & input[type="radio"]:checked + .account-hub-protocol-select-card-content {
+    border-color: var(--selected-item-color);
+
+    & .account-hub-protocol-select-card-header {
+      background-color: var(--selected-item-color);
+      color: var(--selected-item-text-color);
+    }
   }
 
   & .account-hub-protocol-select-card-icon {
@@ -691,12 +699,13 @@ header {
     block-size: 16px;
     flex: 0 0 auto;
     -moz-context-properties: fill, stroke;
-    fill: rgb(from var(--color-text-brand) r g b / 20%);
-    stroke: currentcolor;
+    fill: color-mix(in srgb, var(--selected-item-color) 20%, transparent);
+    stroke: var(--selected-item-color);
   }
 
   & input[type="radio"]:checked + .account-hub-protocol-select-card-content .account-hub-protocol-select-card-icon {
-    fill: rgb(from var(--color-surface-base) r g b / 20%);
+    fill: color-mix(in srgb, currentColor 20%, transparent);
+    stroke: currentColor;
   }
 
   & .account-hub-protocol-select-card-body {
@@ -723,8 +732,8 @@ header {
     display: none;
     padding: 3px 6px;
     border-radius: 3px;
-    color: var(--color-surface-base);
-    background-color: var(--color-primary-default);
+    color: var(--selected-item-text-color);
+    background-color: var(--accent-button-background-hover);
     font-size: 0.769rem;
     font-weight: 700;
     line-height: 1;
@@ -781,8 +790,8 @@ header {
   inline-size: 24px;
   block-size: 24px;
   -moz-context-properties: fill, stroke;
-  fill: color-mix(in srgb, var(--primary) 10%, transparent);
-  stroke: var(--primary);
+  fill: color-mix(in srgb, var(--selected-item-color) 10%, transparent);
+  stroke: var(--selected-item-color);
   background-size: 24px;
   background-repeat: no-repeat;
   background-position: center;
@@ -984,13 +993,13 @@ header {
 
   & li > a {
     font-size: 1.1rem;
-    text-decoration: none;
     letter-spacing: 0.2px;
     font-weight: 300;
     color: var(--link-color);
+    text-decoration: underline;
 
     &:hover {
-      text-decoration: underline;
+      color: var(--link-color-hover);
     }
   }
 }
@@ -1091,20 +1100,23 @@ header {
 /* Animations */
 
 @media (prefers-reduced-motion: no-preference) {
+  .account-hub-protocol-select-card-content {
+    transition: border-color var(--transition-duration) var(--transition-timing);
+  }
   .button-account {
     transition:
-      background 220ms ease,
-      box-shadow 200ms ease;
+      background var(--transition-duration) var(--transition-timing),
+      box-shadow var(--transition-duration) var(--transition-timing);
   }
 
   #hubSyncButton {
-    transition: background 220ms ease;
+    transition: background var(--transition-duration) var(--transition-timing);
   }
 
   #hubSyncButton::after {
     transition:
-      transform 200ms ease,
-      filter 200ms ease;
+      transform var(--transition-duration) var(--transition-timing),
+      filter var(--transition-duration) var(--transition-timing);
   }
 }
 
