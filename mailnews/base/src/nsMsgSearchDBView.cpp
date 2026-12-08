@@ -54,11 +54,9 @@ nsMsgSearchDBView::Open(nsIMsgFolder* folder, nsMsgViewSortTypeValue sortType,
   nsresult rv = nsMsgDBView::Open(folder, sortType, sortOrder, viewFlags);
   NS_ENSURE_SUCCESS(rv, rv);
 
-  // For other view types this will happen in OpenWithHdrs called by
-  // RebuildView.
-  if (m_viewFlags & nsMsgViewFlagsType::kGroupBySort) {
-    SaveSortInfo(sortType, sortOrder);
-  }
+  // Persist the sort the view is opened with. The view is filled by a search,
+  // which doesn't necessarily sort it, so don't rely on Sort() to do this.
+  SaveSortInfo(sortType, sortOrder);
 
   Preferences::GetBool("mail.strict_threading", &gReferenceOnlyThreading);
 
