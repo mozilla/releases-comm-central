@@ -7,14 +7,14 @@
 /**
  * Tests that a message sent while an autosave is still saving to the Drafts
  * folder waits for the autosave to finish, instead of being aborted when it
- * does.
+ * does. Also tests that the backend keeps overlapping operations apart.
  */
 
 const { MessageSend } = ChromeUtils.importESModule(
   "resource:///modules/MessageSend.sys.mjs"
 );
 
-let smtpServer, smtpIdentity;
+let smtpServer, smtpIdentity, draftsFolder, sentFolder;
 
 requestLongerTimeout(2);
 
@@ -29,10 +29,15 @@ add_setup(async function () {
 
   const localAccount = MailServices.accounts.createLocalMailAccount();
   const localRootFolder = localAccount.incomingServer.rootFolder;
-  const draftsFolder = localRootFolder.containsChildNamed("Drafts")
+  draftsFolder = localRootFolder.containsChildNamed("Drafts")
     ? localRootFolder.getChildNamed("Drafts")
     : await localRootFolder.createSubfolderAsync("Drafts");
+  draftsFolder.setFlag(Ci.nsMsgFolderFlags.Drafts);
   smtpIdentity.draftsFolderURI = draftsFolder.URI;
+  sentFolder = localRootFolder.containsChildNamed("Sent")
+    ? localRootFolder.getChildNamed("Sent")
+    : await localRootFolder.createSubfolderAsync("Sent");
+  sentFolder.setFlag(Ci.nsMsgFolderFlags.SentMail);
 
   registerCleanupFunction(async function () {
     smtpOutgoingServer.closeCachedConnections();
@@ -49,6 +54,10 @@ add_setup(async function () {
  * @param {Window} composeWindow - The compose window.
  * @param {object} [options]
  * @param {boolean} [options.failCopy=false] - Whether the held copy fails.
+ * @param {boolean} [options.afterCopy=false] - If true, let the copy to the
+ *   Drafts folder complete and hold the autosave just before it notifies
+ *   OnStopCopy, i.e. with the draft already saved but before the compose
+ *   object gets ComposeProcessDone.
  * @returns {{
  *   events: string[],
  *   lockedAtProcessDone: boolean[],
@@ -57,24 +66,36 @@ add_setup(async function () {
  *   releaseOnLock: function(): void,
  *   cleanup: function(): Promise<void>
  * }} The recorded events, whether the window was locked at each
- *   ComposeProcessDone, a promise that resolves when the copy has started,
- *   and functions to release the copy and to clean up.
+ *   ComposeProcessDone, a promise that resolves when the autosave is held,
+ *   and functions to release it and to clean up.
  */
-function holdAutoSave(composeWindow, { failCopy = false } = {}) {
+function holdAutoSave(
+  composeWindow,
+  { failCopy = false, afterCopy = false } = {}
+) {
   const events = [];
   const lockedAtProcessDone = [];
   const copyStarted = Promise.withResolvers();
   const copyReleased = Promise.withResolvers();
 
-  /** Holds the copy to the Drafts folder until released. */
+  /** Holds the autosave in or after its copy until released. */
   class DelayedDraftSend extends MessageSend {
     async _mimeDoFcc(...args) {
-      copyStarted.resolve();
-      await copyReleased.promise;
-      if (failCopy) {
-        throw Components.Exception("Copy failed", Cr.NS_ERROR_FAILURE);
+      if (!afterCopy) {
+        copyStarted.resolve();
+        await copyReleased.promise;
+        if (failCopy) {
+          throw Components.Exception("Copy failed", Cr.NS_ERROR_FAILURE);
+        }
       }
       return super._mimeDoFcc(...args);
+    }
+    async _doFcc2(...args) {
+      if (afterCopy) {
+        copyStarted.resolve();
+        await copyReleased.promise;
+      }
+      return super._doFcc2(...args);
     }
   }
   function onSetSender(compose, topic, data) {
@@ -572,5 +593,214 @@ add_task(async function test_sendAfterAutoSaveNeverFinishes() {
     if (!composeWindow.closed) {
       await BrowserTestUtils.closeWindow(composeWindow);
     }
+  }
+});
+
+/**
+ * Checks that the compose fields point to the draft the autosave saved.
+ *
+ * @param {nsIMsgCompose} compose - The compose object.
+ * @param {string} subject - The subject of the message.
+ */
+function checkSavedDraft(compose, subject) {
+  const draftId = compose.compFields.draftId;
+  Assert.ok(draftId, "the autosave should have recorded its draft");
+  const draft =
+    MailServices.messageServiceFromURI(draftId).messageURIToMsgHdr(draftId);
+  Assert.equal(
+    draft.folder.URI,
+    draftsFolder.URI,
+    "the recorded draft should be in the Drafts folder"
+  );
+  Assert.equal(
+    draft.mime2DecodedSubject,
+    subject,
+    "the recorded draft should be the saved message"
+  );
+}
+
+/**
+ * Tests that when an autosave finishes while a send of the same compose object
+ * is in flight, the autosave doesn't close the send's progress, abort the send,
+ * or clear it from the compose object. This bypasses the compose window, which
+ * would otherwise let the send wait for the autosave.
+ */
+add_task(async function test_overlappingBackendOperations() {
+  const { composeWindow, subject } = await newComposeWindow(smtpIdentity);
+  const compose = composeWindow.gMsgCompose;
+
+  const autoSaveCopyStarted = Promise.withResolvers();
+  const releaseAutoSaveCopy = Promise.withResolvers();
+  /** Holds the autosave in its copy to the Drafts folder. */
+  class DelayedDraftSend extends MessageSend {
+    async _mimeDoFcc(...args) {
+      autoSaveCopyStarted.resolve();
+      await releaseAutoSaveCopy.promise;
+      return super._mimeDoFcc(...args);
+    }
+  }
+
+  const releaseDelivery = Promise.withResolvers();
+  let sendAborted = false;
+  /** Holds the send before delivery and records whether it is aborted. */
+  class DelayedMailSend extends MessageSend {
+    get wrappedJSObject() {
+      return this;
+    }
+    async _deliverAsMail() {
+      await releaseDelivery.promise;
+      return super._deliverAsMail();
+    }
+    abort() {
+      sendAborted = true;
+      super.abort();
+    }
+  }
+  const messageSend = new DelayedMailSend();
+
+  function onSetSender(composeObject, topic, data) {
+    const deliverMode = +data.split(",")[1];
+    composeObject.QueryInterface(Ci.nsIMsgCompose).messageSend =
+      deliverMode == Ci.nsIMsgCompDeliverMode.AutoSaveAsDraft
+        ? new DelayedDraftSend()
+        : messageSend;
+  }
+  Services.obs.addObserver(onSetSender, "mail-set-sender");
+
+  const autoSaveDone = Promise.withResolvers();
+  const stateListener = {
+    QueryInterface: ChromeUtils.generateQI(["nsIMsgComposeStateListener"]),
+    NotifyComposeFieldsReady() {},
+    NotifyComposeBodyReady() {},
+    ComposeProcessDone(result) {
+      autoSaveDone.resolve(result);
+    },
+    SaveInFolderDone() {},
+  };
+
+  const sendProgress = Cc["@mozilla.org/messenger/progress;1"].createInstance(
+    Ci.nsIMsgProgress
+  );
+  let sendProgressStopped = false;
+  const progressListener = {
+    QueryInterface: ChromeUtils.generateQI([
+      "nsIWebProgressListener",
+      "nsISupportsWeakReference",
+    ]),
+    onStateChange(webProgress, request, stateFlags) {
+      if (stateFlags & Ci.nsIWebProgressListener.STATE_STOP) {
+        sendProgressStopped = true;
+      }
+    },
+    onProgressChange() {},
+    onLocationChange() {},
+    onStatusChange() {},
+    onSecurityChange() {},
+    onContentBlockingEvent() {},
+  };
+  sendProgress.registerListener(progressListener);
+
+  try {
+    const accountKey = composeWindow.getCurrentAccountKey();
+    const autoSavePromise = compose.sendMsg(
+      Ci.nsIMsgCompDeliverMode.AutoSaveAsDraft,
+      smtpIdentity,
+      accountKey,
+      Cc["@mozilla.org/messenger/progress;1"].createInstance(Ci.nsIMsgProgress)
+    );
+    await autoSaveCopyStarted.promise;
+
+    const sendPromise = compose.sendMsg(
+      Ci.nsIMsgCompDeliverMode.Now,
+      smtpIdentity,
+      accountKey,
+      sendProgress
+    );
+    compose.RegisterStateListener(stateListener);
+    releaseAutoSaveCopy.resolve();
+    await autoSavePromise;
+    Assert.equal(
+      await autoSaveDone.promise,
+      Cr.NS_OK,
+      "the autosave should succeed"
+    );
+    compose.UnregisterStateListener(stateListener);
+
+    Assert.ok(!sendProgressStopped, "the send's progress should not stop");
+    Assert.ok(!sendAborted, "the send should not be aborted");
+    Assert.equal(
+      compose.messageSend?.wrappedJSObject,
+      messageSend,
+      "the compose object should still hold the send"
+    );
+    checkSavedDraft(compose, subject);
+
+    releaseDelivery.resolve();
+    await sendPromise;
+    Assert.stringContains(
+      smtpServer.lastSentMessage,
+      `Subject: ${subject}`,
+      "the server should have received the message"
+    );
+  } finally {
+    Services.obs.removeObserver(onSetSender, "mail-set-sender");
+    releaseAutoSaveCopy.resolve();
+    releaseDelivery.resolve();
+    await BrowserTestUtils.closeWindow(composeWindow);
+  }
+});
+
+/**
+ * Tests that when a send of the same compose object, including its copy to the
+ * Sent folder, finishes after an autosave's copy to the Drafts folder but
+ * before the autosave has finished, the autosave still records the draft it
+ * saved.
+ */
+add_task(async function test_sendFinishingDuringAutoSave() {
+  smtpIdentity.doFcc = true;
+  smtpIdentity.fccFolderURI = sentFolder.URI;
+  const { composeWindow, subject } = await newComposeWindow(smtpIdentity);
+  const compose = composeWindow.gMsgCompose;
+  const hold = holdAutoSave(composeWindow, { afterCopy: true });
+  const processDone = () =>
+    hold.events.filter(event => event.startsWith("process done")).length;
+
+  try {
+    const accountKey = composeWindow.getCurrentAccountKey();
+    const autoSavePromise = compose.sendMsg(
+      Ci.nsIMsgCompDeliverMode.AutoSaveAsDraft,
+      smtpIdentity,
+      accountKey,
+      Cc["@mozilla.org/messenger/progress;1"].createInstance(Ci.nsIMsgProgress)
+    );
+    await hold.copyStarted;
+
+    await compose.sendMsg(
+      Ci.nsIMsgCompDeliverMode.Now,
+      smtpIdentity,
+      accountKey,
+      Cc["@mozilla.org/messenger/progress;1"].createInstance(Ci.nsIMsgProgress)
+    );
+    await TestUtils.waitForCondition(
+      () => processDone() == 1,
+      "waiting for the send to finish"
+    );
+    Assert.equal(
+      sentFolder.getTotalMessages(false),
+      1,
+      "the send should have copied the message to the Sent folder"
+    );
+
+    hold.release();
+    await autoSavePromise;
+    await TestUtils.waitForCondition(
+      () => processDone() == 2,
+      "waiting for the autosave to finish"
+    );
+    checkSavedDraft(compose, subject);
+  } finally {
+    smtpIdentity.doFcc = false;
+    smtpIdentity.fccFolderURI = "";
+    await hold.cleanup();
   }
 });

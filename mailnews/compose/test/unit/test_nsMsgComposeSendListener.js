@@ -44,7 +44,11 @@ add_task(async function testOnStopCopyClosesProgressAfterGC() {
       return Promise.resolve();
     },
 
-    QueryInterface: ChromeUtils.generateQI(["nsIObserver", "nsIMsgSend"]),
+    QueryInterface: ChromeUtils.generateQI([
+      "nsIObserver",
+      "nsIMsgSend",
+      "nsISupportsWeakReference",
+    ]),
   };
 
   Services.obs.addObserver(fakeSend, "mail-set-sender");

@@ -176,7 +176,7 @@ nsMsgCompose::nsMsgCompose() {
   m_composeHTML = false;
 
   mTmpAttachmentsDeleted = false;
-  mSendInFlight = false;
+  mSendsInFlight = 0;
   mDraftDisposition = nsIMsgFolder::nsMsgDispositionState_None;
   mDeliverMode = 0;
 }
@@ -189,7 +189,7 @@ nsMsgCompose::~nsMsgCompose() {
     return;
   }
   m_window = nullptr;
-  if (!mSendInFlight) {
+  if (!mSendsInFlight) {
     // CreateAndSendMessage can still need temporary attachments after the
     // compose window is gone.
     DeleteTmpAttachments();
@@ -1078,7 +1078,6 @@ nsMsgCompose::SendMsgToServer(MSG_DeliverMode deliverMode,
     // We need an nsIMsgSend instance to send the message. Allow extensions
     // to override the default SMTP sender by observing mail-set-sender.
     mMsgSend = nullptr;
-    mSendInFlight = false;
     mDeliverMode = deliverMode;  // save for possible access by observer.
 
     // Allow extensions to specify an outgoing server.
@@ -1129,7 +1128,7 @@ nsMsgCompose::SendMsgToServer(MSG_DeliverMode deliverMode,
 
       // Create the listener for the send operation...
       RefPtr<nsMsgComposeSendListener> composeSendListener =
-          new nsMsgComposeSendListener(this, deliverMode);
+          new nsMsgComposeSendListener(this, deliverMode, mProgress, mMsgSend);
 
       if (mProgress) {
         mProgress->RegisterListener(composeSendListener);
@@ -1140,13 +1139,17 @@ nsMsgCompose::SendMsgToServer(MSG_DeliverMode deliverMode,
       // backend...if not, just pass nullptr
       //
       RefPtr<mozilla::dom::Promise> promise;
-      mSendInFlight = true;
+      // Count the send while its backend may still need temporary
+      // attachments, from before it starts. Another send can be in flight at
+      // the same time. SendMsg() ends the count when the promise settles.
+      mSendsInFlight++;
       rv = mMsgSend->CreateAndSendMessage(
           m_composeHTML ? m_editor.get() : nullptr, identity, accountKey,
           m_compFields, false, false, (nsMsgDeliverMode)deliverMode, nullptr,
           m_composeHTML ? TEXT_HTML : TEXT_PLAIN, bodyString, nullptr,
           mProgress, composeSendListener, mSmtpPassword, mOriginalMsgURI, mType,
           getter_AddRefs(promise));
+      if (!promise) mSendsInFlight--;
       promise.forget(aPromise);
     } else
       rv = NS_ERROR_FAILURE;
@@ -1295,24 +1298,29 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY NS_IMETHODIMP nsMsgCompose::SendMsg(
   rv = SendMsgToServer(deliverMode, identity, accountKey,
                        getter_AddRefs(promise));
 
-  auto finishMessageSend = [](nsMsgCompose* compose) {
+  auto finishMessageSend = [counted = !!promise](nsMsgCompose* compose) {
     // Keep mMsgSend for deferred OnStopCopy; only end the temporary-attachment
     // guard.
-    compose->mSendInFlight = false;
-    if (!compose->m_window) compose->DeleteTmpAttachments();
+    if (counted) compose->mSendsInFlight--;
+    if (!compose->mSendsInFlight && !compose->m_window) {
+      compose->DeleteTmpAttachments();
+    }
   };
 
+  // A later operation can replace mMsgSend and mProgress before this one
+  // fails, so keep this operation's own.
   RefPtr<nsMsgCompose> self = this;
-  auto handleFailure = [self = std::move(self), deliverMode,
-                        finishMessageSend](nsresult rv) {
+  auto handleFailure = [self = std::move(self), deliverMode, finishMessageSend,
+                        msgSend = nsCOMPtr<nsIMsgSend>(mMsgSend),
+                        progress = nsCOMPtr<nsIMsgProgress>(mProgress)](
+                           nsresult rv) {
     self->NotifyStateListeners(
         nsIMsgComposeNotificationType::ComposeProcessDone, rv);
     // User cancel already updated compose state; do not show a generic send
     // error alert.
     if (rv != NS_ERROR_ABORT) {
       nsCOMPtr<nsIMsgSendReport> sendReport;
-      if (self->mMsgSend)
-        self->mMsgSend->GetSendReport(getter_AddRefs(sendReport));
+      if (msgSend) msgSend->GetSendReport(getter_AddRefs(sendReport));
       if (sendReport) {
         sendReport->DisplayReport(nullptr);
       } else {
@@ -1338,7 +1346,7 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY NS_IMETHODIMP nsMsgCompose::SendMsg(
         ShowSendAlert(fluentId);
       }
     }
-    if (self->mProgress) self->mProgress->CloseProgressDialog(true);
+    if (progress) progress->CloseProgressDialog(true);
 
     finishMessageSend(self);
   };
@@ -1914,7 +1922,6 @@ NS_IMETHODIMP nsMsgCompose::SetMessageSend(nsIMsgSend* aMsgSend) {
 
 NS_IMETHODIMP nsMsgCompose::ClearMessageSend() {
   mMsgSend = nullptr;
-  mSendInFlight = false;
   return NS_OK;
 }
 
@@ -2985,12 +2992,24 @@ NS_IMPL_ISUPPORTS(nsMsgComposeSendListener, nsIMsgSendListener,
                   nsISupportsWeakReference)
 
 nsMsgComposeSendListener::nsMsgComposeSendListener(nsIMsgCompose* compose,
-                                                   MSG_DeliverMode deliverMode)
+                                                   MSG_DeliverMode deliverMode,
+                                                   nsIMsgProgress* progress,
+                                                   nsIMsgSend* msgSend)
     : mWeakComposeObj(do_GetWeakReference(compose)),
       mComposeKeepAlive(compose),
-      mDeliverMode(deliverMode) {}
+      mDeliverMode(deliverMode),
+      mProgress(progress),
+      mWeakMsgSend(do_GetWeakReference(msgSend)) {
+  NS_WARNING_ASSERTION(!msgSend || mWeakMsgSend,
+                       "The message send object must support weak references");
+}
 
 nsMsgComposeSendListener::~nsMsgComposeSendListener(void) {}
+
+already_AddRefed<nsIMsgSend> nsMsgComposeSendListener::GetOwnMessageSend() {
+  nsCOMPtr<nsIMsgSend> msgSend = do_QueryReferent(mWeakMsgSend);
+  return msgSend.forget();
+}
 
 nsresult nsMsgComposeSendListener::OnStartSending(const char* aMsgID,
                                                   uint32_t aMsgSize) {
@@ -3061,8 +3080,7 @@ nsresult nsMsgComposeSendListener::OnStopSending(const char* aMsgID,
 
   nsCOMPtr<nsIMsgCompose> msgCompose = do_QueryReferent(mWeakComposeObj);
   if (msgCompose) {
-    nsCOMPtr<nsIMsgProgress> progress;
-    msgCompose->GetProgress(getter_AddRefs(progress));
+    nsCOMPtr<nsIMsgProgress> progress = mProgress;
 
     if (NS_SUCCEEDED(aStatus)) {
       // only process the reply flags if we successfully sent the message
@@ -3138,8 +3156,7 @@ nsresult nsMsgComposeSendListener::OnStopCopy(nsresult aStatus) {
     // we have to do something with the window....SHOW if failed, Close
     // if succeeded
 
-    nsCOMPtr<nsIMsgProgress> progress;
-    msgCompose->GetProgress(getter_AddRefs(progress));
+    nsCOMPtr<nsIMsgProgress> progress = mProgress;
     if (progress) {
       // Unregister ourself from msg compose progress
       progress->UnregisterListener(this);
@@ -3169,7 +3186,12 @@ nsresult nsMsgComposeSendListener::OnStopCopy(nsresult aStatus) {
         }
       }
     }
-    msgCompose->ClearMessageSend();
+    nsCOMPtr<nsIMsgSend> currentSend;
+    msgCompose->GetMessageSend(getter_AddRefs(currentSend));
+    nsCOMPtr<nsIMsgSend> ownSend = GetOwnMessageSend();
+    if (SameCOMIdentity(currentSend, ownSend)) {
+      msgCompose->ClearMessageSend();
+    }
   }
 
   // OnStopCopy() is the final callback for sends that reached the copy/save
@@ -3335,16 +3357,23 @@ nsresult nsMsgComposeSendListener::RemoveCurrentDraftMessage(
   if (calledByCopy) {
     nsMsgKey newUid = 0;
     nsCOMPtr<nsIMsgFolder> savedToFolder;
-    nsCOMPtr<nsIMsgSend> msgSend;
-    rv = compObj->GetMessageSend(getter_AddRefs(msgSend));
-    if (!msgSend) NS_WARNING("RemoveCurrentDraftMessage msgSend is null.");
-    if (NS_FAILED(rv) || !msgSend) return rv;
+    nsCOMPtr<nsIMsgSend> msgSend = GetOwnMessageSend();
+    if (!msgSend) {
+      NS_WARNING("RemoveCurrentDraftMessage msgSend is null.");
+      return NS_OK;
+    }
 
     rv = msgSend->GetMessageKey(&newUid);
     NS_ENSURE_SUCCESS(rv, rv);
 
-    // Make sure we have a folder interface pointer
-    rv = GetMsgFolder(compObj, getter_AddRefs(savedToFolder));
+    // Take the folder from the same operation as the key. The compose
+    // object's saved folder may already be another operation's.
+    nsAutoCString folderUri;
+    rv = msgSend->GetFolderUri(folderUri);
+    NS_ENSURE_SUCCESS(rv, rv);
+    if (!folderUri.IsEmpty()) {
+      rv = GetOrCreateFolder(folderUri, getter_AddRefs(savedToFolder));
+    }
 
     // Reset draft (uid) url with the new uid.
     if (savedToFolder && newUid != nsMsgKey_None) {
@@ -3377,8 +3406,7 @@ NS_IMETHODIMP nsMsgComposeSendListener::OnStateChange(
   if (aStateFlags == nsIWebProgressListener::STATE_STOP) {
     nsCOMPtr<nsIMsgCompose> msgCompose = do_QueryReferent(mWeakComposeObj);
     if (msgCompose) {
-      nsCOMPtr<nsIMsgProgress> progress;
-      msgCompose->GetProgress(getter_AddRefs(progress));
+      nsCOMPtr<nsIMsgProgress> progress = mProgress;
 
       // Time to stop any pending operation...
       if (progress) {
@@ -3396,8 +3424,7 @@ NS_IMETHODIMP nsMsgComposeSendListener::OnStateChange(
         }
       }
 
-      nsCOMPtr<nsIMsgSend> msgSend;
-      msgCompose->GetMessageSend(getter_AddRefs(msgSend));
+      nsCOMPtr<nsIMsgSend> msgSend = GetOwnMessageSend();
       if (msgSend) msgSend->Abort();
 
       // A rejected send promise produces no further send/copy callback, not

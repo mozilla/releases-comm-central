@@ -176,6 +176,11 @@ interface nsIMsgCompose : nsIMsgSendListener {
   /* The message send object. This is created by default to be the SMTP server
    * in sendMsgToServer, but if that method is overridden, set the actual
    * value used here.
+   * A replacement set by a mail-set-sender observer must support weak
+   * references, so the operation's listener can tell it apart from the send
+   * object of a later operation. Without that support, the listener doesn't
+   * record the key of a saved draft, doesn't abort the send when its progress
+   * stops, and doesn't clear this attribute when the send has finished.
    */
   attribute nsIMsgSend messageSend;
 

@@ -114,7 +114,8 @@ class nsMsgCompose : public nsIMsgCompose, public nsSupportsWeakReference {
   RefPtr<QuotingOutputStreamListener> mQuoteStreamListener;
 
   nsCOMPtr<nsIMsgSend> mMsgSend;  // for composition back end
-  bool mSendInFlight;
+  // Sends whose backend may still need temporary attachments.
+  uint32_t mSendsInFlight;
   nsCOMPtr<nsIMsgProgress>
       mProgress;  // use by the back end to report progress to the front end
 
@@ -196,7 +197,8 @@ class nsMsgComposeSendListener : public nsIMsgSendListener,
                                  public nsIWebProgressListener,
                                  public nsSupportsWeakReference {
  public:
-  nsMsgComposeSendListener(nsIMsgCompose* compose, MSG_DeliverMode deliverMode);
+  nsMsgComposeSendListener(nsIMsgCompose* compose, MSG_DeliverMode deliverMode,
+                           nsIMsgProgress* progress, nsIMsgSend* msgSend);
 
   // nsISupports interface
   NS_DECL_ISUPPORTS
@@ -219,6 +221,10 @@ class nsMsgComposeSendListener : public nsIMsgSendListener,
  private:
   virtual ~nsMsgComposeSendListener();
 
+  // Returns the send operation this listener belongs to. The compose object
+  // may already hold a newer one.
+  already_AddRefed<nsIMsgSend> GetOwnMessageSend();
+
   // The working handle to the compose object. Weak, because the send and
   // copy operations keep this listener alive, and the compose object keeps
   // those operations alive; a strong handle would turn that into a permanent
@@ -233,6 +239,11 @@ class nsMsgComposeSendListener : public nsIMsgSendListener,
   // covers it as long as the compose window is open.
   nsCOMPtr<nsIMsgCompose> mComposeKeepAlive;
   MSG_DeliverMode mDeliverMode;
+  // The progress and send operation of this listener's own operation. The
+  // compose object replaces its own references when the next operation
+  // starts. The send is weak, because it keeps this listener alive.
+  nsCOMPtr<nsIMsgProgress> mProgress;
+  nsWeakPtr mWeakMsgSend;
 };
 
 /******************************************************************************
