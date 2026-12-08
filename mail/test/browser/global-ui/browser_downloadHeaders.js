@@ -331,6 +331,30 @@ add_task(async function test_markOldReadMarksHeadersAfterCommit() {
   );
 });
 
+add_task(async function test_markOldReadSavesNewsrc() {
+  server.maxArticles = 500;
+  server.markOldRead = true;
+  await withDownloadDialog(
+    "test.newsrc",
+    10000,
+    win => {
+      assertSettings(win, 500, true);
+      return "accept";
+    },
+    1,
+    "",
+    "",
+    () => {
+      // Clear the flag set by subscribing to the group.
+      server.newsrcHasChanged = false;
+    }
+  );
+  Assert.ok(
+    server.newsrcHasChanged,
+    "Marking omitted headers read should cause the newsrc file to be saved"
+  );
+});
+
 add_task(async function test_markOldReadSkipsArticleZero() {
   server.maxArticles = 500;
   server.markOldRead = true;

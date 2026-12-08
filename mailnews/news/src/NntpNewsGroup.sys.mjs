@@ -422,6 +422,9 @@ export class NntpNewsGroup {
       // Setting the read set again also marks the headers already in the
       // database read, unless the database was saved with the same read set.
       this._folder.setReadSetFromStr(readSet.toString());
+      // setReadSetFromStr() doesn't set this flag. Without it, the newsrc file
+      // isn't saved and the headers are unread again after a restart.
+      this._server.newsrcHasChanged = true;
       this._omittedRange = null;
     }
     this._folder.notifyFinishedDownloadinghdrs();
