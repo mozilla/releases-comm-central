@@ -1,0 +1,26 @@
+[DEFAULT]
+dupe-manifest = true
+head = "head.js"
+prefs = [
+  "mail.accounthub.addressbook.enabled=false", # TODO Remove in Bug 1991626
+  "mail.biff.show_alert=false",
+  "mail.provider.suppress_dialog_on_startup=true",
+  "mail.reader.remote=true",
+  "mail.spellcheck.inline=false",
+  "mail.spotlight.firstRunDone=true",
+  "mail.winsearch.firstRunDone=true",
+  "mailnews.default_sort_order=1",
+  "mailnews.oauth.loglevel=Debug",
+  "mailnews.start_page.override_url=about:blank",
+  "mailnews.start_page.url=about:blank",
+]
+subsuite = "thunderbird"
+support-files = [
+  "files/**",
+]
+
+# This manifest contains tests that we explicitly want to check with and
+# without remote message display. Here mail.reader.remote is true, in the
+# other manifests it is false.
+
+["browser_mailTabsAndWindows.js"]

@@ -39,6 +39,7 @@ const COMPOSE_WINDOW_URI =
 const MESSAGE_WINDOW_URI = "chrome://messenger/content/messageWindow.xhtml";
 const MESSAGE_PROTOCOLS = [
   "imap",
+  "mail-message",
   "mailbox",
   "news",
   "nntp",

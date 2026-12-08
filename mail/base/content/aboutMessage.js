@@ -39,6 +39,14 @@ ChromeUtils.defineESModuleGetters(this, {
   UIFontSize: "resource:///modules/UIFontSize.sys.mjs",
 });
 
+// Should messages be loaded in a child-process browser?
+XPCOMUtils.defineLazyPreferenceGetter(
+  this,
+  "remoteReaderEnabled",
+  "mail.reader.remote",
+  false
+);
+
 const messengerBundle = Services.strings.createBundle(
   "chrome://messenger/locale/messenger.properties"
 );
@@ -101,7 +109,13 @@ function MailSetCharacterSet() {
   gMessage = messageService.messageURIToMsgHdr(gMessageURI);
   const browser = getMessagePaneBrowser();
   sandboxMessageBrowser(browser);
-  messageService.loadMessage(gMessageURI, browser.docShell, true, null, true);
+  messageService.loadMessage(
+    gMessageURI,
+    browser.docShell,
+    true /* interactive */,
+    null /* listener */,
+    true /* autodetectCharset */
+  );
   autodetectCharset = true;
 }
 
@@ -294,14 +308,11 @@ function displayMessage(uri, viewWrapper) {
   }
 
   const browser = getMessagePaneBrowser();
-  MailE10SUtils.changeRemoteness(browser, null);
   // If we're in a background tab, mark the docShell as inactive, so that the
   // message doesn't get marked as read by `autoMarkAsRead` or
   // `nsImapService::LoadMessage`.
   browser.docShellIsActive =
     Window.isInstance(window.tabOrWindow) || window.tabOrWindow?.selected;
-  browser.docShell.allowAuth = false;
-  browser.docShell.allowDNSPrefetch = false;
 
   sandboxMessageBrowser(browser);
 
@@ -324,8 +335,41 @@ function displayMessage(uri, viewWrapper) {
       }
     },
   };
+
   try {
-    messageService.loadMessage(uri, browser.docShell, true, urlListener, false);
+    const parsedURI = URL.parse(uri);
+    if (
+      remoteReaderEnabled &&
+      parsedURI &&
+      (parsedURI.protocol == "file:" || gMessage.storeToken)
+    ) {
+      const displayURL = new URL("mail-message://");
+      if (gMessage.folder) {
+        displayURL.searchParams.append("folder", gMessage.folder.URI);
+        displayURL.searchParams.append("key", gMessage.messageKey);
+      } else if (parsedURI.protocol == "file:") {
+        const { protocol, pathname } = parsedURI;
+        displayURL.searchParams.append("path", `${protocol}${pathname}`);
+      } else {
+        console.error(`Couldn't load ${uri}`);
+        return;
+      }
+      browser.loadURI(displayURL.URI, {
+        triggeringPrincipal:
+          Services.scriptSecurityManager.getSystemPrincipal(),
+      });
+    } else {
+      MailE10SUtils.changeRemoteness(browser, null);
+      browser.docShell.allowAuth = false;
+      browser.docShell.allowDNSPrefetch = false;
+      messageService.loadMessage(
+        uri,
+        browser.docShell,
+        true /* interactive */,
+        urlListener,
+        false /* autodetectCharset */
+      );
+    }
   } catch (ex) {
     if (ex.result != Cr.NS_ERROR_OFFLINE) {
       throw ex;

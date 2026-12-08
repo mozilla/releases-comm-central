@@ -82,7 +82,7 @@ export class AttachmentInfo {
     this.message = message;
     this.contentType = contentType;
     this.name = name;
-    if (/-message:\/\//.test(url)) {
+    if (!url.startsWith("mail-message:") && /-message:\/\//.test(url)) {
       throw new Error(`Not a neckoURL: ${url}`);
     }
     this.url = url;
@@ -1155,7 +1155,7 @@ export class AttachmentInfo {
     }
 
     // Don't allow http for other cases.
-    return /^(file|data|mailbox|imap|s?news|x-moz-ews|x-moz-graph):/i.test(
+    return /^(file|data|mail-message|mailbox|imap|s?news|x-moz-ews|x-moz-graph):/i.test(
       this.url
     );
   }

@@ -28,6 +28,7 @@
 #include "mozilla/Preferences.h"
 #include "mozilla/SyncRunnable.h"
 #include "nsIObserverService.h"
+#include "nsURLHelper.h"
 
 using namespace mozilla;
 using namespace mozilla::mailnews;
@@ -322,7 +323,41 @@ nsMsgContentPolicy::ShouldLoad(nsIURI* aContentLocation, nsILoadInfo* aLoadInfo,
     return NS_OK;  // (2) and (3)
   }
 
-    // Allow an ai: page to load resources from its own origin.
+#ifdef MOZ_REMOTE_READER
+  if (aContentLocation->SchemeIs("mail-message") &&
+      aRequestingLocation->SchemeIs("mail-message")) {
+    // Basically the "same origin" check as above, except mail-message URLs
+    // don't implement nsIMsgMessageUrl.
+    nsAutoCString contentQuery;
+    aContentLocation->GetQuery(contentQuery);
+
+    nsAutoCString requestQuery;
+    aRequestingLocation->GetQuery(requestQuery);
+
+    nsAutoCString contentFolder;
+    nsAutoCString contentKey;
+    nsAutoCString requestFolder;
+    nsAutoCString requestKey;
+    if (URLParams::Extract(contentQuery, "folder"_ns, contentFolder) &&
+        URLParams::Extract(requestQuery, "folder"_ns, requestFolder) &&
+        contentFolder.Equals(requestFolder) &&
+        URLParams::Extract(contentQuery, "key"_ns, contentKey) &&
+        URLParams::Extract(requestQuery, "key"_ns, requestKey) &&
+        contentKey.Equals(requestKey)) {
+      return acceptContent();
+    }
+
+    nsAutoCString contentPath;
+    nsAutoCString requestPath;
+    if (URLParams::Extract(contentQuery, "path"_ns, contentPath) &&
+        URLParams::Extract(requestQuery, "path"_ns, requestPath) &&
+        contentPath.Equals(requestPath)) {
+      return acceptContent();
+    }
+  }
+#endif  // MOZ_REMOTE_READER
+
+  // Allow an ai: page to load resources from its own origin.
   if (aContentLocation->SchemeIs("ai")) {
     bool isSameOrigin = false;
     if (loadingPrincipal && loadingPrincipal->GetIsContentPrincipal() &&

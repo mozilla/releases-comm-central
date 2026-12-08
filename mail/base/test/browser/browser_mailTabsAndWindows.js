@@ -12,6 +12,7 @@ var { MessageGenerator } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/MessageGenerator.sys.mjs"
 );
 
+const remoteReader = Services.prefs.getBoolPref("mail.reader.remote", false);
 let folderA, messagesA, folderB, messagesB;
 
 add_setup(async function () {
@@ -129,11 +130,7 @@ add_task(async function testTabs() {
     "first message pane browser should be active"
   );
   await ensureBrowserLoaded(firstMessagePane);
-  Assert.equal(
-    firstMessagePane.remoteType,
-    null,
-    "first message pane browser should not be a remote browser"
-  );
+  assertRemoteType(firstMessagePane, "first message pane browser");
 
   Assert.ok(BrowserTestUtils.isVisible(folderTree));
   Assert.ok(BrowserTestUtils.isVisible(firstMessageBrowser));
@@ -143,6 +140,15 @@ add_task(async function testTabs() {
   Assert.ok(BrowserTestUtils.isVisible(firstMessageBrowser));
 
   paneLayout.messagePaneVisible = false;
+
+  await TestUtils.waitForCondition(
+    () =>
+      firstMessagePane.currentURI.spec == "about:blank" &&
+      !firstMessagePane.webProgress.isLoadingDocument,
+    "waiting for message pane to clear"
+  );
+  assertRemoteType(firstMessagePane, "first message pane browser");
+
   Assert.ok(BrowserTestUtils.isHidden(folderTree));
   Assert.ok(BrowserTestUtils.isHidden(firstMessageBrowser));
   Assert.equal(
@@ -243,11 +249,7 @@ add_task(async function testTabs() {
     firstMessagePane.docShellIsActive,
     "first message pane browser should be active"
   );
-  Assert.equal(
-    firstMessagePane.remoteType,
-    null,
-    "first message pane browser should not be a remote browser"
-  );
+  assertRemoteType(firstMessagePane, "first message pane browser");
 
   await SpecialPowers.pushPrefEnv({
     set: [["mail.tabs.loadInBackground", true]],
@@ -350,11 +352,7 @@ add_task(async function testTabs() {
     "second message pane browser should be active"
   );
   await ensureBrowserLoaded(secondMessagePane);
-  Assert.equal(
-    secondMessagePane.remoteType,
-    null,
-    "second message pane browser should not be a remote browser"
-  );
+  assertRemoteType(secondMessagePane, "second message pane browser");
 
   Assert.equal(secondChromeBrowser.contentWindow.tabOrWindow, secondTab);
   Assert.equal(secondMessageBrowser.contentWindow.tabOrWindow, secondTab);
@@ -393,11 +391,7 @@ add_task(async function testTabs() {
     thirdMessagePane.docShellIsActive,
     "third message pane browser should be active"
   );
-  Assert.equal(
-    thirdMessagePane.remoteType,
-    null,
-    "third message pane browser should not be a remote browser"
-  );
+  assertRemoteType(thirdMessagePane, "third message pane browser");
   Assert.ok(
     !secondWebBrowser.docShellIsActive,
     "second web browser should NOT be active"
@@ -448,11 +442,7 @@ add_task(async function testTabs() {
     fourthMessagePane.docShellIsActive,
     "fourth message pane browser should be active"
   );
-  Assert.equal(
-    fourthMessagePane.remoteType,
-    null,
-    "fourth message pane browser should not be a remote browser"
-  );
+  assertRemoteType(fourthMessagePane, "fourth message pane browser");
   Assert.ok(
     !thirdMessagePane.docShellIsActive,
     "third message pane browser should NOT be active"
@@ -498,11 +488,7 @@ add_task(async function testTabs() {
     firstMessagePane.docShellIsActive,
     "first message pane browser should be active"
   );
-  Assert.equal(
-    firstMessagePane.remoteType,
-    null,
-    "first message pane browser should not be a remote browser"
-  );
+  assertRemoteType(firstMessagePane, "first message pane browser");
 
   await SpecialPowers.pushPrefEnv({
     set: [["mail.tabs.loadInBackground", false]],
@@ -532,10 +518,9 @@ add_task(async function testTabs() {
     secondOpenedMessagePane.docShellIsActive,
     "second opened message pane browser should be active"
   );
-  Assert.equal(
-    secondOpenedMessagePane.remoteType,
-    null,
-    "second opened message pane browser not should be a remote browser"
+  assertRemoteType(
+    secondOpenedMessagePane,
+    "second opened message pane browser"
   );
   Assert.equal(
     secondOpenedMessagePane.currentURI.spec,
@@ -641,11 +626,7 @@ add_task(async function testTabs() {
     firstMessagePane.docShellIsActive,
     "first message pane browser should be active"
   );
-  Assert.equal(
-    firstMessagePane.remoteType,
-    null,
-    "first message pane browser should not be a remote browser"
-  );
+  assertRemoteType(firstMessagePane, "first message pane browser");
 
   threadTree.selectedIndex = -1;
   Assert.ok(
@@ -671,6 +652,11 @@ add_task(async function testMessageWindow() {
   await BrowserTestUtils.closeWindow(messageWindow);
 });
 
+/**
+ * Wait until a browser has a loaded document that isn't about:blank.
+ *
+ * @param {browser} browser
+ */
 async function ensureBrowserLoaded(browser) {
   await TestUtils.waitForCondition(() => {
     if (browser.currentURI.spec == "about:blank") {
@@ -683,9 +669,44 @@ async function ensureBrowserLoaded(browser) {
   }, "waiting for browser to finish loading");
 }
 
+/**
+ * Get the URL that should be displayed in a browser for a given message.
+ *
+ * @param {nsIMsgDBHdr} message
+ * @returns {string}
+ */
 function messageToURL(message) {
+  if (remoteReader) {
+    const url = new URL("mail-message://");
+    url.searchParams.append("folder", message.folder.URI);
+    url.searchParams.append("key", message.messageKey);
+    return url.toString();
+  }
+
   const messageService =
     MailServices.messageServiceFromURI("mailbox-message://");
   const uri = message.folder.getUriForMsg(message);
   return messageService.getUrlForUri(uri).spec;
+}
+
+/**
+ * Check that a browser has the right remote type (or lack thereof).
+ *
+ * @param {browser} browser
+ * @param {string} name - For assertion logging purposes.
+ */
+function assertRemoteType(browser, name) {
+  if (remoteReader) {
+    Assert.stringMatches(
+      browser.remoteType,
+      /^webIsolated=/,
+      `${name} should be a remote browser`
+    );
+  } else {
+    Assert.equal(
+      browser.remoteType,
+      null,
+      `${name} should not be a remote browser`
+    );
+  }
 }

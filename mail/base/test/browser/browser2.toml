@@ -1,4 +1,5 @@
 [DEFAULT]
+dupe-manifest = true
 head = "head.js"
 prefs = [
   "mail.accounthub.addressbook.enabled=false", # TODO Remove in Bug 1991626

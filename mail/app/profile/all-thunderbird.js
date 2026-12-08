@@ -1647,3 +1647,9 @@ pref("widget.macos.native-anchored-menus", false);
 
 // The color used to style primary buttons and elements.
 pref("mail.appearance.accentColor", "accent-color");
+
+#ifdef MOZ_REMOTE_READER
+// Load messages in a child-process browser, not a parent-process browser.
+// Experimental: many things do not work.
+pref("mail.reader.remote", false);
+#endif

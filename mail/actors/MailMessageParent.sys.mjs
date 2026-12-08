@@ -22,7 +22,12 @@ export class MailMessageParent extends JSWindowActorParent {
     }
     // Check the message is for this message. File messages are always in
     // their own about:message, so no check is necessary.
-    if (message.data?.uri && !win.gMessageURI.startsWith("file:")) {
+    if (
+      message.data?.uri &&
+      // TODO: Remove this next line and make the logic still work.
+      !message.data.uri.startsWith("mail-message:") &&
+      !win.gMessageURI.startsWith("file:")
+    ) {
       const messageService = MailServices.messageServiceFromURI(
         win.gMessageURI
       );

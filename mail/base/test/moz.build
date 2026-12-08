@@ -8,6 +8,7 @@ with Files("**"):
 DIRS += ["browser/webextensions"]
 
 BROWSER_CHROME_MANIFESTS += [
+    "browser/browser-remote.toml",
     "browser/browser1.toml",
     "browser/browser2.toml",
     "browser/browser3.toml",

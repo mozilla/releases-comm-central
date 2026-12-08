@@ -134,6 +134,13 @@ const JSPROCESSACTORS = {
     },
     safeForUntrustedWebProcess: true,
   },
+  MailMessageObserver: {
+    child: {
+      esModuleURI: "resource:///actors/MailMessageChild.sys.mjs",
+      observers: ["webnavigation-create", "webnavigation-destroy"],
+    },
+    safeForUntrustedWebProcess: true,
+  },
 };
 
 const JSWINDOWACTORS = {
@@ -263,6 +270,7 @@ const JSWINDOWACTORS = {
       esModuleURI: "resource:///actors/MailMessageChild.sys.mjs",
       events: { click: {}, resize: {}, visibilitychange: {} },
     },
+    safeForUntrustedWebProcess: true,
     messageManagerGroups: ["mail-message"],
   },
 
