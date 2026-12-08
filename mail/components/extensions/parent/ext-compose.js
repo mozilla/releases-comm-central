@@ -1083,13 +1083,16 @@ class MsgOperationObserver {
    * saved in a compose window.
    *
    * @param {MsgOperationMode} mode - mode of the ongoing message operation
+   * @param {nsIMsgCompDeliverMode} msgType - The delivery mode of the ongoing
+   *   message operation.
    * @param {Window} composeWindow - compose window where the message operation
    *   occurs.
    * @param {Array<MsgOperationListener>} extensionListeners - array of extension
    *   listeners
    */
-  constructor(mode, composeWindow, extensionListeners) {
+  constructor(mode, msgType, composeWindow, extensionListeners) {
     this.mode = mode;
+    this.msgType = msgType;
     this.composeWindow = composeWindow;
     this.savedMessages = [];
     this.headerMessageId = null;
@@ -1108,31 +1111,41 @@ class MsgOperationObserver {
     Services.obs.addObserver(this, "mail:composeSendProgressStop");
     this.composeWindow.gMsgCompose.addMsgSendListener(this);
     MailServices.mfn.addListener(this, MailServices.mfn.msgsClassified);
+    const onPrepareCompleted = event => {
+      // Another operation in this window can complete its preparation first,
+      // for example a request rejected while an autosave is still running.
+      if (event.detail?.msgType != this.msgType) {
+        return;
+      }
+      this.composeWindow.removeEventListener(
+        "compose-prepare-message-completed",
+        onPrepareCompleted
+      );
+
+      for (const listener of this.extensionListeners) {
+        if (!listener.onConvertSync) {
+          continue;
+        }
+        // Since multiple listener for the same extension will get
+        // the same data, we only need to convert and store the result once.
+        if (this.convertedData.has(listener.extension.id)) {
+          continue;
+        }
+        this.convertedData.set(
+          listener.extension.id,
+          listener.onConvertSync(this.composeWindow)
+        );
+      }
+
+      if (event.detail.exception) {
+        this.preperationTask.reject(event.detail.exception);
+      } else {
+        this.preperationTask.resolve();
+      }
+    };
     this.composeWindow.addEventListener(
       "compose-prepare-message-completed",
-      event => {
-        for (const listener of this.extensionListeners) {
-          if (!listener.onConvertSync) {
-            continue;
-          }
-          // Since multiple listener for the same extension will get
-          // the same data, we only need to convert and store the result once.
-          if (this.convertedData.has(listener.extension.id)) {
-            continue;
-          }
-          this.convertedData.set(
-            listener.extension.id,
-            listener.onConvertSync(this.composeWindow)
-          );
-        }
-
-        if (event.detail?.exception) {
-          this.preperationTask.reject(event.detail.exception);
-        } else {
-          this.preperationTask.resolve();
-        }
-      },
-      { once: true }
+      onPrepareCompleted
     );
   }
 
@@ -1373,6 +1386,7 @@ var afterSaveSendEventTracker = {
     if (mode && this.listeners.size > 0) {
       const msgOperationObserver = new MsgOperationObserver(
         mode,
+        msgType,
         composeWindow,
         this.listeners
       );

@@ -112,3 +112,55 @@ add_task(async function test_forced_shutdown_flushes_compose_windows() {
   await close_compose_window(modifiedCompose);
   await close_compose_window(unmodifiedCompose);
 });
+
+add_task(async function test_flushWaitsForManualSave() {
+  const { EnterpriseShutdown } = ChromeUtils.importESModule(
+    "resource:///modules/enterprise/EnterpriseShutdown.sys.mjs"
+  );
+  const composeWindow = await open_compose_new_mail(window);
+  const { CompleteGenericSendMessage } = composeWindow;
+  const calls = [];
+  const gate = Promise.withResolvers();
+  composeWindow.CompleteGenericSendMessage = async msgType => {
+    calls.push(msgType);
+    if (msgType != Ci.nsIMsgCompDeliverMode.AutoSaveAsDraft) {
+      await gate.promise;
+    }
+    return false;
+  };
+
+  try {
+    const save = composeWindow.GenericSendMessage(
+      Ci.nsIMsgCompDeliverMode.SaveAsDraft
+    );
+    await TestUtils.waitForCondition(
+      () => calls.length == 1,
+      "Waiting for the manual save to be prepared"
+    );
+
+    composeWindow.gContentChanged = true;
+    let flushed = false;
+    const flush = EnterpriseShutdown._flushComposeWindow(composeWindow).then(
+      () => (flushed = true)
+    );
+    await TestUtils.waitForTick();
+    Assert.ok(!flushed, "The flush should wait for the manual save");
+
+    gate.resolve();
+    await save;
+    await flush;
+    Assert.deepEqual(
+      calls,
+      [
+        Ci.nsIMsgCompDeliverMode.SaveAsDraft,
+        Ci.nsIMsgCompDeliverMode.AutoSaveAsDraft,
+      ],
+      "The flush should save the draft once the manual save has finished"
+    );
+  } finally {
+    composeWindow.CompleteGenericSendMessage = CompleteGenericSendMessage;
+    gate.resolve();
+    composeWindow.gContentChanged = false;
+    await close_compose_window(composeWindow);
+  }
+});

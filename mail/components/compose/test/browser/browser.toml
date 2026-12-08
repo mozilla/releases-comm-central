@@ -17,6 +17,8 @@ support-files = ["data/attachment.pdf"]
 
 ["browser_sendMessage.js"]
 
+["browser_sendMessage_autosave.js"]
+
 ["browser_sendMessage_background.js"]
 
 ["browser_sendMessage_badPassword.js"]

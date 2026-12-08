@@ -79,10 +79,7 @@ export const EnterpriseShutdown = {
   async _flushComposeWindow(win) {
     const deadline = Date.now() + FORCED_SHUTDOWN_FLUSH_TIMEOUT_MS;
 
-    const isOperationInProgress = () =>
-      win.gSendOperationInProgress ||
-      win.gSaveOperationInProgress ||
-      win.gAutoSavingInProgress;
+    const isOperationInProgress = () => win.isSendOrSaveInProgress?.();
 
     const waitForIdle = async () => {
       while (!win.closed && isOperationInProgress()) {
@@ -117,7 +114,12 @@ export const EnterpriseShutdown = {
       return;
     }
 
-    await win.GenericSendMessage(Ci.nsIMsgCompDeliverMode.AutoSaveAsDraft);
+    if (
+      !(await win.GenericSendMessage(Ci.nsIMsgCompDeliverMode.AutoSaveAsDraft))
+    ) {
+      console.warn("Could not save a compose draft during forced shutdown.");
+      return;
+    }
 
     if (!(await waitForIdle())) {
       console.warn("Timed out saving a compose draft during forced shutdown.");
