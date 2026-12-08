@@ -2,6 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+const lazy = {};
+ChromeUtils.defineLazyGetter(
+  lazy,
+  "l10n",
+  () => new Localization(["messenger/prompts.ftl", "branding/brand.ftl"], true)
+);
+
 /**
  * Implements nsIPromptCollection.
  * This is a semi-copy of browser/components/prompts/PromptCollection.sys.mjs
@@ -10,33 +17,10 @@
  */
 export class PromptCollection {
   confirmRepost(browsingContext) {
-    let brandName;
-    try {
-      brandName = this.stringBundles.brand.GetStringFromName("brandShortName");
-    } catch (exception) {
-      // That's ok, we'll use a generic version of the prompt
-    }
-
-    let message;
-    let resendLabel;
-    try {
-      if (brandName) {
-        message = this.stringBundles.app.formatStringFromName(
-          "confirmRepostPrompt",
-          [brandName]
-        );
-      } else {
-        // Use a generic version of this prompt.
-        message = this.stringBundles.app.GetStringFromName(
-          "confirmRepostPrompt"
-        );
-      }
-      resendLabel =
-        this.stringBundles.app.GetStringFromName("resendButton.label");
-    } catch (exception) {
-      console.error("Failed to get strings from appstrings.properties");
-      return false;
-    }
+    const [message, resendLabel] = lazy.l10n.formatValuesSync([
+      "confirm-repost-message",
+      "confirm-repost-resend-button",
+    ]);
 
     const docViewer = browsingContext?.docShell?.docViewer;
     const modalType = docViewer?.isTabModalPromptAllowed
@@ -209,8 +193,6 @@ export class PromptCollection {
 
 const BUNDLES = {
   dom: "chrome://global/locale/dom/dom.properties",
-  app: "chrome://global/locale/appstrings.properties",
-  brand: "chrome://branding/locale/brand.properties",
 };
 
 PromptCollection.prototype.stringBundles = {};
