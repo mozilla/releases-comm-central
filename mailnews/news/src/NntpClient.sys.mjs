@@ -335,7 +335,8 @@ export class NntpClient {
       );
 
       // If we were going to display an article, instead show an error page.
-      this.runningUri.seeOtherURI = uri;
+      const serverURL = `news://${this._server.hostname}:${this._server.port}`;
+      this.runningUri.seeOtherURI = `${uri}&u=${encodeURIComponent(serverURL)}`;
     }
 
     MailServices.feedback.reportStatus("");

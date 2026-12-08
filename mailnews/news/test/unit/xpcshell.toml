@@ -33,6 +33,8 @@ run-sequentially = true  # Restarts server twice--may work but dangerous
 
 ["test_newsReadSet.js"]
 
+["test_nntpConnectionError.js"]
+
 ["test_nntpContentLength.js"]
 
 ["test_nntpGroupPassword.js"]
