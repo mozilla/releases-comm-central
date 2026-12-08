@@ -10,7 +10,6 @@
 #include "nsIMsgDBView.h"
 #include "nsIMsgThread.h"
 #include "nsIDBChangeListener.h"
-#include "nsMsgKeySet.h"
 #include "nsMsgMessageFlags.h"
 #include "nsCOMPtr.h"
 #include "prlog.h"
@@ -18,7 +17,7 @@
 
 using mozilla::Preferences;
 
-nsNewsDatabase::nsNewsDatabase() { m_readSet = nullptr; }
+nsNewsDatabase::nsNewsDatabase() {}
 
 nsNewsDatabase::~nsNewsDatabase() {}
 
@@ -49,32 +48,34 @@ nsresult nsNewsDatabase::Close(bool forceCommit) {
 nsresult nsNewsDatabase::ForceClosed() { return nsMsgDatabase::ForceClosed(); }
 
 nsresult nsNewsDatabase::Commit(nsMsgDBCommit commitType) {
-  if (m_dbFolderInfo && m_readSet) {
+  if (m_dbFolderInfo && mReadSet) {
     // let's write out our idea of the read set so we can compare it with that
     // of the .rc file next time we start up.
     nsCString readSet;
-    m_readSet->Output(getter_Copies(readSet));
-    m_dbFolderInfo->SetCharProperty("readSet", readSet);
+    if (NS_SUCCEEDED(mReadSet->ToString(readSet))) {
+      m_dbFolderInfo->SetCharProperty("readSet", readSet);
+    }
   }
   return nsMsgDatabase::Commit(commitType);
 }
 
-NS_IMETHODIMP nsNewsDatabase::GetReadSet(nsMsgKeySet** pSet) {
-  if (!pSet) return NS_ERROR_NULL_POINTER;
-  *pSet = m_readSet;
+NS_IMETHODIMP nsNewsDatabase::GetReadSet(nsIMsgKeySet** readSet) {
+  NS_ENSURE_ARG_POINTER(readSet);
+  NS_IF_ADDREF(*readSet = mReadSet);
   return NS_OK;
 }
 
-NS_IMETHODIMP nsNewsDatabase::SetReadSet(nsMsgKeySet* pSet) {
-  m_readSet = pSet;
+NS_IMETHODIMP nsNewsDatabase::SetReadSet(nsIMsgKeySet* readSet) {
+  mReadSet = readSet;
 
-  if (m_readSet) {
+  if (mReadSet) {
     // compare this read set with the one in the db folder info.
     // If not equivalent, sync with this one.
     nsCString dbReadSet;
     if (m_dbFolderInfo) m_dbFolderInfo->GetCharProperty("readSet", dbReadSet);
     nsCString newsrcReadSet;
-    m_readSet->Output(getter_Copies(newsrcReadSet));
+    nsresult rv = mReadSet->ToString(newsrcReadSet);
+    NS_ENSURE_SUCCESS(rv, rv);
     if (!dbReadSet.Equals(newsrcReadSet)) SyncWithReadSet();
   }
   return NS_OK;
@@ -91,14 +92,13 @@ nsresult nsNewsDatabase::MarkHdrRead(nsIMsgDBHdr* msgHdr, bool bRead,
 
   // Also update the read set that is persisted in the db folder info as well
   // as in the newsrc file.
-  NS_ENSURE_STATE(m_readSet);
-  bool isReadInNewsrc = m_readSet->IsMember(msgKey);
+  NS_ENSURE_STATE(mReadSet);
+  bool isReadInNewsrc;
+  rv = mReadSet->Has(msgKey, &isReadInNewsrc);
+  NS_ENSURE_SUCCESS(rv, rv);
   if (bRead != isReadInNewsrc) {
-    if (!bRead) {
-      m_readSet->Remove(msgKey);
-    } else {
-      m_readSet->Add(msgKey);
-    }
+    rv = bRead ? mReadSet->Add(msgKey) : mReadSet->Remove(msgKey);
+    NS_ENSURE_SUCCESS(rv, rv);
     // This is being listened to by nsMsgNewsFolder, which in turn notifies
     // the nsINntpIncomingServer about the change for the newsrc file.
     for (const nsCOMPtr<nsIDBChangeListener>& listener :
@@ -118,7 +118,7 @@ nsresult nsNewsDatabase::SyncWithReadSet() {
   nsCOMPtr<nsIMsgEnumerator> hdrs;
   nsresult rv = EnumerateMessages(getter_AddRefs(hdrs));
   NS_ENSURE_SUCCESS(rv, rv);
-  NS_ENSURE_STATE(m_readSet);
+  NS_ENSURE_STATE(mReadSet);
 
   bool hasMore = false, readInNewsrc, isReadInDB, changed = false;
   int32_t numMessages = 0, numUnreadMessages = 0;
@@ -134,7 +134,8 @@ nsresult nsNewsDatabase::SyncWithReadSet() {
 
     nsMsgKey messageKey;
     header->GetMessageKey(&messageKey);
-    readInNewsrc = m_readSet->IsMember(messageKey);
+    rv = mReadSet->Has(messageKey, &readInNewsrc);
+    NS_ENSURE_SUCCESS(rv, rv);
 
     numMessages++;
     if (!readInNewsrc) numUnreadMessages++;

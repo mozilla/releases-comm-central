@@ -16,14 +16,26 @@
  * - consecutive ranges tend to be large
  */
 export class MsgKeySet {
+  QueryInterface = ChromeUtils.generateQI(["nsIMsgKeySet"]);
+
   /**
+   * @param {string} [str] - The raw string to represent a set of articles.
+   *   See init().
+   */
+  constructor(str) {
+    this.init(str);
+  }
+
+  /**
+   * Replace the content of the set.
+   *
    * @param {string} [str] - The raw string to represent a set of articles.
    *   Items are separated by commas or whitespace. An inverted range such as
    *   "5-3" is read as its start. Parsing stops at the first invalid
    *   character, keeping what was parsed before it. The ranges are sorted and
    *   merged.
    */
-  constructor(str) {
+  init(str) {
     // An array of tuples, each tuple contains the start and end value of a sub
     // range. Kept sorted, without overlapping or adjacent ranges.
     // @type {Array<[integer, integer]>}

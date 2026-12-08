@@ -46,8 +46,7 @@ nsMsgNewsFolder::nsMsgNewsFolder(void)
     : mExpungedBytes(0),
       mGettingNews(false),
       mInitialized(false),
-      m_downloadMessageForOfflineUse(false),
-      mReadSet(nullptr) {
+      m_downloadMessageForOfflineUse(false) {
   mFolderSize = kSizeUnknown;
 }
 
@@ -482,12 +481,10 @@ nsMsgNewsFolder::UpdateSummaryFromNNTPInfo(int32_t oldest, int32_t youngest,
                                            int32_t total) {
   NS_ENSURE_STATE(mReadSet);
   /* First, mark all of the articles now known to be expired as read. */
+  nsresult rv;
   if (oldest > 1) {
-    nsCString oldSet;
-    nsCString newSet;
-    mReadSet->Output(getter_Copies(oldSet));
-    mReadSet->AddRange(1, oldest - 1);
-    mReadSet->Output(getter_Copies(newSet));
+    rv = mReadSet->AddRange(1, oldest - 1);
+    NS_ENSURE_SUCCESS(rv, rv);
   }
 
   /* Now search the newsrc line and figure out how many of these messages are
@@ -495,8 +492,12 @@ nsMsgNewsFolder::UpdateSummaryFromNNTPInfo(int32_t oldest, int32_t youngest,
 
   /* make sure youngest is a least 1. MSNews seems to return a youngest of 0. */
   if (youngest == 0) youngest = 1;
+  // Article numbers start at 1, but empty groups may be reported as "0 0 0".
+  if (oldest < 1) oldest = 1;
 
-  int32_t unread = mReadSet->CountMissingInRange(oldest, youngest);
+  int32_t unread;
+  rv = mReadSet->CountMissingInRange(oldest, youngest, &unread);
+  NS_ENSURE_SUCCESS(rv, rv);
   NS_ASSERTION(unread >= 0, "CountMissingInRange reported unread < 0");
   if (unread < 0)
     // servers can send us stuff like "211 0 41 40 nz.netstatus"
@@ -946,7 +947,7 @@ nsMsgNewsFolder::GetNewsrcLine(nsACString& newsrcLine) {
 
   if (mReadSet) {
     nsCString setStr;
-    mReadSet->Output(getter_Copies(setStr));
+    rv = mReadSet->ToString(setStr);
     if (NS_SUCCEEDED(rv)) {
       newsrcLine.Append(' ');
       newsrcLine.Append(setStr);
@@ -957,8 +958,13 @@ nsMsgNewsFolder::GetNewsrcLine(nsACString& newsrcLine) {
 }
 
 NS_IMETHODIMP nsMsgNewsFolder::SetReadSetFromStr(const nsACString& newsrcLine) {
-  mReadSet = nsMsgKeySet::Create(PromiseFlatCString(newsrcLine).get());
-  NS_ENSURE_TRUE(mReadSet, NS_ERROR_OUT_OF_MEMORY);
+  nsresult rv;
+  nsCOMPtr<nsIMsgKeySet> readSet =
+      do_CreateInstance("@mozilla.org/messenger/msgkeyset;1", &rv);
+  NS_ENSURE_SUCCESS(rv, rv);
+  rv = readSet->Init(newsrcLine);
+  NS_ENSURE_SUCCESS(rv, rv);
+  mReadSet = readSet;
 
   // Now that mReadSet is recreated, make sure it's stored in the db as well.
   nsCOMPtr<nsINewsDatabase> db = do_QueryInterface(mDatabase);
@@ -1174,8 +1180,7 @@ NS_IMETHODIMP nsMsgNewsFolder::Shutdown(bool shutdownChildren) {
 
   mInitialized = false;
   if (mReadSet) {
-    // the nsINewsDatabase holds a weak ref to the readset,
-    // and we outlive the db, so it's safe to delete it here.
+    // The nsINewsDatabase shares the readset, so drop its reference too.
     nsCOMPtr<nsINewsDatabase> db = do_QueryInterface(mDatabase);
     if (db) db->SetReadSet(nullptr);
     mReadSet = nullptr;

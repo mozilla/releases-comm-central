@@ -39,6 +39,8 @@ add_setup(() => {
  *   - Checks or changes the dialog and returns a button name, defaulting to cancel.
  * @param {number} [firstArticle=1] - First available article number.
  * @param {string} [readSet=""] - Initially read article numbers and ranges.
+ * @param {string} [knownArtsSet=""] - Initially known article numbers and
+ *   ranges.
  * @returns {Promise<number[]>} The requested article range, or an empty array
  *   when cancelled. Commits read-set changes before returning.
  */
@@ -47,7 +49,8 @@ async function withDownloadDialog(
   articleCount,
   callback,
   firstArticle = 1,
-  readSet = ""
+  readSet = "",
+  knownArtsSet = ""
 ) {
   const rootFolder = server.rootFolder;
   rootFolder.createSubfolder(groupName);
@@ -55,6 +58,7 @@ async function withDownloadDialog(
     .getChildNamed(groupName)
     .QueryInterface(Ci.nsIMsgNewsFolder);
   folder.setReadSetFromStr(readSet);
+  folder.msgDatabase.dBFolderInfo.knownArtsSet = knownArtsSet;
   const newsGroup = new NntpNewsGroup(server, folder);
 
   const dialogPromise = BrowserTestUtils.promiseAlertDialogOpen(
@@ -258,6 +262,32 @@ add_task(async function test_downloadSomeAndSaveSettings() {
       assertSettings(win, 250, markOldRead);
     });
   }
+});
+
+add_task(async function test_markOldReadSkipsArticleZero() {
+  server.maxArticles = 500;
+  server.markOldRead = true;
+  const groupName = "test.zero";
+  const range = await withDownloadDialog(
+    groupName,
+    10001,
+    win => {
+      assertSettings(win, 500, true);
+      return "accept";
+    },
+    0,
+    "",
+    "0-100"
+  );
+  Assert.deepEqual(range, [9501, 10000], "The newest 500 should be requested");
+  const folder = server.rootFolder
+    .getChildNamed(groupName)
+    .QueryInterface(Ci.nsIMsgNewsFolder);
+  Assert.equal(
+    folder.newsrcLine.split(":")[1].trim(),
+    "1-9500",
+    "Omitted headers marked read should not include article 0"
+  );
 });
 
 add_task(async function test_downloadMoreThanAvailable() {

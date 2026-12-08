@@ -7,6 +7,7 @@
 
 #include "nsMsgDatabase.h"
 #include "nsINewsDatabase.h"
+#include "nsIMsgKeySet.h"
 #include "nsTArray.h"
 #include "nsIMsgHdr.h"
 
@@ -41,8 +42,8 @@ class nsNewsDatabase : public nsMsgDatabase, public nsINewsDatabase {
 
  protected:
   virtual ~nsNewsDatabase();
-  // this is owned by the nsNewsFolder, which lives longer than the db.
-  nsMsgKeySet* m_readSet;
+  // Shared with the nsMsgNewsFolder, which keeps it in sync with the newsrc.
+  nsCOMPtr<nsIMsgKeySet> mReadSet;
 
   nsCString mCachedCharset;
 };

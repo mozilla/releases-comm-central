@@ -36,6 +36,7 @@ XPIDL_SOURCES += [
     "nsIMsgHdr.idl",
     "nsIMsgIdentity.idl",
     "nsIMsgIncomingServer.idl",
+    "nsIMsgKeySet.idl",
     "nsIMsgMailNewsUrl.idl",
     "nsIMsgMailSession.idl",
     "nsIMsgMdnGenerator.idl",

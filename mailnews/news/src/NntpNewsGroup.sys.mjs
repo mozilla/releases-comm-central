@@ -100,7 +100,9 @@ export class NntpNewsGroup {
           ? start
           : Math.max(start, end - this._server.maxArticles + 1);
         if (this._server.markOldRead && start > firstPossible) {
-          this._readKeySet.addRange(firstPossible, start - 1);
+          // Don't add article 0. Some news readers can't read a newsrc line
+          // that starts with 0.
+          this._readKeySet.addRange(Math.max(firstPossible, 1), start - 1);
           this._commitReadKeySet = true;
         }
       }

@@ -1,0 +1,45 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+#include "nsISupports.idl"
+#include "MailNewsTypes2.idl"
+
+/**
+ * A set of message keys, typically the read articles of a newsgroup as listed
+ * in a newsrc file, e.g. "1-29627,29635,29658,32861-32863".
+ */
+[scriptable, uuid(5428c3a9-2d44-4012-b20c-30941bf61f78)]
+interface nsIMsgKeySet : nsISupports {
+  /**
+   * Replace the content of the set with the keys listed in a newsrc style
+   * string.
+   *
+   * @param str - Keys and inclusive ranges of keys like "1-3", separated by
+   *   commas or whitespace. Parsing stops at the first invalid character,
+   *   keeping the keys before it. An empty string gives an empty set.
+   */
+  void init(in AUTF8String str);
+
+  boolean has(in nsMsgKey key);
+
+  void add(in nsMsgKey key);
+
+  void remove(in nsMsgKey key);
+
+  /**
+   * Add the inclusive range of keys from low to high to the set.
+   */
+  void addRange(in nsMsgKey low, in nsMsgKey high);
+
+  /**
+   * Count the keys in the inclusive range from low to high that are not in
+   * the set. Returns -1 if high is smaller than low.
+   */
+  long countMissingInRange(in nsMsgKey low, in nsMsgKey high);
+
+  /**
+   * The newsrc style string representation of the set.
+   */
+  AUTF8String toString();
+};

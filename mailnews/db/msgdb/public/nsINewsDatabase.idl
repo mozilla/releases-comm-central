@@ -4,14 +4,10 @@
 
 #include "nsISupports.idl"
 
-%{C++
-#include "nsMsgKeySet.h"
-%}
-
-[ptr] native nsMsgKeySetPtr(nsMsgKeySet);
+interface nsIMsgKeySet;
 
 [scriptable, uuid(f700208a-1dd1-11b2-b947-e4e1e4fdf278)]
 
 interface nsINewsDatabase : nsISupports {
-  [noscript] attribute nsMsgKeySetPtr readSet;
+  attribute nsIMsgKeySet readSet;
 };

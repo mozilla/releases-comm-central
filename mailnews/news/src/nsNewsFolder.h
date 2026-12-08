@@ -11,7 +11,7 @@
 
 #include "nsMsgDBFolder.h"
 #include "nsIFile.h"
-#include "nsMsgKeySet.h"
+#include "nsIMsgKeySet.h"
 #include "nsIMsgNewsFolder.h"
 #include "nsCOMPtr.h"
 #include "nsIMsgFilterList.h"
@@ -97,7 +97,7 @@ class nsMsgNewsFolder : public nsMsgDBFolder, public nsIMsgNewsFolder {
   bool mInitialized;
   bool m_downloadMessageForOfflineUse;
 
-  RefPtr<nsMsgKeySet> mReadSet;
+  nsCOMPtr<nsIMsgKeySet> mReadSet;
 
   nsCOMPtr<nsIFile> mNewsrcFilePath;
 
