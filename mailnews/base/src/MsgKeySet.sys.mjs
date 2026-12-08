@@ -18,82 +18,133 @@
 export class MsgKeySet {
   /**
    * @param {string} [str] - The raw string to represent a set of articles.
+   *   Items are separated by commas or whitespace. An inverted range such as
+   *   "5-3" is read as its start. Parsing stops at the first invalid
+   *   character, keeping what was parsed before it. The ranges are sorted and
+   *   merged.
    */
   constructor(str) {
     // An array of tuples, each tuple contains the start and end value of a sub
-    // range.
-    // @type {Array<[number, number]>}
-    this._ranges = str
-      ? str.split(",").map(part => {
-          const [start, end] = part.split("-");
-          return [+start, +end || +start];
-        })
-      : [];
+    // range. Kept sorted, without overlapping or adjacent ranges.
+    // @type {Array<[integer, integer]>}
+    this._ranges = Array.from(
+      (str ?? "").matchAll(/[\s,]*(\d+)(?:\s*-\s*(\d+))?[\s,]*/gy),
+      ([, start, end = start]) => [+start, Math.max(+start, +end)]
+    ).sort((a, b) => a[0] - b[0]);
+    this._rebuild();
   }
 
   /**
    * Add a value to the set.
    *
-   * @param {number} value - The value to add.
+   * @param {integer} value - The value to add.
    */
   add(value) {
     this.addRange(value, value);
   }
 
   /**
-   * Add a range to the set.
+   * Add a range to the set. An inverted range, with high smaller than low, is
+   * ignored.
    *
-   * @param {number} low - The smallest value of the range.
-   * @param {number} high - The largest value of the range.
+   * @param {integer} low - The smallest value of the range.
+   * @param {integer} high - The largest value of the range.
    */
   addRange(low, high) {
-    let index = 0;
-    for (const [start] of this._ranges) {
-      if (start > low) {
-        break;
-      }
-      index++;
+    if (high < low) {
+      return;
     }
-    this._ranges.splice(index, 0, [low, high]);
-    this._rebuild();
+    // Only the sub ranges from first to last overlap or touch the new range.
+    let first = this._findIndex(low);
+    if (first == -1 || this._ranges[first][1] < low - 1) {
+      first++;
+    }
+    const last = this._findIndex(high + 1);
+    if (first <= last) {
+      low = Math.min(low, this._ranges[first][0]);
+      high = Math.max(high, this._ranges[last][1]);
+    }
+    this._ranges.splice(first, last - first + 1, [low, high]);
+  }
+
+  /**
+   * Remove a value from the set.
+   *
+   * @param {integer} value - The value to remove.
+   */
+  remove(value) {
+    const index = this._findIndex(value);
+    const [start, end] = this._ranges[index] ?? [];
+    if (index == -1 || value > end) {
+      return;
+    }
+    this._ranges.splice(
+      index,
+      1,
+      ...[
+        [start, value - 1],
+        [value + 1, end],
+      ].filter(([low, high]) => low <= high)
+    );
   }
 
   /**
    * Check if a value is in the set.
    *
-   * @param {number} value - The value to check.
+   * @param {integer} value - The value to check.
    * @returns {boolean}
    */
   has(value) {
-    return this._ranges.some(([start, end]) =>
-      end ? start <= value && value <= end : start == value
-    );
+    return value <= this._ranges[this._findIndex(value)]?.[1];
+  }
+
+  /**
+   * Count the values of an inclusive range that are not in the set.
+   *
+   * @param {integer} low - The smallest value of the input range.
+   * @param {integer} high - The largest value of the input range.
+   * @returns {integer} The number of missing values, or -1 if the input range
+   *   is invalid.
+   */
+  countMissingInRange(low, high) {
+    if (low < 0 || high < low) {
+      return -1;
+    }
+    let count = high - low + 1;
+    for (const [start, end] of this._ranges) {
+      if (start > high) {
+        break;
+      }
+      count -= Math.max(0, Math.min(end, high) - Math.max(start, low) + 1);
+    }
+    return count;
   }
 
   /**
    * Get the last range that is in the input range, but not in the key set.
    *
-   * @param {number} low - The smallest value of the input range.
-   * @param {number} high - The largest value of the input range.
-   * @returns {number[]} - Array of length two with [low, high].
+   * @param {integer} low - The smallest value of the input range.
+   * @param {integer} high - The largest value of the input range.
+   * @returns {[integer, integer]|[]} The last missing range, or an empty
+   *   array if the whole input range is in the key set.
    */
   getLastMissingRange(low, high) {
-    const length = this._ranges.length;
-    for (let i = length - 1; i >= 0; i--) {
+    for (let i = this._findIndex(high); i >= 0; i--) {
       const [start, end] = this._ranges[i];
       if (end < high) {
         return [Math.max(low, end + 1), high];
-      } else if (low < start && high > start) {
-        high = start - 1;
-      } else {
+      }
+      if (start <= low) {
         return [];
       }
+      high = start - 1;
     }
     return [low, high];
   }
 
   /**
-   * Get the string representation of the key set.
+   * Get the string representation of the key set, as saved in the newsrc
+   * file: sorted and merged ranges without spaces, like "1-3,5,7-9".
    *
    * @returns {string}
    */
@@ -104,27 +155,39 @@ export class MsgKeySet {
   }
 
   /**
-   * Sub ranges may become overlapped after some operations. This method merges
-   * them if needed.
+   * Find the last sub range starting at or before a value.
+   *
+   * @param {integer} value
+   * @returns {integer} The index of the sub range, or -1 if there is none.
    */
-  _rebuild() {
-    if (this._ranges.length < 2) {
-      return;
-    }
-    const newRanges = [];
-    let [cursorStart, cursorEnd] = this._ranges[0];
-    for (const [start, end] of this._ranges.slice(1)) {
-      if (cursorEnd < start - 1) {
-        // No overlap between the two ranges.
-        newRanges.push([cursorStart, cursorEnd]);
-        cursorStart = start;
-        cursorEnd = end;
-      } else if (end > cursorEnd) {
-        // Overlapped, merge them.
-        cursorEnd = end;
+  _findIndex(value) {
+    let low = 0;
+    let high = this._ranges.length - 1;
+    while (low <= high) {
+      const mid = (low + high) >>> 1;
+      if (this._ranges[mid][0] <= value) {
+        low = mid + 1;
+      } else {
+        high = mid - 1;
       }
     }
-    newRanges.push([cursorStart, cursorEnd]);
-    this._ranges = newRanges;
+    return high;
+  }
+
+  /**
+   * Merge overlapping or adjacent sub ranges, as parsed from a string. The sub
+   * ranges must be sorted by start value.
+   */
+  _rebuild() {
+    const merged = [];
+    for (const [start, end] of this._ranges) {
+      const last = merged.at(-1);
+      if (last && start <= last[1] + 1) {
+        last[1] = Math.max(last[1], end);
+      } else {
+        merged.push([start, end]);
+      }
+    }
+    this._ranges = merged;
   }
 }
