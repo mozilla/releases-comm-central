@@ -56,7 +56,9 @@ def storybook_launch(command_context, no_temp_profile=False):
             "svg.context-properties.content.enabled=true",
             "layout.css.light-dark.enabled=true",
             "mail.provider.suppress_dialog_on_startup=true",
-            "mail.shell.checkDefaultClient=false"
+            "mail.shell.checkDefaultClient=false",
+            "mail.spotlight.firstRunDone=true",
+            "mail.winsearch.firstRunDone=true",
         ]
 
     # Work around the runprefs SettingsProvider not getting registered.
