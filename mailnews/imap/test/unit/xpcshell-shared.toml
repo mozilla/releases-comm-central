@@ -4,6 +4,8 @@
 
 ["test_autosync_date_constraints.js"]
 
+["test_autosync_keepsDatabase.js"]
+
 ["test_autosync_stops.js"]
 environment = [
   "MOZ_LOG=IMAPAutoSync:4",

@@ -85,7 +85,9 @@ nsAutoSyncState::nsAutoSyncState(nsIMsgFolder* folder, PRTime lastSyncTime)
       mLastUpdateTime(0UL),
       mProcessPointer(0U),
       mIsDownloadQChanged(false),
-      mRetryCounter(0U) {
+      mRetryCounter(0U),
+      mDiscoveryOpenedDatabase(false),
+      mDatabaseOpenBeforeStatus(false) {
   mOwnerFolder = do_GetWeakReference(folder);
   mHaveAStatusResponse = false;
 }
@@ -311,9 +313,12 @@ NS_IMETHODIMP nsAutoSyncState::ProcessExistingHeaders(
   nsCOMPtr<nsIMsgFolder> folder = do_QueryReferent(mOwnerFolder, &rv);
   NS_ENSURE_SUCCESS(rv, rv);
 
+  bool databaseWasOpen = false;
+  folder->GetDatabaseOpen(&databaseWasOpen);
   nsCOMPtr<nsIMsgDatabase> database;
   rv = folder->GetMsgDatabase(getter_AddRefs(database));
   if (!database) return NS_ERROR_FAILURE;
+  if (!databaseWasOpen) mDiscoveryOpenedDatabase = true;
 
   // create a queue to process existing headers for the first time
   if (mExistingHeadersQ.IsEmpty()) {
@@ -357,7 +362,11 @@ NS_IMETHODIMP nsAutoSyncState::ProcessExistingHeaders(
     mLastSyncTime = PR_Now();
     mExistingHeadersQ.Clear();
     mProcessPointer = 0;
-    folder->SetMsgDatabase(nullptr);
+    // Don't take the database away from anyone else using the folder.
+    if (mDiscoveryOpenedDatabase) {
+      mDiscoveryOpenedDatabase = false;
+      folder->SetMsgDatabase(nullptr);
+    }
   }
 
   return rv;
@@ -515,8 +524,9 @@ NS_IMETHODIMP nsAutoSyncState::OnStopRunningUrl(nsIURI* aUrl,
         }
       }
       if (mSyncState == stStatusIssued) {
-        // Didn't force an update above so transition back to stCompletedIdle
-        ownerFolder->SetMsgDatabase(nullptr);
+        // Didn't force an update above so transition back to stCompletedIdle.
+        // Don't take the database away from anyone else using the folder.
+        if (!mDatabaseOpenBeforeStatus) ownerFolder->SetMsgDatabase(nullptr);
         // nothing more to do.
         SetState(nsAutoSyncState::stCompletedIdle);
         // autoSyncMgr needs this notification, so manufacture it.
@@ -565,6 +575,10 @@ const char* stateStrings[] = {
 
 NS_IMETHODIMP nsAutoSyncState::SetState(int32_t aState) {
   mSyncState = aState;
+  if (aState == stStatusIssued) {
+    nsCOMPtr<nsIMsgFolder> ownerFolder = do_QueryReferent(mOwnerFolder);
+    if (ownerFolder) ownerFolder->GetDatabaseOpen(&mDatabaseOpenBeforeStatus);
+  }
   if (aState == stCompletedIdle) {
     ResetDownloadQ();
     // tell folder to let go of its cached msg db pointer

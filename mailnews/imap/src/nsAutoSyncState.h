@@ -101,6 +101,14 @@ class nsAutoSyncState final : public nsIAutoSyncState, public nsIUrlListener {
   nsTArray<nsMsgKey> mDownloadQ;
   nsTArray<nsMsgKey> mExistingHeadersQ;
   bool mHaveAStatusResponse;
+
+  // Whether the folder had no open database until ProcessExistingHeaders()
+  // opened it. Kept between calls, as large folders are processed in batches.
+  bool mDiscoveryOpenedDatabase;
+
+  // Whether the folder's database was already open when we asked the server for
+  // the folder status. Handling the response can open it.
+  bool mDatabaseOpenBeforeStatus;
 };
 
 #endif  // COMM_MAILNEWS_IMAP_SRC_NSAUTOSYNCSTATE_H_
