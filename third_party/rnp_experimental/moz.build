@@ -148,6 +148,7 @@ SOURCES += [
     "src/lib/crypto/sha1cd/sha1.c",
     "src/lib/crypto/sha1cd/ubc_check.c",
     "src/lib/enc_material.cpp",
+    "src/lib/entropy_encoding.cpp",
     "src/lib/fingerprint.cpp",
     "src/lib/json-utils.cpp",
     "src/lib/key-provider.cpp",
