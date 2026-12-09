@@ -24,9 +24,8 @@ vendoring:
   tracking: tag
   release-artifact: "rnp-{tag}.tar.gz"
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   keep:
@@ -66,21 +65,27 @@ vendoring:
     - README.adoc
     - version.txt
 
-  patches:
-    - ../patches/rnp/pr2389.patch
-    - ../patches/rnp/pr2385.patch
-
-  update-actions:
-    - action: replace-in-file-regex
-      file: '{yaml_dir}/../README.rnp'
-      pattern: '\[(tag v[0-9\.]+|commit [0-9a-f]+)\]'
-      with: '[tag {revision}]'
-    # Update rnp.symbols with exported functions
-    - action: run-command
-      cwd: "{yaml_dir}"
-      command: python
-      args: ["../../python/thirdroc/thirdroc/rnp_symbols.py", "include/rnp/rnp.h", "rnp.symbols"]
-    - action: run-command
-      cwd: "{yaml_dir}"
-      command: python
-      args: ["../../python/thirdroc/thirdroc/rnp.py"]
+  stages:
+    - name: fetch
+      actions:
+        - action: fetch
+        - action: replace-in-file-regex
+          file: '{yaml_dir}/../README.rnp'
+          pattern: '\[(tag v[0-9\.]+|commit [0-9a-f]+)\]'
+          with: '[tag {revision}]'
+        # Update rnp.symbols with exported functions
+        - action: run-command
+          cwd: "{yaml_dir}"
+          command: python
+          args: ["../../python/thirdroc/thirdroc/rnp_symbols.py", "include/rnp/rnp.h", "rnp.symbols"]
+        - action: run-command
+          cwd: "{yaml_dir}"
+          command: python
+          args: ["../../python/thirdroc/thirdroc/rnp.py"]
+    - name: patches
+      patches:
+        - ../patches/rnp/pr2389.patch
+        - ../patches/rnp/pr2385.patch
+        - ../patches/rnp/pr2391.patch
+        - ../patches/rnp/upstream-pad-rsa-to-modulus.patch
+        - ../patches/rnp/mem-include-string-h.patch

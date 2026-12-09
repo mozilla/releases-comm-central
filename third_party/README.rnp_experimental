@@ -23,7 +23,7 @@ MIN_RNP_VERSION in RNPLib.sys.mjs.
     > mach vendor -r <commit> ./moz.yaml
 
     # If there are patches to apply in moz.yaml, the process is a little different
-    > mach vendor ./moz.yaml --patch-mode none
+    > mach vendor -r <commit> ./moz.yaml --stage fetch
     # followed by
-    > mach vendor ./moz.yaml --patch-mode only
+    > mach vendor ./moz.yaml --stage patches
 

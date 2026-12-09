@@ -1,0 +1,25 @@
+This patch was added when upgrading to Botan 3.11.1 (bug 2001993)
+
+--- a/src/lib/crypto/mem.cpp
++++ b/src/lib/crypto/mem.cpp
+@@ -23,10 +23,11 @@
+  * ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+  * POSSIBILITY OF SUCH DAMAGE.
+  */
+ 
+ #include <cstdio>
++#include <string.h>
+ #include "mem.h"
+ #include "logging.h"
+ #include <botan/ffi.h>
+ 
+ void
+@@ -63,6 +64,6 @@ hex_decode(const char *hex, uint8_t *buf
+         RNP_LOG("Hex decode failed on string: %s", hex);
+         return 0;
+     }
+     return buf_len;
+ }
+-} // namespace rnp
+\ No newline at end of file
++} // namespace rnp

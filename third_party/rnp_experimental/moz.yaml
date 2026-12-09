@@ -23,9 +23,8 @@ vendoring:
   source-hosting: github
   tracking: commit
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   keep:
@@ -63,14 +62,17 @@ vendoring:
     - README.adoc
     - version.txt
 
-  update-actions:
-    - action: replace-in-file-regex
-      file: '{yaml_dir}/../README.rnp_experimental'
-      pattern: '\[(tag v[0-9\.]+|commit [0-9a-f]+)\]'
-      with: '[commit {revision}]'
-    # Update rnp_experimental.symbols with exported functions
-    - action: run-command
-      cwd: "{yaml_dir}"
-      command: python
-      args: ["../../python/thirdroc/thirdroc/rnp_symbols.py", "include/rnp/rnp.h", "rnp_experimental.symbols",
-             "-D", "RNP_EXPERIMENTAL_PQC"]
+  stages:
+    - name: fetch
+      actions:
+        - action: fetch
+        - action: replace-in-file-regex
+          file: '{yaml_dir}/../README.rnp_experimental'
+          pattern: '\[(tag v[0-9\.]+|commit [0-9a-f]+)\]'
+          with: '[commit {revision}]'
+        # Update rnp_experimental.symbols with exported functions
+        - action: run-command
+          cwd: "{yaml_dir}"
+          command: python
+          args: ["../../python/thirdroc/thirdroc/rnp_symbols.py", "include/rnp/rnp.h", "rnp_experimental.symbols",
+                 "-D", "RNP_EXPERIMENTAL_PQC"]
