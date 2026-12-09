@@ -17,8 +17,10 @@ var { get_notification_button, wait_for_notification_to_show } =
 var { MailStringUtils } = ChromeUtils.importESModule(
   "resource:///modules/MailStringUtils.sys.mjs"
 );
+var { RemoteContentUtils } = ChromeUtils.importESModule(
+  "moz-src:///comm/mail/modules/RemoteContentUtils.sys.mjs"
+);
 
-const MAIL_URI_BASE = "chrome://messenger/content/email=";
 const IMAGE_URL =
   "http://mochi.test:8888/browser/comm/mail/test/browser/content-policy/html/pass.png";
 let folder;
@@ -37,7 +39,7 @@ add_setup(async function () {
  */
 function senderPrincipal(address) {
   return Services.scriptSecurityManager.createContentPrincipal(
-    Services.io.newURI(MAIL_URI_BASE + address),
+    RemoteContentUtils.senderPermissionURI(address),
     {}
   );
 }
@@ -262,6 +264,38 @@ add_task(async function test_domainPermissions() {
         permissions: [["@co.uk", allow]],
         shouldLoad: false,
         globalBlocks: [true],
+      },
+      {
+        sender: "alice#friend@example.com",
+        permissions: [["alice#friend@example.com", allow]],
+        shouldLoad: true,
+        globalBlocks: [true],
+      },
+      {
+        sender: "alice@example.com#evil",
+        permissions: [["alice@example.com", allow]],
+        shouldLoad: false,
+        globalBlocks: [true],
+      },
+      {
+        sender: "alice@example.com?evil",
+        permissions: [["alice@example.com", allow]],
+        shouldLoad: false,
+        globalBlocks: [true],
+      },
+      {
+        sender: "alice#evil@example.org",
+        permissions: [["alice#friend@example.com", allow]],
+        shouldLoad: false,
+        globalBlocks: [true],
+      },
+      {
+        sender: "alice#evil@example.org",
+        permissions: [
+          ["alice#friend@example.com", allow],
+          ["@example.org", deny],
+        ],
+        shouldLoad: false,
       },
     ]) {
       if (!globalBlocks.includes(globalBlock)) {
@@ -498,5 +532,67 @@ add_task(async function test_allowAllExcludesSenders() {
     );
     Services.perms.removeFromPrincipal(principal, "image");
   }
+  await SpecialPowers.popPrefEnv();
+});
+
+add_task(async function test_senderMenuActionKeepsFullAddress() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["mailnews.message_display.disable_remote_image", true]],
+  });
+  const sender = "alice#friend@example.com";
+  const principal = senderPrincipal(sender);
+  registerCleanupFunction(() =>
+    Services.perms.removeFromPrincipal(principal, "image")
+  );
+  await displayMessage(sender);
+  const aboutMessage = get_about_message();
+  await wait_for_notification_to_show(
+    aboutMessage,
+    "mail-notification-top",
+    "remoteContent"
+  );
+  const button = get_notification_button(
+    aboutMessage,
+    "mail-notification-top",
+    "remoteContent",
+    { popup: "remoteContentOptions" }
+  );
+  const popup = aboutMessage.document.getElementById("remoteContentOptions");
+  EventUtils.synthesizeMouseAtCenter(button, {}, aboutMessage);
+  await BrowserTestUtils.waitForPopupEvent(popup, "shown");
+  registerCleanupFunction(() => popup.hidePopup());
+
+  const senderItem = [...popup.querySelectorAll(".allow-remote-uri")].find(
+    item => item.value == principal.origin
+  );
+  Assert.ok(senderItem, "The menu should offer the full sender address");
+  Assert.deepEqual(
+    aboutMessage.document.l10n.getAttributes(senderItem),
+    {
+      id: "allow-remote-content-sender",
+      args: { email: sender },
+    },
+    "The sender action should show the full address"
+  );
+
+  const loaded = BrowserTestUtils.browserLoaded(
+    aboutMessage.getMessagePaneBrowser()
+  );
+  popup.activateItem(senderItem);
+  await BrowserTestUtils.waitForPopupEvent(popup, "hidden");
+  await loaded;
+  await assertRemoteImage(true);
+  Assert.equal(
+    Services.perms.testExactPermissionFromPrincipal(
+      senderPrincipal("alice"),
+      "image"
+    ),
+    Services.perms.UNKNOWN_ACTION,
+    "The sender action should not allow a truncated address"
+  );
+
+  await displayMessage("alice#evil@example.org");
+  await assertRemoteImage(false);
+  Services.perms.removeFromPrincipal(principal, "image");
   await SpecialPowers.popPrefEnv();
 });

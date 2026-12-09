@@ -587,7 +587,7 @@ export var MailMigrator = {
    * Preserves the winning entry's expiration and the principal's origin attributes.
    */
   _migrateRemoteContentPermissions() {
-    const mailURIBase = "chrome://messenger/content/email=";
+    const mailURIBase = lazy.RemoteContentUtils.MAIL_URI_BASE;
     const entries = new Map();
     for (const permission of Services.perms.getAllByTypes(["image"])) {
       const spec = permission.principal.URI?.spec;
@@ -610,7 +610,7 @@ export var MailMigrator = {
         continue;
       }
       const principal = Services.scriptSecurityManager.createContentPrincipal(
-        Services.io.newURI(mailURIBase + normalized),
+        lazy.RemoteContentUtils.senderPermissionURI(normalized),
         permission.principal.originAttributes
       );
       let entry = entries.get(principal.origin);

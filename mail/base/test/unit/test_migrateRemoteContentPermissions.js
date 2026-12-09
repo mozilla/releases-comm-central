@@ -37,6 +37,7 @@ add_task(function test_migrateSenderPermissions() {
     ["alice*test@EXAMPLE.COM", allow],
     ["alice%tag@EXAMPLE.COM", allow],
     ["literal@[127.0.0.1]", deny],
+    ["carol@example.org%23x", allow],
   ];
   const expected = [
     ["alice@example.com", deny],
@@ -48,6 +49,7 @@ add_task(function test_migrateSenderPermissions() {
     ["alice*test@example.com", allow],
     ["alice%tag@example.com", allow],
     ["literal@[127.0.0.1]", deny],
+    ["carol@example.org%23x", allow],
   ];
   registerCleanupFunction(() => {
     Services.perms.removeAll();
@@ -102,6 +104,14 @@ add_task(function test_migrateSenderPermissions() {
       );
     }
   }
+  Assert.equal(
+    Services.perms.testExactPermissionFromPrincipal(
+      senderPrincipal("carol@example.org"),
+      "image"
+    ),
+    Services.perms.UNKNOWN_ACTION,
+    "An encoded # in the domain should not migrate to a truncated address"
+  );
   Assert.equal(
     Services.perms.testExactPermissionFromPrincipal(site, "image"),
     allow,

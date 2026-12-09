@@ -88,8 +88,10 @@ Sender permissions use the `image` permission type and synthetic principals
 whose URIs start with `chrome://messenger/content/email=`. Domain entries append
 `@` and the lowercase ASCII/ACE domain to this prefix. Full-address entries use
 the same domain normalization and preserve the local part, including literal
-asterisks. Profile migration normalizes existing entries. Block wins when
-equivalent entries conflict, and the winning entry retains its expiration.
+asterisks. `#` and `?` in the address are percent-encoded so the URL parser
+cannot truncate it at a fragment or query. Profile migration normalizes
+existing entries. Block wins when equivalent entries conflict, and the winning
+entry retains its expiration.
 
 `nsMsgContentPolicy::GetRemoteContentPermissionForSender` first checks the full
 sender address, then the sender's domain and its parents, stopping at the base

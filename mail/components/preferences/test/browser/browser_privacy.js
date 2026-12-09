@@ -15,6 +15,9 @@ const { OSKeyStoreTestUtils } = ChromeUtils.importESModule(
 const { CreateInBackend } = ChromeUtils.importESModule(
   "resource:///modules/accountcreation/CreateInBackend.sys.mjs"
 );
+const { RemoteContentUtils } = ChromeUtils.importESModule(
+  "moz-src:///comm/mail/modules/RemoteContentUtils.sys.mjs"
+);
 
 add_task(async () => {
   await testCheckboxes(
@@ -458,12 +461,13 @@ add_task(async function test_normalizedSenderAddresses() {
     ["alice@xn--bcher-kva.invalid", "alice@xn--bcher-kva.invalid"],
     ["alice*test@EXAMPLE.INVALID", "alice*test@example.invalid"],
     ["*@EXAMPLE.INVALID", "*@example.invalid"],
+    ["alice#friend?x@EXAMPLE.INVALID", "alice#friend?x@example.invalid"],
     ["@EXAMPLE.INVALID", "@example.invalid"],
   ];
   const cleanup = () => {
     for (const [, address] of addresses) {
       const principal = Services.scriptSecurityManager.createContentPrincipal(
-        Services.io.newURI(`chrome://messenger/content/email=${address}`),
+        RemoteContentUtils.senderPermissionURI(address),
         {}
       );
       Services.perms.removeFromPrincipal(principal, "image");
@@ -501,7 +505,7 @@ add_task(async function test_normalizedSenderAddresses() {
     addresses.map(([, normalized]) => normalized)
   )) {
     assertPermission(
-      `chrome://messenger/content/email=${address}`,
+      RemoteContentUtils.senderPermissionURI(address).spec,
       "image",
       Services.perms.ALLOW_ACTION
     );

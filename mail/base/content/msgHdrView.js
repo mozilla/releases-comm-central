@@ -3984,20 +3984,19 @@ function onRemoteContentOptionsShowing(event) {
   const popup = event.target;
   const origins = popup.value ? popup.value.split(" ") : [];
   const count = origins.length;
-  const mailURIBase = "chrome://messenger/content/email=";
+  const mailURIBase = RemoteContentUtils.MAIL_URI_BASE;
   const address = MailServices.headerParser.parseEncodedHeader(
     gMessage.author
   )[0]?.email;
   let senderDomain;
+  let senderOrigin;
   let domainOrigin;
   if (address) {
-    const mailPrincipal = Services.scriptSecurityManager.createContentPrincipal(
-      Services.io.newURI(
-        mailURIBase + RemoteContentUtils.normalizeSenderAddress(address)
-      ),
+    senderOrigin = Services.scriptSecurityManager.createContentPrincipal(
+      RemoteContentUtils.senderPermissionURI(address),
       {}
-    );
-    origins.push(mailPrincipal.origin);
+    ).origin;
+    origins.push(senderOrigin);
 
     try {
       const atIndex = address.lastIndexOf("@");
@@ -4005,7 +4004,7 @@ function onRemoteContentOptionsShowing(event) {
         atIndex > 0 ? address.slice(atIndex + 1) : ""
       );
       domainOrigin = Services.scriptSecurityManager.createContentPrincipal(
-        Services.io.newURI(`${mailURIBase}@${senderDomain}`),
+        RemoteContentUtils.senderPermissionURI(`@${senderDomain}`),
         {}
       ).origin;
       origins.push(domainOrigin);
@@ -4029,9 +4028,9 @@ function onRemoteContentOptionsShowing(event) {
           domain: senderDomain,
         }
       );
-    } else if (origin.startsWith(mailURIBase)) {
+    } else if (origin == senderOrigin) {
       document.l10n.setAttributes(menuitem, "allow-remote-content-sender", {
-        email: origin.slice(mailURIBase.length),
+        email: RemoteContentUtils.normalizeSenderAddress(address),
       });
     } else {
       let labelId = "allow-remote-content-resource";
@@ -4092,7 +4091,7 @@ function allowRemoteContentForURI(aUriSpec, aReload = true) {
 function allowRemoteContentForAll(aListNode) {
   const uriNodes = aListNode.querySelectorAll(".allow-remote-uri");
   for (const uriNode of uriNodes) {
-    if (!uriNode.value.startsWith("chrome://messenger/content/email=")) {
+    if (!uriNode.value.startsWith(RemoteContentUtils.MAIL_URI_BASE)) {
       allowRemoteContentForURI(uriNode.value, false);
     }
   }

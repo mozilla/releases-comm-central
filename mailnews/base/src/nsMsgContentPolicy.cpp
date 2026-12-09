@@ -88,8 +88,11 @@ uint32_t nsMsgContentPolicy::GetRemoteContentPermissionForSender(
   if (emailAddress.IsEmpty()) return nsIPermissionManager::UNKNOWN_ACTION;
 
   auto getPermission = [&](const nsACString& address) -> uint32_t {
-    nsAutoCString mailSpec("chrome://messenger/content/email=");
-    mailSpec.Append(address);
+    // Must match RemoteContentUtils.senderPermissionURI.
+    nsAutoCString escaped(address);
+    escaped.ReplaceSubstring("#"_ns, "%23"_ns);
+    escaped.ReplaceSubstring("?"_ns, "%3F"_ns);
+    nsAutoCString mailSpec("chrome://messenger/content/email="_ns + escaped);
     nsCOMPtr<nsIURI> mailURI;
     nsresult lookupRv = NS_NewURI(getter_AddRefs(mailURI), mailSpec);
     if (NS_FAILED(lookupRv)) return nsIPermissionManager::UNKNOWN_ACTION;

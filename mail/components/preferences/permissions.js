@@ -25,12 +25,6 @@ window.addEventListener("keypress", event => {
   gPermissionManager.onWindowKeyPress(event);
 });
 
-/**
- * Magic URI base used so the permission manager can store
- * remote content permissions for a given email address.
- */
-var MAILURI_BASE = "chrome://messenger/content/email=";
-
 function Permission(principal, type, capability) {
   this.principal = principal;
   this.origin = principal.origin;
@@ -54,10 +48,11 @@ var gPermissionManager = {
     },
     getCellText(aRow, aColumn) {
       if (aColumn.id == "siteCol") {
-        return gPermissionManager._permissions[aRow].origin.replace(
-          MAILURI_BASE,
-          ""
-        );
+        const origin = gPermissionManager._permissions[aRow].origin;
+        if (origin.startsWith(RemoteContentUtils.MAIL_URI_BASE)) {
+          return RemoteContentUtils.senderAddressFromOrigin(origin);
+        }
+        return origin;
       } else if (aColumn.id == "statusCol") {
         return gPermissionManager._permissions[aRow].capability;
       }
@@ -155,10 +150,9 @@ var gPermissionManager = {
     const principals = [];
     try {
       if (this._type == "image" && input_url.startsWith("@")) {
-        input_url =
-          MAILURI_BASE +
-          "@" +
-          RemoteContentUtils.normalizeSenderDomain(input_url.slice(1));
+        input_url = RemoteContentUtils.senderPermissionURI(
+          "@" + RemoteContentUtils.normalizeSenderDomain(input_url.slice(1))
+        ).spec;
       }
       // The origin accessor on the principal object will throw if the
       // principal doesn't have a canonical origin representation. This will
@@ -180,10 +174,7 @@ var gPermissionManager = {
         if (this._type == "image" && input_url.includes("@")) {
           this._addPrincipalToList(
             principals,
-            Services.io.newURI(
-              MAILURI_BASE +
-                RemoteContentUtils.normalizeSenderAddress(input_url)
-            )
+            RemoteContentUtils.senderPermissionURI(input_url)
           );
         } else {
           this._addPrincipalToList(
