@@ -128,6 +128,11 @@ nsMsgDBService::~nsMsgDBService() {
 #endif
 }
 
+NS_IMETHODIMP nsMsgDBService::RemoveFromCache(nsIMsgDatabase* db) {
+  m_dbCache.RemoveElement(static_cast<nsMsgDatabase*>(db));
+  return NS_OK;
+}
+
 NS_IMETHODIMP nsMsgDBService::OpenFolderDB(nsIMsgFolder* aFolder,
                                            bool aLeaveInvalidDB,
                                            nsIMsgDatabase** _retval) {
@@ -1115,6 +1120,67 @@ nsresult nsMsgDatabase::Open(nsMsgDBService* aDBService, nsIFile* summaryFile,
     return rv;
   }
 
+  if (NS_SUCCEEDED(rv)) {
+    NS_ENSURE_STATE(m_dbFolderInfo);
+
+    // Check if any migration is required.
+    uint32_t version;
+    rv = m_dbFolderInfo->GetVersion(&version);
+    NS_ENSURE_SUCCESS(rv, rv);
+    if (version != kMsgDBVersion) {
+      // Uh-oh... This database requires upgrading.
+      MOZ_LOG_FMT(
+          DBLog, LogLevel::Warning,
+          "DB migration required to upgrade '{}' from version {} to version {}",
+          summaryFile->HumanReadablePath(), version, kMsgDBVersion);
+
+      // See https://bugzilla.mozilla.org/show_bug.cgi?id=2094941 for the
+      // planned version numbers.
+      // But for now, no migrations are defined.
+      rv = NS_MSG_ERROR_FOLDER_SUMMARY_OUT_OF_DATE;
+
+      // In the near future, we'll have virtual functions to perform whatever
+      // migration steps are needed. Virtual because most migrations will only
+      // apply to one class of database.
+      // The DB version is kept in sync across all database classes.
+      // For example, migration 1->2 will be the IMAP UID separation migration,
+      // (Bug 1806770) so Migrate1To2() will be implemented for
+      // nsImapMailDatabase, but will be no-ops for the other DB classes.
+      // The migration functions will operate in-place (the DB is already in
+      // RAM). A commit to update the on-disk data will only be performed upon
+      // a successful migration.
+      //
+      // Example:
+      //
+      //  if (version == 1) {
+      //   rv = Migrate1To2();
+      //   if (NS_SUCCEEDED(rv)) {
+      //     version = 2;
+      //   }
+      // }
+      // // We can move up more than one version at a time...
+      // if( version == 2) {
+      //   rv = Migrate2To3();
+      //   if (NS_SUCCEEDED(rv)) {
+      //     version = 3;
+      //   }
+      // }
+      //
+      // if(NS_SUCCEEDED(rv)) {
+      //   // Update the version number...
+      //   rv = m_dbFolderInfo->SetVersion(kMsgDBVersion);
+      //   if (NS_SUCCEEDED(rv)) {
+      //     // ... and commit all the changes.
+      //     rv = Commit(nsMsgDBCommitType::kCompressCommit);
+      //   }
+      // }
+
+      if (NS_FAILED(rv)) {
+        MOZ_LOG_FMT(DBLog, LogLevel::Error, "DB migration failed for '{}': {}",
+                    summaryFile->HumanReadablePath(), rv);
+      }
+    }
+  }
   return CheckForErrors(rv, aCreate, aLeaveInvalidDB, aDBService, summaryFile);
 }
 
@@ -1129,7 +1195,6 @@ nsresult nsMsgDatabase::CheckForErrors(nsresult err, bool create,
                                        bool leaveInvalid,
                                        nsMsgDBService* aDBService,
                                        nsIFile* summaryFile) {
-  nsCOMPtr<nsIDBFolderInfo> folderInfo;
   bool summaryFileExists;
   bool newFile = false;
   bool deleteInvalidDB = false;
@@ -1222,6 +1287,11 @@ nsresult nsMsgDatabase::CheckForErrors(nsresult err, bool create,
  * Open the MDB database synchronously or async based on sync argument.
  * If successful, this routine will set up the m_mdbStore and m_mdbEnv of
  * the database object so other database calls can work.
+ *
+ * If `create` is true, this method will succeed even if `dbFile` doesn't
+ * already exist.
+ * If `create is false, and `dbFile` doesn't already exist, this method will
+ * fail with NS_MSG_ERROR_FOLDER_SUMMARY_MISSING.
  */
 nsresult nsMsgDatabase::OpenMDB(nsIFile* dbFile, bool create) {
   PROFILER_MARKER_TEXT("nsMsgDatabase::OpenMDB", MAILNEWS,
@@ -1544,7 +1614,6 @@ const char* kFixedBadRefThreadingProp = "fixedBadRefThreading";
 // set up empty tables, dbFolderInfo, etc.
 nsresult nsMsgDatabase::InitNewDB() {
   nsresult err = NS_OK;
-
   err = InitMDBInfo();
   if (NS_SUCCEEDED(err)) {
     nsDBFolderInfo* dbFolderInfo = new nsDBFolderInfo(this);

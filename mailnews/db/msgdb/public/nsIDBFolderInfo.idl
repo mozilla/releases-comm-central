@@ -61,7 +61,7 @@ interface nsIDBFolderInfo : nsISupports {
 
   attribute long long expungedBytes;
   attribute ImapUid imapUidValidity;
-  readonly attribute unsigned long version;
+  attribute unsigned long version;
   attribute long imapTotalPendingMessages;
   attribute long imapUnreadPendingMessages;
 

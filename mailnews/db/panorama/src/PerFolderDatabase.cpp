@@ -1384,7 +1384,14 @@ NS_IMETHODIMP FolderInfo::SetImapUidValidity(ImapUid imapUidValidity) {
   return SetUint32Property("imapUidValidity",
                            static_cast<uint32_t>(imapUidValidity));
 }
-NS_IMETHODIMP FolderInfo::GetVersion(uint32_t* aVersion) {
+
+NS_IMETHODIMP FolderInfo::GetVersion(uint32_t* version) {
+  // The per-folder DB version number should never be used under Panorama.
+  return NS_ERROR_NOT_IMPLEMENTED;
+}
+
+NS_IMETHODIMP FolderInfo::SetVersion(uint32_t version) {
+  // The per-folder DB version number should never be used under Panorama.
   return NS_ERROR_NOT_IMPLEMENTED;
 }
 

@@ -212,6 +212,11 @@ interface nsIMsgDBService : nsISupports
   nsIMsgDatabase cachedDBForFilePath(in nsIFile filePath);
 
   /**
+   * Remove the db from the cache (for testing).
+   */
+  void removeFromCache(in nsIMsgDatabase db);
+
+  /**
    * Close the db for a folder, if already open.
    *
    * @param aFolder   The folder to close the cached (open) db for.

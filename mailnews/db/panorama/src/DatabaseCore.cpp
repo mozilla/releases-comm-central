@@ -958,6 +958,12 @@ NS_IMETHODIMP DatabaseCore::CachedDBForFilePath(nsIFile* filePath,
 
   return NS_ERROR_FAILURE;
 }
+
+NS_IMETHODIMP DatabaseCore::RemoveFromCache(nsIMsgDatabase* db) {
+  // No reason for Panorama to cache PerFolderDatabase objects.
+  return NS_OK;
+}
+
 NS_IMETHODIMP DatabaseCore::ForceFolderDBClosed(nsIMsgFolder* aFolder) {
   return NS_ERROR_NOT_IMPLEMENTED;
 }

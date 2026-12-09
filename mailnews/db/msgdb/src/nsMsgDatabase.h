@@ -55,9 +55,6 @@ class nsMsgDBService final : public nsIMsgDBService {
   void EnsureCached(nsMsgDatabase* pMessageDB) {
     if (!m_dbCache.Contains(pMessageDB)) m_dbCache.AppendElement(pMessageDB);
   }
-  void RemoveFromCache(nsMsgDatabase* pMessageDB) {
-    m_dbCache.RemoveElement(pMessageDB);
-  }
 
  protected:
   ~nsMsgDBService();

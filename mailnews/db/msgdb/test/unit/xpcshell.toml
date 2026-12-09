@@ -1,6 +1,8 @@
 [DEFAULT]
 head = "head_maildb.js"
 
+["test_dbversion.js"]
+
 ["test_enumerator_cleanup.js"]
 
 ["test_filter_enumerator.js"]

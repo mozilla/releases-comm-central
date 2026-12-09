@@ -261,6 +261,14 @@ NS_IMETHODIMP nsDBFolderInfo::GetVersion(uint32_t* version) {
   return NS_OK;
 }
 
+// NOTE: The `version` attr should be really be publicly read-only. But we'll
+// expose it as writable to ease testing.
+NS_IMETHODIMP nsDBFolderInfo::SetVersion(uint32_t version) {
+  m_version = version;
+  SetUint32PropertyWithToken(m_versionColumnToken, version);
+  return NS_OK;
+}
+
 NS_IMETHODIMP nsDBFolderInfo::GetValid(bool* valid) {
   *valid = m_valid;
   return NS_OK;
