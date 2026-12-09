@@ -34,7 +34,6 @@ add_setup(async function () {
   IMAPPump.mailbox.specialUseFlag = "\\Inbox";
   IMAPPump.mailbox.subscribed = true;
 
-  // need all mail folder to identify this as gmail server.
   IMAPPump.daemon.createMailbox("[Gmail]", { flags: ["\\NoSelect"] });
   IMAPPump.daemon.createMailbox("[Gmail]/All Mail", {
     subscribed: true,

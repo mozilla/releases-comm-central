@@ -49,6 +49,8 @@ tags = ["foldernames"]
 
 ["test_gmailOfflineMsgStore.js"]
 
+["test_gmailStoreArgFormat.js"]
+
 ["test_ignoreSubscription.js"]
 
 ["test_imapAccountKeyHeader.js"]

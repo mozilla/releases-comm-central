@@ -2093,7 +2093,8 @@ export var IMAP_RFC2177_extension = {
 export var IMAP_GMAIL_extension = {
   preload(toBeThis) {
     toBeThis._preGMAIL_STORE = toBeThis.STORE;
-    toBeThis._preGMAIL_STORE_argFormat = toBeThis._argFormat.STORE;
+    // Keep the arguments of a STORE as they were sent, since X-GM-LABELS
+    // takes values that aren't flags.
     toBeThis._argFormat.STORE = ["number", "atom", "..."];
     toBeThis._DEFAULT_LIST = toBeThis.LIST;
   },
@@ -2136,9 +2137,13 @@ export var IMAP_GMAIL_extension = {
   STORE(args, uid) {
     const regex = /[+-]?FLAGS.*/;
     if (regex.test(args[1])) {
-      // if we are storing flags, use the method that was overridden
-      this._argFormat = this._preGMAIL_STORE_argFormat;
-      args = this._treatArgs(args, "STORE");
+      if (args.length < 3) {
+        return "BAD no flags to store";
+      }
+      // If we are storing flags, use the method that was overridden. The
+      // arguments were parsed with the format below, which leaves the flags
+      // as they were sent, so parse those as that method expects them.
+      args[2] = formatArg(args[2], "flag|(flag)");
       return this._preGMAIL_STORE(args, uid);
     }
     // otherwise, handle gmail specific cases
@@ -2399,17 +2404,17 @@ export var IMAP_RFC4315_extension = {
     }
     return response;
   },
-  COPY(args) {
-    const mailbox = this._daemon.getMailbox(args[0]);
+  COPY(args, uid) {
+    const mailbox = this._daemon.getMailbox(args[1]);
     if (mailbox) {
       var first = mailbox.uidnext;
     }
-    let response = this._preRFC4315COPY(args, true);
+    let response = this._preRFC4315COPY(args, uid);
     if (response.indexOf("OK") == 0) {
       const last = mailbox.uidnext - 1;
       response =
         "OK [COPYUID " +
-        this._selectedMailbox.uidvalidity +
+        mailbox.uidvalidity +
         " " +
         args[0] +
         " " +
@@ -2421,18 +2426,18 @@ export var IMAP_RFC4315_extension = {
     }
     return response;
   },
-  MOVE(args) {
+  MOVE(args, uid) {
     const mailbox = this._daemon.getMailbox(args[1]);
     if (mailbox) {
       var first = mailbox.uidnext;
     }
-    let response = this._preRFC4315MOVE(args, true);
+    let response = this._preRFC4315MOVE(args, uid);
     if (response.includes("OK MOVE")) {
       const last = mailbox.uidnext - 1;
       response = response.replace(
         "OK MOVE",
         "OK [COPYUID " +
-          this._selectedMailbox.uidvalidity +
+          mailbox.uidvalidity +
           " " +
           args[0] +
           " " +
