@@ -1,0 +1,56 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+---
+loader: taskgraph.loader.transform:loader
+
+transforms:
+    - taskgraph.transforms.task_context
+    - gecko_taskgraph.transforms.release:run_on_releases
+    - gecko_taskgraph.transforms.task:transforms
+
+task-defaults:
+    run-on-repo-type: [hg]
+    description: Submit nightly release metadata to ship it
+    attributes:
+        shippable: true
+    task-context:
+        from-parameters:
+            moz_build_date: moz_build_date
+            project: project
+            version: version
+        from-custom:
+            - release-level
+        substitution-fields:
+            - scopes
+            - worker
+    worker-type: shipit
+    worker:
+        implementation: shipit-nightly-metadata
+    scopes:
+        by-release-level:
+            production:
+                - project:comm:thunderbird:releng:ship-it:server:production
+                - project:comm:thunderbird:releng:ship-it:action:create-new-nightly-release
+            staging:
+                - project:comm:thunderbird:releng:ship-it:server:staging
+                - project:comm:thunderbird:releng:ship-it:action:create-new-nightly-release
+    shipping-phase: ship
+    treeherder:
+        symbol: Rel(metadata)
+        kind: other
+        tier: 1
+
+tasks:
+    thunderbird:
+        run-on-releases: ["nightly"]
+        run-on-projects: ["comm-central"]
+        shipping-product: thunderbird
+        treeherder:
+            platform: thunderbird-release/opt
+        worker:
+            product: thunderbird
+            channel: nightly
+            buildid: "{moz_build_date}"
+            version: "{version}"
+            locales-file: comm/mail/locales/all-locales
