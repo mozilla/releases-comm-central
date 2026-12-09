@@ -30,6 +30,9 @@ const { MailServices } = ChromeUtils.importESModule(
 var { MailConsts } = ChromeUtils.importESModule(
   "resource:///modules/MailConsts.sys.mjs"
 );
+const { EnigmailConstants } = ChromeUtils.importESModule(
+  "chrome://openpgp/content/modules/constants.sys.mjs"
+);
 
 const MSG_TEXT = "Sundays are nothing without callaloo.";
 
@@ -167,6 +170,57 @@ add_task(async function testOpenSignedDateMismatch() {
   Assert.ok(
     !OpenPGPTestUtils.hasEncryptedIconState(aboutMessage.document, "ok"),
     "encrypted icon should NOT be shown"
+  );
+  await BrowserTestUtils.closeWindow(msgc);
+});
+
+/**
+ * Test that a signed (only) message, signed by a verified key, but with
+ * a missing or unparseable email date, is shown with invalid signature.
+ */
+add_task(async function testOpenSignedMissingOrInvalidDate() {
+  for (const file of [
+    "data/eml/signed-no-email-date.eml",
+    "data/eml/signed-invalid-email-date.eml",
+  ]) {
+    const msgc = await open_message_from_file(
+      new FileUtils.File(getTestFilePath(file))
+    );
+    const aboutMessage = get_about_message(msgc);
+
+    Assert.ok(
+      getMsgBodyTxt(msgc).includes(MSG_TEXT),
+      `message text should be in body of ${file}`
+    );
+    Assert.ok(
+      OpenPGPTestUtils.hasNoSignedIconState(aboutMessage.document),
+      `signed icon should NOT be shown for ${file}`
+    );
+    Assert.equal(
+      aboutMessage.Enigmail.hdrView.msgSignatureState,
+      EnigmailConstants.MSG_SIG_INVALID_DATE_MISMATCH,
+      `signature state should be date mismatch for ${file}`
+    );
+    await BrowserTestUtils.closeWindow(msgc);
+  }
+});
+
+/**
+ * Test that a signed (only) message, signed by a verified key, with a
+ * lowercase date header matching the signature date shows as verified.
+ */
+add_task(async function testOpenSignedLowercaseDateHeader() {
+  const msgc = await open_message_from_file(
+    new FileUtils.File(
+      getTestFilePath("data/eml/signed-lowercase-email-date.eml")
+    )
+  );
+  const aboutMessage = get_about_message(msgc);
+
+  Assert.ok(getMsgBodyTxt(msgc).includes(MSG_TEXT), "message text is in body");
+  Assert.ok(
+    OpenPGPTestUtils.hasSignedIconState(aboutMessage.document, "verified"),
+    "signed icon should be shown for status verified"
   );
   await BrowserTestUtils.closeWindow(msgc);
 });
