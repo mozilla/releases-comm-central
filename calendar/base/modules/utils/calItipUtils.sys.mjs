@@ -1622,6 +1622,11 @@ function updateItem(item, itipItemItem) {
     newItem.alarmLastAck = oldItem.alarmLastAck;
     const cats = oldItem.getCategories();
     newItem.setCategories(cats);
+
+    const invitedAttendeeId = oldItem.getProperty("X-MOZ-INVITED-ATTENDEE");
+    if (invitedAttendeeId && newItem.getAttendeeById(invitedAttendeeId)) {
+      newItem.setProperty("X-MOZ-INVITED-ATTENDEE", invitedAttendeeId);
+    }
   }
 
   const newItem = item.clone();

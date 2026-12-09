@@ -279,6 +279,8 @@ async function doReplyTest(transport, identity, partStat) {
  *   user is prompted.
  * @property {boolean} isMajor For update tests indicates if the changes expected
  *  are major or minor.
+ * @property {string} invitedAttendeeId For update tests, the expected value of
+ *  X-MOZ-INVITED-ATTENDEE on the updated event.
  */
 
 /**
@@ -466,7 +468,7 @@ const actionIds = {
  * @param {ImipBarActionTestConf} conf
  */
 async function doMajorUpdateTest(conf) {
-  const { transport, identity, calendar, partStat, isRecurring, noReply } = conf;
+  const { transport, identity, calendar, partStat, isRecurring, noReply, invitedAttendeeId } = conf;
   let event = (await CalendarTestUtils.monthView.waitForItemAt(window, 3, 4, 1)).item.parentItem;
   const prevEventIcs = event.icalString;
 
@@ -538,6 +540,13 @@ async function doMajorUpdateTest(conf) {
       "2.participationStatus": partStat,
       "2.id": "mailto:receiver@example.com",
     });
+  }
+  if (invitedAttendeeId) {
+    Assert.equal(
+      event.getProperty("X-MOZ-INVITED-ATTENDEE"),
+      invitedAttendeeId,
+      "X-MOZ-INVITED-ATTENDEE should be kept on the updated event"
+    );
   }
   await calendar.deleteItem(event);
 }

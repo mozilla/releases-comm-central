@@ -221,3 +221,57 @@ add_task(async function testMajorUpdateToDeclinedWithoutResponse() {
     });
   }
 });
+
+/**
+ * Tests that a major update keeps using the attendee picked in the identity
+ * prompt when the calendar's email identity is not on the guest list.
+ */
+add_task(async function testMajorUpdateKeepsPromptedIdentity() {
+  const otherAccount = MailServices.accounts.createAccount();
+  otherAccount.incomingServer = MailServices.accounts.createIncomingServer(
+    "calendar",
+    "example.com",
+    "imap"
+  );
+  const otherIdentity = MailServices.accounts.createIdentity();
+  otherIdentity.email = "calendar@example.com";
+  otherAccount.addIdentity(otherIdentity);
+  calendar.setProperty("imip.identity.key", otherIdentity.key);
+
+  registerCleanupFunction(() => {
+    calendar.deleteProperty("imip.identity.key");
+    MailServices.accounts.removeAccount(otherAccount, true);
+  });
+
+  for (const partStat of ["ACCEPTED", "DECLINED"]) {
+    transport.reset();
+    const dialogPromise = BrowserTestUtils.promiseAlertDialog(
+      null,
+      "chrome://calendar/content/calendar-itip-identity-dialog.xhtml",
+      {
+        async callback(win) {
+          const menulist = win.document.getElementById("identity-menu");
+          for (let i = 0; i < menulist.itemCount; i++) {
+            if (menulist.getItemAtIndex(i).value == identity.fullAddress) {
+              menulist.selectedIndex = i;
+            }
+          }
+          win.document.querySelector("dialog").getButton("accept").click();
+        },
+      }
+    );
+    const invite = new FileUtils.File(getTestFilePath("data/single-event.eml"));
+    const win = await openImipMessage(invite);
+    await clickAction(win, "imipAcceptButton");
+    await dialogPromise;
+
+    await BrowserTestUtils.closeWindow(win);
+    await doMajorUpdateTest({
+      transport,
+      identity,
+      calendar,
+      partStat,
+      invitedAttendeeId: `mailto:${identity.email}`,
+    });
+  }
+});
