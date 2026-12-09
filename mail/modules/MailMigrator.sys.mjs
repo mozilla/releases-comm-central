@@ -30,7 +30,7 @@ export var MailMigrator = {
   _migrateUI() {
     // The code for this was ported from
     // mozilla/browser/components/nsBrowserGlue.js
-    const UI_VERSION = 68;
+    const UI_VERSION = 69;
     const UI_VERSION_PREF = "mail.ui-rdf.version";
     let currentUIVersion = Services.prefs.getIntPref(UI_VERSION_PREF, 0);
 
@@ -534,6 +534,28 @@ export var MailMigrator = {
 
       if (currentUIVersion < 68) {
         this._migrateRemoteContentPermissions();
+      }
+
+      if (currentUIVersion < 69) {
+        // Bug 2048831 - folder discovery used to write the path of the trash
+        // folder it found into trash_folder_name, which now means the user
+        // picked that folder. Clear the paths it wrote, which are recognisable
+        // by being the default path, so the folder the server reports as
+        // \Trash special-use is used again. Discovery and the folder picker
+        // wrote the same pref, so this also clears the choice of a user who
+        // picked a folder named "Trash" themselves, and the folder the server
+        // reports is used until they pick it again. From now on only picking
+        // a folder writes the pref, so the two can be told apart.
+        for (const server of MailServices.accounts.allServers) {
+          if (server.type != "imap") {
+            continue;
+          }
+          if (server.getStringValue("trash_folder_name") == "Trash") {
+            Services.prefs.clearUserPref(
+              `mail.server.${server.key}.trash_folder_name`
+            );
+          }
+        }
       }
 
       // Migration tasks that may take a long time are not run immediately, but

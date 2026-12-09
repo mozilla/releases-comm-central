@@ -912,6 +912,12 @@ nsresult nsImapProtocol::SetupWithUrl(nsIURI* aURL, nsISupports* aConsumer) {
     imapServer->GetSendID(&m_sendID);
 
     m_canonicalTrashFolderPath.Truncate();
+    // The pref only holds a path when the user picked a trash folder. Without
+    // one, the folder the server reports as \Trash special-use is used, see
+    // MailboxDiscoveryFinished().
+    nsAutoCString pickedTrashFolderPath;
+    server->GetStringValue(PREF_TRASH_FOLDER_PATH, pickedTrashFolderPath);
+    m_trashFolderPicked = !pickedTrashFolderPath.IsEmpty();
     nsAutoCString trashFolderPath;
     if (NS_SUCCEEDED(imapServer->GetTrashFolderName(trashFolderPath))) {
       m_trashFolderPathUtf8 = trashFolderPath;
@@ -5085,6 +5091,15 @@ void nsImapProtocol::DiscoverMailboxSpec(nsImapMailboxSpec* adoptedBoxSpec) {
     adoptedBoxSpec->mBoxFlags |= hashValue;
   }
 
+  // Remember the mailbox the server reports as \Trash special-use, whatever
+  // it is named and whether or not it is subscribed. MailboxDiscoveryFinished()
+  // uses it if no trash folder turns up among the discovered mailboxes.
+  if ((adoptedBoxSpec->mBoxFlags & kImapXListTrash) &&
+      !adoptedBoxSpec->mAllocatedPathName.IsEmpty() &&
+      m_specialUseTrashPath.IsEmpty()) {
+    m_specialUseTrashPath = adoptedBoxSpec->mAllocatedPathName;
+  }
+
   switch (m_hierarchyNameState) {
     case kXListing:
       if (adoptedBoxSpec->mBoxFlags &
@@ -5129,6 +5144,9 @@ void nsImapProtocol::DiscoverMailboxSpec(nsImapMailboxSpec* adoptedBoxSpec) {
           nsPrefix)  // if no personal namespace, there can be no Trash folder
       {
         bool onlineTrashFolderExists = false;
+        if (adoptedBoxSpec->mBoxFlags & kImapXListTrash) {
+          m_specialUseTrashDiscovered = true;
+        }
         if (adoptedBoxSpec->mBoxFlags & (kImapTrash | kImapXListTrash)) {
           m_hostSessionList->SetOnlineTrashFolderExistsForHost(
               GetImapServerKey(), true);
@@ -7456,6 +7474,8 @@ void nsImapProtocol::DiscoverMailboxList() {
   // need to.
   m_hostSessionList->SetOnlineTrashFolderExistsForHost(GetImapServerKey(),
                                                        false);
+  m_specialUseTrashPath.Truncate();
+  m_specialUseTrashDiscovered = false;
 
   // should we check a pref here, to be able to turn off XList?
   bool hasXLIST =
@@ -7640,6 +7660,23 @@ void nsImapProtocol::MailboxDiscoveryFinished() {
                                                          trashFolderExists);
     m_hostSessionList->GetHostIsUsingSubscription(GetImapServerKey(),
                                                   usingSubscription);
+    // The folder the server reports as \Trash special-use is the trash folder,
+    // whatever it is named, unless the user picked a trash folder themselves.
+    // LIST that folder if it hasn't been discovered, e.g. because it isn't
+    // subscribed, or because another folder matching the default trash folder
+    // name was found instead.
+    if (!m_specialUseTrashPath.IsEmpty() && !m_specialUseTrashDiscovered &&
+        !m_trashFolderPicked && GetDeleteIsMoveToTrash() && personalDir) {
+      nsCString onlineTrashName;
+      m_runningUrl->AllocateServerPath(m_specialUseTrashPath,
+                                       ns->GetDelimiter(), onlineTrashName);
+      m_hierarchyNameState = kDiscoverTrashFolderInProgress;
+      List(onlineTrashName.get(), false);
+      m_hierarchyNameState = kNoOperationInProgress;
+      m_hostSessionList->GetOnlineTrashFolderExistsForHost(GetImapServerKey(),
+                                                           trashFolderExists);
+    }
+
     if (!trashFolderExists && GetDeleteIsMoveToTrash() && usingSubscription) {
       // maybe we're not subscribed to the Trash folder
       if (personalDir) {

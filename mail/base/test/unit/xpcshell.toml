@@ -53,6 +53,8 @@ skip-if = [
 
 ["test_migrateSmtpUsername.js"]
 
+["test_migrateTrashFolderName.js"]
+
 ["test_migrateTryStartTLS.js"]
 
 ["test_migrateUnconfiguredSmtpServers.js"]

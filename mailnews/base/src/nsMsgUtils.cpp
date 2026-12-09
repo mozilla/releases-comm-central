@@ -664,13 +664,24 @@ nsresult FolderUri(nsIMsgFolder* folder, nsIURI** uri) {
 }
 
 nsresult FolderPathInServer(nsIMsgFolder* folder, nsACString& path) {
-  nsCOMPtr<nsIURI> uri;
-  nsresult rv = FolderUri(folder, getter_AddRefs(uri));
+  nsAutoCString folderUri;
+  nsresult rv = folder->GetURI(folderUri);
   NS_ENSURE_SUCCESS(rv, rv);
 
-  nsAutoCString fullfolderPath;
-  uri->GetFilePath(fullfolderPath);
-  return MsgUnescapeString(Substring(fullfolderPath, 1),  // Skip leading slash.
+  // Take the path out of the URI by hand. Parsing it needs the URI to resolve
+  // to a server, which it doesn't always do, e.g. while an account is still
+  // being set up, and then the path would be lost.
+  int32_t authorityStart = folderUri.Find("://"_ns);
+  if (authorityStart < 0) {
+    return NS_ERROR_MALFORMED_URI;
+  }
+  int32_t pathStart = folderUri.FindChar('/', authorityStart + 3);
+  if (pathStart < 0) {
+    // The URI of the server's root folder, which has no path.
+    path.Truncate();
+    return NS_OK;
+  }
+  return MsgUnescapeString(Substring(folderUri, pathStart + 1),
                            nsINetUtil::ESCAPE_URL_PATH, path);
 }
 

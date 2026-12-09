@@ -93,12 +93,14 @@ add_task(async function test_missingNonAsciiTrash() {
   });
 });
 
+// The path pref records the folder the user picked, so discovery leaves it
+// alone and the folder the server reports as \Trash is used instead.
 add_task(async function test_nonAsciiSpecialUseTrash() {
   await checkTrashDiscovery({
     prefix: "",
     name: "Gelöscht",
     specialUse: true,
-    expectedPref: "Gelöscht",
+    expectedPref: "",
   });
 });
 
@@ -127,7 +129,7 @@ add_task(async function test_mutf7TrashPref() {
  * @param {boolean} [options.specialUse=false] - Whether LIST returns a Trash flag.
  * @param {string} [options.serverDirectory=""] - The configured server directory.
  * @param {string} [options.expectedPref] - The Trash path preference expected
- *   after each discovery.
+ *   after each discovery, empty where no folder was picked.
  */
 async function checkTrashDiscovery({
   prefix = "INBOX.",
@@ -222,7 +224,7 @@ async function checkTrashDiscovery({
         Assert.equal(
           incomingServer.getStringValue("trash_folder_name"),
           expectedPref,
-          "Discovery should store the Trash path as UTF-8"
+          "The Trash path pref should hold the expected UTF-8 path"
         );
       }
       const updateListener = new PromiseTestUtils.PromiseUrlListener();

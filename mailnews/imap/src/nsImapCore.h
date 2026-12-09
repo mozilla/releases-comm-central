@@ -38,6 +38,10 @@ using imapMessageFlagsType = uint16_t;
 #define kHasNoChildren      0x200000 /* RFC 5258, LIST-EXTENDED */
 #define kImapArchive        0x400000 /* RFC 5258, LIST-EXTENDED */
 
+/* Server pref holding the path of the trash folder the user picked, for
+   example INBOX/Trash, despite the pref's name. */
+#define PREF_TRASH_FOLDER_PATH "trash_folder_name"
+
 /* flags for individual messages */
 /* currently the ui only offers \Seen and \Flagged */
 #define kNoImapMsgFlag                0x0000
