@@ -746,7 +746,7 @@ export var itip = {
       const method = aActionFunc.method;
       if (lazy.cal.itip.promptCalendar(aActionFunc.method, aItipItem, aWindow)) {
         if (
-          method == "REQUEST" &&
+          (method == "REQUEST" || aActionFunc.needsInvitedAttendee) &&
           !lazy.cal.itip.promptInvitedAttendee(aWindow, aItipItem, Ci.calIItipItem[aResponse])
         ) {
           return false;
@@ -2057,6 +2057,7 @@ ItipItemFinder.prototype = {
     let rc = Cr.NS_OK;
     const method = this.mItipItem.receivedMethod.toUpperCase();
     let actionMethod = method;
+    let needsInvitedAttendee = false;
     const operations = [];
 
     if (this.mFoundItems.length > 0) {
@@ -2171,6 +2172,7 @@ ItipItemFinder.prototype = {
                 case "REQUEST": {
                   const newItem = updateItem(item, itipItemItem);
                   let att = itip.getInvitedAttendee(newItem);
+                  const isFallbackAttendee = !att;
                   if (!att) {
                     // fall back to using configured organizer
                     att = itip.createOrganizer(newItem.calendar);
@@ -2328,7 +2330,16 @@ ItipItemFinder.prototype = {
 
                       const isMinorUpdate = itip.getSequence(newItem) == itip.getSequence(item);
                       actionMethod = isMinorUpdate ? method + ":UPDATE-MINOR" : method + ":UPDATE";
+                      needsInvitedAttendee ||= isFallbackAttendee;
                       operations.push((opListener, partStat, extResponse) => {
+                        // Use the identity picked in the identity prompt, if any.
+                        const picked =
+                          isFallbackAttendee &&
+                          itip.getInvitedAttendee(itipItemItem, item.calendar);
+                        if (picked) {
+                          att = picked;
+                          newItem.setProperty("X-MOZ-INVITED-ATTENDEE", picked.id);
+                        }
                         if (!partStat) {
                           // keep PARTSTAT
                           const att_ = itip.getInvitedAttendee(item);
@@ -2645,6 +2656,7 @@ ItipItemFinder.prototype = {
         }
       };
       actionFunc.method = actionMethod;
+      actionFunc.needsInvitedAttendee = needsInvitedAttendee;
     }
 
     this.mOptionsFunc(this.mItipItem, rc, actionFunc, this.mFoundItems);

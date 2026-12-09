@@ -375,3 +375,38 @@ add_task(async function testMajorUpdateKeepsUninvitedPromptedIdentity() {
 
   await calendar.deleteItem(event);
 });
+
+/**
+ * Tests that a major update shows the identity prompt again when the invited
+ * attendee of the stored event is not known and the calendar's email identity
+ * is not on the guest list.
+ */
+add_task(async function testMajorUpdatePromptsForUnknownIdentity() {
+  setUpCalendarIdentities();
+
+  for (const partStat of ["ACCEPTED", "DECLINED"]) {
+    transport.reset();
+    let dialogPromise = promiseIdentityPrompt(identity);
+    const invite = new FileUtils.File(getTestFilePath("data/single-event.eml"));
+    const win = await openImipMessage(invite);
+    await clickAction(win, "imipAcceptButton");
+    await dialogPromise;
+    await BrowserTestUtils.closeWindow(win);
+
+    const event = (await CalendarTestUtils.monthView.waitForItemAt(window, 3, 4, 1)).item
+      .parentItem;
+    const changedEvent = event.clone();
+    changedEvent.deleteProperty("X-MOZ-INVITED-ATTENDEE");
+    await calendar.modifyItem(changedEvent, event);
+
+    dialogPromise = promiseIdentityPrompt(identity);
+    await doMajorUpdateTest({
+      transport,
+      identity,
+      calendar,
+      partStat,
+      invitedAttendeeId: `mailto:${identity.email}`,
+    });
+    await dialogPromise;
+  }
+});
