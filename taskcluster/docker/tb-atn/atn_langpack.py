@@ -14,7 +14,6 @@ from concurrent.futures import ThreadPoolExecutor
 from enum import Enum
 from pathlib import Path
 from pprint import pprint as pp
-from time import sleep
 from typing import List, Literal, NamedTuple, Tuple, Union
 
 import jwt
@@ -25,7 +24,6 @@ logging.basicConfig(level=logging.INFO)
 log = logging.getLogger(__name__)
 
 ATN_UPLOAD_URL = "https://addons.thunderbird.net/api/v4/addons/langpack-{langcode}@thunderbird.mozilla.org/versions/{version}/"
-ATN_VERSION_URL = "https://addons.thunderbird.net/api/v4/addons/addon/{guid}/versions/?page_size=1"
 CHUNK_SIZE = 128 * 1024
 
 
@@ -92,17 +90,26 @@ class ATNUploader:
     def upload_langpack(self, locale: str) -> requests.Response:
         ALREADY_UPLOADED = "Version already exists. Latest version is:"
 
+        def response_json(resp):
+            try:
+                json_obj = resp.json()
+            except ValueError:
+                log.warning(f"Warning: non-JSON response returned for locale {locale}")
+                return None
+
+            return json_obj
+
         def attempt_upload():
             langpack_path = self.langpack_dir / locale / "target.langpack.xpi"
 
             with open(langpack_path, "rb") as langpack_fd:
                 file = {"upload": ("upload", langpack_fd)}
-                data = {"channel": self.langpack_channel}
+                data = {"channel": self.langpack_channel.value}
                 headers = self.mk_headers()
 
                 url = ATN_UPLOAD_URL.format(version=self.langpack_version, langcode=locale)
 
-                with requests.put(url, files=file, data=data, headers=headers, verify=False, timeout=(30, 300)) as resp:
+                with requests.put(url, files=file, data=data, headers=headers, timeout=(30, 300)) as resp:
                     http_code = resp.status_code
                     json_obj = response_json(resp)
 
@@ -118,15 +125,6 @@ class ATNUploader:
 
                     return resp, json_obj
 
-        def response_json(resp):
-            try:
-                json_obj = resp.json()
-            except ValueError:
-                log.warning(f"Warning: non-JSON response returned for locale {locale}")
-                return None
-
-            return json_obj
-
         upload_resp, json_obj = retry(
             attempt_upload,
             retry_exceptions=(TransientError,),
@@ -138,28 +136,34 @@ class ATNUploader:
         if json_obj and json_obj.get("error", "").startswith(ALREADY_UPLOADED):
             return upload_resp
 
-        # Sleep so addon uploads can process/validate
-        sleep(5 * 60)
+        # If response does not include upload check URL
+        if not json_obj or not json_obj.get("url"):
+            raise requests.HTTPError(f"{locale}: missing upload status URL", response=upload_resp)
 
-        # Check if langpack was uploaded successfully
-        if json_obj and "guid" in json_obj:
-            url = ATN_VERSION_URL.format(guid=json_obj["guid"])
+        upload_pk = json_obj.get("pk")
+        if not upload_pk:
+            raise requests.HTTPError(f"{locale}: missing upload pk", response=upload_resp)
 
-            with requests.get(url, timeout=(30, 60)) as version_resp:
-                json_obj = response_json(version_resp)
+        def validate_upload():
+            with requests.get(
+                json_obj["url"], headers=self.mk_headers(), timeout=(30, 60)
+            ) as resp:
+                if resp.status_code in (404, 429) or resp.status_code >= 500:
+                    raise TransientError(response=resp)
+                resp.raise_for_status()
+                status = response_json(resp)
 
-                if json_obj and "results" in json_obj:
-                    if len(json_obj["results"]) > 0:
-                        if "version" in json_obj["results"][0]:
-                            latest_version = json_obj["results"][0]["version"]
+                # Check that the pk matches the pk of the upload attempt
+                # pk identifies the specific upload attempt
+                if upload_pk and status and status.get("pk") == upload_pk:
+                    return upload_resp
 
-                            if latest_version == self.langpack_version:
-                                return upload_resp
-                else:
-                    raise TransientError(response=version_resp)
+                raise TransientError(f"{locale}: upload record not confirmed", response=resp)
 
         # Raise TransientError to trigger wrapping retry() method
-        raise TransientError(response=upload_resp)
+        return retry(
+            validate_upload, retry_exceptions=(TransientError,), attempts=10, sleeptime=60
+        )
 
     def upload_all_locales(self) -> Tuple[List[Result], List[Result]]:
         successes = []
