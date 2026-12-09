@@ -961,6 +961,61 @@ TEST_F(rnp_tests, test_ffi_sig_validity)
     assert_rnp_success(rnp_ffi_destroy(ffi));
 }
 
+TEST_F(rnp_tests, test_ffi_sig_validity_copied_cert)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+
+    /* Alice has self-signed userids 'Fake <fake@rnp>' and 'Alice <alice@rnp>'. Basil's
+     * certification of 'Alice <alice@rnp>' is copied under 'Fake <fake@rnp>' as well. */
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "basil-pub.asc"));
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "alice-copied-cert.pgp"));
+    rnp_key_handle_t key = NULL;
+    assert_rnp_success(rnp_locate_key(ffi, "keyid", "0451409669FFDE3C", &key));
+    /* copied certification must not show up under the fake userid */
+    rnp_uid_handle_t uid = NULL;
+    assert_rnp_success(rnp_key_get_uid_handle_at(key, 0, &uid));
+    char *uidstr = NULL;
+    assert_rnp_success(rnp_key_get_uid_at(key, 0, &uidstr));
+    assert_string_equal(uidstr, "Fake <fake@rnp>");
+    rnp_buffer_destroy(uidstr);
+    size_t count = 0;
+    assert_rnp_success(rnp_uid_get_signature_count(uid, &count));
+    for (size_t i = 0; i < count; i++) {
+        rnp_signature_handle_t sig = NULL;
+        assert_rnp_success(rnp_uid_get_signature_at(uid, i, &sig));
+        char *keyid = NULL;
+        assert_rnp_success(rnp_signature_get_keyid(sig, &keyid));
+        bool basil = !strcmp(keyid, "0B2B09F7D7EA6E0E");
+        rnp_buffer_destroy(keyid);
+        if (basil) {
+            assert_int_not_equal(rnp_signature_is_valid(sig, RNP_SIGNATURE_REVALIDATE),
+                                 RNP_SUCCESS);
+        }
+        rnp_signature_handle_destroy(sig);
+    }
+    rnp_uid_handle_destroy(uid);
+    /* while the original one is still valid */
+    assert_rnp_success(rnp_key_get_uid_handle_at(key, 1, &uid));
+    assert_rnp_success(rnp_key_get_uid_at(key, 1, &uidstr));
+    assert_string_equal(uidstr, "Alice <alice@rnp>");
+    rnp_buffer_destroy(uidstr);
+    assert_rnp_success(rnp_uid_get_signature_count(uid, &count));
+    assert_int_equal(count, 2);
+    rnp_signature_handle_t sig = NULL;
+    assert_rnp_success(rnp_uid_get_signature_at(uid, 1, &sig));
+    char *keyid = NULL;
+    assert_rnp_success(rnp_signature_get_keyid(sig, &keyid));
+    assert_string_equal(keyid, "0B2B09F7D7EA6E0E");
+    rnp_buffer_destroy(keyid);
+    assert_rnp_success(rnp_signature_is_valid(sig, RNP_SIGNATURE_REVALIDATE));
+    rnp_signature_handle_destroy(sig);
+    rnp_uid_handle_destroy(uid);
+    rnp_key_handle_destroy(key);
+
+    assert_rnp_success(rnp_ffi_destroy(ffi));
+}
+
 TEST_F(rnp_tests, test_ffi_get_signature_type)
 {
     rnp_ffi_t ffi = NULL;
@@ -2249,8 +2304,10 @@ TEST_F(rnp_tests, test_ffi_key_self_certification_features)
     sig_creation += sig_diff;
     rnp_uid_handle_t uid = NULL;
     assert_rnp_success(rnp_key_get_uid_handle_at(key, 0, &uid));
-    /* Create key certification with default fields to check later */
+    /* Create key certification with default fields to check later.
+     * The creation time is stamped when the signature is signed. */
     rnp_signature_handle_t newsig = NULL;
+    uint32_t               signed_at = ::time(NULL);
     assert_rnp_success(rnp_key_certification_create(key, uid, NULL, &newsig));
     assert_rnp_success(rnp_key_signature_sign(newsig));
     rnp_signature_handle_destroy(newsig);
@@ -2421,12 +2478,12 @@ TEST_F(rnp_tests, test_ffi_key_self_certification_features)
     assert_rnp_success(rnp_signature_is_valid(newsig, 0));
     assert_true(check_sig_hash(newsig, DEFAULT_HASH_ALG));
     assert_true(check_sig_type(newsig, "certification (positive)"));
-    uint32_t now = ::time(NULL);
     assert_rnp_failure(rnp_signature_get_creation(NULL, &check));
     assert_rnp_failure(rnp_signature_get_creation(newsig, NULL));
     assert_rnp_failure(rnp_key_signature_set_creation(newsig, 0));
     assert_rnp_success(rnp_signature_get_creation(newsig, &check));
-    assert_true(check >= now - 10);
+    assert_true(check >= signed_at);
+    assert_true(check <= ::time(NULL));
     assert_rnp_failure(rnp_signature_get_key_expiration(NULL, &check));
     assert_rnp_failure(rnp_signature_get_key_expiration(newsig, NULL));
     assert_rnp_failure(rnp_key_signature_set_key_expiration(newsig, 10000));
@@ -2615,7 +2672,7 @@ TEST_F(rnp_tests, test_ffi_key_self_certification_features)
     assert_true(check_sig_hash(newsig, DEFAULT_HASH_ALG));
     assert_true(check_sig_type(newsig, "certification (positive)"));
     assert_rnp_success(rnp_signature_get_creation(newsig, &check));
-    assert_true(check >= now - 20);
+    assert_true(check >= signed_at);
     rnp_signature_handle_destroy(newsig);
 
     assert_rnp_success(rnp_uid_get_signature_at(uid, 2, &newsig));
@@ -2649,7 +2706,16 @@ TEST_F(rnp_tests, test_ffi_verify_detached_pqc_test_vector)
       {"data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-pk.asc",
        "data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-signature.asc"},
       {"data/draft-ietf-openpgp-pqc/v6-slhdsa-256s-sample-pk.asc",
-       "data/draft-ietf-openpgp-pqc/v6-slhdsa-256s-sample-signature.asc"}};
+       "data/draft-ietf-openpgp-pqc/v6-slhdsa-256s-sample-signature.asc"},
+      /* additional nist/bp combinations */
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary41-sub37.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/detached-alg41.asc"},
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary42-sub38.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/detached-alg42.asc"},
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary43-sub39.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/detached-alg43.asc"},
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary44-sub40.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/detached-alg44.asc"}};
 
     for (auto key_sig_pair : key_sig_pairs) {
         rnp_ffi_t       ffi = NULL;
@@ -2671,6 +2737,603 @@ TEST_F(rnp_tests, test_ffi_verify_detached_pqc_test_vector)
         assert_rnp_success(rnp_input_destroy(input));
         assert_rnp_success(rnp_input_destroy(signature));
         assert_rnp_success(rnp_ffi_destroy(ffi));
+    }
+}
+#endif
+
+static void
+check_key_sigs(rnp_key_handle_t key)
+{
+    /* check each signature against its issuer, as application listing them would do */
+    size_t count = 0;
+    assert_rnp_success(rnp_key_get_signature_count(key, &count));
+    for (size_t idx = 0; idx < count; idx++) {
+        rnp_signature_handle_t sig = NULL;
+        assert_rnp_success(rnp_key_get_signature_at(key, idx, &sig));
+        rnp_signature_is_valid(sig, RNP_SIGNATURE_REVALIDATE);
+        rnp_signature_handle_destroy(sig);
+    }
+    size_t uids = 0;
+    assert_rnp_success(rnp_key_get_uid_count(key, &uids));
+    for (size_t uidx = 0; uidx < uids; uidx++) {
+        rnp_uid_handle_t uid = NULL;
+        assert_rnp_success(rnp_key_get_uid_handle_at(key, uidx, &uid));
+        assert_rnp_success(rnp_uid_get_signature_count(uid, &count));
+        for (size_t idx = 0; idx < count; idx++) {
+            rnp_signature_handle_t sig = NULL;
+            assert_rnp_success(rnp_uid_get_signature_at(uid, idx, &sig));
+            rnp_signature_is_valid(sig, RNP_SIGNATURE_REVALIDATE);
+            rnp_signature_handle_destroy(sig);
+        }
+        rnp_uid_handle_destroy(uid);
+    }
+}
+
+TEST_F(rnp_tests, test_ffi_key_revocation_nondesignated_signer)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_all_keys(ffi, KEYSIG_PATH "basil-sec.asc"));
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "alice-pub.asc"));
+    rnp_key_handle_t alice = get_key_by_uid(ffi, "Alice <alice@rnp>");
+    rnp_key_handle_t basil = get_key_by_uid(ffi, "Basil <basil@rnp>");
+    /* Basil is not a designated revoker of Alice's key */
+    rnp_signature_handle_t sig = NULL;
+    assert_rnp_success(rnp_key_revocation_signature_create(basil, alice, &sig));
+    assert_rnp_success(rnp_key_signature_set_revocation_reason(sig, "compromised", "basil"));
+    rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password");
+    assert_rnp_success(rnp_key_signature_sign(sig));
+    rnp_signature_handle_destroy(sig);
+    assert_true(check_key_revoked(alice, false));
+    auto keydata = export_key(alice);
+    rnp_key_handle_destroy(alice);
+    rnp_key_handle_destroy(basil);
+    rnp_ffi_destroy(ffi);
+
+    /* Basil's revocation is a valid signature, but must not revoke Alice's key */
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "basil-pub.asc"));
+    assert_true(import_pub_keys(ffi, keydata.data(), keydata.size()));
+    alice = get_key_by_uid(ffi, "Alice <alice@rnp>");
+    assert_true(check_key_revoked(alice, false));
+    assert_true(check_key_valid(alice, true));
+    check_key_sigs(alice);
+    assert_rnp_success(
+      rnp_key_remove_signatures(alice, RNP_KEY_SIGNATURE_INVALID, NULL, NULL));
+    assert_true(check_key_revoked(alice, false));
+    assert_true(check_key_valid(alice, true));
+    rnp_key_handle_destroy(alice);
+    rnp_ffi_destroy(ffi);
+}
+
+TEST_F(rnp_tests, test_ffi_uid_revocation_nonself_signer)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_all_keys(ffi, KEYSIG_PATH "basil-sec.asc"));
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "alice-pub.asc"));
+    rnp_key_handle_t alice = get_key_by_uid(ffi, "Alice <alice@rnp>");
+    rnp_key_handle_t basil = get_key_by_uid(ffi, "Basil <basil@rnp>");
+    /* Basil revokes his certification of Alice's userid */
+    auto *                  signer = basil->sec;
+    auto *                  target = alice->pub;
+    pgp_password_provider_t pprov(string_copy_password_callback, (void *) "password");
+    assert_true(signer->unlock(pprov));
+    pgp::pkt::Signature rev;
+    signer->sign_init(
+      ffi->rng(), rev, PGP_HASH_SHA256, ffi->context.time(), signer->version());
+    rev.set_type(PGP_SIG_REV_CERT);
+    rev.set_revocation_reason(PGP_REVOCATION_NO_LONGER_VALID, "");
+    auto uidpkt = target->get_uid(0).pkt;
+    signer->sign_cert(target->pkt(), uidpkt, rev, ffi->context);
+    signer->lock();
+    assert_non_null(ffi->pubring->add_key_sig(target->fp(), rev, &uidpkt, false));
+    assert_true(check_uid_valid(alice, 0, true));
+    auto keydata = export_key(alice);
+    rnp_key_handle_destroy(alice);
+    rnp_key_handle_destroy(basil);
+    rnp_ffi_destroy(ffi);
+
+    /* Basil's certification revocation must not revoke Alice's userid */
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "basil-pub.asc"));
+    assert_true(import_pub_keys(ffi, keydata.data(), keydata.size()));
+    alice = get_key_by_uid(ffi, "Alice <alice@rnp>");
+    assert_true(check_uid_valid(alice, 0, true));
+    check_key_sigs(alice);
+    assert_rnp_success(
+      rnp_key_remove_signatures(alice, RNP_KEY_SIGNATURE_INVALID, NULL, NULL));
+    assert_true(check_uid_valid(alice, 0, true));
+    assert_true(check_key_valid(alice, true));
+    rnp_key_handle_destroy(alice);
+    rnp_ffi_destroy(ffi);
+}
+
+TEST_F(rnp_tests, test_ffi_subkey_sigs_nonprimary_signer)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_all_keys(ffi, KEYSIG_PATH "basil-sec.asc"));
+    assert_true(import_all_keys(ffi, KEYSIG_PATH "alice-sub-sec.pgp"));
+    rnp_key_handle_t alice = get_key_by_uid(ffi, "Alice <alice@rnp>");
+    rnp_key_handle_t basil = get_key_by_uid(ffi, "Basil <basil@rnp>");
+    rnp_key_handle_t sub = NULL;
+    assert_rnp_success(rnp_locate_key(ffi, "keyid", "DD23CEB7FEBEFF17", &sub));
+    /* Alice expires her subkey */
+    rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password");
+    assert_rnp_success(rnp_key_set_expiration(sub, 100));
+    assert_true(check_key_valid(sub, false));
+    /* Basil binds Alice's subkey to his key without expiration, and revokes it */
+    auto *                  signer = basil->sec;
+    auto *                  target = sub->pub;
+    pgp_password_provider_t pprov(string_copy_password_callback, (void *) "password");
+    assert_true(signer->unlock(pprov));
+    pgp::pkt::Signature bind;
+    signer->sign_init(
+      ffi->rng(), bind, PGP_HASH_SHA256, ffi->context.time(), signer->version());
+    bind.set_type(PGP_SIG_SUBKEY);
+    bind.set_key_flags(PGP_KF_ENCRYPT);
+    signer->sign_binding(target->pkt(), bind, ffi->context);
+    assert_non_null(ffi->pubring->add_key_sig(target->fp(), bind, nullptr, false));
+    pgp::pkt::Signature rev;
+    signer->sign_init(
+      ffi->rng(), rev, PGP_HASH_SHA256, ffi->context.time(), signer->version());
+    rev.set_type(PGP_SIG_REV_SUBKEY);
+    rev.set_revocation_reason(PGP_REVOCATION_COMPROMISED, "");
+    signer->sign_binding(target->pkt(), rev, ffi->context);
+    assert_non_null(ffi->pubring->add_key_sig(target->fp(), rev, nullptr, false));
+    signer->lock();
+    assert_true(check_key_valid(sub, false));
+    assert_true(check_key_revoked(sub, false));
+    auto keydata = export_key(alice);
+    rnp_key_handle_destroy(sub);
+    rnp_key_handle_destroy(alice);
+    rnp_key_handle_destroy(basil);
+    rnp_ffi_destroy(ffi);
+
+    /* Basil's signatures are valid, but must not change validity of Alice's subkey */
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "basil-pub.asc"));
+    assert_true(import_pub_keys(ffi, keydata.data(), keydata.size()));
+    alice = get_key_by_uid(ffi, "Alice <alice@rnp>");
+    assert_rnp_success(rnp_locate_key(ffi, "keyid", "DD23CEB7FEBEFF17", &sub));
+    assert_true(check_key_valid(sub, false));
+    assert_true(check_key_revoked(sub, false));
+    check_key_sigs(sub);
+    assert_rnp_success(
+      rnp_key_remove_signatures(alice, RNP_KEY_SIGNATURE_INVALID, NULL, NULL));
+    assert_true(check_key_valid(sub, false));
+    assert_true(check_key_revoked(sub, false));
+    uint32_t expiry = 0;
+    assert_rnp_success(rnp_key_get_expiration(sub, &expiry));
+    assert_int_equal(expiry, 100);
+    assert_true(check_key_valid(alice, true));
+    rnp_key_handle_destroy(sub);
+    rnp_key_handle_destroy(alice);
+    rnp_ffi_destroy(ffi);
+}
+
+static void
+check_verify_sig_errors(rnp_op_verify_t verify, const std::vector<uint32_t> &expected)
+{
+    rnp_op_verify_signature_t vsig = NULL;
+    assert_rnp_success(rnp_op_verify_get_signature_at(verify, 0, &vsig));
+    rnp_signature_handle_t sig = NULL;
+    assert_rnp_success(rnp_op_verify_signature_get_handle(vsig, &sig));
+    size_t errors = 255;
+    assert_rnp_success(rnp_signature_error_count(sig, &errors));
+    assert_int_equal(errors, expected.size());
+    for (size_t idx = 0; idx < expected.size(); idx++) {
+        uint32_t error = 0;
+        assert_rnp_success(rnp_signature_error_at(sig, idx, &error));
+        assert_int_equal(error, expected[idx]);
+    }
+    rnp_signature_handle_destroy(sig);
+}
+
+TEST_F(rnp_tests, test_ffi_v4_sig_wrong_lbits)
+{
+    /* Key with lbits 0x0001 in both self-signatures, while signatures are valid, see #2191 */
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, "data/test_key_edge_cases/key-wrong-lbits-0001.asc"));
+    rnp_key_handle_t key = NULL;
+    assert_rnp_success(
+      rnp_locate_key(ffi, "fingerprint", "7754C9B4B6B15364CA4A88183B132D4DBBAE5D31", &key));
+    assert_non_null(key);
+    bool valid = false;
+    assert_rnp_success(rnp_key_is_valid(key, &valid));
+    assert_true(valid);
+    rnp_uid_handle_t uid = NULL;
+    assert_rnp_success(rnp_key_get_uid_handle_at(key, 0, &uid));
+    assert_rnp_success(rnp_uid_is_valid(uid, &valid));
+    assert_true(valid);
+    rnp_signature_handle_t sig = NULL;
+    assert_rnp_success(rnp_uid_get_signature_at(uid, 0, &sig));
+    assert_rnp_success(rnp_signature_is_valid(sig, 0));
+    size_t errors = 255;
+    assert_rnp_success(rnp_signature_error_count(sig, &errors));
+    assert_int_equal(errors, 0);
+    rnp_signature_handle_destroy(sig);
+    rnp_uid_handle_destroy(uid);
+    rnp_key_handle_t sub = NULL;
+    assert_rnp_success(rnp_key_get_subkey_at(key, 0, &sub));
+    assert_rnp_success(rnp_key_is_valid(sub, &valid));
+    assert_true(valid);
+    assert_rnp_success(rnp_key_get_signature_at(sub, 0, &sig));
+    assert_rnp_success(rnp_signature_is_valid(sig, 0));
+    errors = 255;
+    assert_rnp_success(rnp_signature_error_count(sig, &errors));
+    assert_int_equal(errors, 0);
+    rnp_signature_handle_destroy(sig);
+    rnp_key_handle_destroy(sub);
+    rnp_key_handle_destroy(key);
+    rnp_ffi_destroy(ffi);
+
+    /* Detached v4 data signature with wrong lbits but valid signature material:
+     * message.txt.sig with lbits replaced by 0x0001, -bad has signature material corrupted. */
+    test_ffi_init(&ffi);
+    rnp_input_t     input = NULL;
+    rnp_input_t     signature = NULL;
+    rnp_op_verify_t verify = NULL;
+    assert_rnp_success(rnp_input_from_path(&input, "data/test_messages/message.txt"));
+    assert_rnp_success(
+      rnp_input_from_path(&signature, "data/test_messages/message.txt.sig-wrong-lbits"));
+    assert_rnp_success(rnp_op_verify_detached_create(&verify, ffi, input, signature));
+    assert_rnp_success(rnp_op_verify_execute(verify));
+    rnp_op_verify_destroy(verify);
+    rnp_input_destroy(input);
+    rnp_input_destroy(signature);
+    /* Wrong lbits together with corrupted material must still fail */
+    assert_rnp_success(rnp_input_from_path(&input, "data/test_messages/message.txt"));
+    assert_rnp_success(
+      rnp_input_from_path(&signature, "data/test_messages/message.txt.sig-wrong-lbits-bad"));
+    assert_rnp_success(rnp_op_verify_detached_create(&verify, ffi, input, signature));
+    assert_int_equal(rnp_op_verify_execute(verify), RNP_ERROR_SIGNATURE_INVALID);
+    check_verify_sig_errors(verify,
+                            {RNP_ERROR_SIG_LBITS_MISMATCH, RNP_ERROR_SIGNATURE_INVALID});
+    rnp_op_verify_destroy(verify);
+    rnp_input_destroy(input);
+    rnp_input_destroy(signature);
+    rnp_ffi_destroy(ffi);
+}
+
+TEST_F(rnp_tests, test_ffi_sig_id_v4_input)
+{
+    /* The signature id of a pre-v6 signature is SHA-1(hashed data || signature material) */
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, KEYSIG_PATH "alice-pub.asc"));
+    rnp_key_handle_t alice = get_key_by_uid(ffi, "Alice <alice@rnp>");
+    assert_non_null(alice);
+    rnp::Key *key = alice->pub;
+    assert_true(key->sig_count() > 0);
+    for (size_t i = 0; i < key->sig_count(); i++) {
+        const pgp::pkt::Signature &sig = key->get_sig(i).sig;
+        assert_int_equal(sig.version, PGP_V4);
+        auto hash = rnp::Hash::create(PGP_HASH_SHA1);
+        hash->add(sig.hashed_data);
+        hash->add(sig.material_buf);
+        pgp::SigID expected = {};
+        hash->finish(expected.data());
+        assert_true(sig.get_id() == expected);
+        assert_true(key->get_sig(i).sigid == expected);
+        /* a copy is equal to the original and has the same id */
+        pgp::pkt::Signature copy = sig;
+        assert_true(copy == sig);
+        assert_false(copy != sig);
+        assert_true(copy.get_id() == sig.get_id());
+    }
+    assert_rnp_success(rnp_key_handle_destroy(alice));
+    assert_rnp_success(rnp_ffi_destroy(ffi));
+}
+
+#if defined(ENABLE_CRYPTO_REFRESH)
+TEST_F(rnp_tests, test_ffi_v6_sig_wrong_lbits)
+{
+    /* RFC 9580, 5.2.4: v6 signature with wrong left 16 bits MUST be rejected.
+     * The -wrong-lbits.pgp file is the dearmored A.7 sample with both lbits octets inverted.
+     */
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, "data/RFC9580/A.3.transferable-pubkey-v6.asc"));
+    rnp_input_t     input = NULL;
+    rnp_output_t    output = NULL;
+    rnp_op_verify_t verify = NULL;
+    assert_rnp_success(
+      rnp_input_from_path(&input, "data/RFC9580/A.7.-sample-inline-signed-message.asc"));
+    assert_rnp_success(rnp_output_to_null(&output));
+    assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
+    assert_rnp_success(rnp_op_verify_execute(verify));
+    rnp_op_verify_destroy(verify);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+
+    assert_rnp_success(rnp_input_from_path(
+      &input, "data/RFC9580/A.7.-sample-inline-signed-message-wrong-lbits.pgp"));
+    assert_rnp_success(rnp_output_to_null(&output));
+    assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
+    assert_int_equal(rnp_op_verify_execute(verify), RNP_ERROR_SIGNATURE_INVALID);
+    check_verify_sig_errors(verify, {RNP_ERROR_SIG_LBITS_MISMATCH});
+    rnp_op_verify_destroy(verify);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+    rnp_ffi_destroy(ffi);
+}
+
+TEST_F(rnp_tests, test_ffi_v6_sig_salt)
+{
+    /* RFC 9580, A.3: v6 key with a direct-key signature and a subkey binding signature */
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, "data/RFC9580/A.3.transferable-pubkey-v6.asc"));
+    rnp_key_handle_t handle = NULL;
+    assert_rnp_success(rnp_locate_key(ffi,
+                                      "fingerprint",
+                                      "CB186C4F0609A697E4D52DFA6C722B0C1F1E27C18A56708F6525EC"
+                                      "27BAD9ACC9",
+                                      &handle));
+    assert_non_null(handle);
+    rnp::Key *key = handle->pub;
+    size_t    sigcount = key->sig_count();
+    assert_true(sigcount > 0);
+
+    const rnp::Signature &orig = key->get_sig(0);
+    pgp::pkt::Signature   sig = orig.sig;
+    assert_int_equal(sig.version, PGP_V6);
+    assert_false(sig.salt.empty());
+    const size_t     uid = orig.uid;
+    const pgp::SigID id = sig.get_id();
+    assert_true(id == orig.sigid);
+
+    /* the id covers hashed data, salt and signature material */
+    auto hash = rnp::Hash::create(PGP_HASH_SHA1);
+    hash->add(sig.hashed_data);
+    hash->add(sig.salt);
+    hash->add(sig.material_buf);
+    pgp::SigID expected = {};
+    hash->finish(expected.data());
+    assert_true(id == expected);
+
+    /* the same signature, but with a different salt */
+    pgp::pkt::Signature salted = sig;
+    assert_true(salted == sig);
+    salted.salt[0] ^= 0xff;
+    assert_true(salted.lbits == sig.lbits);
+    assert_true(salted.hashed_data == sig.hashed_data);
+    assert_true(salted.material_buf == sig.material_buf);
+    assert_false(salted == sig);
+    assert_true(salted != sig);
+    assert_false(salted.get_id() == id);
+
+    /* both signatures are kept in the key */
+    key->add_sig(salted, uid);
+    assert_int_equal(key->sig_count(), sigcount + 1);
+    assert_true(key->has_sig(id));
+    assert_true(key->has_sig(salted.get_id()));
+    /* adding any of them again does not create duplicates */
+    key->add_sig(salted, uid);
+    key->add_sig(sig, uid);
+    assert_int_equal(key->sig_count(), sigcount + 1);
+
+    assert_rnp_success(rnp_key_handle_destroy(handle));
+    assert_rnp_success(rnp_ffi_destroy(ffi));
+}
+#endif
+
+/* Add a subpacket to the unhashed area of the dearmored old-format v4 signature packet */
+static void
+add_unhashed_subpkt(const std::vector<uint8_t> &pkt,
+                    const std::vector<uint8_t> &sub,
+                    std::vector<uint8_t> &      res)
+{
+    res = pkt;
+    assert_true(res.size() > 8);
+    assert_int_equal(res[0], 0x88);
+    assert_int_equal(res[1] + 2, res.size());
+    assert_int_equal(res[2], 4);
+    size_t upos = 2 + 6 + ((res[6] << 8) | res[7]);
+    size_t ulen = (res[upos] << 8) | res[upos + 1];
+    res.insert(res.begin() + upos + 2 + ulen, sub.begin(), sub.end());
+    ulen += sub.size();
+    res[upos] = ulen >> 8;
+    res[upos + 1] = ulen & 0xff;
+    res[1] += sub.size();
+}
+
+static void
+import_rev_sig(rnp_ffi_t ffi, const std::vector<uint8_t> &sig)
+{
+    rnp_input_t input = NULL;
+    assert_rnp_success(rnp_input_from_memory(&input, sig.data(), sig.size(), false));
+    assert_rnp_success(rnp_import_signatures(ffi, input, 0, NULL));
+    rnp_input_destroy(input);
+}
+
+TEST_F(rnp_tests, test_ffi_key_revocation_unhashed_critical)
+{
+    /* dearmor Alice's key revocation signature */
+    rnp_input_t  input = NULL;
+    rnp_output_t output = NULL;
+    assert_rnp_success(rnp_input_from_path(&input, KEYSIG_PATH "alice-rev.pgp"));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(rnp_dearmor(input, output));
+    uint8_t *buf = NULL;
+    size_t   len = 0;
+    assert_rnp_success(rnp_output_memory_get_buf(output, &buf, &len, false));
+    std::vector<uint8_t> rev(buf, buf + len);
+    rnp_output_destroy(output);
+    rnp_input_destroy(input);
+
+    /* the unhashed area isn't signed, so anyone may add an unknown critical subpacket or
+     * a critical notation there without touching the signature id */
+    /* unknown subpacket 50 and human-readable notation a@rnp = x, both critical */
+    std::vector<uint8_t> unknown = {0x02, 0xb2, 0x00};
+    std::vector<uint8_t> notation = {0x0f, 0x94, 0x80, 0x00, 0x00, 0x00, 0x00, 0x05};
+    notation.insert(notation.end(), {0x00, 0x01, 'a', '@', 'r', 'n', 'p', 'x'});
+    for (auto &sub : {unknown, notation}) {
+        std::vector<uint8_t> tampered;
+        add_unhashed_subpkt(rev, sub, tampered);
+        rnp_ffi_t ffi = NULL;
+        assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+        assert_true(import_pub_keys(ffi, KEYSIG_PATH "alice-pub.asc"));
+        /* tampered copy still revokes the key */
+        import_rev_sig(ffi, tampered);
+        rnp_key_handle_t key = get_key_by_uid(ffi, "Alice <alice@rnp>");
+        assert_true(check_key_revoked(key, true));
+        rnp_key_handle_destroy(key);
+        /* and the genuine copy, which has the same signature id, still revokes it */
+        import_rev_sig(ffi, rev);
+        key = get_key_by_uid(ffi, "Alice <alice@rnp>");
+        assert_true(check_key_revoked(key, true));
+        rnp_key_handle_destroy(key);
+        rnp_ffi_destroy(ffi);
+    }
+}
+
+TEST_F(rnp_tests, test_ffi_signature_getters_null_sig)
+{
+    /* RIB-01-007: a signature handle without a backing signature must be
+     * rejected by every getter instead of dereferencing NULL */
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    rnp_signature_handle_st handle(ffi);
+    rnp_signature_handle_t  sig = &handle;
+    char *                  str = NULL;
+    uint32_t                val = 0;
+    size_t                  count = 0;
+    rnp_sig_subpacket_t     subpkt = NULL;
+    rnp_key_handle_t        key = NULL;
+    assert_int_equal(rnp_signature_get_type(sig, &str), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_get_alg(sig, &str), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_get_hash_alg(sig, &str), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_get_creation(sig, &val), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_subpacket_count(sig, &count), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_subpacket_at(sig, 0, &subpkt), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_subpacket_find(sig, 0, true, 0, &subpkt),
+                     RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_get_revoker(sig, &str), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_get_revocation_reason(sig, &str, &str),
+                     RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_error_count(sig, &count), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_error_at(sig, 0, (rnp_result_t *) &val),
+                     RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_packet_to_json(sig, 0, &str), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_is_valid(sig, 0), RNP_ERROR_BAD_PARAMETERS);
+    assert_int_equal(rnp_signature_get_signer(sig, &key), RNP_ERROR_BAD_PARAMETERS);
+    rnp_output_t output = NULL;
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_failure(rnp_signature_export(sig, output, 0));
+    assert_rnp_success(rnp_output_destroy(output));
+    rnp_ffi_destroy(ffi);
+}
+
+#if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
+TEST_F(rnp_tests, test_ffi_pqc_draft_signature_kat)
+{
+    /* Known-answer vectors from draft-ietf-openpgp-pqc: each sample message
+     * is encrypted to the sample KEM subkey (ML-KEM-768+X25519 or
+     * ML-KEM-1024+X448) and one-pass signed with the sample signature key.
+     * Decrypt with the sample secret keys, asserting the composite
+     * decryption against the draft material, then verify the detached
+     * signature the draft publishes for the same document, with a
+     * tampered-document negative control. The slhdsa 128f sample publishes
+     * no encrypted message; it signs the same document as 128s, so its
+     * detached signature is verified over the document decrypted from the
+     * 128s container. */
+    struct SampleVector {
+        const char *sk;
+        const char *sig;
+        const char *msg;
+        bool        shares_document;
+    };
+    const std::vector<SampleVector> vectors = {
+      {"data/draft-ietf-openpgp-pqc/v6-mldsa-65-sample-sk.asc",
+       "data/draft-ietf-openpgp-pqc/v6-mldsa-65-sample-signature.asc",
+       "data/draft-ietf-openpgp-pqc/v6-mldsa-65-sample-message.asc",
+       false},
+      {"data/draft-ietf-openpgp-pqc/v6-mldsa-87-sample-sk.asc",
+       "data/draft-ietf-openpgp-pqc/v6-mldsa-87-sample-signature.asc",
+       "data/draft-ietf-openpgp-pqc/v6-mldsa-87-sample-message.asc",
+       false},
+      {"data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-sk.asc",
+       "data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-signature.asc",
+       "data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-message.asc",
+       false},
+      {"data/draft-ietf-openpgp-pqc/v6-slhdsa-128f-sample-sk.asc",
+       "data/draft-ietf-openpgp-pqc/v6-slhdsa-128f-sample-signature.asc",
+       "data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-message.asc",
+       true},
+    };
+    std::vector<uint8_t> slh_128s_doc;
+
+    for (const auto &vector : vectors) {
+        rnp_ffi_t   ffi = NULL;
+        rnp_input_t input = NULL;
+        assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+        assert_rnp_success(rnp_input_from_path(&input, vector.sk));
+        assert_rnp_success(rnp_import_keys(ffi,
+                                           input,
+                                           RNP_LOAD_SAVE_SECRET_KEYS | RNP_LOAD_SAVE_SINGLE |
+                                             RNP_LOAD_SAVE_BASE64,
+                                           NULL));
+        rnp_input_destroy(input);
+
+        /* decrypt the sample message; rnp_decrypt also verifies the
+         * embedded one-pass signature and fails if it does not verify */
+        rnp_input_t          data = NULL;
+        rnp_output_t         output = NULL;
+        std::vector<uint8_t> doc;
+        assert_rnp_success(rnp_input_from_path(&data, vector.msg));
+        assert_rnp_success(rnp_output_to_memory(&output, 0));
+        if (!vector.shares_document) {
+            assert_rnp_success(rnp_decrypt(ffi, data, output));
+            uint8_t *buf = NULL;
+            size_t   len = 0;
+            assert_rnp_success(rnp_output_memory_get_buf(output, &buf, &len, false));
+            doc.assign(buf, buf + len);
+            assert_false(doc.empty());
+            if (slh_128s_doc.empty()) {
+                slh_128s_doc = doc;
+            }
+        }
+        rnp_output_destroy(output);
+        rnp_input_destroy(data);
+
+        /* the draft publishes the same signature in detached form over the
+         * signed document, which is exactly the decrypted content */
+        const std::vector<uint8_t> &detached_doc = vector.shares_document ? slh_128s_doc : doc;
+        assert_false(detached_doc.empty());
+        rnp_input_t     sig = NULL;
+        rnp_op_verify_t verify = NULL;
+        assert_rnp_success(
+          rnp_input_from_memory(&data, detached_doc.data(), detached_doc.size(), false));
+        assert_rnp_success(rnp_input_from_path(&sig, vector.sig));
+        assert_rnp_success(rnp_op_verify_detached_create(&verify, ffi, data, sig));
+        assert_rnp_success(rnp_op_verify_execute(verify));
+        size_t sigcount = 0;
+        assert_rnp_success(rnp_op_verify_get_signature_count(verify, &sigcount));
+        assert_int_equal(sigcount, 1);
+        rnp_op_verify_signature_t siginfo = NULL;
+        assert_rnp_success(rnp_op_verify_get_signature_at(verify, 0, &siginfo));
+        assert_int_equal(rnp_op_verify_signature_get_status(siginfo), RNP_SUCCESS);
+        rnp_op_verify_destroy(verify);
+        rnp_input_destroy(sig);
+        rnp_input_destroy(data);
+
+        /* negative control: a modified document must not verify */
+        auto tampered = detached_doc;
+        tampered[tampered.size() / 2] ^= 0x40;
+        assert_rnp_success(
+          rnp_input_from_memory(&data, tampered.data(), tampered.size(), false));
+        assert_rnp_success(rnp_input_from_path(&sig, vector.sig));
+        verify = NULL;
+        assert_rnp_success(rnp_op_verify_detached_create(&verify, ffi, data, sig));
+        assert_int_equal(rnp_op_verify_execute(verify), RNP_ERROR_SIGNATURE_INVALID);
+        rnp_op_verify_destroy(verify);
+        rnp_input_destroy(sig);
+        rnp_input_destroy(data);
+        rnp_ffi_destroy(ffi);
     }
 }
 #endif

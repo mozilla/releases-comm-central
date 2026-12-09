@@ -81,7 +81,7 @@ enum class Type : uint8_t {
     IssuerFingerprint = 33,  /* issuer fingerprint */
     PreferredAEAD = 34,      /* preferred AEAD algorithms */
 #if defined(ENABLE_CRYPTO_REFRESH)
-    /* IntendedRecipient = 35, */
+    IntendedRecipientFingerprint = 35, /* intended recipient fingerprint */
     PreferredAEADv6 = 39,
 #endif
     Private_100 = 100, /* private/experimental subpackets */
@@ -97,6 +97,10 @@ enum class Type : uint8_t {
     Private_110 = 110
 };
 
+/* Maximum nesting of EmbeddedSignature subpackets (type 32). Legitimate use is shallow;
+ * an unbounded chain otherwise recurses until the stack or heap is exhausted. */
+static constexpr size_t MAX_EMBEDDED_SIGNATURE_DEPTH = 16;
+
 /* Raw unparsed signature subpacket */
 class Raw;
 using RawPtr = std::unique_ptr<Raw>;
@@ -110,6 +114,7 @@ class Raw {
   protected:
     Type                 type_;
     std::vector<uint8_t> data_;
+    size_t               parse_depth_{};
 
     virtual void write_data(){};
     virtual bool check_size(size_t size) const noexcept;
@@ -158,13 +163,13 @@ class Raw {
 
     virtual const std::vector<uint8_t> &write();
 
-    virtual bool parse(const uint8_t *data, size_t size);
+    virtual bool parse(const uint8_t *data, size_t size, size_t depth = 0);
 
     static RawPtr create(uint8_t type, bool hashed = true, bool critical = false);
 
     static RawPtr create(Type type, bool hashed = true, bool critical = false);
 
-    static RawPtr create(const uint8_t *data, size_t size, bool hashed);
+    static RawPtr create(const uint8_t *data, size_t size, bool hashed, size_t depth = 0);
 
     virtual RawPtr clone() const;
 };
@@ -552,9 +557,10 @@ class IssuerKeyID : public Raw {
 /* Notation data signature subpacket */
 class NotationData : public Raw {
   private:
-    std::array<uint8_t, 4> flags_;
-    std::string            name_;
-    std::vector<uint8_t>   value_;
+    std::array<uint8_t, 4> flags_{}; /* zero-initialized: only the human-readable bit
+                                        of the first octet is ever set explicitly */
+    std::string          name_;
+    std::vector<uint8_t> value_;
 
   protected:
     void write_data() override;
@@ -900,6 +906,54 @@ class IssuerFingerprint : public Raw {
 
     RawPtr clone() const override;
 };
+
+/* Intended recipient fingerprint signature subpacket */
+#if defined(ENABLE_CRYPTO_REFRESH)
+class IntendedRecipientFingerprint : public Raw {
+  private:
+    uint8_t     version_;
+    Fingerprint fp_;
+
+  protected:
+    void write_data() override;
+    bool check_size(size_t size) const noexcept override;
+    bool parse_data(const uint8_t *data, size_t size) override;
+
+  public:
+    IntendedRecipientFingerprint(bool hashed = true, bool critical = false)
+        : Raw(Type::IntendedRecipientFingerprint, hashed, critical), version_(0), fp_{}
+    {
+    }
+
+    uint8_t
+    version() const noexcept
+    {
+        return version_;
+    }
+
+    void
+    set_version(uint8_t version) noexcept
+    {
+        version_ = version;
+        data_.clear();
+    }
+
+    const Fingerprint &
+    fp() const noexcept
+    {
+        return fp_;
+    }
+
+    void
+    set_fp(const Fingerprint &fp) noexcept
+    {
+        fp_ = fp;
+        data_.clear();
+    }
+
+    RawPtr clone() const override;
+};
+#endif
 
 class List {
   public:

@@ -76,6 +76,21 @@ if (CRYPTO_BACKEND_OPENSSL)
   set(CRYPTO_BACKEND_VERSION "${OPENSSL_VERSION}")
 endif()
 
+# FIPS mode requires OpenSSL 3.x, since the FIPS provider is a 3.x feature.
+# OpenSSL 1.1.1 has no FIPS provider module at all.
+if(ENABLE_FIPS_MODE AND NOT CRYPTO_BACKEND_OPENSSL3)
+  message(FATAL_ERROR
+    "ENABLE_FIPS_MODE requires OpenSSL 3.x (the FIPS provider is a 3.x feature), "
+    "but the detected OpenSSL version is '${OPENSSL_VERSION}'. "
+    "Install OpenSSL 3.x and rerun CMake.")
+endif()
+
+# Record whether FIPS mode is enabled so the library source can pick it up via
+# target_compile_definitions() once the librnp-obj target exists (see below).
+if(ENABLE_FIPS_MODE)
+  set(RNP_FIPS_MODE_ENABLED ON)
+endif()
+
 if(CRYPTO_BACKEND_BOTAN3)
   set(CMAKE_CXX_STANDARD 20)
 endif()
@@ -170,6 +185,36 @@ function(resolve_feature_state RNP_FEATURE BACKEND_FEATURES)
   set(${RNP_FEATURE} On CACHE STRING "Autodetected" FORCE)
 endfunction()
 
+# Same as resolve_feature_state(), but never fails the configure: the feature
+# is turned off with a warning even when it was explicitly requested. Used for
+# the features that are enabled by default, which should stay best-effort.
+function(resolve_feature_state_soft RNP_FEATURE BACKEND_FEATURES)
+  if (NOT ${RNP_FEATURE}) # User has explicitly disabled this feature
+    return()
+  endif()
+
+  foreach(feature ${BACKEND_FEATURES})
+    backend_has_feature("${feature}" _has_${feature})
+    if (NOT _has_${feature})
+      set(${RNP_FEATURE} Off CACHE STRING "Autodetected" FORCE)
+      message(WARNING "${RNP_FEATURE} requires ${CRYPTO_BACKEND} feature which is missing: ${feature}. Turning it off.")
+      return()
+    endif()
+  endforeach()
+  set(${RNP_FEATURE} On CACHE STRING "Autodetected" FORCE)
+endfunction()
+
+# Same as openssl_nope(), but never fails the configure - see
+# resolve_feature_state_soft().
+function(openssl_nope_soft RNP_FEATURE REASON)
+  if (NOT ${RNP_FEATURE}) # User has explicitly disabled this feature
+    return()
+  endif()
+
+  set(${RNP_FEATURE} Off CACHE STRING "Auto -> Off as no support" FORCE)
+  message(WARNING "${RNP_FEATURE} doesn't work with OpenSSL backend (${REASON}). Turning it off.")
+endfunction()
+
 function(openssl_nope RNP_FEATURE REASON)
   if (NOT ${RNP_FEATURE}) # User has explicitly disabled this feature
     return()
@@ -235,9 +280,10 @@ if(CRYPTO_BACKEND_BOTAN)
 
   resolve_feature_state(ENABLE_SM2 "SM2;SM3;SM4")
   resolve_feature_state(ENABLE_AEAD "AEAD_EAX;AEAD_OCB")
+  resolve_feature_state(ENABLE_AEAD_GCM "AEAD_GCM")
   resolve_feature_state(ENABLE_TWOFISH "TWOFISH")
   resolve_feature_state(ENABLE_IDEA "IDEA")
-  resolve_feature_state(ENABLE_CRYPTO_REFRESH "HKDF;ED448;X448;ARGON2")
+  resolve_feature_state_soft(ENABLE_CRYPTO_REFRESH "HKDF;ED448;X448;ARGON2")
   # The PQC code paths use the FIPS 203/204/205 APIs (KyberMode::ML_KEM_*,
   # DilithiumMode::ML_DSA_*, SLH_DSA_*), which first exist in Botan 3.6.0.
   # The floor is 3.7.0, not 3.6.0:
@@ -278,6 +324,27 @@ if(CRYPTO_BACKEND_BOTAN)
       "(SIGBUS in BigInt::is_equal) that breaks ordinary ECDSA/ECDH. "
       "Use Botan >= 3.7.0 on arm64 if possible.")
   endif()
+  # exdsa_ecdhkem.cpp loads the raw SEC1 point encodings through the
+  # botan_pubkey_load_ec*_sec1() FFI functions, which first exist in
+  # Botan 3.10.0. The module checks above pass on the older releases
+  # (3.7-3.9 ship HKDF/ED448/X448/ARGON2 and the FIPS 203/204/205
+  # APIs), so probe the FFI symbol directly and turn the features off
+  # instead of failing the compile. Both flags go off together: the
+  # source list compiles exdsa_ecdhkem.cpp when either one is enabled.
+  # The FFI loader probe links the library, unlike the module macro checks.
+  set(CMAKE_REQUIRED_LIBRARIES ${BOTAN_LIBRARIES})
+  check_cxx_symbol_exists("botan_pubkey_load_ecdsa_sec1" "botan/ffi.h" _botan_has_sec1_loaders)
+  set(CMAKE_REQUIRED_LIBRARIES)
+  if(NOT _botan_has_sec1_loaders)
+    foreach(_sec1_gated_feature ENABLE_CRYPTO_REFRESH ENABLE_PQC)
+      if(${_sec1_gated_feature})
+        set(${_sec1_gated_feature} Off CACHE STRING "Auto -> Off as no support" FORCE)
+        message(WARNING
+          "${_sec1_gated_feature} requires the Botan FFI SEC1 loaders "
+          "(botan_pubkey_load_ec*_sec1, Botan 3.10.0+). Turning it off.")
+      endif()
+    endforeach()
+  endif()
   resolve_feature_state(ENABLE_BLOWFISH "BLOWFISH")
   resolve_feature_state(ENABLE_CAST5 "CAST_128")
   resolve_feature_state(ENABLE_RIPEMD160 "RIPEMD_160")
@@ -290,6 +357,9 @@ if(CRYPTO_BACKEND_BOTAN)
 
   set(ENABLE_AEAD_EAX "${ENABLE_AEAD}")
   set(ENABLE_AEAD_OCB "${ENABLE_AEAD}")
+  if(NOT ENABLE_AEAD)
+    set(ENABLE_AEAD_GCM Off)
+  endif()
 
   set(CMAKE_REQUIRED_INCLUDES)
 endif()
@@ -298,7 +368,6 @@ if(CRYPTO_BACKEND_OPENSSL)
   set(_openssl_required_features
     # symmetric ciphers
     AES-128-ECB AES-192-ECB AES-256-ECB AES-128-CBC AES-192-CBC AES-256-CBC
-    AES-128-OCB AES-192-OCB AES-256-OCB
     CAMELLIA-128-ECB CAMELLIA-192-ECB CAMELLIA-256-ECB
     DES-EDE3
     # hashes
@@ -329,30 +398,61 @@ if(CRYPTO_BACKEND_OPENSSL)
   else()
     resolve_feature_state(ENABLE_RIPEMD160 "RIPEMD160;LEGACY")
   endif()
-  resolve_feature_state(ENABLE_AEAD "AES-128-OCB;AES-192-OCB;AES-256-OCB")
+  # The AEAD engine implements both OCB and GCM, so probe the modes separately.
+  # ENABLE_AEAD is the master switch and turns on when at least one mode is
+  # available. This keeps AEAD working on LibreSSL, which provides GCM but no
+  # OCB, while a backend with neither mode still turns the engine off.
+  resolve_feature_state(ENABLE_AEAD_GCM "AES-128-GCM;AES-192-GCM;AES-256-GCM")
+  set(ENABLE_AEAD_OCB On)
+  foreach(_aead_ocb AES-128-OCB AES-192-OCB AES-256-OCB)
+    backend_has_feature("${_aead_ocb}" _openssl_has_${_aead_ocb})
+    if (NOT _openssl_has_${_aead_ocb})
+      set(ENABLE_AEAD_OCB Off)
+    endif()
+  endforeach()
+  if (ENABLE_AEAD)
+    if (ENABLE_AEAD_OCB OR ENABLE_AEAD_GCM)
+      set(ENABLE_AEAD On CACHE STRING "Autodetected" FORCE)
+    else()
+      string(TOLOWER "${ENABLE_AEAD}" _aead_state)
+      set(ENABLE_AEAD Off CACHE STRING "Autodetected" FORCE)
+      if (_aead_state STREQUAL "auto")
+        message(NOTICE "ENABLE_AEAD requires an OpenSSL AEAD mode, but neither OCB nor GCM is available. Disabling.")
+      else()
+        message(FATAL_ERROR "ENABLE_AEAD requires an OpenSSL AEAD mode, but neither OCB nor GCM is available. Aborting.")
+      endif()
+    endif()
+  endif()
+  if (NOT ENABLE_AEAD)
+    set(ENABLE_AEAD_GCM Off CACHE STRING "Auto -> Off as no support" FORCE)
+    set(ENABLE_AEAD_OCB Off)
+  endif()
   openssl_nope(ENABLE_SM2 "it's on our roadmap, see https://github.com/rnpgp/rnp/issues/1877")
   #resolve_feature_state(ENABLE_SM2 "SM2;SM3;SM4-ECB")
   openssl_nope(ENABLE_TWOFISH "Twofish isn't and won't be supported by OpenSSL, see https://github.com/openssl/openssl/issues/2046")
   if(CRYPTO_BACKEND_OPENSSL3)
     # Argon2 KDFs are available since OpenSSL 3.2
-    resolve_feature_state(ENABLE_CRYPTO_REFRESH "HKDF;ED448;X448;ARGON2ID")
+    resolve_feature_state_soft(ENABLE_CRYPTO_REFRESH "HKDF;ED448;X448;ARGON2ID")
   else()
-    openssl_nope(ENABLE_CRYPTO_REFRESH "requires OpenSSL 3.0+")
+    openssl_nope_soft(ENABLE_CRYPTO_REFRESH "requires OpenSSL 3.0+")
   endif()
   if(CRYPTO_BACKEND_OPENSSL3)
-    resolve_feature_state(ENABLE_PQC "ML-KEM-768;ML-KEM-1024;ML-DSA-65;ML-DSA-87;SLH-DSA-SHAKE-128f;SLH-DSA-SHAKE-128s;SLH-DSA-SHAKE-256s")
+    if("${OPENSSL_VERSION}" VERSION_LESS "3.5.0")
+      openssl_nope(ENABLE_PQC "requires OpenSSL 3.5+, but version ${OPENSSL_VERSION} was found")
+    else()
+      resolve_feature_state(ENABLE_PQC "ML-KEM-768;ML-KEM-1024;ML-DSA-65;ML-DSA-87;SLH-DSA-SHAKE-128f;SLH-DSA-SHAKE-128s;SLH-DSA-SHAKE-256s")
+    endif()
   else()
-    openssl_nope(ENABLE_PQC "requires OpenSSL 3.0+")
+    openssl_nope(ENABLE_PQC "requires OpenSSL 3.5+")
   endif()
   set(ENABLE_AEAD_EAX "Off")
-  set(ENABLE_AEAD_OCB "${ENABLE_AEAD}")
 endif()
 
 configure_file(config.h.in config.h)
 # generate a version.h
 configure_file(version.h.in version.h)
 # append enabled features defines
-set(HAS_FEATURES BRAINPOOL IDEA BLOWFISH CAST5 RIPEMD160 AEAD AEAD_EAX AEAD_OCB SM2 TWOFISH)
+set(HAS_FEATURES BRAINPOOL IDEA BLOWFISH CAST5 RIPEMD160 AEAD AEAD_EAX AEAD_GCM AEAD_OCB SM2 TWOFISH)
 list(SORT HAS_FEATURES)
 set(HAS_FEATURES_MACROS "")
 foreach(FEATURE ${HAS_FEATURES})
@@ -519,6 +619,7 @@ add_library(librnp-obj OBJECT
   logging.cpp
   json-utils.cpp
   utils.cpp
+  entropy_encoding.cpp
   pass-provider.cpp
   rawpacket.cpp
   sig_subpacket.cpp
@@ -543,6 +644,13 @@ if (ENABLE_SANITIZERS OR _comp_sanitizers)
 endif()
 
 set_target_properties(librnp-obj PROPERTIES POSITION_INDEPENDENT_CODE ON)
+# Expose FIPS mode to the C++ sources as the RNP_FIPS_MODE preprocessor macro.
+# This is intentionally PUBLIC on the object library so that consumers linking
+# against librnp-obj (librnp, librnp-static) inherit the same macro, keeping the
+# public header's view of the FIPS build consistent with the implementation.
+if(RNP_FIPS_MODE_ENABLED)
+  target_compile_definitions(librnp-obj PUBLIC RNP_FIPS_MODE)
+endif()
 target_include_directories(librnp-obj
   PUBLIC
     "$<BUILD_INTERFACE:${PROJECT_BINARY_DIR}/src/lib>"
@@ -614,14 +722,19 @@ else()
   add_library(librnp-static ALIAS librnp)
 endif()
 
-foreach (prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES INCLUDE_DIRECTORIES INTERFACE_INCLUDE_DIRECTORIES)
+foreach (prop LINK_LIBRARIES INTERFACE_LINK_LIBRARIES INCLUDE_DIRECTORIES INTERFACE_INCLUDE_DIRECTORIES INTERFACE_COMPILE_DEFINITIONS)
   get_target_property(val librnp-obj ${prop})
-  if (BUILD_SHARED_LIBS)
-    set_property(TARGET librnp-static PROPERTY ${prop} ${val})
-    list(REMOVE_ITEM val "$<LINK_ONLY:${SEXPP_TARGET}>")
-    set_property(TARGET librnp PROPERTY ${prop} ${val})
-  else()
-    set_property(TARGET librnp PROPERTY ${prop} ${val})
+  # get_target_property() leaves val as the literal 'val-NOTFOUND' when the
+  # property is unset; forwarding that would inject -Dval-NOTFOUND via
+  # INTERFACE_COMPILE_DEFINITIONS and poison every TU naming a parameter 'val'.
+  if (NOT val MATCHES "-NOTFOUND$")
+    if (BUILD_SHARED_LIBS)
+      set_property(TARGET librnp-static PROPERTY ${prop} ${val})
+      list(REMOVE_ITEM val "$<LINK_ONLY:${SEXPP_TARGET}>")
+      set_property(TARGET librnp PROPERTY ${prop} ${val})
+    else()
+      set_property(TARGET librnp PROPERTY ${prop} ${val})
+    endif()
   endif()
 
 endforeach()

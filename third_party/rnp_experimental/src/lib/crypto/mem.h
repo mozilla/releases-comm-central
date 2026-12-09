@@ -31,8 +31,9 @@
 #include <array>
 #include <vector>
 #if defined(CRYPTO_BACKEND_BOTAN)
-#include <botan/secmem.h>
 #include <botan/ffi.h>
+#include <cstdlib>
+#include <type_traits>
 #elif defined(CRYPTO_BACKEND_OPENSSL)
 #include <cstdlib>
 #include <openssl/crypto.h>
@@ -42,7 +43,61 @@
 namespace rnp {
 
 #if defined(CRYPTO_BACKEND_BOTAN)
-template <typename T> using secure_vector = Botan::secure_vector<T>;
+template <typename T> class secure_allocator {
+  public:
+#if !defined(_MSC_VER) || !defined(_DEBUG)
+    /* MSVC in debug mode uses non-integral proxy types in container types */
+    static_assert(std::is_integral<T>::value, "secure_vector can hold integral types only");
+#endif
+
+    typedef T              value_type;
+    typedef std::size_t    size_type;
+    typedef std::true_type is_always_equal;
+
+    secure_allocator() noexcept = default;
+    secure_allocator(const secure_allocator &) noexcept = default;
+    secure_allocator &operator=(const secure_allocator &) noexcept = default;
+    ~secure_allocator() noexcept = default;
+
+    template <typename U> secure_allocator(const secure_allocator<U> &) noexcept
+    {
+    }
+
+    T *
+    allocate(std::size_t n)
+    {
+        if (!n) {
+            return nullptr;
+        }
+        T *ptr = static_cast<T *>(std::calloc(n, sizeof(T)));
+        if (!ptr)
+            throw std::bad_alloc();
+        return ptr;
+    }
+
+    bool
+    operator==(const secure_allocator &) const noexcept
+    {
+        return true;
+    }
+    bool
+    operator!=(const secure_allocator &) const noexcept
+    {
+        return false;
+    }
+
+    void
+    deallocate(T *p, std::size_t n)
+    {
+        if (!p) {
+            return;
+        }
+        botan_scrub_mem(p, n * sizeof(T));
+        std::free(p);
+    }
+};
+
+template <typename T> using secure_vector = std::vector<T, secure_allocator<T> >;
 #elif defined(CRYPTO_BACKEND_OPENSSL)
 template <typename T> class ossl_allocator {
   public:
@@ -51,8 +106,9 @@ template <typename T> class ossl_allocator {
     static_assert(std::is_integral<T>::value, "secure_vector can hold integral types only");
 #endif
 
-    typedef T           value_type;
-    typedef std::size_t size_type;
+    typedef T              value_type;
+    typedef std::size_t    size_type;
+    typedef std::true_type is_always_equal;
 
     ossl_allocator() noexcept = default;
     ossl_allocator(const ossl_allocator &) noexcept = default;
@@ -70,16 +126,30 @@ template <typename T> class ossl_allocator {
             return nullptr;
         }
 
+        T *ptr = nullptr;
+#if !defined(LIBRESSL_VERSION_NUMBER)
         /* attempt to use OpenSSL secure alloc */
-        T *ptr = static_cast<T *>(OPENSSL_secure_zalloc(n * sizeof(T)));
+        ptr = static_cast<T *>(OPENSSL_secure_zalloc(n * sizeof(T)));
         if (ptr) {
             return ptr;
         }
-        /* fallback to std::alloc if failed */
+#endif
+        /* fallback to std::alloc if secure heap is unavailable or disabled */
         ptr = static_cast<T *>(std::calloc(n, sizeof(T)));
         if (!ptr)
             throw std::bad_alloc();
         return ptr;
+    }
+
+    bool
+    operator==(const ossl_allocator &) const noexcept
+    {
+        return true;
+    }
+    bool
+    operator!=(const ossl_allocator &) const noexcept
+    {
+        return false;
     }
 
     void
@@ -88,16 +158,19 @@ template <typename T> class ossl_allocator {
         if (!p) {
             return;
         }
+#if !defined(LIBRESSL_VERSION_NUMBER)
         if (CRYPTO_secure_allocated(p)) {
             OPENSSL_secure_clear_free(p, n * sizeof(T));
             return;
         }
+#endif
         OPENSSL_cleanse(p, n * sizeof(T));
         std::free(p);
     }
 };
 
 template <typename T> using secure_vector = std::vector<T, ossl_allocator<T> >;
+template <typename T> using secure_allocator = ossl_allocator<T>;
 #else
 #error Unsupported backend.
 #endif

@@ -117,6 +117,19 @@ target_link_libraries(fuzz_verify_detached
     librnp
 )
 
+add_executable(fuzz_ffi_ops ffi_ops.c)
+
+target_include_directories(fuzz_ffi_ops
+  PRIVATE
+    "${PROJECT_SOURCE_DIR}/src"
+    "${PROJECT_SOURCE_DIR}/src/lib"
+)
+
+target_link_libraries(fuzz_ffi_ops
+  PRIVATE
+    librnp
+)
+
 add_executable(fuzz_keyring_kbx keyring_kbx.c)
 
 target_include_directories(fuzz_keyring_kbx
@@ -145,8 +158,44 @@ target_link_libraries(fuzz_keyring_g10
     librnp-static
 )
 
+add_executable(fuzz_encrypt_roundtrip encrypt_roundtrip.c)
+
+target_include_directories(fuzz_encrypt_roundtrip
+  PRIVATE
+    "${PROJECT_SOURCE_DIR}/src"
+    "${PROJECT_SOURCE_DIR}/src/lib"
+)
+
+target_link_libraries(fuzz_encrypt_roundtrip
+  PRIVATE
+    librnp
+)
+
+# keyring_g10.cpp includes internal headers that pull in backend-specific
+# cryptography headers; librnp-static links the backend privately, so its
+# include directories do not propagate to this target. The Botan target is
+# created in src/lib, which is added after this directory, so the check must
+# not use if(TARGET); it is GLOBAL (see FindBotan.cmake) and this is a no-op
+# for the OpenSSL backend, whose headers reach here through the system paths.
+if (CRYPTO_BACKEND STREQUAL "botan")
+  target_link_libraries(fuzz_keyring_g10 PRIVATE Botan::Botan)
+endif ()
+
+add_executable(fuzz_keymgmt keymgmt.c)
+
+target_include_directories(fuzz_keymgmt
+  PRIVATE
+    "${PROJECT_SOURCE_DIR}/src"
+    "${PROJECT_SOURCE_DIR}/src/lib"
+)
+
+target_link_libraries(fuzz_keymgmt
+  PRIVATE
+    librnp
+)
+
 if (ENABLE_SANITIZERS)
-  foreach(tgt fuzz_dump fuzz_keyring fuzz_keyimport fuzz_sigimport fuzz_verify fuzz_verify_detached fuzz_keyring_kbx fuzz_keyring_g10)
+  foreach(tgt fuzz_dump fuzz_keyring fuzz_keyimport fuzz_sigimport fuzz_verify fuzz_verify_detached fuzz_ffi_ops fuzz_keyring_kbx fuzz_keyring_g10 fuzz_encrypt_roundtrip fuzz_keymgmt)
     set_target_properties(${tgt} PROPERTIES LINKER_LANGUAGE CXX)
   endforeach()
 endif()

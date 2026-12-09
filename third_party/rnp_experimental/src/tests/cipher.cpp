@@ -24,7 +24,9 @@
  * THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
  */
 
+#include <algorithm>
 #include <crypto/common.h>
+#include "crypto/ecdh_utils.h"
 #include "rnp.h"
 #include <librepgp/stream-packet.h>
 #include <librepgp/stream-key.h>
@@ -33,6 +35,7 @@
 #include "support.h"
 #include "fingerprint.hpp"
 #include "keygen.hpp"
+#include "userid.hpp"
 
 TEST_F(rnp_tests, hash_test_success)
 {
@@ -273,6 +276,40 @@ TEST_F(rnp_tests, rnp_test_eddsa)
     assert_rnp_failure(seckey.material->verify(global_ctx, sig, hash));
 }
 
+#if defined(ENABLE_CRYPTO_REFRESH)
+TEST_F(rnp_tests, rnp_test_ed448)
+{
+    rnp::KeygenParams keygen(PGP_PKA_ED448, global_ctx);
+    pgp_key_pkt_t     seckey;
+    assert_true(keygen.generate(seckey, true));
+
+    auto &ed = dynamic_cast<pgp::Ed448KeyMaterial &>(*seckey.material);
+    assert_int_equal(ed.pub().size(), 57);
+    assert_int_equal(ed.priv().size(), 57);
+
+    /* Write the secret key fields and parse them back: both use the curve's encoded key
+     * size, which is 57 bytes for Ed448, not BITS_TO_BYTES(448). */
+    auto cleartext = seckey.sec_data;
+    assert_false(cleartext.empty());
+    seckey.sec_protection.s2k.usage = PGP_S2KU_NONE;
+    assert_rnp_success(encrypt_secret_key(&seckey, NULL, global_ctx.rng));
+    assert_true(seckey.sec_data == cleartext);
+    seckey.material->clear_secret();
+    assert_false(seckey.material->secret());
+    assert_rnp_success(decrypt_secret_key(&seckey, NULL));
+    assert_true(seckey.material->secret());
+    auto &parsed = dynamic_cast<pgp::Ed448KeyMaterial &>(*seckey.material);
+    assert_int_equal(parsed.priv().size(), 57);
+    assert_int_equal(parsed.pub().size(), 57);
+
+    rnp::secure_bytes hash(64);
+    global_ctx.rng.get(hash.data(), hash.size());
+    pgp::Ed448SigMaterial sig(PGP_HASH_SHA512);
+    assert_rnp_success(seckey.material->sign(global_ctx, sig, hash));
+    assert_rnp_success(seckey.material->verify(global_ctx, sig, hash));
+}
+#endif
+
 TEST_F(rnp_tests, rnp_test_x25519)
 {
     rnp::KeygenParams keygen(PGP_PKA_ECDH, global_ctx);
@@ -350,6 +387,41 @@ TEST_F(rnp_tests, raw_elgamal_random_key_test_success)
     assert_rnp_success(key.generate(global_ctx.rng, 1024));
     assert_true(key.validate(true));
     elgamal_roundtrip(key, global_ctx.rng);
+}
+
+/* GHSA-h3g3-hx4r-pr2f: p must leave room for the message and at least 8 padding bytes */
+TEST_F(rnp_tests, raw_elgamal_short_key_encrypt_failure)
+{
+    /* cipher algorithm byte, 32 byte key and the two byte checksum, as for AES-256 */
+    rnp::secure_bytes in_b(35, 0x17);
+    auto              make_key = [this](pgp::eg::Key &key, size_t psize) {
+        key.p.resize(psize);
+        global_ctx.rng.get(key.p.data(), key.p.size());
+        /* the OpenSSL backend needs an odd modulus */
+        key.p[key.p.size() - 1] |= 1;
+        key.g.resize(1, 2);
+        /* any value below p and above 1 would do, so use 2 ^ 3 */
+        key.y.resize(1, 8);
+    };
+    for (size_t psize = 32; psize < in_b.size() + 11; psize++) {
+        pgp::eg::Key key;
+        make_key(key, psize);
+        pgp::eg::Encrypted enc = {{}};
+        assert_rnp_failure(key.encrypt_pkcs1(global_ctx.rng, enc, in_b));
+        assert_int_equal(enc.g.size(), 0);
+        assert_int_equal(enc.m.size(), 0);
+    }
+#if defined(CRYPTO_BACKEND_OPENSSL)
+    /* one byte more and exactly 8 non-zero padding bytes fit */
+    pgp::eg::Key key;
+    make_key(key, in_b.size() + 11);
+    pgp::eg::Encrypted enc = {{}};
+    assert_rnp_success(key.encrypt_pkcs1(global_ctx.rng, enc, in_b));
+    assert_true(enc.g.size() >= 1);
+    assert_true(enc.g.size() <= key.p.size());
+    assert_true(enc.m.size() >= 1);
+    assert_true(enc.m.size() <= key.p.size());
+#endif
 }
 
 TEST_F(rnp_tests, ecdsa_signverify_success)
@@ -486,6 +558,25 @@ TEST_F(rnp_tests, ecdh_decryptionNegativeCases)
       dynamic_cast<pgp::ECDHKeyMaterial &>(*ecdh_key1.material));
     key1_mod.set_key_wrap_alg(PGP_SA_IDEA);
     assert_int_equal(key1_mod.decrypt(global_ctx, res, enc), RNP_ERROR_NOT_SUPPORTED);
+}
+
+TEST_F(rnp_tests, ecdh_unpad_pkcs7_invalid_length)
+{
+    /* The trailing octet is the PKCS#7 padding length and is fully controlled by whoever
+     * wrapped the session key, so a length past the buffer end must be rejected. */
+    for (size_t pad = MAX_SESSION_KEY_SIZE + 1; pad <= 0xff; pad++) {
+        rnp::secure_bytes buf(MAX_SESSION_KEY_SIZE, 0);
+        buf.back() = (uint8_t) pad;
+        assert_false(pgp::ecdh::unpad_pkcs7(buf));
+    }
+    /* Zero is not a valid padding length either. */
+    rnp::secure_bytes zeroes(MAX_SESSION_KEY_SIZE, 0);
+    assert_false(pgp::ecdh::unpad_pkcs7(zeroes));
+    /* Well-formed padding is still stripped. */
+    rnp::secure_bytes padded(32, 1);
+    pgp::ecdh::pad_pkcs7(padded, 8);
+    assert_true(pgp::ecdh::unpad_pkcs7(padded));
+    assert_int_equal(padded.size(), 32);
 }
 
 TEST_F(rnp_tests, sm2_roundtrip)
@@ -687,6 +778,41 @@ TEST_F(rnp_tests, test_dsa_verify_negative)
     // different message
     hash[0] = ~hash[0];
     assert_int_equal(key1.verify(global_ctx, sig, hash), RNP_ERROR_SIGNATURE_INVALID);
+}
+
+TEST_F(rnp_tests, test_dsa_verify_rs_size_check)
+{
+    uint8_t       message[PGP_MAX_HASH_SIZE];
+    pgp_key_pkt_t sec_key;
+
+    global_ctx.rng.get(message, sizeof(message));
+
+    rnp::KeygenParams keygen(PGP_PKA_DSA, global_ctx);
+    keygen.set_hash(PGP_HASH_SHA256);
+    auto &dsa = dynamic_cast<pgp::DSAKeyParams &>(keygen.key_params());
+    dsa.set_bits(1024);
+    dsa.set_qbits(160);
+    assert_true(keygen.generate(sec_key, true));
+
+    auto &              key = *sec_key.material;
+    rnp::secure_bytes   hash(message, message + rnp::Hash::size(keygen.hash()));
+    pgp::DSASigMaterial sig(keygen.hash());
+    assert_rnp_success(key.sign(global_ctx, sig, hash));
+    assert_rnp_success(key.verify(global_ctx, sig, hash));
+
+    // r and s must not be longer than q, on every backend
+    std::vector<uint8_t> big(512, 0xAB);
+    pgp::DSASigMaterial  big_r(sig);
+    big_r.sig.r.assign(big.data(), big.size());
+    assert_int_equal(key.verify(global_ctx, big_r, hash), RNP_ERROR_BAD_PARAMETERS);
+    pgp::DSASigMaterial big_s(sig);
+    big_s.sig.s.assign(big.data(), big.size());
+    assert_int_equal(key.verify(global_ctx, big_s, hash), RNP_ERROR_BAD_PARAMETERS);
+    // r as long as q but not below it goes to the signature check
+    std::vector<uint8_t> top(dsa.qbits() / 8, 0xFF);
+    pgp::DSASigMaterial  top_r(sig);
+    top_r.sig.r.assign(top.data(), top.size());
+    assert_int_equal(key.verify(global_ctx, top_r, hash), RNP_ERROR_SIGNATURE_INVALID);
 }
 
 #if defined(ENABLE_PQC)
@@ -939,6 +1065,26 @@ class EDDSATestKeyMaterial : public EDDSAKeyMaterial {
 
 #define KEYS "data/test_validate_key_material/"
 
+#if defined(CRYPTO_BACKEND_OPENSSL3)
+/* a + b, without a leading zero byte */
+static pgp::mpi
+mpi_add(const pgp::mpi &a, const pgp::mpi &b)
+{
+    std::vector<uint8_t> sum(std::max(a.size(), b.size()) + 1, 0);
+    unsigned             carry = 0;
+    for (size_t i = 0; i < sum.size(); i++) {
+        carry += i < a.size() ? a[a.size() - 1 - i] : 0;
+        carry += i < b.size() ? b[b.size() - 1 - i] : 0;
+        sum[sum.size() - 1 - i] = static_cast<uint8_t>(carry & 0xff);
+        carry >>= 8;
+    }
+    size_t   skip = sum[0] ? 0 : 1;
+    pgp::mpi res;
+    res.assign(sum.data() + skip, sum.size() - skip);
+    return res;
+}
+#endif
+
 TEST_F(rnp_tests, test_validate_key_material)
 {
     pgp_key_pkt_t key;
@@ -997,6 +1143,62 @@ TEST_F(rnp_tests, test_validate_key_material)
     rkey.rsa().q[rkey.rsa().q.size() - 1] -= 2;
     rkey.validate(global_ctx);
     assert_true(rkey.valid());
+#if !defined(CRYPTO_BACKEND_BOTAN)
+    /* Botan builds the secret key from p, q and e only */
+    rkey.rsa().n[rkey.rsa().n.size() - 1] += 2;
+    rkey.validate(global_ctx);
+    assert_false(rkey.valid());
+    rkey.rsa().n[rkey.rsa().n.size() - 1] -= 2;
+    rkey.rsa().d[rkey.rsa().d.size() - 1] += 2;
+    rkey.validate(global_ctx);
+    assert_false(rkey.valid());
+    rkey.rsa().d[rkey.rsa().d.size() - 1] -= 2;
+    {
+        auto          n = rkey.rsa().n;
+        auto          d = rkey.rsa().d;
+        auto          p = rkey.rsa().p;
+        auto          q = rkey.rsa().q;
+        const uint8_t num[] = {1, 2, 3, 4, 6};
+        /* p = 1, with n = p * q */
+        rkey.rsa().n = q;
+        rkey.rsa().p.assign(&num[0], 1);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        /* n = 2 * 2: lcm(p - 1, q - 1) is 1 */
+        rkey.rsa().n.assign(&num[3], 1);
+        rkey.rsa().p.assign(&num[1], 1);
+        rkey.rsa().q.assign(&num[1], 1);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        /* n = 2 * 3: p - 1 is 1, and e * d is not 1 mod q - 1 */
+        rkey.rsa().n.assign(&num[4], 1);
+        rkey.rsa().q.assign(&num[2], 1);
+        rkey.rsa().d.assign(&num[1], 1);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        rkey.rsa().n = n;
+        rkey.rsa().d = d;
+        rkey.rsa().p = p;
+        rkey.rsa().q = q;
+    }
+#if defined(CRYPTO_BACKEND_OPENSSL3)
+    /* u is used, and checked, with OpenSSL 3 only */
+    rkey.rsa().u[rkey.rsa().u.size() - 1] += 1;
+    rkey.validate(global_ctx);
+    assert_false(rkey.valid());
+    rkey.rsa().u[rkey.rsa().u.size() - 1] -= 1;
+    {
+        /* u must be reduced mod q */
+        auto u = rkey.rsa().u;
+        rkey.rsa().u = mpi_add(u, rkey.rsa().q);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        rkey.rsa().u = u;
+    }
+#endif
+    rkey.validate(global_ctx);
+    assert_true(rkey.valid());
+#endif
     key = pgp_key_pkt_t();
 
     assert_true(read_key_pkt(&key, KEYS "rsa-ssb.pgp"));
@@ -1019,6 +1221,62 @@ TEST_F(rnp_tests, test_validate_key_material)
     rkey.rsa().q[rkey.rsa().q.size() - 1] -= 2;
     rkey.validate(global_ctx);
     assert_true(rkey.valid());
+#if !defined(CRYPTO_BACKEND_BOTAN)
+    /* Botan builds the secret key from p, q and e only */
+    rkey.rsa().n[rkey.rsa().n.size() - 1] += 2;
+    rkey.validate(global_ctx);
+    assert_false(rkey.valid());
+    rkey.rsa().n[rkey.rsa().n.size() - 1] -= 2;
+    rkey.rsa().d[rkey.rsa().d.size() - 1] += 2;
+    rkey.validate(global_ctx);
+    assert_false(rkey.valid());
+    rkey.rsa().d[rkey.rsa().d.size() - 1] -= 2;
+    {
+        auto          n = rkey.rsa().n;
+        auto          d = rkey.rsa().d;
+        auto          p = rkey.rsa().p;
+        auto          q = rkey.rsa().q;
+        const uint8_t num[] = {1, 2, 3, 4, 6};
+        /* p = 1, with n = p * q */
+        rkey.rsa().n = q;
+        rkey.rsa().p.assign(&num[0], 1);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        /* n = 2 * 2: lcm(p - 1, q - 1) is 1 */
+        rkey.rsa().n.assign(&num[3], 1);
+        rkey.rsa().p.assign(&num[1], 1);
+        rkey.rsa().q.assign(&num[1], 1);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        /* n = 2 * 3: p - 1 is 1, and e * d is not 1 mod q - 1 */
+        rkey.rsa().n.assign(&num[4], 1);
+        rkey.rsa().q.assign(&num[2], 1);
+        rkey.rsa().d.assign(&num[1], 1);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        rkey.rsa().n = n;
+        rkey.rsa().d = d;
+        rkey.rsa().p = p;
+        rkey.rsa().q = q;
+    }
+#if defined(CRYPTO_BACKEND_OPENSSL3)
+    /* u is used, and checked, with OpenSSL 3 only */
+    rkey.rsa().u[rkey.rsa().u.size() - 1] += 1;
+    rkey.validate(global_ctx);
+    assert_false(rkey.valid());
+    rkey.rsa().u[rkey.rsa().u.size() - 1] -= 1;
+    {
+        /* u must be reduced mod q */
+        auto u = rkey.rsa().u;
+        rkey.rsa().u = mpi_add(u, rkey.rsa().q);
+        rkey.validate(global_ctx);
+        assert_false(rkey.valid());
+        rkey.rsa().u = u;
+    }
+#endif
+    rkey.validate(global_ctx);
+    assert_true(rkey.valid());
+#endif
     key = pgp_key_pkt_t();
 
     /* DSA-ElGamal key */
@@ -1146,6 +1404,189 @@ TEST_F(rnp_tests, test_validate_key_material)
     key = pgp_key_pkt_t();
 }
 
+TEST_F(rnp_tests, test_parse_photo_attribute)
+{
+    /* Direct unit tests for rnp::parse_photo_attribute. The FFI path
+     * (test_ffi_load_userattr) only exercises one fixture; here we cover
+     * each branch of the parser directly so codecov sees every code path
+     * and so regressions in length decoding or magic-byte detection surface
+     * independently of the cli_tests fixture set. */
+    using namespace rnp;
+
+    auto build_userattr = [](uint8_t                     subpacket_type,
+                             uint8_t                     header_len,
+                             const std::vector<uint8_t> &header_tail,
+                             const std::vector<uint8_t> &image) -> std::vector<uint8_t> {
+        /* Build a UserAttr body containing exactly one subpacket of the
+         * requested shape. Subpacket body = type + hdr_len + header_tail + image. */
+        size_t               sub_body = 1 + 1 + header_tail.size() + image.size();
+        std::vector<uint8_t> body;
+        if (sub_body < 192) {
+            body.push_back((uint8_t) sub_body);
+        } else {
+            body.push_back((uint8_t)(((sub_body - 192) >> 8) + 192));
+            body.push_back((uint8_t)((sub_body - 192) & 0xff));
+        }
+        body.push_back(subpacket_type);
+        body.push_back(header_len);
+        body.insert(body.end(), header_tail.begin(), header_tail.end());
+        body.insert(body.end(), image.begin(), image.end());
+        return body;
+    };
+
+    /* JPEG happy path: 16-byte header, magic FF D8 FF E0 ... */
+    {
+        std::vector<uint8_t> image = {
+          0xFF, 0xD8, 0xFF, 0xE0, 0x00, 0x10, 'J', 'F', 'I', 'F', 0x00, 0x01};
+        std::vector<uint8_t> header_tail(15, 0x00);
+        auto                 body = build_userattr(1, 16, header_tail, image);
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_true(parse_photo_attribute(body, out, fmt));
+        assert_int_equal((int) fmt, (int) PhotoFormat::JPEG);
+        assert_int_equal(out.size(), image.size());
+        assert_true(memcmp(out.data(), image.data(), image.size()) == 0);
+    }
+
+    /* PNG happy path: magic 89 50 4E 47 0D 0A 1A 0A */
+    {
+        std::vector<uint8_t> image = {
+          0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 'P', 'N', 'G'};
+        std::vector<uint8_t> header_tail(15, 0x00);
+        auto                 body = build_userattr(1, 16, header_tail, image);
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_true(parse_photo_attribute(body, out, fmt));
+        assert_int_equal((int) fmt, (int) PhotoFormat::PNG);
+        assert_int_equal(out.size(), image.size());
+    }
+
+    /* Unknown image format — bytes returned, format = Unknown */
+    {
+        std::vector<uint8_t> image = {0x42, 0x4D, 0x00, 0x00, 'B', 'M'}; // BMP magic
+        std::vector<uint8_t> header_tail(15, 0x00);
+        auto                 body = build_userattr(1, 16, header_tail, image);
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::JPEG;
+        assert_true(parse_photo_attribute(body, out, fmt));
+        assert_int_equal((int) fmt, (int) PhotoFormat::Unknown);
+        assert_int_equal(out.size(), image.size());
+    }
+
+    /* Empty body — must fail cleanly */
+    {
+        std::vector<uint8_t> empty;
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_false(parse_photo_attribute(empty, out, fmt));
+    }
+
+    /* Subpacket type != 1 — must skip past it, then EOF without an image,
+     * so return false. */
+    {
+        std::vector<uint8_t> image = {0xFF, 0xD8, 0xFF, 0xE0};
+        std::vector<uint8_t> header_tail(15, 0x00);
+        auto                 body = build_userattr(2 /*unknown type*/, 16, header_tail, image);
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_false(parse_photo_attribute(body, out, fmt));
+    }
+
+    /* Image header length 0 — must reject (RFC says it must be >= 16) */
+    {
+        std::vector<uint8_t> image = {0xFF, 0xD8, 0xFF};
+        auto                 body = build_userattr(1, 0, {}, image);
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_false(parse_photo_attribute(body, out, fmt));
+    }
+
+    /* Image too small (< 3 bytes) — must fail since magic can't be checked */
+    {
+        std::vector<uint8_t> image = {0xFF, 0xD8};
+        std::vector<uint8_t> header_tail(15, 0x00);
+        auto                 body = build_userattr(1, 16, header_tail, image);
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_false(parse_photo_attribute(body, out, fmt));
+    }
+
+    /* 5-byte subpacket length form (b0 == 255) — exercised separately from
+     * the 2-byte form, which is what the existing fixture happens to use. */
+    {
+        std::vector<uint8_t> image(400,
+                                   0xAA); // > 192 to force 5-byte form? actually need >8383
+        image[0] = 0xFF;
+        image[1] = 0xD8;
+        image[2] = 0xFF;
+        std::vector<uint8_t> header_tail(15, 0x00);
+        size_t               sub_body = 1 + 1 + header_tail.size() + image.size();
+        std::vector<uint8_t> body = {0xFF,
+                                     (uint8_t)((sub_body >> 24) & 0xff),
+                                     (uint8_t)((sub_body >> 16) & 0xff),
+                                     (uint8_t)((sub_body >> 8) & 0xff),
+                                     (uint8_t)(sub_body & 0xff)};
+        body.push_back(1); // subpacket type
+        body.push_back(16);
+        body.insert(body.end(), header_tail.begin(), header_tail.end());
+        body.insert(body.end(), image.begin(), image.end());
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_true(parse_photo_attribute(body, out, fmt));
+        assert_int_equal((int) fmt, (int) PhotoFormat::JPEG);
+    }
+
+    /* Partial-length encoding (b0 in 224-254) — not valid for UserAttr
+     * subpackets, must reject. */
+    {
+        std::vector<uint8_t> body = {0xE0, 0x01, 0x10, 0xFF, 0xD8, 0xFF};
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_false(parse_photo_attribute(body, out, fmt));
+    }
+
+    /* Multiple subpackets: first one is unknown type, second is the image.
+     * The walker must skip past the first and find the image. */
+    {
+        std::vector<uint8_t> image = {0xFF, 0xD8, 0xFF, 0xE0, 'J', 'F', 'I', 'F'};
+        std::vector<uint8_t> header_tail(15, 0x00);
+
+        /* First subpacket: type 99, body just 4 bytes of filler */
+        std::vector<uint8_t> body;
+        body.push_back(5); // length = 5 (1 type + 4 filler)
+        body.push_back(99);
+        body.push_back(1);
+        body.push_back(2);
+        body.push_back(3);
+        body.push_back(4);
+
+        /* Second subpacket: real image */
+        size_t sub_body = 1 + 1 + header_tail.size() + image.size();
+        body.push_back((uint8_t) sub_body);
+        body.push_back(1);
+        body.push_back(16);
+        body.insert(body.end(), header_tail.begin(), header_tail.end());
+        body.insert(body.end(), image.begin(), image.end());
+
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_true(parse_photo_attribute(body, out, fmt));
+        assert_int_equal((int) fmt, (int) PhotoFormat::JPEG);
+        assert_int_equal(out.size(), image.size());
+    }
+
+    /* 5-byte length close to 2^32: pos + length wraps with a 32-bit size_t.
+     * The first one used to loop forever, the second one read past the buffer. */
+    {
+        std::vector<uint8_t> loop = {0xFF, 0xFF, 0xFF, 0xFF, 0xFB, 0x02};
+        std::vector<uint8_t> overread = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, 0xF0};
+        std::vector<uint8_t> out;
+        PhotoFormat          fmt = PhotoFormat::Unknown;
+        assert_false(parse_photo_attribute(loop, out, fmt));
+        assert_false(parse_photo_attribute(overread, out, fmt));
+    }
+}
+
 TEST_F(rnp_tests, test_sm2_enabled)
 {
     char *features = NULL;
@@ -1229,27 +1670,35 @@ TEST_F(rnp_tests, test_aead_enabled)
 #if defined(ENABLE_AEAD)
     bool has_eax = aead_eax_enabled();
     bool has_ocb = aead_ocb_enabled();
-    assert_true(has_eax || has_ocb);
+    bool has_gcm = aead_gcm_enabled();
+    assert_true(has_eax || has_ocb || has_gcm);
     assert_rnp_success(rnp_supported_features(RNP_FEATURE_AEAD_ALG, &features));
     assert_non_null(features);
     assert_true((std::string(features).find("EAX") != std::string::npos) == has_eax);
     assert_true((std::string(features).find("OCB") != std::string::npos) == has_ocb);
+    assert_true((std::string(features).find("GCM") != std::string::npos) == has_gcm);
     rnp_buffer_destroy(features);
     assert_rnp_success(rnp_supports_feature(RNP_FEATURE_AEAD_ALG, "EAX", &supported));
     assert_true(supported == has_eax);
     assert_rnp_success(rnp_supports_feature(RNP_FEATURE_AEAD_ALG, "OCB", &supported));
     assert_true(supported == has_ocb);
+    assert_rnp_success(rnp_supports_feature(RNP_FEATURE_AEAD_ALG, "GCM", &supported));
+    assert_true(supported == has_gcm);
 #else
     assert_false(aead_eax_enabled());
     assert_false(aead_ocb_enabled());
+    assert_false(aead_gcm_enabled());
     assert_rnp_success(rnp_supported_features(RNP_FEATURE_AEAD_ALG, &features));
     assert_non_null(features);
     assert_true(std::string(features).find("EAX") == std::string::npos);
     assert_true(std::string(features).find("OCB") == std::string::npos);
+    assert_true(std::string(features).find("GCM") == std::string::npos);
     rnp_buffer_destroy(features);
     assert_rnp_success(rnp_supports_feature(RNP_FEATURE_AEAD_ALG, "EAX", &supported));
     assert_false(supported);
     assert_rnp_success(rnp_supports_feature(RNP_FEATURE_AEAD_ALG, "OCB", &supported));
+    assert_false(supported);
+    assert_rnp_success(rnp_supports_feature(RNP_FEATURE_AEAD_ALG, "GCM", &supported));
     assert_false(supported);
 #endif
 }
@@ -1419,3 +1868,372 @@ TEST_F(rnp_tests, test_windows_botan_crash)
     assert_int_equal(botan_cipher_destroy(cipher), 0);
 }
 #endif
+
+/* Known-answer verification tests below use published vectors from the
+ * Wycheproof project (https://github.com/C2SP/wycheproof, testvectors_v1,
+ * Apache-2.0), complementing the self-generated roundtrip tests above with
+ * signatures produced by an independent implementation. Only cases whose
+ * structure survives the OpenPGP MPI encoding are embedded: the DER transport
+ * formatting of the source files (tag/length mutations) does not apply at
+ * this layer, since r/s/sig components are carried as MPIs, not ASN.1. */
+
+static std::vector<uint8_t>
+kat_hex_vec(const char *hex)
+{
+    std::vector<uint8_t> res(strlen(hex) / 2);
+    if (!res.empty()) {
+        rnp::hex_decode(hex, res.data(), res.size());
+    }
+    return res;
+}
+
+static void
+kat_digest(rnp::secure_bytes &digest, pgp_hash_alg_t halg, const std::vector<uint8_t> &msg)
+{
+    auto hash = rnp::Hash::create(halg);
+    digest.resize(rnp::Hash::size(halg));
+    if (!msg.empty()) {
+        hash->add(msg.data(), msg.size());
+    }
+    hash->finish(digest.data());
+}
+
+struct kat_rs_case {
+    const char *msg;
+    const char *r;
+    const char *s;
+    bool        valid;
+};
+
+TEST_F(rnp_tests, test_ecdsa_p256_kat)
+{
+    /* public point = 04 || wx || wy */
+    pgp::ec::Key eckey;
+    eckey.curve = PGP_CURVE_NIST_P_256;
+    hex2mpi(&eckey.p,
+            "042927b10512bae3eddcfe467828128bad2903269919f7086069c8c4df6c7328"
+            "38c7787964eaac00e5921fb1498a60f4606766b3d9685001558d1a974e734151"
+            "3e");
+
+    auto material = pgp::KeyMaterial::create(PGP_PKA_ECDSA, eckey);
+    assert_true(material);
+
+    const kat_rs_case cases[] = {
+
+      /* true: signature malleability */
+      {"313233343030",
+       "2BA3A8BE6B94D5EC80A6D9D1190A436EFFE50D85A1EEE859B8CC6AF9BD5C2E18",
+       "4CD60B855D442F5B3C7B11EB6C4E0AE7525FE710FAB9AA7C77A67F79E6FADD76",
+       true},
+
+      /* true: valid */
+      {"313233343030",
+       "2BA3A8BE6B94D5EC80A6D9D1190A436EFFE50D85A1EEE859B8CC6AF9BD5C2E18",
+       "B329F479A2BBD0A5C384EE1493B1F5186A87139CAC5DF4087C134B49156847DB",
+       true},
+
+      /* false: replacing r with zero */
+      {"313233343030",
+       "00",
+       "B329F479A2BBD0A5C384EE1493B1F5186A87139CAC5DF4087C134B49156847DB",
+       false},
+
+      /* false: replaced r by r + n */
+      {"313233343030",
+       "012BA3A8BD6B94D5ED80A6D9D1190A436EBCCC0833490686DEAC8635BCB9BF53"
+       "69",
+       "B329F479A2BBD0A5C384EE1493B1F5186A87139CAC5DF4087C134B49156847DB",
+       false},
+
+      /* false: replaced r by -r */
+      {"313233343030",
+       "D45C5741946B2A137F59262EE6F5BC91001AF27A5E1117A64733950642A3D1E8",
+       "B329F479A2BBD0A5C384EE1493B1F5186A87139CAC5DF4087C134B49156847DB",
+       false},
+
+      /* false: replaced s by s + n */
+      {"313233343030",
+       "01B329F478A2BBD0A6C384EE1493B1F518276E0E4A5375928D6FCD160C11CB6D"
+       "2C",
+       "B329F479A2BBD0A5C384EE1493B1F5186A87139CAC5DF4087C134B49156847DB",
+       false},
+
+      /* false: replaced s by -s */
+      {"313233343030",
+       "FF4CD60B865D442F5A3C7B11EB6C4E0AE79578EC6353A20BF783ECB4B6EA97B8"
+       "25",
+       "B329F479A2BBD0A5C384EE1493B1F5186A87139CAC5DF4087C134B49156847DB",
+       false},
+
+      /* true: Edge case for Shamir multiplication */
+      {"3639383139",
+       "64A1AAB5000D0E804F3E2FC02BDEE9BE8FF312334E2BA16D11547C97711C898E",
+       "6AF015971CC30BE6D1A206D4E013E0997772A2F91D73286FFD683B9BB2CF4F1B",
+       true},
+
+    };
+
+    for (const auto &c : cases) {
+        auto              msg = kat_hex_vec(c.msg);
+        rnp::secure_bytes digest;
+        kat_digest(digest, PGP_HASH_SHA256, msg);
+        pgp::ECSigMaterial sig(PGP_HASH_SHA256);
+        assert_true(hex2mpi(&sig.sig.r, c.r));
+        assert_true(hex2mpi(&sig.sig.s, c.s));
+        if (c.valid) {
+            assert_rnp_success(material->verify(global_ctx, sig, digest));
+        } else {
+            assert_rnp_failure(material->verify(global_ctx, sig, digest));
+        }
+    }
+}
+
+TEST_F(rnp_tests, test_dsa_2048_224_kat)
+{
+    pgp::dsa::Key dsakey;
+
+    hex2mpi(&dsakey.p,
+            "8f7935d9b9aae9bfabed887acf4951b6f32ec59e3baf3718e8eac4961f3efd36"
+            "06e74351a9c4183339b809e7c2ae1c539ba7475b85d011adb8b4798775498469"
+            "5cac0e8f14b3360828a22ffa27110a3d62a993453409a0fe696c4658f84bdd20"
+            "819c3709a01057b195adcd00233dba5484b6291f9d648ef883448677979cec04"
+            "b434a6ac2e75e9985de23db0292fc1118c9ffa9d8181e7338db792b730d7b9e3"
+            "49592f68099872153915ea3d6b8b4653c633458f803b32a4c2e0f27290256e4e"
+            "3f8a3b0838a1c450e4e18c1a29a37ddf5ea143de4b66ff04903ed5cf1623e158"
+            "d487c608e97f211cd81dca23cb6e380765f822e342be484c05763939601cd667");
+
+    hex2mpi(&dsakey.q, "baf696a68578f7dfdee7fa67c977c785ef32b233bae580c0bcd5695d");
+
+    hex2mpi(&dsakey.g,
+            "16a65c58204850704e7502a39757040d34da3a3478c154d4e4a5c02d242ee04f"
+            "96e61e4bd0904abdac8f37eeb1e09f3182d23c9043cb642f88004160edf9ca09"
+            "b32076a79c32a627f2473e91879ba2c4e744bd2081544cb55b802c368d1fa83e"
+            "d489e94e0fa0688e32428a5c78c478c68d0527b71c9a3abb0b0be12c44689639"
+            "e7d3ce74db101a65aa2b87f64c6826db3ec72f4b5599834bb4edb02f7c90e9a4"
+            "96d3a55d535bebfc45d4f619f63f3dedbb873925c2f224e07731296da887ec1e"
+            "4748f87efb5fdeb75484316b2232dee553ddaf02112b0d1f02da30973224fe27"
+            "aeda8b9d4b2922d9ba8be39ed9e103a63c52810bc688b7e2ed4316e1ef17dbde");
+
+    hex2mpi(&dsakey.y,
+            "1e77f842b1ae0fcd9929d394161d41e14614ff7507a9a31f4a1f14d22e2a627a"
+            "1f4e596624883f1a5b168e9425146f22d5f6ee28757414714bb994ba1129f015"
+            "d6e04a717edf9b530a5d5cab94f14631e8b4cf79aeb358cc741845553841e8ac"
+            "461630e804a62f43676ba6794af66899c377b869ea612a7b9fe6611aa96be52e"
+            "b8b62c979117bbbcca8a7ec1e1ffab1c7dfcfc7048700d3ae3858136e897701d"
+            "7c2921b5dfef1d1f897f50d96ca1b5c2edc58cada18919e35642f0807eebfa00"
+            "c99a32f4d095c3188f78ed54711be0325c4b532aeccd6540a567c327225440ea"
+            "15319bde06510479a1861799e25b57decc73c036d75a0702bd373ca231349931");
+
+    auto material = pgp::KeyMaterial::create(dsakey);
+    assert_true(material);
+
+    const kat_rs_case cases[] = {
+
+      /* true: valid */
+      {"313233343030",
+       "A545D62D6E336775FB6A9B8495721646A54BD8C6173FC0A2295A1B7B",
+       "068259CF902E5D55EB26E7BF850A82D40FC5456B3A902679612EA4A8",
+       true},
+
+      /* false: replacing s with zero */
+      {"313233343030",
+       "A545D62D6E336775FB6A9B8495721646A54BD8C6173FC0A2295A1B7B",
+       "00",
+       false},
+
+      /* false: replaced r by r + q */
+      {"313233343030",
+       "01603C6CD3F3AC5F55DA5295EC5EE9DDCC947E8AF9D2254162E62F84D8",
+       "068259CF902E5D55EB26E7BF850A82D40FC5456B3A902679612EA4A8",
+       false},
+
+      /* false: replaced r by -r */
+      {"313233343030",
+       "FF5ABA29D291CC988A0495647B6A8DE9B95AB42739E8C03F5DD6A5E485",
+       "068259CF902E5D55EB26E7BF850A82D40FC5456B3A902679612EA4A8",
+       false},
+
+      /* false: replaced s by -s */
+      {"313233343030",
+       "F97DA6306FD1A2AA14D918407AF57D2BF03ABA94C56FD9869ED15B58",
+       "068259CF902E5D55EB26E7BF850A82D40FC5456B3A902679612EA4A8",
+       false},
+
+      /* true: pseudorandom signatures */
+      {"313233343030",
+       "A939DF97DDBE605A925E2456ACC196CEEA94410D54EED9D501BEFB90",
+       "2F50CE7BAC70F84F265794A3ADA363F9AFACF7B88C5273E23CAC5E55",
+       true},
+
+      /* true: pseudorandom signatures */
+      {"313233343030",
+       "3B98FA1F5EA18AF8E2878571152F257ACCF243342582A757535F4A46",
+       "1D86C74F77CDE3FDEB48EFA02CA06A5264981310FA5922339D52DFFF",
+       true},
+
+    };
+
+    for (const auto &c : cases) {
+        auto              msg = kat_hex_vec(c.msg);
+        rnp::secure_bytes digest;
+        kat_digest(digest, PGP_HASH_SHA224, msg);
+        pgp::DSASigMaterial sig(PGP_HASH_SHA224);
+        assert_true(hex2mpi(&sig.sig.r, c.r));
+        assert_true(hex2mpi(&sig.sig.s, c.s));
+        if (c.valid) {
+            assert_rnp_success(material->verify(global_ctx, sig, digest));
+        } else {
+            assert_rnp_failure(material->verify(global_ctx, sig, digest));
+        }
+    }
+}
+
+TEST_F(rnp_tests, test_rsa_2048_kat)
+{
+    pgp::rsa::Key rsakey;
+
+    hex2mpi(&rsakey.n,
+            "a2b451a07d0aa5f96e455671513550514a8a5b462ebef717094fa1fee82224e6"
+            "37f9746d3f7cafd31878d80325b6ef5a1700f65903b469429e89d6eac8845097"
+            "b5ab393189db92512ed8a7711a1253facd20f79c15e8247f3d3e42e46e48c98e"
+            "254a2fe9765313a03eff8f17e1a029397a1fa26a8dce26f490ed81299615d981"
+            "4c22da610428e09c7d9658594266f5c021d0fceca08d945a12be82de4d1ece6b"
+            "4c03145b5d3495d4ed5411eb878daf05fd7afc3e09ada0f1126422f590975a19"
+            "69816f48698bcbba1b4d9cae79d460d8f9f85e7975005d9bc22c4e5ac0f7c1a4"
+            "5d12569a62807d3b9a02e5a530e773066f453d1f5b4c2e9cf7820283f742b9d5");
+
+    hex2mpi(&rsakey.e, "010001");
+
+    auto material = pgp::KeyMaterial::create(PGP_PKA_RSA, rsakey);
+    assert_true(material);
+
+    struct kat_rsa_case {
+        const char *msg;
+        const char *sig;
+        bool        valid;
+    };
+    const kat_rsa_case cases[] = {
+
+      /* true */
+      {"",
+       "840F5DAC53106DD1F9C57219224CF51289290C42F20466875BA8E830AC5690E5"
+       "41536FCC8AB03B731F82BF66D83F194E7E180B3963EC7A2F3F7904A7CE49AED4"
+       "7DA4D4B79421EAF937D301B3E696169297B797C32C076A12BE4DE0B58E003C51"
+       "23051A84A10C62F8DAC2F42A8640008EB3C7CCCD6760FF5B51B6897639225828"
+       "45F048FB8150E5A7A6CA2ECCC7BDC85349AD5B26C52137A79FA3FE5C29AB5CD7"
+       "615013219C1941B6708E9C3C23FEFF5FEBAF0C8EBCA5750B54E3E6E99A3E876B"
+       "396F27860B7F3EC4E9191703C6332D944F6F69751167680C79C4F6B57F1CC875"
+       "5D24B6EC158CCDBACDB23107A33CB6B332516C13274D1F9DCCC21DCED869E486",
+       true},
+
+      /* true */
+      {"0000000000000000000000000000000000000000",
+       "8A1B220CB2AB415DC760EB7F5BB10335A3CCA269D7DBBF7D0962BA79F9CF7B43"
+       "A5FC09C99A1584F07403473D6C189A836897A5B6F8EA9FA22D601E6BA5F7411F"
+       "E27C638B81B1A22363583A80FCE8C7DF3E40FB51BD0E60D0A6653F79F3BCB7EC"
+       "3E9DC14CFB5B31AB1735BCA692D50AC03F979DDA92747C6430F8045EFA3513BA"
+       "6E0CE3E9E35570E1C30C8EBE589B44192E1344CA83DFA576FC6FDC7BF1CD7CEE"
+       "875B001C8C02CE8D602769E4BD9D241C4857182A0089A8B67644E73EEF105C55"
+       "0EFA47A40874289395AC0C4E02FD4BA98E130A4C2D1B95521C6AF4A002AC3BDC"
+       "6E52122AE4C08CC3DA1C896E059ACBDDEC574AC0432F6103DD97273D8803C102",
+       true},
+
+      /* true */
+      {"54657374",
+       "264491E844C119F14E425C03282139A558DCDAEB82A4628173CD407FD319F907"
+       "6EAEBC0DD87A1C22E4D17839096886D58A9D5B7F7AEB63EFEC56C45AC7BEAD42"
+       "03B6886E1FAA90E028EC0AE094D46BF3F97EFDD19045CFBC25A1ABDA2432639F"
+       "9876405C0D68F8EDBF047C12A454F7681D5D5A2B54BD3723D193DBAD4338BAAD"
+       "753264006E2D08931C4B8BB79AA1C9CAD10EB6605F87C5831F6E2B08E002F9C6"
+       "F21141F5841D92727DD3E1D99C36BC560DA3C9067DF99FCAF818941F72588BE3"
+       "3032BAD22CAF6704223BB114D575B6D02D9D222B580005D930E8F40CCE9F672E"
+       "EBB634A20177D84351627964B83F2053D736A84AB1A005F63BD5BA943DE6205C",
+       true},
+
+      /* false: The message is hashed with SHA-1 instead of  */
+      {"313233343030",
+       "3EC58A94C9495ECEC016BABF77FA114D78097E484840D82C3CFE7DE98D2EE21B"
+       "499992BFE3A778161E781F89D20745BFD1EA6037C2E7FD67C3F95479315DDA5B"
+       "87FB53BADF0B813F28410DE6E79A11B351B1668586500917FEB44AAE0FC18BA6"
+       "DE2BDFB6444D89B9B8B67490C1F2B81E3081E5C5C7C39F4F8F9BCA2AE2A92464"
+       "65610A9E6A5A67162A3A40857FEA59E128F21903AFA9143BFF67DF9679918A0F"
+       "5C7288AF9154F096C03A13601DB5724356131051CE39037C6B870BFCA5198CB9"
+       "385137B7CF5383630B459CC6132B7AC611D13712F91B2911B9F8526E02A8C61A"
+       "CB7D184A7C6D86D6246CDC6BD13174B6969E5033BB90C4ABAA907968EDEEC362",
+       false},
+
+      /* false: invalid PKCS#1 signature padding: 0001ff...e */
+      {"313233343030",
+       "4B140ACB262C451B0761236B926AFA2829E8A095828F7DCF196EAF7FA46FDCF7"
+       "FBCAF194AA3000AE8D3DC7DACC26952502B1558A67FB692DA5FCC7DBF48CBC52"
+       "60E2B2A7041FDF7BF46F531D4EF48998DFCB65E182065535AAF182AE6ABF6E81"
+       "9E7D96EC86178137A3C14383F89438AB35F0DC7698E1811C415E163F8BAC5435"
+       "DDDBA5DB55AA6B393D538D31B34332FCC34EF8E6EB059D4CC453297D6895BA48"
+       "0593A5536A4E553A55417295B6F6798734DF67E739E54D3092DE4F476CC0F65A"
+       "AC6950631081DF1116097A7F6A9D00A1AFBE0CE6B2BD32EF22ACC95219F05DF9"
+       "FB7E9A8B391E6277CFFEDA298BF094730F5663172183DC5842056DE36137EE90",
+       false},
+
+      /* false: the signature is not reduced */
+      {"313233343030",
+       "BA0D3D34D59915BE6351725300FFF4617210FA767B6C48522900CE2E2C8F88B3"
+       "F855BC9DE7609603F2F405A81D3D6C1B8AC05A79FD278BB9C6AF6DC90A6323C5"
+       "D77C0562CDED072BB63E9CE533D9CA497479ECF7D75E6B6A4D4A86418909B865"
+       "21C5D6C7D5D634352D2ED6B15B16873F26B918E31B81E9363AD0AB373E7AC982"
+       "E6AA3ECCAA4CB6DBC1A807B73082DFAC6A5D7B2ABBB0A8D3F12F3C8AAC976FE6"
+       "6B44350A2B7A8840F53BCD1FE76D9A0BDEC6C6EACFC2081B58C3E818F2E40BB8"
+       "D07B360C5FCE83ECE59267D39141C87807FDBEE5B4ED5FC86E51111A57020211"
+       "A593E4D91A6DD0EBDE6317EBC12F52F405415527E7DF07BA8AF42ECBEFC41D7D",
+       false},
+
+      /* false: the signature is not reduced */
+      {"313233343030",
+       "CBAA8C11633469333A628D32E51AF55AB1E1E55F0BA468446F532B1766924A05"
+       "B9D0B5702493B949535330CAAE75D6D874B5BD24ADDC6515B1FC81A6C62F6AE3"
+       "CD09FDBB1FA3C609600D668E2C1B711BC8509171A99AC6284E4F27CB638A7CFC"
+       "46AB9054B296C0D3EDBE5F7B199F977FCC3BE1065BDAB6D2976453A3BE3E714D"
+       "BD61C56FCF0472BCDA6A08A05511AA0E19896ADEA8B76E8C9CF397F97E470CC7"
+       "22557C0C02DBC7595BF9A6BBED8EF1035C4808B673B5583CAA82BAB3F9A6CB08"
+       "E8690F2D820E724E17E1799EEBCE40990663D9E1404A9DEED8731D808DCBE4CA"
+       "5AD828A1386A8F4A4745D77777BAE65CDB393763D8C176151574B03F3B3B38A8",
+       false},
+
+      /* false: the signature has value n */
+      {"313233343030",
+       "A2B451A07D0AA5F96E455671513550514A8A5B462EBEF717094FA1FEE82224E6"
+       "37F9746D3F7CAFD31878D80325B6EF5A1700F65903B469429E89D6EAC8845097"
+       "B5AB393189DB92512ED8A7711A1253FACD20F79C15E8247F3D3E42E46E48C98E"
+       "254A2FE9765313A03EFF8F17E1A029397A1FA26A8DCE26F490ED81299615D981"
+       "4C22DA610428E09C7D9658594266F5C021D0FCECA08D945A12BE82DE4D1ECE6B"
+       "4C03145B5D3495D4ED5411EB878DAF05FD7AFC3E09ADA0F1126422F590975A19"
+       "69816F48698BCBBA1B4D9CAE79D460D8F9F85E7975005D9BC22C4E5AC0F7C1A4"
+       "5D12569A62807D3B9A02E5A530E773066F453D1F5B4C2E9CF7820283F742B9D5",
+       false},
+
+      /* false: the signature has value -1 */
+      {"313233343030",
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
+       "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+       false},
+
+    };
+
+    for (const auto &c : cases) {
+        auto              msg = kat_hex_vec(c.msg);
+        rnp::secure_bytes digest;
+        kat_digest(digest, PGP_HASH_SHA256, msg);
+        pgp::RSASigMaterial sig(PGP_HASH_SHA256);
+        assert_true(hex2mpi(&sig.sig.s, c.sig));
+        if (c.valid) {
+            assert_rnp_success(material->verify(global_ctx, sig, digest));
+        } else {
+            assert_rnp_failure(material->verify(global_ctx, sig, digest));
+        }
+    }
+}

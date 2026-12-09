@@ -25,7 +25,6 @@
  */
 
 #include <string.h>
-#include <cassert>
 #include "crypto/signatures.h"
 #include "librepgp/stream-packet.h"
 #include "librepgp/stream-sig.h"
@@ -162,6 +161,12 @@ signature_validate(const pgp::pkt::Signature & sig,
         res.add_error(RNP_ERROR_SIG_PUB_ALG_MISMATCH);
     }
 
+    /* Signature with an unknown critical subpacket must be treated as invalid */
+    if (sig.has_unknown_critical()) {
+        RNP_LOG("Unknown critical subpacket, marking signature as invalid.");
+        res.add_error(RNP_ERROR_SIG_UNHANDLED_CRITICAL);
+    }
+
     /* Check signature security */
     auto action =
       sig.is_document() ? rnp::SecurityAction::VerifyData : rnp::SecurityAction::VerifyKey;
@@ -181,16 +186,33 @@ signature_validate(const pgp::pkt::Signature & sig,
     /* Finalize hash */
     auto hval = signature_hash_finish(sig, hash, hdr);
     /* compare lbits */
-    if (memcmp(hval.data(), sig.lbits.data(), 2)) {
-        RNP_LOG("wrong lbits");
-        res.add_error(RNP_ERROR_SIG_LBITS_MISMATCH);
-    }
+    bool lbits_ok = !memcmp(hval.data(), sig.lbits.data(), sig.lbits.size());
 
     /* validate signature */
-    /* We check whether material could be parsed during the signature parsing */
+    /* Signature material parsing was checked during the signature parsing,
+     * but the signature could also be constructed in-process */
     auto material = sig.parse_material();
-    assert(material);
+    if (!material) {
+        RNP_LOG("failed to parse signature material.");
+        res.add_error(RNP_ERROR_BAD_FORMAT);
+        return res;
+    }
     auto ret = key.verify(ctx, *material, hval);
+    /* RFC 9580, 5.2.4: v6 signatures with wrong left 16 bits MUST be rejected. For older
+     * versions behaviour is not defined, and some real-world keys have broken lbits
+     * (see #2191), so do not fail a cryptographically valid signature because of them. */
+    bool lbits_strict = false;
+#if defined(ENABLE_CRYPTO_REFRESH)
+    lbits_strict = sig.version == PGP_V6;
+#endif
+    if (!lbits_ok) {
+        if (ret || lbits_strict) {
+            RNP_LOG("wrong lbits");
+            res.add_error(RNP_ERROR_SIG_LBITS_MISMATCH);
+        } else {
+            RNP_LOG("Warning: wrong lbits in v%d signature, ignoring.", (int) sig.version);
+        }
+    }
     if (ret) {
         res.add_error(ret);
     }

@@ -285,6 +285,12 @@ stream_peek_packet_hdr(pgp_source_t *src, pgp_packet_hdr_t *hdr)
     hdr->hdr_len = hlen;
     hdr->tag = (pgp_pkt_type_t) get_packet_type(hdr->hdr[0]);
 
+    /* RFC 4880, section 4.3: packet tag 0 is reserved and must not be used. */
+    if (hdr->tag == PGP_PKT_RESERVED) {
+        RNP_LOG("bad packet tag 0 (reserved)");
+        return RNP_ERROR_BAD_FORMAT;
+    }
+
     if (stream_partial_pkt_len(src)) {
         hdr->partial = true;
     } else if (stream_old_indeterminate_pkt_len(src)) {
@@ -457,26 +463,17 @@ pgp_packet_body_t::pgp_packet_body_t(pgp_pkt_type_t tag)
 {
     data_.reserve(16);
     tag_ = tag;
-    secure_ = is_secret_key_pkt(tag);
 }
 
 pgp_packet_body_t::pgp_packet_body_t(const uint8_t *data, size_t len)
 {
     data_.assign(data, data + len);
     tag_ = PGP_PKT_RESERVED;
-    secure_ = false;
 }
 
 pgp_packet_body_t::pgp_packet_body_t(const std::vector<uint8_t> &data)
     : pgp_packet_body_t(data.data(), data.size())
 {
-}
-
-pgp_packet_body_t::~pgp_packet_body_t()
-{
-    if (secure_) {
-        secure_clear(data_.data(), data_.size());
-    }
 }
 
 uint8_t *
@@ -550,6 +547,11 @@ pgp_packet_body_t::get(uint32_t &val) noexcept
 bool
 pgp_packet_body_t::get(uint8_t *val, size_t len) noexcept
 {
+    if (!len) {
+        /* Do not memcpy with a null destination and zero length, which is
+         * undefined behavior - callers may pass data() of an empty vector. */
+        return true;
+    }
     if (pos_ + len > data_.size()) {
         return false;
     }
@@ -969,12 +971,6 @@ pgp_packet_body_t::write(pgp_dest_t &dst, bool hdr) noexcept
 }
 
 void
-pgp_packet_body_t::mark_secure(bool secure) noexcept
-{
-    secure_ = secure;
-}
-
-void
 pgp_sk_sesskey_t::write(pgp_dest_t &dst) const
 {
     pgp_packet_body_t pktbody(PGP_PKT_SK_SESSION_KEY);
@@ -1077,7 +1073,11 @@ pgp_sk_sesskey_t::parse_v6(pgp_packet_body_t &pkt)
         return RNP_ERROR_BAD_FORMAT;
     }
     aalg = (pgp_aead_alg_t) bt;
-    if ((aalg != PGP_AEAD_EAX) && (aalg != PGP_AEAD_OCB)) {
+    if ((aalg != PGP_AEAD_EAX) && (aalg != PGP_AEAD_OCB)
+#if defined(ENABLE_AEAD_GCM)
+        && (aalg != PGP_AEAD_GCM)
+#endif
+    ) {
         RNP_LOG("unsupported AEAD algorithm : %d", (int) aalg);
         return RNP_ERROR_BAD_PARAMETERS;
     }
@@ -1161,7 +1161,11 @@ pgp_sk_sesskey_t::parse(pgp_source_t &src)
             return RNP_ERROR_BAD_FORMAT;
         }
         aalg = (pgp_aead_alg_t) bt;
-        if ((aalg != PGP_AEAD_EAX) && (aalg != PGP_AEAD_OCB)) {
+        if ((aalg != PGP_AEAD_EAX) && (aalg != PGP_AEAD_OCB)
+#if defined(ENABLE_AEAD_GCM)
+            && (aalg != PGP_AEAD_GCM)
+#endif
+        ) {
             RNP_LOG("unsupported AEAD algorithm : %d", (int) aalg);
             return RNP_ERROR_BAD_PARAMETERS;
         }
@@ -1231,10 +1235,17 @@ pgp_pk_sesskey_t::write(pgp_dest_t &dst) const
 #endif
         pktbody.add(key_id);
 #if defined(ENABLE_CRYPTO_REFRESH)
-    } else {                             // PGP_PKSK_V6
-        pktbody.add_byte(1 + fp.size()); // A one-octet size of the following two fields.
-        pktbody.add_byte((fp.size() == PGP_FINGERPRINT_V6_SIZE) ? PGP_V6 : PGP_V4);
-        pktbody.add(fp.vec());
+    } else { // PGP_PKSK_V6
+        /* RFC 9580 §5.1.2: a zero size omits the key version and the
+         * fingerprint (anonymous recipient). A non-zero size is one octet
+         * of version plus the fingerprint. */
+        if (!fp.size()) {
+            pktbody.add_byte(0);
+        } else {
+            pktbody.add_byte(1 + fp.size());
+            pktbody.add_byte((fp.size() == PGP_FINGERPRINT_V6_SIZE) ? PGP_V6 : PGP_V4);
+            pktbody.add(fp.vec());
+        }
     }
 #endif
     pktbody.add_byte(alg);
@@ -1283,42 +1294,54 @@ pgp_pk_sesskey_t::parse(pgp_source_t &src)
             RNP_LOG("Error when reading length of next two fields");
             return RNP_ERROR_BAD_FORMAT;
         }
-        if ((fp_and_key_ver_len != 1 + PGP_FINGERPRINT_V4_SIZE) &&
-            (fp_and_key_ver_len != 1 + PGP_FINGERPRINT_V6_SIZE)) {
-            RNP_LOG("Invalid size for key version + length field");
-            return RNP_ERROR_BAD_FORMAT;
-        }
+        /* RFC 9580 §5.1.2: a zero size omits the key version and the
+         * fingerprint. That is an anonymous recipient (§5.1.8). */
+        if (!fp_and_key_ver_len) {
+            fp = pgp::Fingerprint();
+        } else {
+            if ((fp_and_key_ver_len != 1 + PGP_FINGERPRINT_V4_SIZE) &&
+                (fp_and_key_ver_len != 1 + PGP_FINGERPRINT_V6_SIZE)) {
+                RNP_LOG("Invalid size for key version + length field");
+                return RNP_ERROR_BAD_FORMAT;
+            }
 
-        size_t  fp_len;
-        uint8_t fp_key_version;
-        if (!pkt.get(fp_key_version)) {
-            RNP_LOG("Error when reading key version");
-            return RNP_ERROR_BAD_FORMAT;
+            size_t  fp_len;
+            uint8_t fp_key_version;
+            if (!pkt.get(fp_key_version)) {
+                RNP_LOG("Error when reading key version");
+                return RNP_ERROR_BAD_FORMAT;
+            }
+            switch (fp_key_version) {
+            case PGP_V4:
+                fp_len = PGP_FINGERPRINT_V4_SIZE;
+                break;
+            case PGP_V6:
+                fp_len = PGP_FINGERPRINT_V6_SIZE;
+                break;
+            default:
+                RNP_LOG("wrong key version used with PKESK v6");
+                return RNP_ERROR_BAD_FORMAT;
+            }
+            if (fp_len + 1 != fp_and_key_ver_len) {
+                RNP_LOG("size mismatch (fingerprint size and fp+key version length field)");
+                return RNP_ERROR_BAD_FORMAT;
+            }
+            std::vector<uint8_t> vec(fp_len, 0);
+            if (!pkt.get(vec.data(), vec.size())) {
+                RNP_LOG("Error when reading fingerprint");
+                return RNP_ERROR_BAD_FORMAT;
+            }
+            fp = pgp::Fingerprint(vec.data(), vec.size());
+            /* A v6 PKESK has no Key ID field. Derive one so recipient
+             * reporting matches the key (RFC 9580 §5.5.4): the low 64 bits
+             * of a v4 fingerprint, the high 64 bits of a v6 fingerprint.
+             * An anonymous packet leaves the all-zero sentinel in place. */
+            if (fp_key_version == PGP_V4) {
+                memcpy(key_id.data(), vec.data() + fp_len - PGP_KEY_ID_SIZE, key_id.size());
+            } else {
+                memcpy(key_id.data(), vec.data(), key_id.size());
+            }
         }
-        switch (fp_key_version) {
-        case 0: // anonymous
-            fp_len = 0;
-            break;
-        case PGP_V4:
-            fp_len = PGP_FINGERPRINT_V4_SIZE;
-            break;
-        case PGP_V6:
-            fp_len = PGP_FINGERPRINT_V6_SIZE;
-            break;
-        default:
-            RNP_LOG("wrong key version used with PKESK v6");
-            return RNP_ERROR_BAD_FORMAT;
-        }
-        if (fp_len && (fp_len + 1 != fp_and_key_ver_len)) {
-            RNP_LOG("size mismatch (fingerprint size and fp+key version length field)");
-            return RNP_ERROR_BAD_FORMAT;
-        }
-        std::vector<uint8_t> vec(fp_len, 0);
-        if (!pkt.get(vec.data(), vec.size())) {
-            RNP_LOG("Error when reading fingerprint");
-            return RNP_ERROR_BAD_FORMAT;
-        }
-        fp = pgp::Fingerprint(vec.data(), vec.size());
     }
 #endif
 

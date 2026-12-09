@@ -68,7 +68,7 @@ pgp_key_pkt_t *
 pgp_decrypt_seckey_pgp(const RawPacket &raw, const pgp_key_pkt_t &pubkey, const char *password)
 {
     try {
-        MemorySource src(raw.data());
+        MemorySource src(raw.data().data(), raw.data().size(), false);
         auto         res = std::unique_ptr<pgp_key_pkt_t>(new pgp_key_pkt_t());
         if (res->parse(src.src()) || decrypt_secret_key(res.get(), password)) {
             return NULL;
@@ -144,7 +144,10 @@ Key::write_sec_rawpkt(pgp_key_pkt_t &seckey, const std::string &password, Securi
 {
     // encrypt+write the key in the appropriate format
     try {
+        /* with an empty password the secret key fields are written in the clear, so the
+         * buffer must be wiped on release */
         MemoryDest memdst;
+        memdst.set_secure(true);
         switch (format) {
         case KeyFormat::GPG:
         case KeyFormat::KBX:
@@ -579,7 +582,8 @@ Signature &
 Key::add_sig(const pgp::pkt::Signature &sig, size_t uid, bool begin)
 {
     auto sigid = sig.get_id();
-    sigs_map_.erase(sigid);
+    /* signature id doesn't cover the userid, so drop any earlier copy from its old place */
+    del_sig(sigid);
     auto &res = sigs_map_.emplace(std::make_pair(sigid, sig)).first->second;
     res.uid = uid;
     if (uid == UserID::None) {
@@ -978,6 +982,13 @@ Key::is_pqc() const noexcept
 {
     return Key::is_pqc_alg(alg());
 }
+#if defined(ENABLE_CRYPTO_REFRESH)
+bool
+Key::is_pqc_v6_only_alg(pgp_pubkey_alg_t alg)
+{
+    return Key::is_pqc_alg(alg) && (alg != PGP_PKA_KYBER768_X25519);
+}
+#endif
 #endif
 
 bool
@@ -985,7 +996,7 @@ Key::usable_for(pgp_op_t op, bool if_secret) const
 {
     switch (op) {
     case PGP_OP_ADD_SUBKEY:
-        return is_primary() && can_sign() && (if_secret || has_secret());
+        return is_primary() && (can_certify() || can_sign()) && (if_secret || has_secret());
     case PGP_OP_SIGN:
         return can_sign() && valid() && (if_secret || has_secret());
     case PGP_OP_CERTIFY:
@@ -999,7 +1010,7 @@ Key::usable_for(pgp_op_t op, bool if_secret) const
     case PGP_OP_VERIFY:
         return can_sign() && valid();
     case PGP_OP_ADD_USERID:
-        return is_primary() && can_sign() && (if_secret || has_secret());
+        return is_primary() && (can_certify() || can_sign()) && (if_secret || has_secret());
     case PGP_OP_ENCRYPT:
         return can_encrypt() && valid();
     default:
@@ -1530,7 +1541,7 @@ Key::latest_selfsig(uint32_t uid, bool validated)
 
     for (auto &sigid : sigs_) {
         auto &sig = get_sig(sigid);
-        if (validated && !sig.validity.valid()) {
+        if (validated ? !sig.validity.valid() : sig.validity.rejected()) {
             continue;
         }
         bool skip = false;
@@ -1580,10 +1591,10 @@ Key::latest_binding(bool validated)
 
     for (auto &sigid : sigs_) {
         auto &sig = get_sig(sigid);
-        if (validated && !sig.validity.valid()) {
+        if (validated ? !sig.validity.valid() : sig.validity.rejected()) {
             continue;
         }
-        if (!is_binding(sig)) {
+        if (!is_binding(sig) || !is_authorized(sig)) {
             continue;
         }
 
@@ -1624,17 +1635,41 @@ Key::latest_uid_selfcert(uint32_t uid)
     return res;
 }
 
+static bool
+is_issuer(const pgp::pkt::Signature &sig, const pgp::Fingerprint &fp)
+{
+    /* A present issuer fingerprint is authoritative. A bad version octet must not
+     * fall through to the key id, which is weaker and, for a parsed v5/v6 fingerprint,
+     * may be all zeros. */
+    if (sig.has_keyfp()) {
+        return sig.issuer_fp_version_matches() && (sig.keyfp() == fp);
+    }
+    if (!sig.has_keyid()) {
+        return false;
+    }
+    return fp.keyid() == sig.keyid();
+}
+
 bool
 Key::is_signer(const Signature &sig) const
 {
-    /* if we have fingerprint let's check it */
-    if (sig.sig.has_keyfp()) {
-        return sig.sig.keyfp() == fp();
+    return is_issuer(sig.sig, fp());
+}
+
+bool
+Key::is_authorized(const Signature &sig) const
+{
+    /* subkey binding and revocation must be issued by the primary key. Without known primary
+     * key subkey is not valid anyway. */
+    if (is_subkey()) {
+        return !has_primary_fp() || is_issuer(sig.sig, primary_fp());
     }
-    if (!sig.sig.has_keyid()) {
-        return false;
+    if (is_signer(sig)) {
+        return true;
     }
-    return keyid() == sig.sig.keyid();
+    /* key revocation may be issued by the designated revoker as well */
+    return (sig.sig.type() == PGP_SIG_REV_KEY) && sig.sig.has_keyfp() &&
+           has_revoker(sig.sig.keyfp());
 }
 
 bool
@@ -1803,15 +1838,23 @@ Key::validate_sig(SignatureInfo &          sinfo,
         res.add_error(RNP_ERROR_SIG_EXPIRED_KEY);
     }
 
-    /* Check signer's fingerprint */
-    if (sinfo.sig->has_keyfp() && (sinfo.sig->keyfp() != fp())) {
-        RNP_LOG("issuer fingerprint doesn't match signer's one");
-        res.add_error(RNP_ERROR_SIG_FP_MISMATCH);
+    /* Check signer's fingerprint. RNP_ERROR_SIG_FP_MISMATCH stays "bytes differ".
+     * A v4/v6 version-octet mismatch is a malformed issuer fingerprint (RFC 9580
+     * §5.2.3.35) and is reported as a general signature error, without a new code. */
+    if (sinfo.sig->has_keyfp()) {
+        if (!sinfo.sig->issuer_fp_version_matches()) {
+            RNP_LOG("issuer fingerprint version does not match signature version");
+            res.add_error(RNP_ERROR_SIG_ERROR);
+        } else if (sinfo.sig->keyfp() != fp()) {
+            RNP_LOG("issuer fingerprint doesn't match signer's one");
+            res.add_error(RNP_ERROR_SIG_FP_MISMATCH);
+        }
     }
 
-    /* Check for unknown critical notations */
+    /* Check for unknown critical notations, unhashed ones may be added by anyone */
     for (auto &subpkt : sinfo.sig->subpkts) {
-        if (!subpkt->critical() || (subpkt->type() != pgp::pkt::sigsub::Type::NotationData)) {
+        if (!subpkt->hashed() || !subpkt->critical() ||
+            (subpkt->type() != pgp::pkt::sigsub::Type::NotationData)) {
             continue;
         }
         auto &notation = dynamic_cast<pgp::pkt::sigsub::NotationData &>(*subpkt);
@@ -1846,10 +1889,28 @@ Key::validate_binding(SignatureInfo &        sinfo,
         sinfo.validity.mark_validated();
         return;
     }
+    /* RFC 9980 §7.2: Subkey binding signatures (Signature Type 0x18) over
+     * PQ(/T) algorithms MUST NOT be made with MD5, SHA-1, or RIPEMD-160.
+     * A receiving implementation MUST treat such a signature as invalid. */
+#if defined(ENABLE_PQC)
+    if (Key::is_pqc_alg(subkey.alg())) {
+        auto halg = sinfo.sig->halg;
+        if (halg == PGP_HASH_MD5 || halg == PGP_HASH_SHA1 || halg == PGP_HASH_RIPEMD) {
+            RNP_LOG("Weak hash algorithm %d in PQ subkey binding signature (RFC 9980 §7.2)",
+                    (int) halg);
+            sinfo.validity.add_error(RNP_ERROR_SIG_WEAK_HASH);
+        }
+    }
+#endif
     auto hash = signature_hash_binding(*sinfo.sig, pkt(), subkey.pkt());
     validate_sig(sinfo, *hash, ctx);
-    /* Check whether subkey is capable of signing and return otherwise */
-    if (!sinfo.validity.valid() || !(sinfo.sig->key_flags() & PGP_KF_SIGN)) {
+    /* Check whether subkey is capable of signing and return otherwise. Without key flags
+     * the subkey gets the algorithm's capabilities, see refresh_data(). */
+    pgp_key_flags_t realkf = (pgp_key_flags_t) sinfo.sig->key_flags();
+    if (!sinfo.sig->has_subpkt(PGP_SIG_SUBPKT_KEY_FLAGS)) {
+        realkf = pgp_pk_alg_capabilities(subkey.alg());
+    }
+    if (!sinfo.validity.valid() || !(realkf & PGP_KF_SIGN)) {
         return;
     }
 
@@ -1991,6 +2052,8 @@ Key::validate_primary(KeyStore &keyring)
 {
     /* validate signatures if needed */
     validate_self_signatures(keyring.secctx);
+    /* designated revokers may have changed */
+    refresh_revokers();
 
     /* consider public key as valid on this level if it is not expired and has at least one
      * valid self-signature, and is not revoked */
@@ -2004,7 +2067,7 @@ Key::validate_primary(KeyStore &keyring)
         if (!sig.validity.valid()) {
             continue;
         }
-        if (is_revocation(sig)) {
+        if (is_revocation(sig) && is_authorized(sig)) {
             return;
         }
     }
@@ -2062,8 +2125,8 @@ Key::validate_primary(KeyStore &keyring)
 void
 Key::validate_subkey(Key *primary, const SecurityContext &ctx)
 {
-    /* consider subkey as valid on this level if it has valid primary key, has at least one
-     * non-expired binding signature, and is not revoked. */
+    /* consider subkey as valid on this level if it has valid primary key, its latest binding
+     * signature is not expired, and it is not revoked. */
     validity_.reset();
     validity_.validated = true;
     if (!primary || (!primary->valid() && !primary->expired())) {
@@ -2072,29 +2135,22 @@ Key::validate_subkey(Key *primary, const SecurityContext &ctx)
     /* validate signatures if needed */
     validate_self_signatures(*primary, ctx);
 
-    bool has_binding = false;
-    bool has_expired = false;
     for (auto &sigid : sigs_) {
         auto &sig = get_sig(sigid);
-        if (!sig.validity.valid()) {
-            continue;
-        }
-
-        if (is_binding(sig) && !has_binding) {
-            /* check whether subkey is expired */
-            if (expired_with(sig, ctx.time())) {
-                has_expired = true;
-                continue;
-            }
-            has_binding = true;
-        } else if (is_revocation(sig)) {
+        if (sig.validity.valid() && is_revocation(sig) && is_authorized(sig)) {
             return;
         }
     }
-    validity_.valid = has_binding && primary->valid();
-    if (!validity_.valid) {
-        validity_.expired = has_expired;
+    /* expiration is taken from the latest binding, see refresh_data() */
+    auto binding = latest_binding();
+    if (!binding) {
+        return;
     }
+    if (expired_with(*binding, ctx.time())) {
+        validity_.expired = true;
+        return;
+    }
+    validity_.valid = primary->valid();
 }
 
 void
@@ -2364,20 +2420,50 @@ Key::add_sub_binding(Key &                subsec,
 }
 
 void
+Key::update_revocation(Signature &sig)
+{
+    /* use the revocation which limits key validity most: compromised one, or the earliest */
+    if (revoked_) {
+        if (revocation_.code == PGP_REVOCATION_COMPROMISED) {
+            return;
+        }
+        if ((sig.sig.revocation_code() != PGP_REVOCATION_COMPROMISED) &&
+            (get_sig(revocation_.sigid).sig.creation() <= sig.sig.creation())) {
+            return;
+        }
+    }
+    revoked_ = true;
+    revocation_ = Revocation(sig);
+}
+
+void
+Key::refresh_revokers()
+{
+    revokers_.clear();
+    for (auto &sigid : sigs_) {
+        auto &sig = get_sig(sigid);
+        /* pick designated revokers only from direct-key signatures */
+        if (!sig.validity.valid() || !is_direct_self(sig)) {
+            continue;
+        }
+        if (!sig.sig.has_revoker()) {
+            continue;
+        }
+        add_revoker(sig.sig.revoker());
+    }
+}
+
+void
 Key::refresh_revocations()
 {
     clear_revokes();
     for (auto &sigid : sigs_) {
         auto &sig = get_sig(sigid);
-        if (!sig.validity.valid()) {
+        if (!sig.validity.valid() || !is_authorized(sig)) {
             continue;
         }
         if (is_revocation(sig)) {
-            if (revoked_) {
-                continue;
-            }
-            revoked_ = true;
-            revocation_ = Revocation(sig);
+            update_revocation(sig);
             continue;
         }
         if (is_uid_revocation(sig)) {
@@ -2433,18 +2519,7 @@ Key::refresh_data(const SecurityContext &ctx)
         flags_ = pgp_pk_alg_capabilities(alg());
     }
     /* designated revokers */
-    revokers_.clear();
-    for (auto &sigid : sigs_) {
-        auto &sig = get_sig(sigid);
-        /* pick designated revokers only from direct-key signatures */
-        if (!sig.validity.valid() || !is_direct_self(sig)) {
-            continue;
-        }
-        if (!sig.sig.has_revoker()) {
-            continue;
-        }
-        add_revoker(sig.sig.revoker());
-    }
+    refresh_revokers();
     /* revocation(s) */
     refresh_revocations();
     /* valid till */
@@ -2500,17 +2575,15 @@ Key::refresh_data(Key *primary, const SecurityContext &ctx)
     clear_revokes();
     for (auto &sigid : sigs_) {
         auto &rev = get_sig(sigid);
-        if (!rev.validity.valid() || !is_revocation(rev)) {
+        if (!rev.validity.valid() || !is_revocation(rev) || !is_authorized(rev)) {
             continue;
         }
-        revoked_ = true;
         try {
-            revocation_ = Revocation(rev);
+            update_revocation(rev);
         } catch (const std::exception &e) {
             RNP_LOG("%s", e.what());
             return false;
         }
-        break;
     }
     /* valid till */
     if (primary) {

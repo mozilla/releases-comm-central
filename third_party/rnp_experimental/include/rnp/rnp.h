@@ -115,6 +115,13 @@ typedef uint32_t rnp_result_t;
 #define RNP_USER_ATTR (2U)
 
 /**
+ * Photo ID format, returned by rnp_uid_get_photo().
+ */
+#define RNP_PHOTO_FORMAT_UNKNOWN (0U)
+#define RNP_PHOTO_FORMAT_JPEG (1U)
+#define RNP_PHOTO_FORMAT_PNG (2U)
+
+/**
  * Predefined feature security levels
  */
 #define RNP_SECURITY_PROHIBITED (0U)
@@ -140,6 +147,7 @@ typedef uint32_t rnp_result_t;
 #define RNP_VERIFY_IGNORE_SIGS_ON_DECRYPT (1U << 0)
 #define RNP_VERIFY_REQUIRE_ALL_SIGS (1U << 1)
 #define RNP_VERIFY_ALLOW_HIDDEN_RECIPIENT (1U << 2)
+#define RNP_VERIFY_ALLOW_UNPROTECTED (1U << 3)
 
 /**
  * Revocation key flags.
@@ -621,6 +629,60 @@ RNP_API rnp_result_t rnp_remove_security_rule(rnp_ffi_t   ffi,
                                               uint32_t    flags,
                                               uint64_t    from,
                                               size_t *    removed);
+
+/**
+ * @brief Get the number of security rules in the profile. Includes both
+ *        default rules (SHA-1, MD5, etc.) and user-added rules.
+ *
+ * @param ffi populated FFI structure, cannot be NULL.
+ * @param count on success, number of security rules.
+ * @return RNP_SUCCESS on success.
+ */
+RNP_API rnp_result_t rnp_get_security_rule_count(rnp_ffi_t ffi, size_t *count);
+
+/**
+ * @brief Get a security rule by index. Use with rnp_get_security_rule_count()
+ *        to enumerate all rules. The caller owns type and name and must free
+ *        them via rnp_buffer_destroy.
+ *
+ * @param ffi populated FFI structure, cannot be NULL.
+ * @param idx rule index (0-based).
+ * @param type on success, feature type string ("hash", "symmetric", "public-key").
+ *             Caller must free via rnp_buffer_destroy. May be NULL.
+ * @param name on success, feature name (e.g. "SHA1", "CAST5"). Caller must free
+ *             via rnp_buffer_destroy. May be NULL.
+ * @param level on success, security level (RNP_SECURITY_PROHIBITED, INSECURE, or DEFAULT).
+ * @param from on success, timestamp from which the rule applies.
+ * @param flags on success, rule flags (RNP_SECURITY_OVERRIDE, VERIFY_KEY, VERIFY_DATA).
+ * @return RNP_SUCCESS on success or RNP_ERROR_BAD_PARAMETERS if idx is out of range.
+ */
+RNP_API rnp_result_t rnp_get_security_rule_at(rnp_ffi_t ffi,
+                                              size_t    idx,
+                                              char **   type,
+                                              char **   name,
+                                              uint32_t *level,
+                                              uint64_t *from,
+                                              uint32_t *flags);
+
+/**
+ * @brief Query whether the library was built with FIPS-compliant defaults.
+ *
+ * FIPS mode is a compile-time choice (cmake -DENABLE_FIPS_MODE=On) that
+ * tightens the default security profile: non-FIPS-approved algorithms are
+ * marked as Disabled in the default SecurityProfile, and only the OpenSSL
+ * backend is allowed. This function returns whether that build switch was
+ * set; it does not reflect any runtime modifications to the security profile.
+ *
+ * See docs/security.adoc for the certification boundary and limitations.
+ * rnp is a consumer of OpenSSL's FIPS provider module, not a validated
+ * module itself.
+ *
+ * @param ffi initialized FFI structure, cannot be NULL.
+ * @param enabled on success, set to 1 if the library was built with
+ *                ENABLE_FIPS_MODE=On, 0 otherwise.
+ * @return RNP_SUCCESS on success.
+ */
+RNP_API rnp_result_t rnp_is_fips_mode_enabled(rnp_ffi_t ffi, size_t *enabled);
 
 /**
  * @brief Request password via configured FFI's callback
@@ -1494,6 +1556,32 @@ RNP_API rnp_result_t rnp_uid_get_type(rnp_uid_handle_t uid, uint32_t *type);
  */
 RNP_API rnp_result_t rnp_uid_get_data(rnp_uid_handle_t uid, void **data, size_t *size);
 
+/** Get the photo from a User Attribute UID. Returns just the image bytes
+ *  (no UserAttr subpacket framing), along with the detected format.
+ *
+ *  Format is detected from the image bytes' magic header (JPEG: FF D8 FF,
+ *  PNG: 89 50 4E 47), not from the UserAttr header's format byte, which
+ *  real-world keys frequently leave at 0. If the bytes don't match either
+ *  magic, RNP_PHOTO_FORMAT_UNKNOWN is returned and the bytes are still
+ *  handed back so the caller can decide what to do.
+ *
+ *  If the UID is not a User Attribute packet (rnp_uid_get_type() did not
+ *  return RNP_USER_ATTR), this returns RNP_ERROR_BAD_PARAMETERS.
+ *
+ * @param uid uid handle, cannot be NULL. Must reference a User Attribute UID.
+ * @param format cannot be NULL. On success, set to one of RNP_PHOTO_FORMAT_*.
+ * @param data cannot be NULL. On success, points to a malloc'd buffer of
+ *            image bytes. Must be deallocated by caller via rnp_buffer_destroy().
+ * @param size cannot be NULL. On success, size of data in bytes.
+ * @return RNP_SUCCESS on success. RNP_ERROR_BAD_PARAMETERS if uid is not a
+ *         User Attribute packet. RNP_ERROR_BAD_STATE if the User Attribute
+ *         body is malformed or contains no image subpacket.
+ */
+RNP_API rnp_result_t rnp_uid_get_photo(rnp_uid_handle_t uid,
+                                       uint32_t *       format,
+                                       void **          data,
+                                       size_t *         size);
+
 /** Check whether uid is marked as primary.
  *
  * @param uid uid handle, cannot be NULL
@@ -2165,8 +2253,8 @@ RNP_API rnp_result_t rnp_signature_get_signer(rnp_signature_handle_t sig,
  *
  * @param sig signature handle, cannot be NULL.
  * @param revoker on success hex-encoded revocation key fingerprint will be stored here, if
- *                available. Otherwise empty string will be stored. Must be freed via
- *                rnp_buffer_destroy().
+ *                available. Otherwise NULL will be stored. Must be freed via
+ *                rnp_buffer_destroy() if not NULL.
  * @return RNP_SUCCESS or error code if failed.
  */
 RNP_API rnp_result_t rnp_signature_get_revoker(rnp_signature_handle_t sig, char **revoker);
@@ -2256,7 +2344,8 @@ RNP_API rnp_result_t rnp_signature_error_count(rnp_signature_handle_t sig, size_
  *        RNP_ERROR_SIG_HASH_ALG_MISMATCH : used hash algorithm is not allowed by signature
  *                                          algorithm
  *        RNP_ERROR_SIG_LBITS_MISMATCH : left 16 bits of hash, stored in signature, do not
- *                                       match hash value
+ *                                       match hash value. For pre-v6 signatures this is
+ *                                       reported only if signature verification failed.
  *        RNP_ERROR_SIG_FROM_FUTURE : signature with timestamp from the future
  *        RNP_ERROR_SIG_EXPIRED : signature is expired
  *        RNP_ERROR_SIG_OLDER_KEY : signature is older than the key
@@ -2821,6 +2910,64 @@ RNP_API rnp_result_t rnp_key_protect(rnp_key_handle_t handle,
                                      const char *     hash,
                                      size_t           iterations);
 
+/**
+ * @brief Extended key protection parameters, allowing the caller to opt into
+ *        Argon2 S2K and AEAD encryption of the secret key material.
+ *
+ *  Pass a pointer to this struct to rnp_key_protect_ex(). Any field may be
+ *  NULL / 0 to take the default, except that selecting "Argon2" for s2k_type
+ *  implies AEAD usage (per RFC 9580 §5.13.2 / the OpenPGP crypto refresh),
+ *  so aead_alg must also be set or defaulted.
+ *
+ *  S2K type strings: "Simple", "Salted", "Iterated and salted" (default),
+ *  "Argon2". Argon2 requires ENABLE_CRYPTO_REFRESH at build time; on builds
+ *  without it, rnp_key_protect_ex() returns RNP_ERROR_NOT_SUPPORTED.
+ */
+#ifndef RNP_PROTECTION_PARAMS_T_DEFINED
+#define RNP_PROTECTION_PARAMS_T_DEFINED
+typedef struct rnp_protection_params_t {
+    const char *cipher;      /**< Symmetric cipher, e.g. "AES256". NULL = default. */
+    const char *cipher_mode; /**< Block cipher mode, e.g. "CFB". NULL = default.
+                                  Ignored when aead_alg is set. */
+    const char *hash;        /**< Hash for S2K, e.g. "SHA256". NULL = default.
+                                  Not used with Argon2. */
+    size_t iterations;       /**< Iteration count for iterated-and-salted S2K.
+                                  0 = lib default. Ignored for Argon2. */
+    const char *s2k_type;    /**< "Simple", "Salted", "Iterated and salted",
+                                  "Argon2". NULL = "Iterated and salted". */
+    const char *aead_alg;    /**< AEAD algorithm for v6 secret keys, e.g. "OCB",
+                                  "EAX". NULL = no AEAD (CFB instead). Required
+                                  when s2k_type = "Argon2". */
+    size_t argon2_t;         /**< Argon2 time parameter (1-4 typical). 0 = default. */
+    size_t argon2_p;         /**< Argon2 parallelism (lanes). 0 = default. */
+    size_t argon2_m_kib;     /**< Argon2 memory in KiB. 0 = default. */
+} rnp_protection_params_t;
+#endif
+
+/**
+ * @brief Protect (encrypt) a secret key with the extended parameter set.
+ *
+ *  Like rnp_key_protect(), but allows selecting Argon2 S2K and AEAD
+ *  encryption of the secret-key material (RFC 9580 crypto refresh).
+ *  Callers who want the defaults of rnp_key_protect() should keep using it;
+ *  this function is for callers that need fine-grained control.
+ *
+ *  If the key is currently encrypted, it is first decrypted using the
+ *  FFI password provider. If params is NULL, behaves like rnp_key_protect()
+ *  with all-NULL string parameters.
+ *
+ *  @param handle secret key handle, cannot be NULL.
+ *  @param password new password, cannot be NULL.
+ *  @param params protection parameters, may be NULL for defaults.
+ *  @return RNP_SUCCESS on success. RNP_ERROR_NOT_SUPPORTED if Argon2 was
+ *          requested but the library was built without ENABLE_CRYPTO_REFRESH.
+ *          RNP_ERROR_BAD_PARAMETERS for invalid algorithm names or
+ *          inconsistent parameter combinations.
+ */
+RNP_API rnp_result_t rnp_key_protect_ex(rnp_key_handle_t               handle,
+                                        const char *                   password,
+                                        const rnp_protection_params_t *params);
+
 /** unprotect the key
  *
  *  This removes the encryption from the key.
@@ -3070,7 +3217,11 @@ RNP_API rnp_result_t rnp_op_sign_set_expiration_time(rnp_op_sign_t op, uint32_t 
  *  @param filename source data file name. Special value _CONSOLE may be used to mark message
  *         as 'for your eyes only', i.e. it should not be stored anywhere but only displayed
  *         to the receiver. Default is the empty string.
- *  @return RNP_SUCCESS or error code if failed
+ *  @return RNP_SUCCESS or error code if failed. If the resulting message uses v6
+ *          framing (e.g. SEIPDv2 encryption, or all-v6 signing keys), a non-empty
+ *          value is accepted but silently omitted from the literal data packet
+ *          at execute time (a warning is logged), since RFC 9580 says the
+ *          filename SHOULD NOT be set on v6 literal data packets.
  */
 RNP_API rnp_result_t rnp_op_sign_set_file_name(rnp_op_sign_t op, const char *filename);
 
@@ -3079,7 +3230,11 @@ RNP_API rnp_result_t rnp_op_sign_set_file_name(rnp_op_sign_t op, const char *fil
  *  @param mtime modification time in seconds since Jan, 1 1970 UTC. 32 bit unsigned integer
  *               datatype is used here instead of 64 bit (like modern timestamps do) because
  *               in OpenPGP messages times are stored as 32-bit unsigned integers.
- *  @return RNP_SUCCESS or error code if failed
+ *  @return RNP_SUCCESS or error code if failed. If the resulting message uses v6
+ *          framing (e.g. SEIPDv2 encryption, or all-v6 signing keys), the value set
+ *          here is silently omitted from the literal data packet at execute time
+ *          (with a warning logged), since RFC 9580 says the timestamp SHOULD NOT
+ *          be set on v6 literal data packets.
  */
 RNP_API rnp_result_t rnp_op_sign_set_file_mtime(rnp_op_sign_t op, uint32_t mtime);
 
@@ -3144,6 +3299,14 @@ RNP_API rnp_result_t rnp_op_verify_detached_create(rnp_op_verify_t *op,
  *                valid for successful run of rnp_op_verify_execute().
  *              RNP_VERIFY_ALLOW_HIDDEN_RECIPIENT - allow hidden recipient during the
  *                decryption.
+ *              RNP_VERIFY_ALLOW_UNPROTECTED - allow decryption of the obsolete Symmetrically
+ *                Encrypted Data packets (tag 9), which have no integrity protection and are
+ *                malleable. By default such messages are refused with RNP_ERROR_DECRYPT_FAILED
+ *                before any session-key decryption or payload output.
+ *                rnp_op_verify_get_protection_info() then reports mode "cfb", cipher
+ *                "unknown", and valid == false. If decryption is allowed, that call reports
+ *                mode "cfb", the cipher that was used, and valid == false, and the caller
+ *                MUST warn the user.
  *
  *              Note: all flags are set at once, if some flag is not present in the subsequent
  *              call then it will be unset.
@@ -3160,9 +3323,25 @@ RNP_API rnp_result_t rnp_op_verify_set_flags(rnp_op_verify_t op, uint32_t flags)
  *
  *          To check number of signatures and their verification status use functions
  *          rnp_op_verify_get_signature_count() and rnp_op_verify_get_signature_at().
- *          To check data encryption status use function rnp_op_verify_get_protection_info().
+ *          To check data encryption status use rnp_op_verify_get_protection_info().
+ *          Success does not by itself mean that an encryption layer was present.
+ *          The caller owns the operation. It stays queryable after this call returns
+ *          an error, until rnp_op_verify_destroy().
  */
 RNP_API rnp_result_t rnp_op_verify_execute(rnp_op_verify_t op);
+
+/** @brief Set the limit for decompressed data during message processing.
+ *
+ *  The limit counts decompressed bytes over all compression layers of the message,
+ *  bounding the work a decompression bomb can force during verification/decryption.
+ *  When the limit is exceeded, processing fails with an error.
+ *
+ *  @param op opaque verification context.
+ *  @param limit maximum number of decompressed bytes allowed, summed across all
+ *         compression layers. Default is 16 GiB. Pass 0 to disable the limit.
+ *  @return RNP_SUCCESS if call succeeded.
+ */
+RNP_API rnp_result_t rnp_op_verify_set_output_limit(rnp_op_verify_t op, uint64_t limit);
 
 /** @brief Get number of the signatures for verified data.
  *  @param op opaque verification context. Must be initialized and have execute() called on it.
@@ -3219,11 +3398,21 @@ RNP_API rnp_result_t rnp_op_verify_get_format(rnp_op_verify_t op, char *format);
  *             - aead-ocb : message was encrypted in AEAD-OCB mode
  *             - aead-eax : message was encrypted in AEAD-EAX mode
  * @param cipher symmetric cipher, used for data encryption. May be NULL if information is not
- *               needed. Must be freed by rnp_buffer_destroy() call.
- * @param valid true if message integrity protection was used (i.e. MDC or AEAD), and it was
- *              validated successfully. Otherwise (even for raw cfb mode) will be false. May be
- *              NULL if information is not needed.
- * @return RNP_SUCCESS if call succeeded, or error code otherwise.
+ *               needed. Must be freed by rnp_buffer_destroy(). "unknown" means a cipher id was
+ *               not available, including a refused Symmetrically Encrypted Data packet whose
+ *               session key was not decrypted. "none" means the message was not encrypted.
+ * @param valid true only when integrity protection was present (MDC or AEAD) and the check
+ *              completed successfully. Otherwise false. false alone is not an integrity
+ *              failure: it also covers unencrypted data (mode "none"), a refused
+ *              Symmetrically Encrypted Data packet (mode "cfb", cipher "unknown",
+ *              execute() returns RNP_ERROR_DECRYPT_FAILED, no payload), raw CFB that was
+ *              explicitly allowed, and cases where decryption stopped before the check
+ *              (for example a bad password or no suitable key). Read it together with the
+ *              execute() result and the mode string. May be NULL if not needed.
+ * @return RNP_SUCCESS if the call succeeded, or an error code otherwise. The operation
+ *         remains owned by the caller after execute(), including when execute() failed,
+ *         until rnp_op_verify_destroy(). On success, each non-NULL mode or cipher
+ *         out-parameter is allocated for the caller.
  */
 RNP_API rnp_result_t rnp_op_verify_get_protection_info(rnp_op_verify_t op,
                                                        char **         mode,
@@ -3834,7 +4023,11 @@ RNP_API rnp_result_t rnp_op_encrypt_set_flags(rnp_op_encrypt_t op, uint32_t flag
  * @param filename file name as NULL-terminated string. May be empty string. Value "_CONSOLE"
  *                 may have specific processing (see RFC 4880 for the details), depending on
  *                 implementation.
- * @return RNP_SUCCESS on success, or any other value on error
+ * @return RNP_SUCCESS on success, or any other value on error. If the resulting message
+ *         uses v6 framing (e.g. SEIPDv2 encryption, or all-v6 signing keys), the value
+ *         set here is silently omitted from the literal data packet at execute time
+ *         (with a warning logged), since RFC 9580 says the filename SHOULD NOT be set
+ *         on v6 literal data packets.
  */
 RNP_API rnp_result_t rnp_op_encrypt_set_file_name(rnp_op_encrypt_t op, const char *filename);
 
@@ -3845,7 +4038,11 @@ RNP_API rnp_result_t rnp_op_encrypt_set_file_name(rnp_op_encrypt_t op, const cha
  * @param mtime time in seconds since Jan, 1 1970. 32 bit unsigned integer datatype is used
  *              here instead of 64 bit (like modern timestamps do) because in OpenPGP messages
  *              times are stored as 32-bit unsigned integers.
- * @return RNP_SUCCESS on success, or any other value on error
+ * @return RNP_SUCCESS on success, or any other value on error. If the resulting message
+ *         uses v6 framing (e.g. SEIPDv2 encryption, or all-v6 signing keys), the value
+ *         set here is silently omitted from the literal data packet at execute time
+ *         (with a warning logged), since RFC 9580 says the timestamp SHOULD NOT be set
+ *         on v6 literal data packets.
  */
 RNP_API rnp_result_t rnp_op_encrypt_set_file_mtime(rnp_op_encrypt_t op, uint32_t mtime);
 
@@ -3853,16 +4050,28 @@ RNP_API rnp_result_t rnp_op_encrypt_execute(rnp_op_encrypt_t op);
 RNP_API rnp_result_t rnp_op_encrypt_destroy(rnp_op_encrypt_t op);
 
 /**
- * @brief Decrypt encrypted data in input and write it to the output on success.
- *        If data is additionally signed then signatures are ignored.
- *        For more control over the decryption process see functions rnp_op_verify_create() and
- *        rnp_op_verify_execute(), which allows to verify signatures as well as decrypt data
- *        and retrieve encryption-related information.
+ * @brief Process an OpenPGP message from input and write its payload to output.
+ *        Success means the message was processed under the current integrity policy.
+ *        It does not mean an encryption layer was present: literal data and compressed
+ *        data succeed as well. When encryption integrity was validated, signatures on
+ *        that data are ignored (RNP_VERIFY_IGNORE_SIGS_ON_DECRYPT). A signature-only
+ *        message is not covered by that flag.
+ *
+ *        This function does not return protection details. It creates an operation,
+ *        sets only RNP_VERIFY_IGNORE_SIGS_ON_DECRYPT, executes, and destroys that
+ *        operation before returning, on both success and failure. The caller therefore
+ *        cannot query it afterwards. To read mode, cipher, the integrity flag, or
+ *        recipients, call rnp_op_verify_create(), rnp_op_verify_execute(), and
+ *        rnp_op_verify_get_protection_info(), then rnp_op_verify_destroy(). The caller
+ *        owns that operation. See rnp_op_verify_get_protection_info() for how to read
+ *        valid together with the result code and the mode string. A refused
+ *        Symmetrically Encrypted Data packet fails here with RNP_ERROR_DECRYPT_FAILED
+ *        and does not write a payload.
  *
  * @param ffi initialized FFI object. Cannot be NULL.
- * @param input source with encrypted data. Cannot be NULL.
- * @param output on success decrypted data will be written here. Cannot be NULL.
- * @return RNP_SUCCESS if data was successfully decrypted and written to the output, or any
+ * @param input source message. Cannot be NULL.
+ * @param output payload is written here when processing succeeds. Cannot be NULL.
+ * @return RNP_SUCCESS if the message was processed and the payload was written, or any
  *         other value on error.
  */
 RNP_API rnp_result_t rnp_decrypt(rnp_ffi_t ffi, rnp_input_t input, rnp_output_t output);
@@ -3959,6 +4168,9 @@ RNP_API rnp_result_t rnp_get_secret_key_data(rnp_key_handle_t handle,
  *               "secret key" members may vary and depends on the key algorithm.
  *               But generally they contain hexadecimal strings representing
  *               MPI-s (multi-precision integers) of the key or signature.\n
+ *               Algorithms which do not use MPI-s (Ed25519, X25519, Ed448, X448 and the
+ *               post-quantum algorithms) provide hexadecimal strings "pub" (public key),
+ *               "priv" (secret key) and "sig" (signature) instead.\n
  *               "mpis" objects are present if the flags argument contains
  *               RNP_JSON_SIGNATURE_MPIS,RNP_JSON_PUBLIC_MPIS and RNP_JSON_SECRET_MPIS
  *               flag respectively.\n
@@ -4104,7 +4316,9 @@ RNP_API const char *rnp_backend_version();
 #define RNP_ALGNAME_ED448 "ED448"
 #define RNP_ALGNAME_X448 "X448"
 #endif
-#if defined(RNP_EXPERIMENTAL_PQC)
+/* PQC algorithm names are always defined so that callers can compile against them
+ * regardless of the build. Whether the algorithms are actually available is reported
+ * by rnp_supports_feature(). */
 #define RNP_ALGNAME_KYBER768_X25519 "ML-KEM-768+X25519"
 #define RNP_ALGNAME_KYBER1024_X448 "ML-KEM-1024+X448"
 #define RNP_ALGNAME_KYBER768_P384 "ML-KEM-768+ECDH-P384"
@@ -4120,7 +4334,6 @@ RNP_API const char *rnp_backend_version();
 #define RNP_ALGNAME_SPHINCSPLUS_SHAKE_128f "SLH-DSA-SHAKE-128f"
 #define RNP_ALGNAME_SPHINCSPLUS_SHAKE_128s "SLH-DSA-SHAKE-128s"
 #define RNP_ALGNAME_SPHINCSPLUS_SHAKE_256s "SLH-DSA-SHAKE-256s"
-#endif
 #define RNP_ALGNAME_IDEA "IDEA"
 #define RNP_ALGNAME_TRIPLEDES "TRIPLEDES"
 #define RNP_ALGNAME_CAST5 "CAST5"
@@ -4164,5 +4377,188 @@ RNP_API const char *rnp_backend_version();
 #define RNP_KEYSTORE_KBX ("KBX")
 #define RNP_KEYSTORE_G10 ("G10")
 #define RNP_KEYSTORE_GPG21 ("GPG21")
+
+#if defined(__cplusplus)
+extern "C" {
+#endif
+
+/**
+ * @brief Parameters for the human-readable entropy encoding utility
+ *        (rnp_entropy_encode_human_readable and friends).
+ *
+ *  This is a generic encoding for representing random entropy in a form
+ *  that a human can transcribe accurately (e.g. from a printout). The
+ *  caller chooses the alphabet, group size, and whether to include
+ *  a checksum line and/or group identifiers for order-independent entry.
+ *
+ *  The flat form is just the entropy characters concatenated, suitable
+ *  for use as a passphrase (e.g. for symmetric OpenPGP encryption).
+ *  The structured form is the same characters split into groups with
+ *  optional identifiers and checksum, suitable for display to the user.
+ */
+typedef struct rnp_entropy_encoding_params_t {
+    /** Alphabet for the entropy characters. NULL = "0123456789ABCDEF" (hex).
+     *  Must be a power of two in length and at most 256 entries. Each
+     *  character must be unique. */
+    const char *alphabet;
+    /** Number of entropy bits to encode. 0 = 256. Must be an exact
+     *  multiple of (log2(alphabet_size) * group_size). */
+    size_t entropy_bits;
+    /** Number of entropy characters per data group. 0 = 4. */
+    size_t group_size;
+    /** If true, OMIT group identifiers from the structured form. Default
+     *  (false) includes identifiers so the user can enter groups in any
+     *  order. The checksum line uses a separate identifier
+     *  (see checksum_id). */
+    bool disable_group_ids;
+    /** If true, OMIT the checksum line. Default (false) includes a
+     *  checksum line consisting of the first checksum_bits bits of
+     *  SHA-256(entropy), encoded as one data group. */
+    bool disable_checksum;
+    /** Number of bits in the checksum. 0 = 16. Must produce an integer
+     *  number of alphabet characters when divided by log2(alphabet_size). */
+    size_t checksum_bits;
+    /** Identifier for the checksum line. Must NOT be a character in the
+     *  alphabet. 0 (NUL) = auto-pick the first printable ASCII character
+     *  not in the alphabet. */
+    char checksum_id;
+    /** Separator between groups in the structured form. NULL = " "
+     *  (single space). */
+    const char *separator;
+} rnp_entropy_encoding_params_t;
+
+/**
+ * @brief Generate fresh entropy and encode it as a human-readable string.
+ *
+ *  Generates `entropy_bits` worth of cryptographically random bytes via
+ *  the FFI's RNG, encodes them according to `params`, and returns two
+ *  strings:
+ *
+ *  - `structured_form`: the human-readable form with groups, identifiers,
+ *    and checksum (for display).
+ *  - `flat_form`: the entropy characters concatenated without structure
+ *    (for use as a passphrase, e.g. for `rnp_op_encrypt_add_password`).
+ *
+ *  Either output pointer may be NULL if the caller only needs one form.
+ *  Non-NULL output pointers must be freed via `rnp_buffer_destroy()`.
+ *
+ * @param ffi populated FFI structure, cannot be NULL.
+ * @param params encoding parameters. May be NULL for all-defaults.
+ * @param structured_form on success, the structured human-readable form.
+ *        May be NULL.
+ * @param flat_form on success, the flat passphrase form. May be NULL.
+ * @return RNP_SUCCESS on success, RNP_ERROR_BAD_PARAMETERS for invalid params.
+ */
+RNP_API rnp_result_t
+rnp_entropy_encode_human_readable(rnp_ffi_t                            ffi,
+                                  const rnp_entropy_encoding_params_t *params,
+                                  char **                              structured_form,
+                                  char **                              flat_form);
+
+/**
+ * @brief Parse a structured human-readable entropy encoding and return
+ *        the flat passphrase form.
+ *
+ *  Validates the checksum (if `params->include_checksum` is true), then
+ *  returns the flat form suitable for use as a passphrase.
+ *
+ *  Groups may appear in any order if `params->include_group_ids` is true.
+ *  The checksum line is identified by its `checksum_id` character.
+ *
+ * @param structured_form the structured form, cannot be NULL.
+ * @param params encoding parameters. May be NULL for all-defaults.
+ * @param flat_form on success, the flat passphrase form. Caller must
+ *        free via `rnp_buffer_destroy()`.
+ * @return RNP_SUCCESS on success. RNP_ERROR_SIGNATURE_INVALID if the
+ *         checksum does not match. RNP_ERROR_BAD_PARAMETERS for malformed
+ *         input or invalid params.
+ */
+RNP_API rnp_result_t rnp_entropy_decode_human_readable(
+  const char *structured_form, const rnp_entropy_encoding_params_t *params, char **flat_form);
+
+/**
+ * @brief Validate the checksum of a structured human-readable entropy
+ *        encoding without extracting the flat form.
+ *
+ * @param structured_form the structured form, cannot be NULL.
+ * @param params encoding parameters. May be NULL for all-defaults.
+ * @return RNP_SUCCESS if valid. RNP_ERROR_SIGNATURE_INVALID if the
+ *         checksum does not match. RNP_ERROR_BAD_PARAMETERS for malformed
+ *         input or invalid params.
+ */
+RNP_API rnp_result_t rnp_entropy_encoding_validate(
+  const char *structured_form, const rnp_entropy_encoding_params_t *params);
+
+/**
+ * @brief Parameters for backup archive creation/loading.
+ */
+typedef struct rnp_backup_archive_params_t {
+    /** Hash algorithm for the signature, e.g. "SHA256". NULL = default. */
+    const char *hash;
+    /** Cipher for encryption, e.g. "AES256". NULL = default. */
+    const char *cipher;
+    /** AEAD algorithm, e.g. "OCB". NULL = no AEAD preference. */
+    const char *aead;
+} rnp_backup_archive_params_t;
+
+/**
+ * @brief Create a signed and encrypted backup archive of one or more
+ *        secret keys.
+ *
+ *  Each key in `keys_to_backup` is exported as a transferable secret key
+ *  (with subkeys) and concatenated into a single literal data block.
+ *  The block is signed with `signing_key`, then encrypted to
+ *  `encryption_key`. The result is a standard OpenPGP message that can
+ *  be stored anywhere (file, blob, message attachment).
+ *
+ *  See `docs/develop/backup-format.adoc` for the wire format.
+ *
+ * @param ffi populated FFI structure, cannot be NULL.
+ * @param keys_to_backup array of secret key handles to include.
+ * @param key_count number of entries in keys_to_backup.
+ * @param signing_key secret key to sign the archive. Must have sign flag.
+ * @param encryption_key public key to encrypt the archive to.
+ * @param params optional parameters (cipher, hash, AEAD). May be NULL.
+ * @param output destination for the encrypted archive.
+ * @return RNP_SUCCESS on success, error code otherwise.
+ */
+RNP_API rnp_result_t rnp_backup_archive_create(rnp_ffi_t         ffi,
+                                               rnp_key_handle_t *keys_to_backup,
+                                               size_t            key_count,
+                                               rnp_key_handle_t  signing_key,
+                                               rnp_key_handle_t  encryption_key,
+                                               const rnp_backup_archive_params_t *params,
+                                               rnp_output_t                       output);
+
+/**
+ * @brief Decrypt and verify a backup archive, importing all recovered
+ *        secret keys into the FFI.
+ *
+ *  Decrypts the archive using `decryption_key` (the secret pair of the
+ *  encryption_key used at create time), verifies the signature against
+ *  the public component of `signing_key_public`, and imports all
+ *  recovered transferable secret keys into the FFI's secret keyring.
+ *
+ *  If the signature does not verify, no keys are imported and the
+ *  function returns RNP_ERROR_SIGNATURE_INVALID.
+ *
+ * @param ffi populated FFI structure, cannot be NULL.
+ * @param input source containing the encrypted archive.
+ * @param decryption_key secret key matching the encryption_key used at
+ *        create time.
+ * @param signing_key_public public component of the signing_key used at
+ *        create time.
+ * @return RNP_SUCCESS on success, RNP_ERROR_SIGNATURE_INVALID if the
+ *         signature does not verify.
+ */
+RNP_API rnp_result_t rnp_backup_archive_load(rnp_ffi_t        ffi,
+                                             rnp_input_t      input,
+                                             rnp_key_handle_t decryption_key,
+                                             rnp_key_handle_t signing_key_public);
+
+#if defined(__cplusplus)
+}
+
+#endif
 
 #endif

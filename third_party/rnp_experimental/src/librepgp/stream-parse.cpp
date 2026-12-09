@@ -31,6 +31,7 @@
 #include <string.h>
 #include <string>
 #include <vector>
+#include <iterator>
 #include <time.h>
 #include <cinttypes>
 #include <cassert>
@@ -73,6 +74,7 @@ typedef struct pgp_processing_ctx_t {
     pgp_source_t *          literal_src;
     pgp_message_t           msg_type;
     pgp_dest_t              output;
+    uint64_t                decomp_left{}; /* remaining decompressed bytes over all layers */
     std::list<pgp_source_t> sources;
 
     ~pgp_processing_ctx_t();
@@ -103,7 +105,7 @@ typedef struct pgp_source_encrypted_param_t {
     /* RFC 9580 §5.16.2: plaintext from a chunk must NOT be released until the
      * chunk's auth tag is verified. We accumulate decrypted-but-unverified
      * plaintext in chunk_buf and only copy to cache after the tag succeeds. */
-    std::vector<uint8_t> chunk_buf;        /* plaintext accumulator for current chunk */
+    rnp::secure_bytes    chunk_buf;        /* plaintext accumulator for current chunk */
     size_t               chunk_buflen{};   /* bytes accumulated so far in chunk_buf */
     size_t               chunk_bufpos{};   /* read offset for releasing verified data */
     bool                 chunk_verified{}; /* chunk tag verified; chunk_buf is releasable */
@@ -148,6 +150,7 @@ typedef struct pgp_source_signed_param_t {
     bool                 clr_eod;         /* cleartext data is over */
     bool                 clr_fline;       /* first line of the cleartext */
     bool                 clr_mline;       /* in the middle of the very long line */
+    bool                 clrError{};      /* invalid dash-escaped line was encountered */
     uint8_t              out[CT_BUF_LEN]; /* cleartext output cache for easier parsing */
     size_t               outlen;          /* total bytes in out */
     size_t               outpos;          /* offset of first available byte in out */
@@ -171,6 +174,7 @@ typedef struct pgp_source_signed_param_t {
 typedef struct pgp_source_compressed_param_t {
     pgp_source_packet_param_t pkt; /* underlying packet-related params */
     pgp_compression_type_t    alg;
+    uint64_t *                decomp_left; /* shared decompressed-data budget of the message */
     union {
         z_stream z;
 #ifdef HAVE_BZLIB_H
@@ -221,7 +225,8 @@ is_pgp_source(pgp_source_t &src)
         return false;
     }
 
-    switch (get_packet_type(buf)) {
+    int ptype = get_packet_type(buf);
+    switch (ptype) {
     case PGP_PKT_PK_SESSION_KEY:
     case PGP_PKT_SK_SESSION_KEY:
     case PGP_PKT_ONE_PASS_SIG:
@@ -233,7 +238,10 @@ is_pgp_source(pgp_source_t &src)
     case PGP_PKT_MARKER:
         return true;
     default:
-        return false;
+        /* RFC 9580, 4.3 and 5.14: a message may begin with an unknown
+         * non-critical packet (type IDs 40-63) or a padding packet, which
+         * are then skipped */
+        return ((ptype >= 40) && (ptype <= 63)) || (ptype == PGP_PKT_PADDING);
     }
 }
 
@@ -359,6 +367,21 @@ literal_src_close(pgp_source_t *src)
 }
 
 static bool
+compressed_budget_consume(pgp_source_compressed_param_t *param, size_t produced)
+{
+    if (!param->decomp_left) {
+        /* no budget set: the caller bounds the data itself (dump layer) */
+        return true;
+    }
+    if (produced > *param->decomp_left) {
+        RNP_LOG("decompressed data exceeds the allowed limit");
+        return false;
+    }
+    *param->decomp_left -= produced;
+    return true;
+}
+
+static bool
 compressed_src_read(pgp_source_t *src, void *buf, size_t len, size_t *readres)
 {
     pgp_source_compressed_param_t *param = (pgp_source_compressed_param_t *) src->param;
@@ -376,7 +399,7 @@ compressed_src_read(pgp_source_t *src, void *buf, size_t len, size_t *readres)
             RNP_LOG("failed to read uncompressed data");
             return false;
         }
-        return true;
+        return compressed_budget_consume(param, *readres);
     }
     if ((param->alg == PGP_C_ZIP) || (param->alg == PGP_C_ZLIB)) {
         param->z.next_out = (Bytef *) buf;
@@ -415,7 +438,7 @@ compressed_src_read(pgp_source_t *src, void *buf, size_t len, size_t *readres)
         }
         param->inpos = param->z.next_in - param->in;
         *readres = len - param->z.avail_out;
-        return true;
+        return compressed_budget_consume(param, *readres);
     }
 #ifdef HAVE_BZLIB_H
     if (param->alg == PGP_C_BZIP2) {
@@ -456,7 +479,7 @@ compressed_src_read(pgp_source_t *src, void *buf, size_t len, size_t *readres)
 
         param->inpos = (uint8_t *) param->bz.next_in - param->in;
         *readres = len - param->bz.avail_out;
-        return true;
+        return compressed_budget_consume(param, *readres);
     }
 #endif
     return false;
@@ -526,8 +549,8 @@ encrypted_start_aead_chunk(pgp_source_encrypted_param_t *param, size_t idx, bool
 
 #ifdef ENABLE_CRYPTO_REFRESH
     case rnp::AuthType::AEADv2:
-        /* set chunk index for additional data */
-        write_uint64(param->aead_ad + default_ad_len - 8, idx);
+        /* chunk index for the last chunk is already written at
+         * param->aead_ad + default_ad_len by the if (last) block above */
         std::vector<uint8_t> add_data_seipd_v2 = {
           static_cast<uint8_t>(PGP_PKT_SE_IP_DATA | PGP_PTAG_ALWAYS_SET | PGP_PTAG_NEW_FORMAT),
           static_cast<uint8_t>(param->seipdv2_hdr.version),
@@ -562,6 +585,31 @@ encrypted_start_aead_chunk(pgp_source_encrypted_param_t *param, size_t idx, bool
 
     /* start cipher */
     return pgp_cipher_aead_start(&param->decrypt, nonce, nlen);
+}
+
+/* Append decrypted, not yet verified plaintext of the current chunk to chunk_buf. The buffer
+ * grows with the data actually decrypted: the chunk size comes from the packet header, which
+ * allows chunks of up to 2^62 bytes, so it must not decide the allocation. */
+static void
+encrypted_chunk_buf_append(pgp_source_encrypted_param_t *param,
+                           const uint8_t *               data,
+                           size_t                        len)
+{
+    if (!len) {
+        return;
+    }
+    size_t need = param->chunk_buflen + len;
+    if (param->chunk_buf.size() < need) {
+        /* double the buffer, but do not go beyond the chunk size */
+        size_t alloc = 2 * param->chunk_buf.size();
+        if (alloc > param->chunklen) {
+            alloc = param->chunklen;
+        }
+        param->chunk_buf.reserve(alloc > need ? alloc : need);
+        param->chunk_buf.resize(need);
+    }
+    memcpy(param->chunk_buf.data() + param->chunk_buflen, data, len);
+    param->chunk_buflen += len;
 }
 
 /* read and decrypt bytes to the cache. Should be called only on empty cache. */
@@ -647,6 +695,22 @@ encrypted_src_read_aead_part(pgp_source_encrypted_param_t *param)
                 RNP_LOG("unexpected end of data");
                 return false;
             }
+        } else if (chunkend && (tagread == taglen * 2)) {
+            /* A chunk boundary with exactly two tags ahead is ambiguous: it
+             * may be the end of the stream - the plaintext can end exactly at
+             * the chunk boundary, e.g. when a Padding packet fills the length
+             * bucket - or a following chunk with exactly taglen bytes of data
+             * peeked. Probe one byte beyond the tags: the stream end has
+             * nothing there, a following chunk always has data. Without this
+             * the final chunk would be treated as non-final and the summary
+             * tag validation left to a reader which stops at the Padding
+             * packet. */
+            uint8_t probeb = 0;
+            size_t  more = 0;
+            if (!param->pkt.readsrc->peek(&probeb, 1, &more)) {
+                return false;
+            }
+            lastchunk = (more == 0);
         }
 
         if (!chunkend && !lastchunk) {
@@ -658,13 +722,7 @@ encrypted_src_read_aead_part(pgp_source_encrypted_param_t *param)
             if (res) {
                 /* Withhold plaintext until the chunk tag is verified: accumulate
                  * it in chunk_buf instead of exposing it via cachelen. */
-                if (param->chunk_buf.empty()) {
-                    param->chunk_buf.resize(param->chunklen);
-                }
-                if (param->chunk_buflen + used <= param->chunk_buf.size()) {
-                    memcpy(param->chunk_buf.data() + param->chunk_buflen, param->cache, used);
-                    param->chunk_buflen += used;
-                }
+                encrypted_chunk_buf_append(param, param->cache, used);
                 param->rawbytes = param->rawbytes + read - used;
                 /* Compact the un-decrypted remainder to the front of cache. */
                 if (used > 0 && param->rawbytes > 0) {
@@ -702,15 +760,7 @@ encrypted_src_read_aead_part(pgp_source_encrypted_param_t *param)
              * sits right after this piece in cache. */
             size_t final_used = finlen - taglen;
             param->chunkin += final_used;
-            if (param->chunk_buf.empty() && param->chunklen > 0) {
-                param->chunk_buf.resize(param->chunklen);
-            }
-            if (final_used > 0 &&
-                param->chunk_buflen + final_used <= param->chunk_buf.size()) {
-                memcpy(
-                  param->chunk_buf.data() + param->chunk_buflen, param->cache, final_used);
-            }
-            param->chunk_buflen += final_used;
+            encrypted_chunk_buf_append(param, param->cache, final_used);
             param->rawbytes = 0;
             param->chunk_verified = true;
             param->chunk_bufpos = 0;
@@ -895,6 +945,23 @@ encrypted_src_finish(pgp_source_t *src)
         param->handler->on_decryption_done(validated, param->handler->param);
     }
 
+#if defined(ENABLE_AEAD)
+    if (!param->auth_validated && (param->auth_type == rnp::AuthType::AEADv1
+#if defined(ENABLE_CRYPTO_REFRESH)
+                                   || param->auth_type == rnp::AuthType::AEADv2
+#endif
+                                   )) {
+        /* The message may end with a Padding packet, which ends the
+         * Optionally Padded Message: no reader then pulls the final AEAD
+         * chunk and its summary tag, leaving the auth unvalidated even for
+         * an intact message. Drain the remaining framing here. */
+        while (!param->auth_validated) {
+            if (!encrypted_src_read_aead_part(param)) {
+                break;
+            }
+        }
+    }
+#endif
     if ((param->auth_type == rnp::AuthType::None) || param->auth_validated) {
         return RNP_SUCCESS;
     }
@@ -1422,7 +1489,11 @@ cleartext_process_line(pgp_source_t *src, const uint8_t *buf, size_t len, bool e
             param->clr_eod = true;
             return;
         } else {
+            /* RFC 4880/9580 require every line starting with a dash to be
+             * dash-escaped; treat the malformed message as invalid the
+             * same way GnuPG does. */
             RNP_LOG("dash at the line begin");
+            param->clrError = true;
         }
     }
 
@@ -1505,6 +1576,9 @@ cleartext_src_read(pgp_source_t *src, void *buf, size_t len, size_t *readres)
                 ((*cur == CH_CR) && (cur + 1 < en) && (*(cur + 1) == CH_LF))) {
                 cleartext_process_line(src, bg, cur - bg, true);
                 /* processing eol */
+                if (param->clrError) {
+                    return false;
+                }
                 if (param->clr_eod) {
                     break;
                 }
@@ -1527,6 +1601,9 @@ cleartext_src_read(pgp_source_t *src, void *buf, size_t len, size_t *readres)
                 en--;
             }
             cleartext_process_line(src, bg, en - bg, false);
+            if (param->clrError) {
+                return false;
+            }
             param->clr_mline = true;
             bg = en;
         }
@@ -1557,7 +1634,8 @@ cleartext_src_read(pgp_source_t *src, void *buf, size_t len, size_t *readres)
 static bool
 encrypted_decrypt_cfb_header(pgp_source_encrypted_param_t *param,
                              pgp_symm_alg_t                alg,
-                             uint8_t *                     key)
+                             uint8_t *                     key,
+                             bool                          check_prefix)
 {
     pgp_crypt_t crypt;
     uint8_t     enchdr[PGP_MAX_BLOCK_SIZE + 2];
@@ -1582,7 +1660,8 @@ encrypted_decrypt_cfb_header(pgp_source_encrypted_param_t *param,
 
     pgp_cipher_cfb_decrypt(&crypt, dechdr, enchdr, blsize + 2);
 
-    if ((dechdr[blsize] != dechdr[blsize - 2]) || (dechdr[blsize + 1] != dechdr[blsize - 1])) {
+    if (check_prefix && ((dechdr[blsize] != dechdr[blsize - 2]) ||
+                         (dechdr[blsize + 1] != dechdr[blsize - 1]))) {
         RNP_LOG("checksum check failed");
         goto error;
     }
@@ -1735,9 +1814,18 @@ encrypted_try_key(pgp_source_encrypted_param_t *param,
     if (err) {
         return false;
     }
+    /* decrypt() may report success yet return an empty buffer (for example
+     * PKCS#1 v1.5 unpadding of a zero-length payload), so guard the decbuf[0]
+     * read and the erase() below against an empty session-key buffer. */
+    if (decbuf.empty()) {
+        return false;
+    }
 
-    /* This is always true for non-experimental pqc/crypto refresh */
-    if (do_encrypt_pkesk_v3_alg_id(sesskey.alg)) {
+    /* Only a v3 PKESK encrypts a leading symmetric-algorithm octet with the
+     * session key (RFC 9580 §5.1.1, §5.1.3, §11.5). A v6 PKESK does not: the
+     * cipher is carried in the v2 SEIPD header. Stripping a byte here shifts
+     * the following checksum and rejects a valid ECDH/RSA/ElGamal session key. */
+    if (do_encrypt_pkesk_v3_alg_id(sesskey.alg) && (sesskey.version == PGP_PKSK_V3)) {
         sesskey.salg = static_cast<pgp_symm_alg_t>(decbuf[0]);
         decbuf.erase(decbuf.begin());
     }
@@ -1762,16 +1850,20 @@ encrypted_try_key(pgp_source_encrypted_param_t *param,
 
 #if defined(ENABLE_CRYPTO_REFRESH)
     if (sesskey.version == PGP_PKSK_V6) { // PGP_PKSK_V6
-        /* NOTEMTG: salg not part of the v6 PKESK, assignment here just to make the following
-         * call "happy" */
-        return encrypted_start_aead(param, param->aead_hdr.ealg, decbuf.data());
+        /* The cipher id is not inside the v6 PKESK. It comes from the v2 SEIPD. */
+        if (!encrypted_start_aead(param, param->aead_hdr.ealg, decbuf.data())) {
+            return false;
+        }
+        param->salg = param->aead_hdr.ealg;
+        return true;
     }
 #endif
     /* v3 PKSK by default */
     bool res = false;
     if (param->use_cfb()) {
         /* Decrypt header */
-        res = encrypted_decrypt_cfb_header(param, sesskey.salg, decbuf.data());
+        res = encrypted_decrypt_cfb_header(
+          param, sesskey.salg, decbuf.data(), param->auth_type != rnp::AuthType::MDC);
     } else {
         /* Start AEAD decrypting, assuming we have correct key */
         res = encrypted_start_aead(param, sesskey.salg, decbuf.data());
@@ -1895,7 +1987,8 @@ encrypted_try_password(pgp_source_encrypted_param_t *param, const char *password
         }
 
         /* Decrypt header for CFB */
-        if (param->use_cfb() && !encrypted_decrypt_cfb_header(param, alg, keybuf.data())) {
+        if (param->use_cfb() &&
+            !encrypted_decrypt_cfb_header(param, alg, keybuf.data(), true)) {
             continue;
         }
         if (!param->use_cfb() &&
@@ -2044,7 +2137,7 @@ get_literal_src_hdr(pgp_source_t &src)
 }
 
 rnp_result_t
-init_compressed_src(pgp_source_t *src, pgp_source_t *readsrc)
+init_compressed_src(pgp_source_t *src, pgp_source_t *readsrc, uint64_t *decomp_left)
 {
     rnp_result_t                   errcode = RNP_ERROR_GENERIC;
     pgp_source_compressed_param_t *param;
@@ -2057,6 +2150,7 @@ init_compressed_src(pgp_source_t *src, pgp_source_t *readsrc)
 
     param = (pgp_source_compressed_param_t *) src->param;
     param->pkt.readsrc = readsrc;
+    param->decomp_left = decomp_left;
     src->raw_read = compressed_src_read;
     src->raw_close = compressed_src_close;
     src->type = PGP_STREAM_COMPRESSED;
@@ -2135,14 +2229,15 @@ get_compressed_src_alg(pgp_source_t *src, uint8_t *alg)
 static bool
 parse_aead_chunk_size(uint8_t chunk_size_octet, size_t &chunk_size)
 {
-    if (chunk_size_octet > 56) {
+    /* the chunk size must fit size_t: up to 2^62 bytes, or 2^31 with a 32-bit size_t */
+    if ((chunk_size_octet > 56) || (chunk_size_octet + 6 >= sizeof(size_t) * 8)) {
         RNP_LOG("too large chunk size: %d", chunk_size_octet);
         return false;
     }
     if (chunk_size_octet > 16) {
         RNP_LOG("Warning: AEAD chunk bits > 16.");
     }
-    chunk_size = 1L << (chunk_size_octet + 6);
+    chunk_size = (size_t) 1 << (chunk_size_octet + 6);
     return true;
 }
 
@@ -2245,6 +2340,16 @@ encrypted_read_packet_data(pgp_source_encrypted_param_t *param)
                 stop = true;
                 break;
             default:
+                /* RFC 9580, 4.3: unknown non-critical packets (type IDs 40-63) and
+                 * padding packets (5.14) are ignored */
+                if (((ptype >= 40) && (ptype <= 63)) || (ptype == PGP_PKT_PADDING)) {
+                    RNP_LOG("Skipping non-critical packet %d", ptype);
+                    if (stream_skip_packet(param->pkt.readsrc)) {
+                        RNP_LOG("failed to skip packet");
+                        return RNP_ERROR_READ;
+                    }
+                    continue;
+                }
                 RNP_LOG("unknown packet type: %d", ptype);
                 return RNP_ERROR_BAD_FORMAT;
             }
@@ -2285,7 +2390,11 @@ encrypted_read_packet_data(pgp_source_encrypted_param_t *param)
             RNP_LOG("unknown aead ver: %d", param->aead_hdr.version);
             return RNP_ERROR_BAD_FORMAT;
         }
-        if ((param->aead_hdr.aalg != PGP_AEAD_EAX) && (param->aead_hdr.aalg != PGP_AEAD_OCB)) {
+        if ((param->aead_hdr.aalg != PGP_AEAD_EAX) && (param->aead_hdr.aalg != PGP_AEAD_OCB)
+#if defined(ENABLE_AEAD_GCM)
+            && (param->aead_hdr.aalg != PGP_AEAD_GCM)
+#endif
+        ) {
             RNP_LOG("unknown aead alg: %d", (int) param->aead_hdr.aalg);
             return RNP_ERROR_BAD_FORMAT;
         }
@@ -2334,8 +2443,20 @@ encrypted_read_packet_data(pgp_source_encrypted_param_t *param)
 
             /* check SEIPDv2 packet header */
             if ((param->seipdv2_hdr.aead_alg != PGP_AEAD_EAX) &&
-                (param->seipdv2_hdr.aead_alg != PGP_AEAD_OCB)) {
+                (param->seipdv2_hdr.aead_alg != PGP_AEAD_OCB)
+#if defined(ENABLE_AEAD_GCM)
+                && (param->seipdv2_hdr.aead_alg != PGP_AEAD_GCM)
+#endif
+            ) {
                 RNP_LOG("unknown AEAD alg: %d", (int) param->seipdv2_hdr.aead_alg);
+                return RNP_ERROR_BAD_FORMAT;
+            }
+
+            /* RFC 9580: a v2 SEIPD chunk size octet must be 0..16; larger values
+             * are only possible in v1 AEAD packets. */
+            if (param->seipdv2_hdr.chunk_size_octet > 16) {
+                RNP_LOG("invalid v2 SEIPD chunk size octet: %d",
+                        (int) param->seipdv2_hdr.chunk_size_octet);
                 return RNP_ERROR_BAD_FORMAT;
             }
 
@@ -2373,6 +2494,7 @@ encrypted_read_packet_data(pgp_source_encrypted_param_t *param)
 static rnp_result_t
 init_encrypted_src(pgp_parse_handler_t *handler, pgp_source_t *src, pgp_source_t *readsrc)
 {
+    bool pub_decrypt_tried = false;
     if (!init_src_common(src, 0)) {
         return RNP_ERROR_OUT_OF_MEMORY; // LCOV_EXCL_LINE
     }
@@ -2416,6 +2538,22 @@ init_encrypted_src(pgp_parse_handler_t *handler, pgp_source_t *src, pgp_source_t
         handler->on_recipients(param->pubencs, param->symencs, handler->param);
     }
 
+    /* RFC 9580, 5.7: Symmetrically Encrypted Data packet is obsolete and malleable, so it
+     * should be rejected. Do this before any session key decryption so no data is output.
+     * Report the container first. The cipher is not known yet, and integrity is not
+     * validated: on_decryption_done is intentionally not called. Allowed SED still reports
+     * once, later, after the real cipher is known. */
+    if ((param->auth_type == rnp::AuthType::None) &&
+        (!handler->ctx || !handler->ctx->allow_unprotected)) {
+        RNP_LOG("Refusing to decrypt Symmetrically Encrypted Data packet without integrity "
+                "protection (allow it explicitly to override).");
+        if (handler->on_decryption_info) {
+            handler->on_decryption_info(false, PGP_AEAD_NONE, PGP_SA_UNKNOWN, handler->param);
+        }
+        errcode = RNP_ERROR_DECRYPT_FAILED;
+        goto finish;
+    }
+
     bool have_key;
     have_key = false;
     /* Trying public-key decryption */
@@ -2439,6 +2577,12 @@ init_encrypted_src(pgp_parse_handler_t *handler, pgp_source_t *src, pgp_source_t
 #endif
                 search = rnp::KeySearch::create(pubenc.key_id);
 #if defined(ENABLE_CRYPTO_REFRESH)
+            } else if (!pubenc.fp.size()) {
+                /* Anonymous v6 PKESK (RFC 9580 §5.1.8): no fingerprint was
+                 * stored. Reuse the wildcard Key ID search so every secret
+                 * key is tried, under the same hidden-recipient gate as a v3
+                 * all-zero Key ID. */
+                search = rnp::KeySearch::create(pgp::KeyID({}));
             } else { // PGP_PKSK_V6
                 search = rnp::KeySearch::create(pubenc.fp);
             }
@@ -2448,6 +2592,7 @@ init_encrypted_src(pgp_parse_handler_t *handler, pgp_source_t *src, pgp_source_t
             auto seckey = handler->key_provider->request_key(*search, PGP_OP_DECRYPT, true);
             if (!seckey) {
                 pubidx++;
+                hidden_tries = 0;
                 continue;
             }
             /* Check whether key fits our needs */
@@ -2480,6 +2625,7 @@ init_encrypted_src(pgp_parse_handler_t *handler, pgp_source_t *src, pgp_source_t
 
             /* Try to initialize the decryption */
             rnp::LogStop logstop(hidden);
+            pub_decrypt_tried = true;
             if (encrypted_try_key(param, pubenc, *seckey, handler->ctx->sec_ctx)) {
                 have_key = true;
                 /* inform handler that we used this pubenc */
@@ -2527,6 +2673,11 @@ init_encrypted_src(pgp_parse_handler_t *handler, pgp_source_t *src, pgp_source_t
 
     if (!have_key) {
         RNP_LOG("failed to obtain decrypting key or password");
+        if (pub_decrypt_tried && (errcode == RNP_ERROR_NO_SUITABLE_KEY)) {
+            /* A suitable key was found but its session-key decryption failed: report that
+             * instead of the misleading "no suitable key" (issue #2465). */
+            errcode = RNP_ERROR_DECRYPT_FAILED;
+        }
         if (!errcode) {
             errcode = RNP_ERROR_NO_SUITABLE_KEY;
         }
@@ -2805,7 +2956,7 @@ init_packet_sequence(pgp_processing_ctx_t &ctx, pgp_source_t &src)
             ret = init_signed_src(&ctx.handler, &psrc, lsrc);
             break;
         case PGP_PKT_COMPRESSED:
-            ret = init_compressed_src(&psrc, lsrc);
+            ret = init_compressed_src(&psrc, lsrc, &ctx.decomp_left);
             break;
         case PGP_PKT_LITDATA:
             if ((lsrc != &src) && (lsrc->type != PGP_STREAM_ENCRYPTED) &&
@@ -2827,6 +2978,25 @@ init_packet_sequence(pgp_processing_ctx_t &ctx, pgp_source_t &src)
             }
             continue;
         default:
+            /* RFC 9580, 4.3: packets with type IDs 40-63 are non-critical and unknown
+             * ones must be ignored. This also covers padding packets (5.14). */
+            if (((type >= 40) && (type <= 63)) || (type == PGP_PKT_PADDING)) {
+                if (stream_skip_packet(lsrc)) {
+                    RNP_LOG("failed to skip packet");
+                    ret = RNP_ERROR_READ;
+                } else {
+                    if (type == PGP_PKT_PADDING) {
+                        /* RFC 9580, 5.14: the padding packet is the last
+                         * packet of an Optionally Padded Message, so the
+                         * packet sequence ends here */
+                        if (!ctx.sources.empty()) {
+                            return RNP_SUCCESS;
+                        }
+                    }
+                    continue;
+                }
+                break;
+            }
             RNP_LOG("unexpected pkt %d", type);
             ret = RNP_ERROR_BAD_FORMAT;
         }
@@ -2918,6 +3088,10 @@ process_pgp_source(pgp_parse_handler_t *handler, pgp_source_t &src)
     uint8_t *            readbuf = NULL;
 
     ctx.handler = *handler;
+    /* Shared decompressed-data budget across all compression layers of the message */
+    ctx.decomp_left = (handler->ctx && handler->ctx->max_decompressed) ?
+                        handler->ctx->max_decompressed :
+                        UINT64_MAX;
     /* Building readers sequence. Checking whether it is binary data */
     if (is_pgp_source(src)) {
         res = init_packet_sequence(ctx, src);

@@ -34,6 +34,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <vector>
 #include <string>
 #ifdef _MSC_VER
 #include "uniwin.h"
@@ -65,7 +66,7 @@ static const char *usage =
   "appropriate).\n"
 #endif
   "    --cipher name         Specify symmetric cipher, used for encryption.\n"
-  "    --aead[=EAX, OCB]     Use AEAD for encryption.\n"
+  "    --aead[=EAX, OCB, GCM] Use AEAD for encryption.\n"
   "    -z 0..9               Set the compression level.\n"
   "    --[zip,zlib,bzip]     Use the corresponding compression algorithm.\n"
   "    --armor               Apply ASCII armor to the encryption/signing output.\n"
@@ -83,6 +84,7 @@ static const char *usage =
   "    --allow-sha1-key-sigs Allow usage of a SHA-1 key signatures.\n"
   "  --clearsign             Cleartext-sign data.\n"
   "  -d, --decrypt           Decrypt and output data, verifying signatures.\n"
+  "    --allow-unprotected   Allow decryption of data without integrity protection.\n"
   "  -v, --verify            Verify signatures, without outputting data.\n"
   "    --verify-cat          Verify signatures, and output the data (like --decrypt,\n"
   "                          but for signed-only or detached-signature messages).\n"
@@ -174,6 +176,7 @@ enum optdefs {
     OPT_ALLOW_OLD_CIPHERS,
     OPT_SETFNAME,
     OPT_ALLOW_HIDDEN,
+    OPT_ALLOW_UNPROTECTED,
     OPT_S2K_ITER,
     OPT_S2K_MSEC,
 
@@ -246,6 +249,7 @@ static struct option options[] = {
   {"allow-old-ciphers", no_argument, NULL, OPT_ALLOW_OLD_CIPHERS},
   {"set-filename", required_argument, NULL, OPT_SETFNAME},
   {"allow-hidden", no_argument, NULL, OPT_ALLOW_HIDDEN},
+  {"allow-unprotected", no_argument, NULL, OPT_ALLOW_UNPROTECTED},
   {"s2k-iterations", required_argument, NULL, OPT_S2K_ITER},
   {"s2k-msec", required_argument, NULL, OPT_S2K_MSEC},
   {"allow-weak-hash", no_argument, NULL, OPT_ALLOW_WEAK_HASH},
@@ -495,9 +499,11 @@ setoption(rnp_cfg &cfg, int val, const char *arg)
         std::string argstr = arg ? arg : "";
         if ((argstr == "1") || rnp::str_case_eq(argstr, "eax")) {
             argstr = "EAX";
-        } else if (argstr.empty() || (argstr == "2") || rnp::str_case_eq(argstr, "ocb")) {
+        } else if ((argstr == "2") || rnp::str_case_eq(argstr, "ocb")) {
             argstr = "OCB";
-        } else {
+        } else if ((argstr == "3") || rnp::str_case_eq(argstr, "gcm")) {
+            argstr = "GCM";
+        } else if (!argstr.empty()) {
             ERR_MSG("Wrong AEAD algorithm: %s", argstr.c_str());
             return false;
         }
@@ -549,6 +555,9 @@ setoption(rnp_cfg &cfg, int val, const char *arg)
         return true;
     case OPT_ALLOW_HIDDEN:
         cfg.set_bool(CFG_ALLOW_HIDDEN, true);
+        return true;
+    case OPT_ALLOW_UNPROTECTED:
+        cfg.set_bool(CFG_ALLOW_UNPROTECTED, true);
         return true;
     case OPT_S2K_ITER: {
         int iterations = 0;
@@ -632,29 +641,60 @@ set_short_option(rnp_cfg &cfg, int ch, const char *arg)
     return true;
 }
 
+int rnp_main(int argc, char **argv);
+
 #ifndef RNP_RUN_TESTS
+#ifdef _WIN32
+/* Issue #2288: enter through wmain so the process receives UTF-16
+ * arguments from the OS, then convert them to UTF-8 for the rest of
+ * the CLI. MinGW builds also link with -municode (see CMakeLists). */
+int
+wmain(int argc, wchar_t *wargv[])
+{
+    try {
+        std::vector<std::string> storage;
+        storage.reserve(static_cast<size_t>(argc));
+        for (int i = 0; i < argc; i++) {
+            storage.push_back(wstr_to_utf8(wargv[i]));
+        }
+        std::vector<char *> argv_vec;
+        argv_vec.reserve(static_cast<size_t>(argc) + 1);
+        for (auto &s : storage) {
+            argv_vec.push_back(&s[0]);
+        }
+        argv_vec.push_back(nullptr);
+        int    ac = argc;
+        char **av = argv_vec.data();
+        return rnp_main(ac, av);
+    } catch (std::exception &ex) {
+        RNP_LOG("Error converting arguments ('%s')", ex.what());
+        return EXIT_ERROR;
+    }
+}
+#else
 int
 main(int argc, char **argv)
-#else
-int rnp_main(int argc, char **argv);
+{
+    return rnp_main(argc, argv);
+}
+#endif
+#endif
+
 int
 rnp_main(int argc, char **argv)
-#endif
 {
+#if !defined(RNP_RUN_TESTS) && defined(_WIN32)
+    if (!cli_rnp_verify_module_signatures()) {
+        return EXIT_ERROR;
+    }
+#endif
+
     if (argc < 2) {
         print_usage(usage);
         return EXIT_ERROR;
     }
 
     cli_rnp_t rnp = {};
-#if !defined(RNP_RUN_TESTS) && defined(_WIN32)
-    try {
-        rnp.substitute_args(&argc, &argv);
-    } catch (std::exception &ex) {
-        RNP_LOG("Error converting arguments ('%s')", ex.what());
-        return EXIT_ERROR;
-    }
-#endif
 
     rnp_cfg cfg;
     cfg.load_defaults();

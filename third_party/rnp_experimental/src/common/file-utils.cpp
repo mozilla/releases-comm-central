@@ -30,10 +30,10 @@
 #include "file-utils.h"
 #include "config.h"
 #include <stdlib.h>
+#include <errno.h>
 #ifdef _MSC_VER
 #include <stdio.h>
 #include "uniwin.h"
-#include <errno.h>
 #else
 #include <unistd.h>
 #include <fcntl.h>
@@ -43,7 +43,7 @@
 #include "str-utils.h"
 #include <algorithm>
 #ifdef _WIN32
-#include <Shlobj.h>
+#include <shlobj.h>
 #include <random> // for rnp_mkstemp
 #define CATCH_AND_RETURN(v) \
     catch (...)             \

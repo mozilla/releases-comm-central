@@ -65,7 +65,13 @@ encode_sig(uint8_t *data, size_t *len, const Signature &sig)
         return false;
     }
     DSA_SIG_set0(dsig.get(), r.own(), s.own());
-    auto outlen = i2d_DSA_SIG(dsig.get(), &data);
+    /* *len is the size of data: check that the encoding fits before writing it */
+    auto outlen = i2d_DSA_SIG(dsig.get(), NULL);
+    if ((outlen <= 0) || ((size_t) outlen > *len)) {
+        RNP_LOG("Failed to encode signature.");
+        return false;
+    }
+    outlen = i2d_DSA_SIG(dsig.get(), &data);
     if (outlen < 0) {
         RNP_LOG("Failed to encode signature.");
         return false;
@@ -225,6 +231,12 @@ Key::sign(rnp::RNG &rng, Signature &sig, const rnp::secure_bytes &hash) const
 rnp_result_t
 Key::verify(const Signature &sig, const rnp::secure_bytes &hash) const
 {
+    size_t q_order = q.size();
+    if ((sig.r.size() > q_order) || (sig.s.size() > q_order)) {
+        RNP_LOG("Wrong signature");
+        return RNP_ERROR_BAD_PARAMETERS;
+    }
+
     /* Load secret key to EVP key */
     auto evpkey = load_key(*this, false);
     if (!evpkey) {
@@ -245,7 +257,7 @@ Key::verify(const Signature &sig, const rnp::secure_bytes &hash) const
         return RNP_ERROR_GENERIC;
     }
     /* signature is two q-group numbers + DER encoding, 16 safe enough */
-    std::vector<uint8_t> dersig(2 * q.size() + 16);
+    std::vector<uint8_t> dersig(2 * q_order + 16);
     size_t               siglen = dersig.size();
     if (!encode_sig(dersig.data(), &siglen, sig)) {
         return RNP_ERROR_GENERIC;
@@ -312,7 +324,10 @@ Key::generate(rnp::RNG &rng, size_t keylen, size_t qbits)
         RNP_LOG("Failed to set key bits: %lu", ERR_peek_last_error());
         return RNP_ERROR_GENERIC;
     }
-#if OPENSSL_VERSION_NUMBER < 0x1010105fL
+#if OPENSSL_VERSION_NUMBER < 0x1010105fL || defined(LIBRESSL_VERSION_NUMBER)
+    /* LibreSSL and BoringSSL expose the EVP_PKEY_CTRL_DSA_PARAMGEN_Q_BITS
+     * constant but not the EVP_PKEY_CTX_set_dsa_paramgen_q_bits macro
+     * wrapper; older OpenSSL also lacks the macro. Use the ctrl call. */
     EVP_PKEY_CTX_ctrl(ctx.get(),
                       EVP_PKEY_DSA,
                       EVP_PKEY_OP_PARAMGEN,

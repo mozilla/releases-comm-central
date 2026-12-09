@@ -173,6 +173,10 @@ def run_proc_windows(proc, params, stdin=None):
     pass_path = os.path.join(WORKDIR, 'pass.txt')
     passfd = 0
     passfo = None
+    # Initialised so the linter can see the passfo-branch locals are always
+    # defined before their use in the matching cleanup branch.
+    pass_fl = None
+    pass_cp = None
     try:
         idx = params.index('--pass-fd')
         if idx < len(params):
@@ -235,7 +239,7 @@ def run_proc_windows(proc, params, stdin=None):
     err = file_text(stderr_path).replace('\r\n', '\n')
     os.unlink(stdout_path)
     os.unlink(stderr_path)
-    if stdin: 
+    if stdin:
         os.unlink(stdin_path)
     if passfo:
         os.unlink(pass_path)
@@ -259,6 +263,10 @@ def run_proc(proc, params, stdin=None):
     if is_windows():
         return run_proc_windows(proc, params, stdin)
     paramline = u' '.join(map(_decode, _redact_sensitive_args(params)))
+    # The password values are fake and are masked by _redact_sensitive_args()
+    # above, so the clear-text warning is a false positive here. The inline
+    # suppression comment below applies to the logging call that follows it.
+    # codeql[py/clear-text-logging-sensitive-data]
     logging.debug((proc + ' ' + paramline).strip())
     param_bytes = list(map(lambda x: x.encode(CONSOLE_ENCODING), params))
     process = Popen([proc] + param_bytes, stdout=PIPE, stderr=PIPE,

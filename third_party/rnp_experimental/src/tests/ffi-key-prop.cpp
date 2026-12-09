@@ -122,7 +122,11 @@ TEST_F(rnp_tests, test_ffi_key_set_expiry_multiple_uids)
     assert_rnp_success(rnp_key_get_expiration(key, &expiry));
     assert_int_equal(expiry, 674700647);
     assert_rnp_success(rnp_key_is_expired(key, &expired));
-    assert_false(expired);
+    /* the fixture's key expires creation + 674700647, somewhere in 2041 - compare with
+     * the actual time instead of asserting a fixed date, so the test keeps passing */
+    uint32_t creation = 0;
+    assert_rnp_success(rnp_key_get_creation(key, &creation));
+    assert_int_equal(expired, time(NULL) >= (time_t) creation + expiry);
     assert_true(check_uid_valid(key, 0, true));
     assert_true(check_uid_valid(key, 1, true));
     assert_true(check_uid_valid(key, 2, true));
@@ -628,19 +632,21 @@ TEST_F(rnp_tests, test_ffi_key_set_expiry)
     assert_rnp_success(
       rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password"));
     uint32_t creation = 0;
+    /* The re-signing below takes a long time under a sanitizer build, so the
+       expiration windows are wide enough for the key to outlive the checks */
     assert_rnp_success(rnp_key_get_creation(key, &creation));
     creation = time(NULL) - creation;
-    assert_rnp_success(rnp_key_set_expiration(key, creation + 8));
+    assert_rnp_success(rnp_key_set_expiration(key, creation + 300));
     assert_rnp_success(rnp_key_get_expiration(key, &expiry));
-    assert_int_equal(expiry, creation + 8);
+    assert_int_equal(expiry, creation + 300);
     locked = false;
     assert_rnp_success(rnp_key_is_locked(key, &locked));
     assert_true(locked);
     assert_rnp_success(rnp_key_get_creation(sub, &creation));
     creation = time(NULL) - creation;
-    assert_rnp_success(rnp_key_set_expiration(sub, creation + 3));
+    assert_rnp_success(rnp_key_set_expiration(sub, creation + 150));
     assert_rnp_success(rnp_key_get_expiration(sub, &expiry));
-    assert_int_equal(expiry, creation + 3);
+    assert_int_equal(expiry, creation + 150);
     locked = false;
     assert_rnp_success(rnp_key_is_locked(sub, &locked));
     assert_true(locked);
@@ -941,6 +947,49 @@ TEST_F(rnp_tests, test_ffi_key_upgrade_hash_on_set_expiry)
     assert_rnp_success(rnp_key_handle_destroy(key));
     assert_rnp_success(rnp_key_handle_destroy(sub));
 
+    rnp_ffi_destroy(ffi);
+}
+
+TEST_F(rnp_tests, test_ffi_key_set_expiry_forged_selfsig)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, "data/test_key_validity/alice-pub.asc"));
+    assert_true(import_sec_keys(ffi, "data/test_key_validity/alice-sec.asc"));
+    /* Alice's key with an added userid and a primary-uid self-certification which doesn't
+     * verify, as anybody could publish it */
+    assert_true(import_pub_keys(ffi, "data/test_key_validity/alice-forged-uid.pgp"));
+
+    rnp_key_handle_t key = NULL;
+    assert_rnp_success(rnp_locate_key(ffi, "keyid", "0451409669FFDE3C", &key));
+    size_t count = 0;
+    assert_rnp_success(rnp_key_get_uid_count(key, &count));
+    assert_int_equal(count, 2);
+    rnp_uid_handle_t uid = NULL;
+    assert_rnp_success(rnp_key_get_uid_handle_at(key, 1, &uid));
+    bool valid = true;
+    assert_rnp_success(rnp_uid_is_valid(uid, &valid));
+    assert_false(valid);
+    assert_rnp_success(rnp_uid_handle_destroy(uid));
+
+    /* the forged signature must not be re-signed with Alice's key */
+    const uint32_t new_expiry = 10 * 365 * 24 * 60 * 60;
+    assert_rnp_success(rnp_key_unlock(key, "password"));
+    assert_rnp_success(rnp_key_set_expiration(key, new_expiry));
+    uint32_t expiry = 0;
+    assert_rnp_success(rnp_key_get_expiration(key, &expiry));
+    assert_int_equal(expiry, new_expiry);
+    assert_rnp_success(rnp_key_get_uid_handle_at(key, 1, &uid));
+    valid = true;
+    assert_rnp_success(rnp_uid_is_valid(uid, &valid));
+    assert_false(valid);
+    assert_rnp_success(rnp_uid_handle_destroy(uid));
+    char *uidstr = NULL;
+    assert_rnp_success(rnp_key_get_primary_uid(key, &uidstr));
+    assert_string_equal(uidstr, "Alice <alice@rnp>");
+    rnp_buffer_destroy(uidstr);
+
+    assert_rnp_success(rnp_key_handle_destroy(key));
     rnp_ffi_destroy(ffi);
 }
 

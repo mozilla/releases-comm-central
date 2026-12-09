@@ -257,7 +257,7 @@ static const Curve ec_curves[] = {
   },
 #if defined(ENABLE_CRYPTO_REFRESH)
   {PGP_CURVE_ED448,
-   255,
+   456, /* encoded key size: 57 bytes, not the 448-bit field size */
    {0x2B, 0x65, 0x71},
    "Ed448",
    "Ed448",
@@ -277,8 +277,8 @@ static const Curve ec_curves[] = {
   {PGP_CURVE_448,
    448,
    {0x2B, 0x65, 0x6F},
-   "curve25519",
-   "Curve25519",
+   "X448",
+   "Curve448",
    true,
    "0xFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFEFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF"
    "FFFFFFFFFFFFFFFFFFFFFFFF",

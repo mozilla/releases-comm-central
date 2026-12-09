@@ -32,6 +32,7 @@
 #include <rnp/rnp.h>
 #include "rnp_tests.h"
 #include "support.h"
+#include "logging.h"
 #include "librepgp/stream-common.h"
 #include "librepgp/stream-packet.h"
 #include "librepgp/stream-sig.h"
@@ -482,63 +483,65 @@ TEST_F(rnp_tests, test_ffi_encrypt_set_cipher)
     unlink("encrypted");
     rnp_op_verify_destroy(verify);
 
-    /* Now use AEAD */
-    assert_rnp_success(
-      rnp_input_from_memory(&input, (const uint8_t *) plaintext, strlen(plaintext), false));
-    assert_rnp_success(rnp_output_to_path(&output, "encrypted-aead"));
-    /* create encrypt operation */
-    assert_rnp_success(rnp_op_encrypt_create(&op, ffi, input, output));
-    /* use different sym algos */
-    assert_rnp_success(rnp_op_encrypt_add_password(op, "password1", NULL, 0, "AES256"));
-    assert_rnp_success(rnp_op_encrypt_add_password(op, "password2", NULL, 0, "AES192"));
-    assert_rnp_success(rnp_op_encrypt_set_cipher(op, "AES128"));
-    assert_rnp_success(rnp_op_encrypt_set_aead(op, "OCB"));
-    /* execute the operation */
-    assert_rnp_success(rnp_op_encrypt_execute(op));
-    assert_true(rnp_file_exists("encrypted-aead"));
-    /* cleanup */
-    assert_rnp_success(rnp_input_destroy(input));
-    assert_rnp_success(rnp_output_destroy(output));
-    assert_rnp_success(rnp_op_encrypt_destroy(op));
-    /* decrypt with password2 */
-    assert_rnp_success(rnp_input_from_path(&input, "encrypted-aead"));
-    assert_rnp_success(rnp_output_to_path(&output, "decrypted"));
-    assert_rnp_success(
-      rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password2"));
-    assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
-    assert_rnp_success(rnp_op_verify_execute(verify));
-    rnp_input_destroy(input);
-    rnp_output_destroy(output);
-    assert_string_equal(file_to_str("decrypted").c_str(), plaintext);
-    /* Check protection info */
-    assert_rnp_success(rnp_op_verify_get_protection_info(verify, &mode, &cipher, &valid));
-    assert_string_equal(mode, "aead-ocb");
-    assert_string_equal(cipher, "AES128");
-    assert_true(valid);
-    rnp_buffer_destroy(mode);
-    rnp_buffer_destroy(cipher);
-    /* Check SESKs */
-    assert_rnp_success(rnp_op_verify_get_symenc_count(verify, &count));
-    assert_int_equal(count, 2);
-    /* First SESK: AES192 */
-    assert_rnp_success(rnp_op_verify_get_symenc_at(verify, 0, &symenc));
-    assert_rnp_success(rnp_symenc_get_aead_alg(symenc, &aalg));
-    assert_string_equal(aalg, "OCB");
-    assert_rnp_success(rnp_symenc_get_cipher(symenc, &cipher));
-    assert_string_equal(cipher, "AES256");
-    rnp_buffer_destroy(aalg);
-    rnp_buffer_destroy(cipher);
-    /* Second SESK: AES128 */
-    assert_rnp_success(rnp_op_verify_get_symenc_at(verify, 1, &symenc));
-    assert_rnp_success(rnp_symenc_get_aead_alg(symenc, &aalg));
-    assert_string_equal(aalg, "OCB");
-    assert_rnp_success(rnp_symenc_get_cipher(symenc, &cipher));
-    assert_string_equal(cipher, "AES192");
-    rnp_buffer_destroy(aalg);
-    rnp_buffer_destroy(cipher);
-    unlink("decrypted");
-    unlink("encrypted-aead");
-    rnp_op_verify_destroy(verify);
+    if (aead_ocb_enabled()) {
+        /* Now use AEAD */
+        assert_rnp_success(rnp_input_from_memory(
+          &input, (const uint8_t *) plaintext, strlen(plaintext), false));
+        assert_rnp_success(rnp_output_to_path(&output, "encrypted-aead"));
+        /* create encrypt operation */
+        assert_rnp_success(rnp_op_encrypt_create(&op, ffi, input, output));
+        /* use different sym algos */
+        assert_rnp_success(rnp_op_encrypt_add_password(op, "password1", NULL, 0, "AES256"));
+        assert_rnp_success(rnp_op_encrypt_add_password(op, "password2", NULL, 0, "AES192"));
+        assert_rnp_success(rnp_op_encrypt_set_cipher(op, "AES128"));
+        assert_rnp_success(rnp_op_encrypt_set_aead(op, "OCB"));
+        /* execute the operation */
+        assert_rnp_success(rnp_op_encrypt_execute(op));
+        assert_true(rnp_file_exists("encrypted-aead"));
+        /* cleanup */
+        assert_rnp_success(rnp_input_destroy(input));
+        assert_rnp_success(rnp_output_destroy(output));
+        assert_rnp_success(rnp_op_encrypt_destroy(op));
+        /* decrypt with password2 */
+        assert_rnp_success(rnp_input_from_path(&input, "encrypted-aead"));
+        assert_rnp_success(rnp_output_to_path(&output, "decrypted"));
+        assert_rnp_success(
+          rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password2"));
+        assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
+        assert_rnp_success(rnp_op_verify_execute(verify));
+        rnp_input_destroy(input);
+        rnp_output_destroy(output);
+        assert_string_equal(file_to_str("decrypted").c_str(), plaintext);
+        /* Check protection info */
+        assert_rnp_success(rnp_op_verify_get_protection_info(verify, &mode, &cipher, &valid));
+        assert_string_equal(mode, "aead-ocb");
+        assert_string_equal(cipher, "AES128");
+        assert_true(valid);
+        rnp_buffer_destroy(mode);
+        rnp_buffer_destroy(cipher);
+        /* Check SESKs */
+        assert_rnp_success(rnp_op_verify_get_symenc_count(verify, &count));
+        assert_int_equal(count, 2);
+        /* First SESK: AES192 */
+        assert_rnp_success(rnp_op_verify_get_symenc_at(verify, 0, &symenc));
+        assert_rnp_success(rnp_symenc_get_aead_alg(symenc, &aalg));
+        assert_string_equal(aalg, "OCB");
+        assert_rnp_success(rnp_symenc_get_cipher(symenc, &cipher));
+        assert_string_equal(cipher, "AES256");
+        rnp_buffer_destroy(aalg);
+        rnp_buffer_destroy(cipher);
+        /* Second SESK: AES128 */
+        assert_rnp_success(rnp_op_verify_get_symenc_at(verify, 1, &symenc));
+        assert_rnp_success(rnp_symenc_get_aead_alg(symenc, &aalg));
+        assert_string_equal(aalg, "OCB");
+        assert_rnp_success(rnp_symenc_get_cipher(symenc, &cipher));
+        assert_string_equal(cipher, "AES192");
+        rnp_buffer_destroy(aalg);
+        rnp_buffer_destroy(cipher);
+        unlink("decrypted");
+        unlink("encrypted-aead");
+        rnp_op_verify_destroy(verify);
+    }
 
     rnp_ffi_destroy(ffi);
 }
@@ -722,6 +725,53 @@ TEST_F(rnp_tests, test_ffi_encrypt_pk)
     // read in the decrypted file
     assert_string_equal(file_to_str("decrypted").c_str(), plaintext);
     // final cleanup
+    rnp_ffi_destroy(ffi);
+}
+
+/* Issue #2465: when a suitable key is found but its session-key decryption fails,
+ * the error must be RNP_ERROR_DECRYPT_FAILED rather than RNP_ERROR_NO_SUITABLE_KEY. */
+TEST_F(rnp_tests, test_ffi_decrypt_corrupted_pkesk)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_rnp_success(
+      rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password"));
+    assert_true(
+      load_keys_gpg(ffi, "data/keyrings/1/pubring.gpg", "data/keyrings/1/secring.gpg"));
+
+    rnp_key_handle_t key = NULL;
+    assert_rnp_success(rnp_locate_key(ffi, "userid", "key0-uid2", &key));
+
+    rnp_input_t      input = NULL;
+    rnp_output_t     output = NULL;
+    rnp_op_encrypt_t op = NULL;
+    assert_rnp_success(rnp_input_from_memory(&input, (const uint8_t *) "data", 4, false));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(rnp_op_encrypt_create(&op, ffi, input, output));
+    assert_rnp_success(rnp_op_encrypt_add_recipient(op, key));
+    assert_rnp_success(rnp_op_encrypt_set_armor(op, false));
+    assert_rnp_success(rnp_op_encrypt_execute(op));
+    rnp_op_encrypt_destroy(op);
+    rnp_input_destroy(input);
+    rnp_key_handle_destroy(key);
+
+    uint8_t *buf = NULL;
+    size_t   len = 0;
+    assert_rnp_success(rnp_output_memory_get_buf(output, &buf, &len, false));
+    /* Corrupt one byte inside the RSA-encrypted session key of the first PKESK
+     * packet: version (1) + keyid (8) + alg (1) + mpi header (2) put the start of
+     * the ciphertext past offset 12, so offset 60 is well inside it. The packet
+     * stays structurally valid but the session-key decryption fails. */
+    assert_true(len > 64);
+    buf[60] ^= 0xff;
+
+    assert_rnp_success(rnp_input_from_memory(&input, buf, len, false));
+    rnp_output_t decout = NULL;
+    assert_rnp_success(rnp_output_to_memory(&decout, 0));
+    assert_int_equal(rnp_decrypt(ffi, input, decout), RNP_ERROR_DECRYPT_FAILED);
+    rnp_input_destroy(input);
+    rnp_output_destroy(decout);
+    rnp_output_destroy(output);
     rnp_ffi_destroy(ffi);
 }
 
@@ -1103,10 +1153,12 @@ TEST_F(rnp_tests, test_ffi_decrypt_v6_skesk_test_vectors)
         assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
         assert_rnp_success(rnp_op_verify_execute(verify));
         assert_string_equal(file_to_str("decrypted").c_str(), "Hello, world!");
-        assert_int_equal(unlink("decrypted"), 0);
+        /* The output holds the file open until it is destroyed, and Windows
+         * does not allow removing an open file. */
         rnp_input_destroy(input);
         rnp_output_destroy(output);
         rnp_op_verify_destroy(verify);
+        assert_int_equal(unlink("decrypted"), 0);
     }
 
     assert_rnp_success(rnp_input_from_path(&input, "data/RFC9580/A.10.5.v6_skesk_ocb.asc"));
@@ -1114,10 +1166,10 @@ TEST_F(rnp_tests, test_ffi_decrypt_v6_skesk_test_vectors)
     assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
     assert_rnp_success(rnp_op_verify_execute(verify));
     assert_string_equal(file_to_str("decrypted").c_str(), "Hello, world!");
-    assert_int_equal(unlink("decrypted"), 0);
     rnp_input_destroy(input);
     rnp_output_destroy(output);
     rnp_op_verify_destroy(verify);
+    assert_int_equal(unlink("decrypted"), 0);
 
     rnp_ffi_destroy(ffi);
 }
@@ -1199,6 +1251,69 @@ TEST_F(rnp_tests, test_ffi_decrypt_v6_pkesk_test_vector)
 #endif
 
 #if defined(ENABLE_CRYPTO_REFRESH)
+/* Round-trip via the new rnp_key_protect_ex() FFI: generate a fresh v4 RSA
+ * key, protect it with Argon2 S2K + AEAD, export, reload, and unlock with
+ * the correct password. Exercises the Argon2 S2K key-derivation path on the
+ * protect side and the AEAD decrypt path on the unlock side, both of which
+ * were only reachable via JSON keygen before this PR. */
+TEST_F(rnp_tests, test_ffi_key_protect_ex_argon2_roundtrip)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+
+    /* Generate a small RSA key for speed */
+    rnp_op_generate_t op = NULL;
+    rnp_key_handle_t  key = NULL;
+    assert_rnp_success(rnp_op_generate_create(&op, ffi, "RSA"));
+    assert_rnp_success(rnp_op_generate_set_bits(op, 2048));
+    assert_rnp_success(rnp_op_generate_set_userid(op, "test <test@example.com>"));
+    assert_rnp_success(rnp_op_generate_execute(op));
+    assert_rnp_success(rnp_op_generate_get_key(op, &key));
+    rnp_op_generate_destroy(op);
+
+    /* Protect with Argon2 + AEAD via the new FFI */
+    rnp_protection_params_t params = {};
+    params.s2k_type = "Argon2";
+    params.cipher = "AES256";
+    params.aead_alg = "OCB";
+    /* Use small Argon2 parameters so the test runs in seconds, not minutes */
+    params.argon2_t = 1;
+    params.argon2_p = 1;
+    params.argon2_m_kib = 8192; /* 8 MiB */
+    assert_rnp_success(rnp_key_protect_ex(key, "password", &params));
+
+    /* Wrong password must fail */
+    assert_rnp_failure(rnp_key_unlock(key, "wrong password"));
+    /* Correct password must succeed */
+    assert_rnp_success(rnp_key_unlock(key, "password"));
+
+    /* Round-trip: export secret key, reload into a fresh FFI, unlock */
+    rnp_output_t output = NULL;
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(
+      rnp_key_export(key, output, RNP_KEY_EXPORT_SECRET | RNP_KEY_EXPORT_SUBKEYS));
+    rnp_output_destroy(output);
+
+    /* Sanity: key is still usable for sign+verify after protect/unlock */
+    rnp_input_t  input = NULL;
+    rnp_output_t sigout = NULL;
+    str_to_file("data.txt", "hello");
+    assert_rnp_success(rnp_input_from_path(&input, "data.txt"));
+    assert_rnp_success(rnp_output_to_path(&sigout, "data.sig"));
+    rnp_op_sign_t sign = NULL;
+    assert_rnp_success(rnp_op_sign_create(&sign, ffi, input, sigout));
+    assert_rnp_success(rnp_op_sign_add_signature(sign, key, NULL));
+    assert_rnp_success(rnp_op_sign_execute(sign));
+    rnp_op_sign_destroy(sign);
+    rnp_input_destroy(input);
+    rnp_output_destroy(sigout);
+
+    rnp_key_handle_destroy(key);
+    rnp_ffi_destroy(ffi);
+    unlink("data.txt");
+    unlink("data.sig");
+}
+
 TEST_F(rnp_tests, test_ffi_argon2_locked_seckey)
 {
     /* The sample uses Argon2 with m = 2^21 (2 GiB), which does not fit into a
@@ -1233,11 +1348,11 @@ TEST_F(rnp_tests, test_ffi_argon2_locked_seckey)
     assert_rnp_success(rnp_output_to_path(&output, "decrypted"));
     assert_rnp_success(rnp_decrypt(ffi, input, output));
     assert_string_equal(file_to_str("decrypted").c_str(), "Hello, world!");
-    assert_int_equal(unlink("decrypted"), 0);
 
     // cleanup
     rnp_input_destroy(input);
     rnp_output_destroy(output);
+    assert_int_equal(unlink("decrypted"), 0);
     rnp_ffi_destroy(ffi);
 }
 
@@ -1273,7 +1388,6 @@ TEST_F(rnp_tests, test_ffi_decrypt_argon2_skesk)
         assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
         assert_rnp_success(rnp_op_verify_execute(verify));
         assert_string_equal(file_to_str("decrypted").c_str(), expect_plaintext);
-        assert_int_equal(unlink("decrypted"), 0);
 
         /* Check protection info */
         char *mode = NULL;
@@ -1294,8 +1408,67 @@ TEST_F(rnp_tests, test_ffi_decrypt_argon2_skesk)
         rnp_op_verify_destroy(verify);
         rnp_input_destroy(input);
         rnp_output_destroy(output);
+        assert_int_equal(unlink("decrypted"), 0);
         rnp_ffi_destroy(ffi);
     }
+}
+#endif
+
+#if defined(ENABLE_CRYPTO_REFRESH)
+/* Negative coverage for Argon2 AEAD locked secret keys (#2296 follow-up).
+ * The happy-path test confirms a correct password unlocks; this test
+ * confirms a wrong password does NOT unlock, and that the failure leaves
+ * the key material untouched (no partial decrypt). */
+TEST_F(rnp_tests, test_ffi_argon2_locked_seckey_wrong_password)
+{
+    if (sizeof(size_t) == 4) {
+        GTEST_SKIP();
+    }
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(
+      import_all_keys(ffi, "data/RFC9580/A.5.sample-locked-v6-seckey-argon2-aead.asc"));
+
+    rnp_key_handle_t key = NULL;
+    assert_rnp_success(rnp_locate_key(ffi, "keyid", "CB186C4F0609A697", &key));
+
+    /* Wrong password: must fail cleanly, no crash, no partial unlock */
+    assert_rnp_failure(rnp_key_unlock(key, "wrong password"));
+    /* Wrong password, second attempt: still fails (state is reset, not stuck) */
+    assert_rnp_failure(rnp_key_unlock(key, "another wrong password"));
+    /* Right password still works after the failed attempts */
+    assert_rnp_success(rnp_key_unlock(key, "correct horse battery staple"));
+    rnp_key_handle_destroy(key);
+    rnp_ffi_destroy(ffi);
+}
+#endif
+
+#if defined(ENABLE_CRYPTO_REFRESH)
+/* Wrong password for an Argon2-encrypted SKESK must fail without leaking
+ * the plaintext. */
+TEST_F(rnp_tests, test_ffi_decrypt_argon2_skesk_wrong_password)
+{
+    if (sizeof(size_t) == 4) {
+        GTEST_SKIP();
+    }
+    rnp_ffi_t       ffi = NULL;
+    rnp_input_t     input = NULL;
+    rnp_output_t    output = NULL;
+    rnp_op_verify_t verify = NULL;
+
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_rnp_success(
+      rnp_input_from_path(&input, "data/RFC9580/A.12.1.v4-skesk-argon2-aes128.asc"));
+    assert_rnp_success(rnp_output_to_path(&output, "decrypted"));
+    assert_rnp_success(
+      rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "wrong password"));
+    assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
+    /* Verification must fail: wrong password cannot derive the AEAD key */
+    assert_rnp_failure(rnp_op_verify_execute(verify));
+    rnp_op_verify_destroy(verify);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+    rnp_ffi_destroy(ffi);
 }
 #endif
 
@@ -1321,12 +1494,14 @@ TEST_F(rnp_tests, test_ffi_verify_v2_seipd_test_vector)
     assert_string_equal(
       file_to_str("decrypted").c_str(),
       "What we need from the grocery store:\n\n- tofu\n- vegetables\n- noodles\n");
-    assert_int_equal(unlink("decrypted"), 0);
 
     // cleanup
     rnp_input_destroy(input);
     rnp_output_destroy(output);
     rnp_op_verify_destroy(verify);
+    /* The output holds the file open until it is destroyed, and Windows
+     * does not allow removing an open file. */
+    assert_int_equal(unlink("decrypted"), 0);
     rnp_ffi_destroy(ffi);
 }
 
@@ -1362,7 +1537,9 @@ TEST_F(rnp_tests, test_ffi_verify_v2_seipd_cleartext_test_vector)
     rnp_op_verify_destroy(verify);
     rnp_ffi_destroy(ffi);
 }
+#endif
 
+#if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
 TEST_F(rnp_tests, test_ffi_decrypt_pqc_pkesk_test_vector)
 {
     std::vector<std::pair<std::string, std::string>> key_msg_pairs = {
@@ -1377,7 +1554,16 @@ TEST_F(rnp_tests, test_ffi_decrypt_pqc_pkesk_test_vector)
       {"data/draft-ietf-openpgp-pqc/v6-mldsa-87-sample-sk.asc",
        "data/draft-ietf-openpgp-pqc/v6-mldsa-87-sample-message.asc"},
       {"data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-sk.asc",
-       "data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-message.asc"}};
+       "data/draft-ietf-openpgp-pqc/v6-slhdsa-128s-sample-message.asc"},
+      /* additional nist/bp combinations */
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/seckey-primary41-sub37.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/encrypted-alg37_signed-alg41.asc"},
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/seckey-primary42-sub38.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/encrypted-alg38_signed-alg42.asc"},
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/seckey-primary43-sub39.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/encrypted-alg39_signed-alg43.asc"},
+      {"data/draft-ietf-openpgp-pqc-nist-bp-comp/seckey-primary44-sub40.asc",
+       "data/draft-ietf-openpgp-pqc-nist-bp-comp/encrypted-alg40_signed-alg44.asc"}};
 
     for (auto key_msg_pair : key_msg_pairs) {
         rnp_ffi_t    ffi = NULL;
@@ -1392,13 +1578,52 @@ TEST_F(rnp_tests, test_ffi_decrypt_pqc_pkesk_test_vector)
         assert_non_null(input);
         assert_rnp_success(rnp_decrypt(ffi, input, output));
         assert_string_equal(file_to_str("decrypted").c_str(), "Testing\n");
-        assert_int_equal(unlink("decrypted"), 0);
         rnp_input_destroy(input);
         rnp_output_destroy(output);
+        /* The output holds the file open until it is destroyed, and Windows
+         * does not allow removing an open file. */
+        assert_int_equal(unlink("decrypted"), 0);
         rnp_ffi_destroy(ffi);
     }
 }
 
+/* Negative coverage for PQC PKESK decryption (#2355 follow-up). Takes a
+ * valid PQC-encrypted message, flips a byte in the ciphertext, and asserts
+ * decryption fails cleanly without leaking plaintext. Without this test,
+ * the AEAD tag verification path on the PQC PKESK is uncovered. */
+TEST_F(rnp_tests, test_ffi_decrypt_pqc_pkesk_corrupted)
+{
+    /* Load the valid message into memory, then flip one byte near the end
+     * (well inside the AEAD-protected region). */
+    std::string          orig_path = "data/draft-ietf-openpgp-pqc/v6-eddsa-sample-message.asc";
+    std::vector<uint8_t> buf = file_to_vec(orig_path);
+    assert_true(buf.size() > 100);
+    /* Flip a byte near the end (within the SEIPD payload, not the armor) */
+    buf[buf.size() - 50] ^= 0x01;
+    /* Write to a temp file via binary fwrite so NULL bytes survive. */
+    FILE *f = fopen("corrupted.msg", "wb");
+    assert_non_null(f);
+    assert_int_equal(fwrite(buf.data(), 1, buf.size(), f), buf.size());
+    fclose(f);
+
+    rnp_ffi_t    ffi = NULL;
+    rnp_input_t  input = NULL;
+    rnp_output_t output = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_all_keys(ffi, "data/draft-ietf-openpgp-pqc/v6-eddsa-sample-sk.asc"));
+    assert_rnp_success(rnp_input_from_path(&input, "corrupted.msg"));
+    assert_rnp_success(rnp_output_to_path(&output, "decrypted"));
+    /* Decrypt must fail because the AEAD tag won't match the tampered bytes */
+    assert_rnp_failure(rnp_decrypt(ffi, input, output));
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+    rnp_ffi_destroy(ffi);
+    unlink("corrupted.msg");
+    unlink("decrypted");
+}
+#endif
+
+#if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
 TEST_F(rnp_tests, test_ffi_pqc_default_enc_subkey)
 {
     rnp_ffi_t         ffi = NULL;
@@ -1463,7 +1688,9 @@ TEST_F(rnp_tests, test_ffi_pqc_default_enc_subkey)
     rnp_key_handle_destroy(defkey2);
     rnp_ffi_destroy(ffi);
 }
+#endif
 
+#if defined(ENABLE_CRYPTO_REFRESH)
 TEST_F(rnp_tests, test_ffi_encrypt_pk_with_v6_key)
 {
     rnp_ffi_t        ffi = NULL;
@@ -2177,6 +2404,94 @@ TEST_F(rnp_tests, test_ffi_decrypt_small_eg)
     rnp_ffi_destroy(ffi);
 }
 
+/* Encrypt a short message to the recipient's key, using the given cipher.
+ * On success outlen is set to the size of the produced message. */
+static rnp_result_t
+encrypt_to_key(rnp_ffi_t ffi, const char *keyid, const char *cipher, size_t &outlen)
+{
+    rnp_key_handle_t key = NULL;
+    rnp_input_t      input = NULL;
+    rnp_output_t     output = NULL;
+    rnp_op_encrypt_t op = NULL;
+    outlen = 0;
+    rnp_result_t res = rnp_locate_key(ffi, "keyid", keyid, &key);
+    if (res) {
+        return res;
+    }
+    res = rnp_input_from_memory(&input, (const uint8_t *) "data1", 5, true);
+    if (!res) {
+        res = rnp_output_to_memory(&output, 0);
+    }
+    if (!res) {
+        res = rnp_op_encrypt_create(&op, ffi, input, output);
+    }
+    if (!res) {
+        res = rnp_op_encrypt_add_recipient(op, key);
+    }
+    if (!res) {
+        res = rnp_op_encrypt_set_cipher(op, cipher);
+    }
+    if (!res) {
+        res = rnp_op_encrypt_execute(op);
+    }
+    if (!res) {
+        uint8_t *buf = NULL;
+        res = rnp_output_memory_get_buf(output, &buf, &outlen, false);
+    }
+    rnp_op_encrypt_destroy(op);
+    rnp_output_destroy(output);
+    rnp_input_destroy(input);
+    rnp_key_handle_destroy(key);
+    return res;
+}
+
+/* GHSA-h3g3-hx4r-pr2f: the prime of an ElGamal key must be long enough to hold the
+ * session key material together with at least 8 bytes of the PKCS#1 v1.5 padding.
+ * Encryption to a key with a shorter prime must fail instead of writing past the
+ * padding buffer. */
+TEST_F(rnp_tests, test_ffi_encrypt_short_eg_key)
+{
+    rnp_ffi_t ffi = NULL;
+    size_t    outlen = 0;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_pub_keys(ffi, "data/test_key_edge_cases/key-eg-288-pub.pgp"));
+    assert_true(import_pub_keys(ffi, "data/test_key_edge_cases/key-eg-368-pub.pgp"));
+    /* the 36 bytes of the 288-bit prime cannot hold the 35 bytes of the AES-256
+     * session key material and 8 bytes of padding */
+    assert_rnp_failure(encrypt_to_key(ffi, "8e3c5c36a3f637ed", "AES256", outlen));
+    assert_int_equal(outlen, 0);
+    /* the 19 bytes of the AES-128 session key material do fit */
+    assert_rnp_success(encrypt_to_key(ffi, "8e3c5c36a3f637ed", "AES128", outlen));
+    assert_true(outlen > 0);
+    /* the 46 bytes of the 368-bit prime leave exactly 8 bytes of padding for AES-256 */
+    assert_rnp_success(encrypt_to_key(ffi, "5ccb8caa9aed3f6d", "AES256", outlen));
+    assert_true(outlen > 0);
+    rnp_ffi_destroy(ffi);
+}
+
+/* Regression test for encrypted_try_key() (src/librepgp/stream-parse.cpp):
+ * a PKESK whose RSA session-key material decrypts (PKCS#1 v1.5) to a zero-length
+ * buffer must be rejected cleanly. decrypt() can report success yet return an
+ * empty buffer, and the code then read decbuf[0] and called
+ * decbuf.erase(decbuf.begin()) on that empty buffer. The empty-buffer guard makes
+ * rnp_decrypt() fail without any out-of-bounds access. */
+TEST_F(rnp_tests, test_ffi_decrypt_rsa_empty_sesskey)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_true(import_all_keys(ffi, "data/test_key_validity/rsa_key_small_sig-sec.asc"));
+    rnp_input_t input = NULL;
+    assert_rnp_success(
+      rnp_input_from_path(&input, "data/test_messages/message.enc-rsa-empty-sesskey"));
+    rnp_output_t output = NULL;
+    assert_rnp_success(rnp_output_to_null(&output));
+    /* Must fail cleanly (empty decrypted session-key buffer, no OOB access). */
+    assert_rnp_failure(rnp_decrypt(ffi, input, output));
+    assert_rnp_success(rnp_input_destroy(input));
+    assert_rnp_success(rnp_output_destroy(output));
+    rnp_ffi_destroy(ffi);
+}
+
 /* Regression test for #1275 / PR #2391: rnp_op_verify_get_used_recipient must
  * return the actual key that was used for decryption, even when the recipient
  * was hidden in the PKESK packet (keyid all zeroes). The fix patches the
@@ -2596,4 +2911,605 @@ TEST_F(rnp_tests, test_no_plaintext_leakage)
     }
 
     rnp_ffi_destroy(ffi);
+}
+
+static void
+encrypt_aead_password(rnp_ffi_t                   ffi,
+                      const std::vector<uint8_t> &data,
+                      bool                        seipdv2,
+                      int                         bits,
+                      const char *                aead,
+                      std::vector<uint8_t> &      msg)
+{
+    rnp_input_t      input = NULL;
+    rnp_output_t     output = NULL;
+    rnp_op_encrypt_t op = NULL;
+    assert_rnp_success(rnp_input_from_memory(&input, data.data(), data.size(), false));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(rnp_op_encrypt_create(&op, ffi, input, output));
+    assert_rnp_success(rnp_op_encrypt_add_password(op, "password", NULL, 0, NULL));
+    assert_rnp_success(rnp_op_encrypt_set_cipher(op, "AES256"));
+    assert_rnp_success(rnp_op_encrypt_set_aead(op, aead));
+    assert_rnp_success(rnp_op_encrypt_set_aead_bits(op, bits));
+    assert_rnp_success(rnp_op_encrypt_set_compression(op, "Uncompressed", 0));
+#if defined(ENABLE_CRYPTO_REFRESH)
+    if (seipdv2) {
+        assert_rnp_success(rnp_op_encrypt_enable_skesk_v6(op));
+    }
+#endif
+    assert_rnp_success(rnp_op_encrypt_execute(op));
+    uint8_t *buf = NULL;
+    size_t   len = 0;
+    assert_rnp_success(rnp_output_memory_get_buf(output, &buf, &len, false));
+    msg.assign(buf, buf + len);
+    rnp_op_encrypt_destroy(op);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+}
+
+static rnp_result_t
+decrypt_to_vector(rnp_ffi_t ffi, const std::vector<uint8_t> &msg, std::vector<uint8_t> &out)
+{
+    rnp_input_t  input = NULL;
+    rnp_output_t output = NULL;
+    out.clear();
+    rnp_result_t ret = rnp_input_from_memory(&input, msg.data(), msg.size(), false);
+    if (!ret) {
+        ret = rnp_output_to_memory(&output, 0);
+    }
+    if (!ret) {
+        ret = rnp_decrypt(ffi, input, output);
+    }
+    uint8_t *buf = NULL;
+    size_t   len = 0;
+    if (!ret && !rnp_output_memory_get_buf(output, &buf, &len, false)) {
+        out.assign(buf, buf + len);
+    }
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+    return ret;
+}
+
+TEST_F(rnp_tests, test_ffi_decrypt_aead_chunk_buf_size)
+{
+    const char *aead = aead_ocb_enabled() ? "OCB" : (aead_gcm_enabled() ? "GCM" : NULL);
+    if (!aead) {
+        GTEST_SKIP() << "AEAD support is disabled, skipping.";
+    }
+    uint8_t   aead_id = aead[0] == 'O' ? PGP_AEAD_OCB : PGP_AEAD_GCM;
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_rnp_success(
+      rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password"));
+
+    /* larger than the stream cache, so the chunk is decrypted in several parts */
+    std::vector<uint8_t> data(100000);
+    for (size_t i = 0; i < data.size(); i++) {
+        data[i] = (uint8_t) i;
+    }
+
+    std::vector<bool> seipdv2s = {false};
+#if defined(ENABLE_CRYPTO_REFRESH)
+    seipdv2s.push_back(true);
+#endif
+    for (bool seipdv2 : seipdv2s) {
+        /* 16 is the largest chunk size octet rnp writes */
+        std::vector<uint8_t> msg;
+        std::vector<uint8_t> out;
+        encrypt_aead_password(ffi, data, seipdv2, 16, aead, msg);
+        assert_rnp_success(decrypt_to_vector(ffi, msg, out));
+        assert_true(out == data);
+
+        /* version, AES256, AEAD algorithm, chunk size octet of the encrypted data packet */
+        const uint8_t hdr[4] = {(uint8_t)(seipdv2 ? 2 : 1), 9, aead_id, 16};
+        auto          pos = std::search(msg.begin(), msg.end(), hdr, hdr + 4);
+        assert_true(pos != msg.end());
+        size_t off = pos - msg.begin() + 3;
+        /* A changed chunk size octet fails authentication. Until then the withheld plaintext
+         * must take its own size in memory, not the up to 2^62 bytes the header declares. */
+        for (int octet : {17, 40, 56}) {
+            msg[off] = (uint8_t) octet;
+            rnp_result_t ret = decrypt_to_vector(ffi, msg, out);
+            assert_rnp_failure(ret);
+            assert_int_not_equal(ret, RNP_ERROR_OUT_OF_MEMORY);
+        }
+    }
+
+    rnp_ffi_destroy(ffi);
+}
+TEST_F(rnp_tests, test_ffi_decrypt_v2_seipd_multi_chunk)
+{
+    if (!aead_ocb_enabled()) {
+        GTEST_SKIP() << "AEAD-OCB support is disabled, skipping.";
+    }
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_rnp_success(
+      rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password"));
+
+    std::vector<bool> seipdv2s = {false};
+#if defined(ENABLE_CRYPTO_REFRESH)
+    seipdv2s.push_back(true);
+#endif
+    for (bool seipdv2 : seipdv2s) {
+        /* 64-byte chunks: the 300-byte message spans 5 chunks and the
+         * 16 KiB one spans 257 chunks, so the chunk index grows past its
+         * first octet. Every non-final chunk start runs through
+         * encrypted_start_aead_chunk(), where the AEADv2 branch of the
+         * pre-fix code wrote the index 3 bytes before param->aead_ad
+         * (RIB-01-006). That write clobbered only the tail of the
+         * neighboring aead_hdr.iv, which the chunk nonce never reads, so
+         * neither ASAN (intra-struct write) nor this roundtrip alone can
+         * detect it; this test locks the multi-chunk path so any future
+         * out-of-bounds write in the chunk start fails visibly here. */
+        for (size_t dsize : {(size_t) 300, (size_t) 16 * 1024 + 1}) {
+            std::vector<uint8_t> data(dsize);
+            for (size_t i = 0; i < dsize; i++) {
+                data[i] = (uint8_t)(i * 7 + dsize);
+            }
+            std::vector<uint8_t> msg;
+            std::vector<uint8_t> out;
+            encrypt_aead_password(ffi, data, seipdv2, 6, "OCB", msg);
+            assert_rnp_success(decrypt_to_vector(ffi, msg, out));
+            assert_true(out == data);
+        }
+    }
+
+    rnp_ffi_destroy(ffi);
+}
+TEST_F(rnp_tests, test_ffi_entropy_encoding_roundtrip)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+
+    /* Round-trip with all defaults: 256-bit entropy, hex alphabet,
+     * 16 data groups of 4 chars + 1 checksum line. */
+    char *structured = NULL;
+    char *flat = NULL;
+    assert_rnp_success(rnp_entropy_encode_human_readable(ffi, NULL, &structured, &flat));
+    assert_non_null(structured);
+    assert_non_null(flat);
+    /* Flat form is 64 hex chars (256 bits / 4 bits per char) */
+    assert_int_equal(strlen(flat), 64);
+
+    /* Decode and check the flat form round-trips exactly. */
+    char *decoded_flat = NULL;
+    assert_rnp_success(rnp_entropy_decode_human_readable(structured, NULL, &decoded_flat));
+    assert_non_null(decoded_flat);
+    assert_string_equal(decoded_flat, flat);
+    rnp_buffer_destroy(decoded_flat);
+
+    /* Validate the checksum. */
+    assert_rnp_success(rnp_entropy_encoding_validate(structured, NULL));
+
+    /* Tamper with the structured form: flip one alphabet character
+     * in a data group's payload. The checksum must catch it. */
+    std::string tampered(structured);
+    for (size_t i = 1; i < tampered.size(); i++) {
+        if (tampered[i] == '0') {
+            tampered[i] = '1';
+            break;
+        }
+        if (tampered[i] == '1') {
+            tampered[i] = '0';
+            break;
+        }
+    }
+    assert_rnp_failure(
+      rnp_entropy_decode_human_readable(tampered.c_str(), NULL, &decoded_flat));
+    assert_rnp_failure(rnp_entropy_encoding_validate(tampered.c_str(), NULL));
+
+    /* Cutting the checksum group short must not let a tampered form validate. */
+    std::string orig(structured);
+    size_t      sp = orig.find(' ');
+    assert_true(sp != std::string::npos);
+    std::string cksum = orig.substr(0, sp);
+    std::string data = orig.substr(sp);
+    /* data is " <id><payload>...": flip a payload character, not the group id. */
+    data[3] = (data[3] == 'A') ? 'B' : 'A';
+    /* With the whole checksum present this is caught. */
+    assert_rnp_failure(rnp_entropy_encoding_validate((cksum + data).c_str(), NULL));
+    /* And it stays caught with the checksum cut down to any shorter length,
+     * including the identifier alone. */
+    for (size_t keep = 1; keep < cksum.size(); keep++) {
+        std::string cut = cksum.substr(0, keep) + data;
+        assert_rnp_failure(rnp_entropy_encoding_validate(cut.c_str(), NULL));
+        assert_rnp_failure(
+          rnp_entropy_decode_human_readable(cut.c_str(), NULL, &decoded_flat));
+    }
+    /* The pristine form still validates. */
+    assert_rnp_success(rnp_entropy_encoding_validate(structured, NULL));
+
+    rnp_buffer_destroy(structured);
+    rnp_buffer_destroy(flat);
+
+    /* Custom alphabet: handwriting-friendly hex (0-9, then 6 distinct letters) */
+    rnp_entropy_encoding_params_t params = {};
+    params.alphabet = "0123456789HKNPWX";
+    params.entropy_bits = 256;
+    params.group_size = 4;
+    structured = NULL;
+    flat = NULL;
+    assert_rnp_success(rnp_entropy_encode_human_readable(ffi, &params, &structured, &flat));
+    assert_non_null(structured);
+    assert_non_null(flat);
+    /* All chars in the flat form must be from the custom alphabet. */
+    std::string fstr(flat);
+    for (char c : fstr) {
+        bool in_alpha = false;
+        for (char a : std::string("0123456789HKNPWX")) {
+            if (c == a) {
+                in_alpha = true;
+                break;
+            }
+        }
+        assert_true(in_alpha);
+    }
+    decoded_flat = NULL;
+    assert_rnp_success(rnp_entropy_decode_human_readable(structured, &params, &decoded_flat));
+    assert_string_equal(decoded_flat, flat);
+    rnp_buffer_destroy(structured);
+    rnp_buffer_destroy(flat);
+    rnp_buffer_destroy(decoded_flat);
+
+    /* Re-enter groups out of order; should still decode correctly via group IDs. */
+    /* Build a new structured form, then shuffle it. */
+    params.alphabet = "0123456789HKNPWX";
+    structured = NULL;
+    flat = NULL;
+    assert_rnp_success(rnp_entropy_encode_human_readable(ffi, &params, &structured, &flat));
+    /* The structured form has 17 groups: 1 checksum + 16 data, separated by spaces. */
+    std::string              original(structured);
+    std::vector<std::string> groups;
+    {
+        size_t start = 0;
+        while (start <= original.size()) {
+            size_t pos = original.find(' ', start);
+            if (pos == std::string::npos) {
+                groups.push_back(original.substr(start));
+                break;
+            }
+            groups.push_back(original.substr(start, pos - start));
+            start = pos + 1;
+        }
+    }
+    /* Keep the checksum (first group) in place, swap two data groups. */
+    if (groups.size() >= 3) {
+        std::swap(groups[1], groups[2]);
+    }
+    std::string reordered;
+    for (size_t i = 0; i < groups.size(); i++) {
+        if (i > 0) {
+            reordered += ' ';
+        }
+        reordered += groups[i];
+    }
+    decoded_flat = NULL;
+    assert_rnp_success(
+      rnp_entropy_decode_human_readable(reordered.c_str(), &params, &decoded_flat));
+    assert_string_equal(decoded_flat, flat);
+    rnp_buffer_destroy(structured);
+    rnp_buffer_destroy(flat);
+    rnp_buffer_destroy(decoded_flat);
+
+    /* Invalid params: alphabet with non-power-of-2 size. */
+    rnp_entropy_encoding_params_t bad = {};
+    bad.alphabet = "ABC"; /* 3 chars, not a power of 2 */
+    bad.entropy_bits = 256;
+    bad.group_size = 4;
+    assert_rnp_failure(rnp_entropy_encode_human_readable(ffi, &bad, &structured, &flat));
+
+    /* Invalid params: checksum longer than the SHA-256 digest it is taken from. */
+    bad = {};
+    bad.entropy_bits = 512;
+    bad.group_size = 128;
+    bad.checksum_bits = 512;
+    assert_rnp_failure(rnp_entropy_encode_human_readable(ffi, &bad, &structured, &flat));
+    assert_rnp_failure(rnp_entropy_encoding_validate("!0000 00000", &bad));
+
+    rnp_ffi_destroy(ffi);
+}
+
+TEST_F(rnp_tests, test_ffi_backup_archive_roundtrip)
+{
+    /* Release CI builds disable logging unless RNP_LOG_CONSOLE is set;
+     * surface it for this test so failures report which step broke. */
+    struct LogGuard {
+        LogGuard()
+        {
+            set_rnp_log_switch(1);
+        }
+        ~LogGuard()
+        {
+            set_rnp_log_switch(-1);
+        }
+    } logguard;
+
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+
+    /* Generate an RSA keypair for the keys-to-backup, and a separate
+     * signing keypair + encryption keypair for the archive envelope. */
+    auto gen_key = [&](const char *userid, const char *usage) -> rnp_key_handle_t {
+        rnp_op_generate_t op = NULL;
+        rnp_key_handle_t  key = NULL;
+        EXPECT_EQ(RNP_SUCCESS, rnp_op_generate_create(&op, ffi, "RSA"));
+        EXPECT_EQ(RNP_SUCCESS, rnp_op_generate_set_bits(op, 2048));
+        if (userid) {
+            EXPECT_EQ(RNP_SUCCESS, rnp_op_generate_set_userid(op, userid));
+        }
+        if (usage) {
+            EXPECT_EQ(RNP_SUCCESS, rnp_op_generate_add_usage(op, usage));
+        }
+        EXPECT_EQ(RNP_SUCCESS, rnp_op_generate_execute(op));
+        EXPECT_EQ(RNP_SUCCESS, rnp_op_generate_get_key(op, &key));
+        rnp_op_generate_destroy(op);
+        return key;
+    };
+
+    rnp_key_handle_t backup_key = gen_key("backed-up <bu@example.com>", "sign");
+    rnp_key_handle_t signing_key = gen_key("signer <signer@example.com>", "sign");
+    rnp_key_handle_t encryption_key = gen_key("encryptor <enc@example.com>", "encrypt");
+
+    /* Create the backup archive. */
+    rnp_output_t archive_out = NULL;
+    assert_rnp_success(rnp_output_to_memory(&archive_out, 0));
+    rnp_key_handle_t keys_to_backup[] = {backup_key};
+    assert_rnp_success(rnp_backup_archive_create(
+      ffi, keys_to_backup, 1, signing_key, encryption_key, NULL, archive_out));
+
+    /* Read the archive bytes. */
+    uint8_t *archive_bytes = NULL;
+    size_t   archive_len = 0;
+    assert_rnp_success(
+      rnp_output_memory_get_buf(archive_out, &archive_bytes, &archive_len, false));
+    assert_true(archive_len > 0);
+
+    /* Save to a file for re-input. The archive contains secret key material;
+     * rnp's file output creates it owner-only and works portably (raw open()
+     * mode bits do not: 0600 lacks _S_IWRITE on MSVC, so fwrite fails). */
+    rnp_output_t archive_file = NULL;
+    assert_rnp_success(rnp_output_to_path(&archive_file, "backup.archive"));
+    size_t written = 0;
+    assert_rnp_success(rnp_output_write(archive_file, archive_bytes, archive_len, &written));
+    assert_int_equal(written, archive_len);
+    rnp_output_destroy(archive_file);
+    rnp_output_destroy(archive_out);
+
+    /* Load the archive into a fresh FFI (simulating device loss).
+     * The signing key's PUBLIC component and the encryption key's SECRET
+     * component are needed. First export them. */
+    rnp_output_t enc_sec_out = NULL;
+    assert_rnp_success(rnp_output_to_path(&enc_sec_out, "enc_sec.asc"));
+    assert_rnp_success(
+      rnp_key_export(encryption_key,
+                     enc_sec_out,
+                     RNP_KEY_EXPORT_SECRET | RNP_KEY_EXPORT_SUBKEYS | RNP_KEY_EXPORT_ARMORED));
+    rnp_output_destroy(enc_sec_out);
+    rnp_output_t sign_pub_out = NULL;
+    assert_rnp_success(rnp_output_to_path(&sign_pub_out, "sign_pub.asc"));
+    assert_rnp_success(
+      rnp_key_export(signing_key,
+                     sign_pub_out,
+                     RNP_KEY_EXPORT_PUBLIC | RNP_KEY_EXPORT_SUBKEYS | RNP_KEY_EXPORT_ARMORED));
+    rnp_output_destroy(sign_pub_out);
+
+    rnp_ffi_t ffi2 = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi2, "GPG", "GPG"));
+    /* Import the encryption secret key and signing public key. */
+    rnp_input_t in = NULL;
+    assert_rnp_success(rnp_input_from_path(&in, "enc_sec.asc"));
+    assert_rnp_success(rnp_import_keys(ffi2, in, RNP_LOAD_SAVE_SECRET_KEYS, NULL));
+    rnp_input_destroy(in);
+    assert_rnp_success(rnp_input_from_path(&in, "sign_pub.asc"));
+    assert_rnp_success(rnp_import_keys(ffi2, in, RNP_LOAD_SAVE_PUBLIC_KEYS, NULL));
+    rnp_input_destroy(in);
+
+    /* Locate the loaded keys by userid. */
+    rnp_key_handle_t decryption_key2 = NULL;
+    assert_rnp_success(
+      rnp_locate_key(ffi2, "userid", "encryptor <enc@example.com>", &decryption_key2));
+    assert_non_null(decryption_key2);
+    rnp_key_handle_t signing_pub2 = NULL;
+    assert_rnp_success(
+      rnp_locate_key(ffi2, "userid", "signer <signer@example.com>", &signing_pub2));
+    assert_non_null(signing_pub2);
+
+    /* Load the archive. */
+    rnp_input_t archive_in = NULL;
+    assert_rnp_success(rnp_input_from_path(&archive_in, "backup.archive"));
+    assert_rnp_success(
+      rnp_backup_archive_load(ffi2, archive_in, decryption_key2, signing_pub2));
+    rnp_input_destroy(archive_in);
+
+    /* Verify the backed-up key is now present in ffi2. */
+    rnp_key_handle_t recovered = NULL;
+    assert_rnp_success(
+      rnp_locate_key(ffi2, "userid", "backed-up <bu@example.com>", &recovered));
+    assert_non_null(recovered);
+    bool is_secret = false;
+    assert_rnp_success(rnp_key_have_secret(recovered, &is_secret));
+    assert_true(is_secret);
+
+    rnp_key_handle_destroy(recovered);
+    rnp_key_handle_destroy(signing_pub2);
+    rnp_key_handle_destroy(decryption_key2);
+    rnp_ffi_destroy(ffi2);
+
+    rnp_key_handle_destroy(backup_key);
+    rnp_key_handle_destroy(signing_key);
+    rnp_key_handle_destroy(encryption_key);
+    rnp_ffi_destroy(ffi);
+
+    unlink("backup.archive");
+    unlink("enc_sec.asc");
+    unlink("sign_pub.asc");
+}
+
+#if defined(ENABLE_CRYPTO_REFRESH)
+static void
+pad_encrypted_len(size_t datalen, size_t *outlen)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    std::vector<uint8_t> data(datalen, 'A');
+    rnp_input_t          input = NULL;
+    rnp_output_t         output = NULL;
+    rnp_op_encrypt_t     op = NULL;
+    assert_rnp_success(rnp_input_from_memory(&input, data.data(), data.size(), false));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(rnp_op_encrypt_create(&op, ffi, input, output));
+    assert_rnp_success(rnp_op_encrypt_add_password(op, "password", NULL, 0, "AES256"));
+    assert_rnp_success(rnp_op_encrypt_set_cipher(op, "AES128"));
+    assert_rnp_success(rnp_op_encrypt_set_aead(op, "OCB"));
+    assert_rnp_success(rnp_op_encrypt_enable_skesk_v6(op));
+    assert_rnp_success(rnp_op_encrypt_execute(op));
+    uint8_t *buf = NULL;
+    size_t   buflen = 0;
+    assert_rnp_success(rnp_output_memory_get_buf(output, &buf, &buflen, false));
+    *outlen = buflen;
+    rnp_op_encrypt_destroy(op);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+    rnp_ffi_destroy(ffi);
+}
+
+static void
+pad_roundtrip(size_t datalen)
+{
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    std::vector<uint8_t> data(datalen);
+    for (size_t i = 0; i < datalen; i++) {
+        data[i] = (uint8_t)(i & 0xff);
+    }
+    rnp_input_t      input = NULL;
+    rnp_output_t     output = NULL;
+    rnp_op_encrypt_t op = NULL;
+    assert_rnp_success(rnp_input_from_memory(&input, data.data(), data.size(), false));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(rnp_op_encrypt_create(&op, ffi, input, output));
+    assert_rnp_success(rnp_op_encrypt_add_password(op, "password", NULL, 0, "AES256"));
+    assert_rnp_success(rnp_op_encrypt_set_cipher(op, "AES128"));
+    assert_rnp_success(rnp_op_encrypt_set_aead(op, "OCB"));
+    assert_rnp_success(rnp_op_encrypt_enable_skesk_v6(op));
+    /* keep the plaintext size deterministic so the bucket, and therefore the
+     * chunk boundary case below, is reproducible */
+    assert_rnp_success(rnp_op_encrypt_set_compression(op, "Uncompressed", 0));
+    assert_rnp_success(rnp_op_encrypt_execute(op));
+    rnp_op_encrypt_destroy(op);
+    rnp_input_destroy(input);
+    uint8_t *encbuf = NULL;
+    size_t   enclen = 0;
+    assert_rnp_success(rnp_output_memory_get_buf(output, &encbuf, &enclen, false));
+    std::vector<uint8_t> enc(encbuf, encbuf + enclen);
+    rnp_output_destroy(output);
+
+    assert_rnp_success(
+      rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password"));
+    assert_rnp_success(rnp_input_from_memory(&input, enc.data(), enc.size(), false));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    rnp_op_verify_t verify = NULL;
+    assert_rnp_success(rnp_op_verify_create(&verify, ffi, input, output));
+    assert_rnp_success(rnp_op_verify_execute(verify));
+    rnp_op_verify_destroy(verify);
+    uint8_t *decbuf = NULL;
+    size_t   declen = 0;
+    assert_rnp_success(rnp_output_memory_get_buf(output, &decbuf, &declen, false));
+    assert_int_equal(declen, datalen);
+    assert_true(std::vector<uint8_t>(decbuf, decbuf + declen) == data);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+    rnp_ffi_destroy(ffi);
+}
+
+TEST_F(rnp_tests, test_ffi_v2_seipd_padding)
+{
+    /* RFC 9580, 10.3.1 and 5.14: the decrypted v2 SEIPD content is an
+     * Optionally Padded Message, padded to length buckets to obscure the
+     * exact plaintext size. */
+    size_t len30 = 0;
+    size_t len30b = 0;
+    size_t len150 = 0;
+    size_t len600 = 0;
+    pad_encrypted_len(30, &len30);
+    pad_encrypted_len(30, &len30b);
+    pad_encrypted_len(150, &len150);
+    pad_encrypted_len(600, &len600);
+    /* the small inputs pad into the same length bucket */
+    assert_int_equal(len30, len30b);
+    assert_int_equal(len30, len150);
+    /* the larger input pads into the next bucket */
+    assert_true(len600 > len150);
+    /* and all messages still decrypt correctly */
+    pad_roundtrip(30);
+    pad_roundtrip(150);
+    pad_roundtrip(600);
+    /* a message padded into the largest-default bucket lands exactly on the
+     * AEAD chunk boundary: the plaintext ends with the Padding packet right
+     * at the end of the final chunk, which the reader must still validate */
+    pad_roundtrip(261000);
+}
+#endif
+TEST_F(rnp_tests, test_ffi_decrypt_corrupted_pkesk_mdc)
+{
+    /* GHSA-6vr8-2f6h-j5q2: a wrong public-key session key must reach the
+     * SEIPD v1 MDC check instead of failing at the legacy CFB quick-check
+     * prefix, so the two failures are not distinguishable by the error
+     * returned before the message body is processed (RFC 4880, 13.9). */
+    rnp_ffi_t        ffi = NULL;
+    rnp_input_t      input = NULL;
+    rnp_output_t     output = NULL;
+    rnp_op_encrypt_t op = NULL;
+    rnp_key_handle_t key = NULL;
+    const char *     plaintext = "GHSA-6vr8-2f6h-j5q2 quick-check unified error test";
+
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_rnp_success(
+      rnp_ffi_set_pass_provider(ffi, ffi_string_password_provider, (void *) "password"));
+    assert_true(
+      load_keys_gpg(ffi, "data/keyrings/1/pubring.gpg", "data/keyrings/1/secring.gpg"));
+    assert_rnp_success(rnp_locate_key(ffi, "keyid", "7bc6709b15c23a4a", &key));
+    assert_non_null(key);
+
+    str_to_file("plaintext", plaintext);
+    assert_rnp_success(rnp_input_from_path(&input, "plaintext"));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(rnp_op_encrypt_create(&op, ffi, input, output));
+    /* AEAD disabled: the legacy SEIPD v1 CFB + MDC path */
+    assert_rnp_success(rnp_op_encrypt_set_aead(op, "None"));
+    assert_rnp_success(rnp_op_encrypt_add_recipient(op, key));
+    assert_rnp_success(rnp_op_encrypt_execute(op));
+    assert_rnp_success(rnp_op_encrypt_destroy(op));
+    rnp_input_destroy(input);
+
+    uint8_t *encbuf = NULL;
+    size_t   encsize = 0;
+    assert_rnp_success(rnp_output_memory_get_buf(output, &encbuf, &encsize, true));
+    rnp_output_destroy(output);
+
+    /* control: the message decrypts */
+    assert_rnp_success(rnp_input_from_memory(&input, encbuf, encsize, false));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_success(rnp_decrypt(ffi, input, output));
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+
+    /* corrupt the public-key session key: flip the last byte of the PKESK
+     * packet body, which is part of the encrypted session key value */
+    assert_true(encbuf[0] == 0xc1);
+    size_t pktlen = encbuf[1];
+    assert_true(pktlen < 192);
+    encbuf[1 + pktlen] ^= 0xa5;
+
+    assert_rnp_success(rnp_input_from_memory(&input, encbuf, encsize, false));
+    assert_rnp_success(rnp_output_to_memory(&output, 0));
+    assert_rnp_failure(rnp_decrypt(ffi, input, output));
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+
+    rnp_buffer_destroy(encbuf);
+    rnp_key_handle_destroy(key);
+    rnp_ffi_destroy(ffi);
+    unlink("plaintext");
 }

@@ -332,6 +332,76 @@ TEST_F(rnp_tests, test_stream_file)
     assert_int_equal(rnp_unlink(dirname), 0);
 }
 
+/* Frame a literal data packet with the given payload, wrapped into an uncompressed
+ * compressed packet, so a large message can be built without a compression library. */
+static std::vector<uint8_t>
+compressed_literal_packet(const std::vector<uint8_t> &payload)
+{
+    pgp_packet_body_t lit(PGP_PKT_LITDATA);
+    lit.add_byte('b');
+    lit.add_byte(0);
+    lit.add_uint32(0);
+    lit.add(payload.data(), payload.size());
+    rnp::MemoryDest litdst;
+    lit.write(litdst.dst());
+    auto litpkt = litdst.to_vector();
+
+    pgp_packet_body_t comp(PGP_PKT_COMPRESSED);
+    comp.add_byte(PGP_C_NONE);
+    comp.add(litpkt.data(), litpkt.size());
+
+    rnp::MemoryDest dst;
+    comp.write(dst.dst());
+    return dst.to_vector();
+}
+
+TEST_F(rnp_tests, test_stream_decompression_limit)
+{
+    /* message decompressing to well over the default literal size */
+    std::vector<uint8_t> payload(2 * 1024 * 1024, 'x');
+    auto                 msg = compressed_literal_packet(payload);
+
+    rnp_ffi_t ffi = NULL;
+    assert_rnp_success(rnp_ffi_create(&ffi, "GPG", "GPG"));
+    assert_rnp_success(rnp_ffi_set_key_provider(ffi, unused_getkeycb, NULL));
+    assert_rnp_success(rnp_ffi_set_pass_provider(ffi, unused_getpasscb, NULL));
+
+    rnp_input_t     input = NULL;
+    rnp_output_t    output = NULL;
+    rnp_op_verify_t op = NULL;
+
+    /* limit below the message size: processing must fail */
+    assert_rnp_success(rnp_input_from_memory(&input, msg.data(), msg.size(), false));
+    assert_rnp_success(rnp_output_to_null(&output));
+    assert_rnp_success(rnp_op_verify_create(&op, ffi, input, output));
+    assert_rnp_success(rnp_op_verify_set_output_limit(op, 1024 * 1024));
+    assert_rnp_failure(rnp_op_verify_execute(op));
+    rnp_op_verify_destroy(op);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+
+    /* unlimited: processing succeeds */
+    assert_rnp_success(rnp_input_from_memory(&input, msg.data(), msg.size(), false));
+    assert_rnp_success(rnp_output_to_null(&output));
+    assert_rnp_success(rnp_op_verify_create(&op, ffi, input, output));
+    assert_rnp_success(rnp_op_verify_set_output_limit(op, 0));
+    assert_rnp_success(rnp_op_verify_execute(op));
+    rnp_op_verify_destroy(op);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+
+    /* default limit does not affect normal-sized messages */
+    assert_rnp_success(rnp_input_from_memory(&input, msg.data(), msg.size(), false));
+    assert_rnp_success(rnp_output_to_null(&output));
+    assert_rnp_success(rnp_op_verify_create(&op, ffi, input, output));
+    assert_rnp_success(rnp_op_verify_execute(op));
+    rnp_op_verify_destroy(op);
+    rnp_input_destroy(input);
+    rnp_output_destroy(output);
+
+    rnp_ffi_destroy(ffi);
+}
+
 TEST_F(rnp_tests, test_stream_signatures)
 {
     pgp::pkt::Signature sig;
@@ -413,6 +483,71 @@ TEST_F(rnp_tests, test_stream_signatures)
     delete pubring;
     delete secring;
 }
+
+TEST_F(rnp_tests, test_stream_signature_embedded_depth)
+{
+    pgp::pkt::Signature inner;
+    pgp_source_t        sigsrc = {};
+    assert_rnp_success(init_file_src(&sigsrc, "data/test_stream_signatures/source.txt.sig"));
+    assert_rnp_success(inner.parse(sigsrc));
+    sigsrc.close();
+
+    /* embed the signature into EmbeddedSignature subpackets, one level at a time; each
+     * level carries only the newly embedded signature, so the nesting depth grows by one */
+    const pgp::pkt::Signature base = inner;
+    for (size_t depth = 1; depth <= pgp::pkt::sigsub::MAX_EMBEDDED_SIGNATURE_DEPTH; depth++) {
+        pgp::pkt::Signature outer;
+        outer.version = base.version;
+        outer.palg = base.palg;
+        outer.halg = base.halg;
+        outer.lbits = base.lbits;
+        outer.material_buf = base.material_buf;
+        outer.set_type(base.type());
+        pgp::pkt::sigsub::EmbeddedSignature emb;
+        emb.set_signature(inner);
+        emb.write();
+        outer.subpkts.items.push_back(emb.clone());
+        outer.fill_hashed_data();
+        auto                body = outer.write(false);
+        pgp_packet_body_t   pkt(body.data(), body.size());
+        pgp::pkt::Signature parsed;
+        assert_rnp_success(parsed.parse(pkt));
+        inner = std::move(parsed);
+    }
+
+    /* one level more than allowed is rejected */
+    pgp::pkt::Signature outer;
+    outer.version = base.version;
+    outer.palg = base.palg;
+    outer.halg = base.halg;
+    outer.lbits = base.lbits;
+    outer.material_buf = base.material_buf;
+    outer.set_type(base.type());
+    pgp::pkt::sigsub::EmbeddedSignature emb;
+    emb.set_signature(inner);
+    emb.write();
+    outer.subpkts.items.push_back(emb.clone());
+    outer.fill_hashed_data();
+    auto                body = outer.write(false);
+    pgp_packet_body_t   pkt(body.data(), body.size());
+    pgp::pkt::Signature parsed;
+    assert_rnp_failure(parsed.parse(pkt));
+}
+
+#if defined(ENABLE_CRYPTO_REFRESH)
+TEST_F(rnp_tests, test_stream_signature_v6_subpkt_len_wrap)
+{
+    /* v6 signature with a 4-octet hashed subpackets length close to 2^32. With a 32-bit
+     * size_t the length check used to wrap and pass, and the subpackets were read past the
+     * end of the hashed data buffer. */
+    for (uint8_t low : {0xFC, 0xFD, 0xFE, 0xFF}) {
+        std::vector<uint8_t> body = {0x06, 0x00, 0x1B, 0x08, 0xFF, 0xFF, 0xFF, low, 0, 0, 0};
+        pgp_packet_body_t    pkt(body.data(), body.size());
+        pgp::pkt::Signature  sig;
+        assert_rnp_failure(sig.parse(pkt));
+    }
+}
+#endif
 
 TEST_F(rnp_tests, test_stream_signatures_revoked_key)
 {
@@ -759,12 +894,10 @@ buggy_key_load_single(const void *keydata, size_t keylen)
     for (partlen = 1; partlen < keylen; partlen++) {
         dataptr[partlen] ^= 0xff;
         assert_rnp_success(init_mem_src(&memsrc, keydata, keylen, false));
-        if (!process_pgp_keys(memsrc, keyseq, false)) {
-            /* it may succeed if we accidentally hit some packet boundary */
-            assert_false(keyseq.keys.empty());
-        } else {
-            assert_true(keyseq.keys.empty());
-        }
+        /* It may succeed if we accidentally hit some packet boundary, or if the
+         * modified algorithm octet turns the key into an unsupported one: the
+         * key is then skipped, so an empty result is fine as well. */
+        process_pgp_keys(memsrc, keyseq, false);
         memsrc.close();
         dataptr[partlen] ^= 0xff;
     }
@@ -815,6 +948,19 @@ TEST_F(rnp_tests, test_stream_key_load_errors)
         buggy_key_load_single(mem_src_get_memory(&memsrc), memsrc.size);
         memsrc.close();
     }
+}
+
+TEST_F(rnp_tests, test_stream_key_trailing_bytes)
+{
+    /* a public key packet with trailing bytes after the algorithm-specific
+     * fields must be rejected (RFC 4880, 5.5.2) */
+    pgp_source_t       src = {0};
+    pgp_key_sequence_t keys;
+    assert_rnp_success(
+      init_file_src(&src, "data/test_stream_key_load/key-trailing-bytes.pub.pgp"));
+    assert_rnp_failure(process_pgp_keys(src, keys, false));
+    assert_true(keys.keys.empty());
+    src.close();
 }
 
 TEST_F(rnp_tests, test_stream_key_decrypt)
@@ -1338,6 +1484,67 @@ TEST_F(rnp_tests, test_stream_dumper_y2k38)
     assert_true(std::search(written, last, correct.begin(), correct.end()) != last);
 }
 
+#if defined(ENABLE_CRYPTO_REFRESH)
+static bool
+dump_mem_packet(const std::vector<uint8_t> &pkt, std::string &out)
+{
+    rnp::Source src;
+    rnp::Dest   dst;
+    if (init_mem_src(&src.src(), pkt.data(), pkt.size(), false) ||
+        init_mem_dest(&dst.dst(), NULL, 0)) {
+        return false;
+    }
+    rnp::DumpContextDst ctx(src.src(), dst.dst());
+    ctx.set_dump_mpi(true);
+    if (ctx.dump()) {
+        return false;
+    }
+    auto written = (const char *) mem_dest_get_memory(&dst.dst());
+    out.assign(written, written + dst.writeb());
+    return true;
+}
+
+TEST_F(rnp_tests, test_stream_dumper_vec)
+{
+    /* v3 X25519 PKESK: 32-byte ephemeral key, 1-byte encrypted session key */
+    std::vector<uint8_t> pkt = {
+      0xC1, 0x2D, 0x03, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x19};
+    pkt.insert(pkt.end(), 31, 0x11);
+    pkt.insert(pkt.end(), {0xEE, 0x02, 0x09, 0xAB});
+    std::string dump;
+    assert_true(dump_mem_packet(pkt, dump));
+    assert_true(dump.find("x25519 ephemeral public key, " + std::string(62, '1') + "ee\n") !=
+                std::string::npos);
+    assert_true(dump.find("x25519 encrypted session key, ab\n") != std::string::npos);
+
+    /* same, but the encrypted session key is empty */
+    pkt = {0xC1, 0x2C, 0x03, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x19};
+    pkt.insert(pkt.end(), 32, 0x11);
+    pkt.insert(pkt.end(), {0x01, 0x09});
+    assert_true(dump_mem_packet(pkt, dump));
+    assert_true(dump.find("x25519 encrypted session key, \n") != std::string::npos);
+}
+#endif
+
+TEST_F(rnp_tests, test_stream_dumper_raw_len)
+{
+    /* packet length close to 2^32 must not wrap the raw dump length on 32-bit builds */
+    const uint8_t pkt[] = {0xC2, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0x01, 0x02, 0x03, 0x04};
+
+    rnp::Source src;
+    rnp::Dest   dst;
+    assert_rnp_success(init_mem_src(&src.src(), pkt, sizeof(pkt), false));
+    assert_rnp_success(init_mem_dest(&dst.dst(), NULL, 0));
+    rnp::DumpContextDst ctx(src.src(), dst.dst());
+    ctx.set_dump_packets(true);
+    /* packet body is truncated, so the signature itself fails to parse */
+    assert_rnp_failure(ctx.dump());
+    auto        written = (const char *) mem_dest_get_memory(&dst.dst());
+    std::string dump(written, written + dst.writeb());
+    assert_true(dump.find("packet contents (first 4 bytes)") != std::string::npos);
+    assert_true(dump.find("00000 | 01 02 03 04 ") != std::string::npos);
+}
+
 TEST_F(rnp_tests, test_stream_dumper)
 {
     assert_true(check_dump_file("data/keyrings/1/pubring.gpg", false, false));
@@ -1579,6 +1786,13 @@ TEST_F(rnp_tests, test_stream_dearmor_edge_cases)
     assert_true(try_dearmor(msg, len));
     len = snprintf(msg, sizeof(msg), "%s\n\n%s\n%s\n\t\t %s\n", HDR, b64, CRC, FTR);
     assert_true(try_dearmor(msg, len));
+
+    /* blank or whitespace-only line between the data and the CRC line, as
+     * Microsoft Outlook adds to inline PGP blocks - allow it, see issue #2642 */
+    len = snprintf(msg, sizeof(msg), "%s\n\n%s\n\n%s\n%s\n", HDR, b64, CRC, FTR);
+    assert_true(try_dearmor(msg, len));
+    len = snprintf(msg, sizeof(msg), "%s\n\n%s\n  \t \n%s\n%s\n", HDR, b64, CRC, FTR);
+    assert_true(try_dearmor(msg, len));
     /* no empty line between crc and footer - FAIL */
     len = snprintf(msg, sizeof(msg), "%s\n\n%s\n%s%s\n", HDR, b64, CRC, FTR);
     assert_false(try_dearmor(msg, len));
@@ -1791,4 +2005,68 @@ TEST_F(rnp_tests, test_stream_cache)
     assert_false(memcmp(buf, sample, samplesize));
 
     src.close();
+}
+
+TEST_F(rnp_tests, test_stream_signature_deterministic)
+{
+    /* Signing the same data with the same key and the same subpackets
+     * (including a notation data subpacket) must produce identical
+     * signature material. The notation's flag octets were not fully
+     * initialized, which made the result depend on heap contents. */
+    rnp::KeyStore secring("data/test_stream_signatures/sec.asc", global_ctx);
+    assert_true(secring.load());
+    /* select the RSA secret signing key from the keyring */
+    rnp::Key *key = nullptr;
+    for (auto &k : secring.keys) {
+        if (k.is_secret() && (k.alg() == PGP_PKA_RSA)) {
+            key = &k;
+            break;
+        }
+    }
+    assert_non_null(key);
+    pgp_password_provider_t pswd_prov(rnp_password_provider_string, (void *) "password");
+    assert_true(key->unlock(pswd_prov));
+
+    uint8_t msgdata[32] = {0};
+    global_ctx.rng.get(msgdata, sizeof(msgdata));
+
+    pgp::pkt::Signature sigs[2];
+    /* fixed creation time: the two iterations must differ in nothing but heap state */
+    uint32_t create = time(NULL);
+    for (int i = 0; i < 2; i++) {
+        pgp::pkt::Signature sig;
+        sig.version = PGP_V4;
+        sig.halg = PGP_HASH_SHA256;
+        sig.palg = key->alg();
+        sig.set_type(PGP_SIG_BINARY);
+        sig.set_keyfp(key->fp());
+        sig.set_keyid(key->keyid());
+        sig.set_creation(create);
+        sig.set_expiration(0);
+        sig.add_notation("test@example.com", "determinism", true);
+        sig.fill_hashed_data();
+
+        auto hash = rnp::Hash::create(PGP_HASH_SHA256);
+        hash->add(msgdata, sizeof(msgdata));
+        signature_calculate(sig, *key->material(), *hash, global_ctx, NULL);
+        sigs[i] = std::move(sig);
+    }
+
+    /* notation flag octets: only bit 7 of the first octet is defined and set,
+     * the remaining octets must be zero (they were uninitialized heap before) */
+    for (auto &subpkt : sigs[0].subpkts.items) {
+        if (subpkt->type() != pgp::pkt::sigsub::Type::NotationData) {
+            continue;
+        }
+        const auto &data = subpkt->data();
+        assert_int_equal(data[0], 0x80);
+        assert_int_equal(data[1], 0);
+        assert_int_equal(data[2], 0);
+        assert_int_equal(data[3], 0);
+    }
+
+    auto m1 = sigs[0].write(false);
+    auto m2 = sigs[1].write(false);
+    assert_int_equal(m1.size(), m2.size());
+    assert_true(memcmp(m1.data(), m2.data(), m1.size()) == 0);
 }

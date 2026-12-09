@@ -65,7 +65,12 @@ signature_hash_key(const pgp_key_pkt_t &key, rnp::Hash &hash, pgp_version_t pgpv
     case PGP_V3:
         FALLTHROUGH_STATEMENT;
     case PGP_V4: {
-        assert(key.pub_data.size() <= ((size_t) 0xffffu));
+        /* A v4 fingerprint can only address up to 65535 octets of key data;
+         * larger key packets cannot have a valid v4 fingerprint. */
+        if (key.pub_data.size() > 0xffffu) {
+            RNP_LOG("v4 key packet too large for a fingerprint");
+            throw rnp::rnp_exception(RNP_ERROR_BAD_FORMAT);
+        }
         uint8_t hdr[3] = {0x99, 0x00, 0x00};
         write_uint16(hdr + 1, key.pub_data.size());
         hash.add(hdr, 3);
@@ -73,7 +78,10 @@ signature_hash_key(const pgp_key_pkt_t &key, rnp::Hash &hash, pgp_version_t pgpv
         break;
     }
     case PGP_V5: {
-        assert(key.pub_data.size() <= (size_t) 0xffffffffu);
+        if (key.pub_data.size() > 0xffffffffu) {
+            RNP_LOG("key packet too large for a fingerprint");
+            throw rnp::rnp_exception(RNP_ERROR_BAD_FORMAT);
+        }
         uint8_t hdr[5] = {0x9A, 0x00, 0x00, 0x00, 0x00};
         write_uint32(hdr + 1, key.pub_data.size());
         hash.add(&hdr, 5);
@@ -82,7 +90,10 @@ signature_hash_key(const pgp_key_pkt_t &key, rnp::Hash &hash, pgp_version_t pgpv
     }
 #if defined(ENABLE_CRYPTO_REFRESH)
     case PGP_V6: {
-        assert(key.pub_data.size() <= (size_t) 0xffffffffu);
+        if (key.pub_data.size() > 0xffffffffu) {
+            RNP_LOG("key packet too large for a fingerprint");
+            throw rnp::rnp_exception(RNP_ERROR_BAD_FORMAT);
+        }
         uint8_t hdr[5] = {0x9b, 0x00, 0x00, 0x00, 0x00};
         write_uint32(hdr + 1, key.pub_data.size());
         hash.add(hdr, sizeof(hdr));
@@ -193,9 +204,17 @@ namespace pkt {
 bool
 Signature::operator==(const Signature &src) const
 {
-    // TODO-V6: could also compare salt
-    return (lbits == src.lbits) && (hashed_data == src.hashed_data) &&
-           (material_buf == src.material_buf);
+    if ((lbits != src.lbits) || (hashed_data != src.hashed_data) ||
+        (material_buf != src.material_buf)) {
+        return false;
+    }
+#if defined(ENABLE_CRYPTO_REFRESH)
+    /* v6 salt is stored outside of the hashed area, so compare it explicitly */
+    if ((version == PGP_V6) && (salt != src.salt)) {
+        return false;
+    }
+#endif
+    return true;
 }
 
 bool
@@ -209,6 +228,12 @@ Signature::get_id() const
 {
     auto hash = rnp::Hash::create(PGP_HASH_SHA1);
     hash->add(hashed_data);
+#if defined(ENABLE_CRYPTO_REFRESH)
+    /* v6 salt is not a part of the hashed data - cover it, but keep v4 id input unchanged */
+    if (version == PGP_V6) {
+        hash->add(salt);
+    }
+#endif
     hash->add(material_buf);
     SigID res = {0};
     static_assert(std::tuple_size<decltype(res)>::value == PGP_SHA1_HASH_SIZE,
@@ -247,6 +272,19 @@ bool
 Signature::has_subpkt(uint8_t stype, bool hashed) const
 {
     return find_subpkt(stype, hashed) != SIZE_MAX;
+}
+
+bool
+Signature::has_unknown_critical() const
+{
+    for (const auto &sub : subpkts.items) {
+        /* unhashed area is not covered by the signature, so anyone may add a subpacket
+         * there: do not let it change the signature's validity */
+        if (sub->hashed() && (sub->type() == sigsub::Type::Unknown) && sub->critical()) {
+            return true;
+        }
+    }
+    return false;
 }
 
 bool
@@ -318,15 +356,47 @@ Signature::keyfp() const noexcept
     return sub ? sub->fp() : Fingerprint{};
 }
 
+bool
+Signature::issuer_fp_version_matches() const noexcept
+{
+    auto sub = dynamic_cast<const sigsub::IssuerFingerprint *>(
+      get_subpkt(sigsub::Type::IssuerFingerprint));
+    if (!sub) {
+        return false;
+    }
+    /* Same hashed subpacket as has_keyfp()/keyfp(). v5 is intentionally not enforced:
+     * LibrePGP describes the version octet but does not require receivers to reject a
+     * mismatch, and this library used to emit 4 for v5 signatures. */
+    if (version == PGP_V4) {
+        return sub->version() == static_cast<uint8_t>(PGP_V4);
+    }
+#if defined(ENABLE_CRYPTO_REFRESH)
+    if (version == PGP_V6) {
+        return sub->version() == static_cast<uint8_t>(PGP_V6);
+    }
+#endif
+    return true;
+}
+#if defined(ENABLE_CRYPTO_REFRESH)
+void
+Signature::set_intended_recipient_fp(const Fingerprint &fp, uint8_t key_version, bool critical)
+{
+    auto sub = std::unique_ptr<sigsub::IntendedRecipientFingerprint>(
+      new sigsub::IntendedRecipientFingerprint(true, critical));
+    sub->set_version(key_version);
+    sub->set_fp(fp);
+    /* multiple IRF subpackets are allowed - one per recipient (RFC 9580, 5.2.3.36) */
+    add_subpkt(std::move(sub), false);
+}
+#endif
+
 void
 Signature::set_keyfp(const Fingerprint &fp)
 {
     auto sub = std::unique_ptr<sigsub::IssuerFingerprint>(new sigsub::IssuerFingerprint());
-#if defined(ENABLE_CRYPTO_REFRESH)
-    sub->set_version(version);
-#else
-    sub->set_version(4);
-#endif
+    /* Signature version is set first. v5 exists with crypto-refresh off, so the octet
+     * follows the signature instead of a hardcoded 4. */
+    sub->set_version(static_cast<uint8_t>(version));
     sub->set_fp(fp);
     add_subpkt(std::move(sub));
 }
@@ -812,7 +882,7 @@ Signature::parse_v2v3(pgp_packet_body_t &pkt)
 #define MAX_SUBPACKETS 64
 
 bool
-Signature::parse_subpackets(uint8_t *buf, size_t len, bool hashed)
+Signature::parse_subpackets(uint8_t *buf, size_t len, bool hashed, size_t depth)
 {
     bool res = true;
 
@@ -853,7 +923,7 @@ Signature::parse_subpackets(uint8_t *buf, size_t len, bool hashed)
             return false;
         }
 
-        auto subpkt = sigsub::Raw::create(buf, splen, hashed);
+        auto subpkt = sigsub::Raw::create(buf, splen, hashed, depth);
         if (!subpkt) {
             res = false;
         } else {
@@ -919,7 +989,7 @@ Signature::find_subpkt(sigsub::Type type, bool hashed, size_t skip) const
 }
 
 rnp_result_t
-Signature::parse_v4up(pgp_packet_body_t &pkt)
+Signature::parse_v4up(pgp_packet_body_t &pkt, size_t depth)
 {
     /* parse v4 (and up) specific fields, not the whole signature */
     uint8_t buf[3];
@@ -943,8 +1013,9 @@ Signature::parse_v4up(pgp_packet_body_t &pkt)
         return RNP_ERROR_BAD_FORMAT;
     }
     size_t splen_size = pkt.cur() - hash_begin;
-    /* hashed subpackets length + splen_size bytes of length of unhashed subpackets */
-    if (pkt.left() < splen + splen_size) {
+    /* hashed subpackets length + splen_size bytes of length of unhashed subpackets. v6 splen
+     * is 32-bit, so do not add it to anything: the sum may wrap with a 32-bit size_t. */
+    if ((splen > pkt.left()) || (pkt.left() - splen < splen_size)) {
         RNP_LOG("wrong packet or hashed subpackets length");
         return RNP_ERROR_BAD_FORMAT;
     }
@@ -960,7 +1031,7 @@ Signature::parse_v4up(pgp_packet_body_t &pkt)
         return RNP_ERROR_BAD_FORMAT;
     }
     /* parsing hashed subpackets */
-    if (!parse_subpackets(hashed_data.data() + 4 + splen_size, splen, true)) {
+    if (!parse_subpackets(hashed_data.data() + 4 + splen_size, splen, true, depth)) {
         RNP_LOG("failed to parse hashed subpackets");
         return RNP_ERROR_BAD_FORMAT;
     }
@@ -974,7 +1045,7 @@ Signature::parse_v4up(pgp_packet_body_t &pkt)
         RNP_LOG("not enough data for unhashed subpackets");
         return RNP_ERROR_BAD_FORMAT;
     }
-    if (!parse_subpackets(pkt.cur(), splen, false)) {
+    if (!parse_subpackets(pkt.cur(), splen, false, depth)) {
         RNP_LOG("failed to parse unhashed subpackets");
         return RNP_ERROR_BAD_FORMAT;
     }
@@ -983,7 +1054,7 @@ Signature::parse_v4up(pgp_packet_body_t &pkt)
 }
 
 rnp_result_t
-Signature::parse(pgp_packet_body_t &pkt)
+Signature::parse(pgp_packet_body_t &pkt, size_t depth)
 {
     uint8_t ver = 0;
     if (!pkt.get(ver)) {
@@ -1006,7 +1077,7 @@ Signature::parse(pgp_packet_body_t &pkt)
         FALLTHROUGH_STATEMENT;
     case PGP_V6:
 #endif
-        res = parse_v4up(pkt);
+        res = parse_v4up(pkt, depth);
         break;
     default:
         RNP_LOG("unknown signature version: %d", (int) ver);

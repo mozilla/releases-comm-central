@@ -40,6 +40,9 @@ GPG_ELG = False
 GPG_3DES = False
 GPG_IDEA = False
 GPG_CAST5 = False
+# GnuPG 2.5.24 imports unprotected ECDH secret keys with a broken keygrip, so they
+# cannot be used to decrypt (https://dev.gnupg.org/T8469, fixed after 2.5.24).
+GPG_BROKEN_ECDH_IMPORT = False
 TESTS_SUCCEEDED = []
 TESTS_FAILED = []
 TEST_WORKFILES = []
@@ -49,7 +52,7 @@ RNP_TWOFISH = True
 RNP_BRAINPOOL = True
 RNP_AEAD_EAX = True
 RNP_AEAD_OCB = True
-RNP_AEAD_OCB_AES = False
+RNP_AEAD_GCM = True
 RNP_AEAD = True
 RNP_IDEA = True
 RNP_BLOWFISH = True
@@ -333,6 +336,20 @@ def clear_workfiles():
     global TEST_WORKFILES
     remove_files(*TEST_WORKFILES)
     TEST_WORKFILES = []
+
+def find_backend_prog(prog, botan_major, search_dirs):
+    for directory in search_dirs:
+        # Distro packages install botan2 and botan3 as separate binaries
+        # (botan2, botan3); the plain `botan` symlink may point at either.
+        # The binary with the major version rnp was built with is preferred.
+        if botan_major:
+            versioned = shutil.which('botan' + botan_major, path = directory)
+            if versioned is not None:
+                return versioned
+        found = shutil.which(prog, path = directory)
+        if found is not None:
+            return found
+    return None
 
 def rnp_genkey_rsa(userid, bits=3072, pswd=PASSWORD):
     pipe = pswd_pipe(pswd)
@@ -631,6 +648,7 @@ def retry_transient(func):
                       (attempt + 1, GPG_TRANSIENT_RETRIES, err.message), file=sys.stderr)
                 clear_workfiles()
                 time.sleep(1)
+        raise AssertionError('unreachable: the last attempt always re-raises')
     return wrapper
 
 def rerun_transient_gpg_tests():
@@ -932,7 +950,7 @@ def rnp_cleartext_signing_gpg_to_rnp(filesize):
 
 def gpg_check_features():
     global GPG_ELG, GPG_AEAD, GPG_AEAD_EAX, GPG_AEAD_OCB, GPG_NO_OLD, GPG_BRAINPOOL
-    global GPG_3DES, GPG_IDEA, GPG_CAST5
+    global GPG_3DES, GPG_IDEA, GPG_CAST5, GPG_BROKEN_ECDH_IMPORT
     _, out, _ = run_proc(GPG, ["--version"])
     # El Gamal
     GPG_ELG = re.match(r'(?s)^.*ELG.*', out) is not None
@@ -957,6 +975,8 @@ def gpg_check_features():
     if ver >= [2, 4, 0]:
         GPG_AEAD_OCB = True
         GPG_AEAD_EAX = False
+    # GnuPG 2.5.24 imports unprotected ECDH secret keys with a broken keygrip (T8469)
+    GPG_BROKEN_ECDH_IMPORT = ver == [2, 5, 24]
     GPG_AEAD = GPG_AEAD_OCB or GPG_AEAD_EAX
     # Check whether Brainpool curves are supported
     _, out, _ = run_proc(GPG, ["--with-colons", "--list-config", "curve"])
@@ -965,10 +985,11 @@ def gpg_check_features():
     print('GPG_AEAD_EAX: ' + str(GPG_AEAD_EAX))
     print('GPG_AEAD_OCB: ' + str(GPG_AEAD_OCB))
     print('GPG_NO_OLD: ' + str(GPG_NO_OLD))
+    print('GPG_BROKEN_ECDH_IMPORT: ' + str(GPG_BROKEN_ECDH_IMPORT))
     print('GPG_BRAINPOOL: ' + str(GPG_BRAINPOOL))
 
 def rnp_check_features():
-    global RNP_TWOFISH, RNP_BRAINPOOL, RNP_AEAD, RNP_AEAD_EAX, RNP_AEAD_OCB, RNP_AEAD_OCB_AES, RNP_IDEA, RNP_BLOWFISH, RNP_CAST5, RNP_RIPEMD160, RNP_PQC, RNP_SM2, RNP_CRYPTO_REFRESH, RNP_BZIP2
+    global RNP_TWOFISH, RNP_BRAINPOOL, RNP_AEAD, RNP_AEAD_EAX, RNP_AEAD_OCB, RNP_AEAD_GCM, RNP_IDEA, RNP_BLOWFISH, RNP_CAST5, RNP_RIPEMD160, RNP_PQC, RNP_SM2, RNP_CRYPTO_REFRESH, RNP_BZIP2
     global RNP_BOTAN_OCB_AV
     global RNP_BACKEND
     ret, out, _ = run_proc(RNP, ['--version'])
@@ -977,10 +998,12 @@ def rnp_check_features():
     # AEAD
     RNP_AEAD_EAX = re.match(r'(?s)^.*AEAD:.*EAX.*', out) is not None
     RNP_AEAD_OCB = re.match(r'(?s)^.*AEAD:.*OCB.*', out) is not None
-    RNP_AEAD = RNP_AEAD_EAX or RNP_AEAD_OCB
-    RNP_AEAD_OCB_AES = RNP_AEAD_OCB and re.match(r'(?s)^.*Backend.*OpenSSL.*', out) is not None
+    RNP_AEAD_GCM = re.match(r'(?s)^.*AEAD:.*GCM.*', out) is not None
+    RNP_AEAD = RNP_AEAD_EAX or RNP_AEAD_OCB or RNP_AEAD_GCM
+    # The openssl crypto backend reports itself as OpenSSL or LibreSSL
+    openssl_backend = re.match(r'(?s)^.*Backend.*(OpenSSL|LibreSSL).*', out) is not None
     # OpenSSL backend
-    if re.match(r'(?s)^.*Backend.*OpenSSL.*', out):
+    if openssl_backend:
         RNP_BACKEND = 'openssl'
     # Botan OCB crash
     if re.match(r'(?s)^.*Backend.*Botan.*', out):
@@ -1020,7 +1043,7 @@ def rnp_check_features():
     print('RNP_BRAINPOOL: ' + str(RNP_BRAINPOOL))
     print('RNP_AEAD_EAX: ' + str(RNP_AEAD_EAX))
     print('RNP_AEAD_OCB: ' + str(RNP_AEAD_OCB))
-    print('RNP_AEAD_OCB_AES: ' + str(RNP_AEAD_OCB_AES))
+    print('RNP_AEAD_GCM: ' + str(RNP_AEAD_GCM))
     print('RNP_BOTAN_OCB_AV: ' + str(RNP_BOTAN_OCB_AV))
     print('RNP_PQC: ' + str(RNP_PQC))
 
@@ -1065,7 +1088,8 @@ def key_path(file_base_name, secret):
 
 def rnp_supported_ciphers(aead = False):
     ciphers = ['AES', 'AES192', 'AES256']
-    if aead and RNP_AEAD_OCB_AES:
+    # AEAD on the OpenSSL backend supports AES only
+    if aead and RNP_BACKEND == 'openssl':
         return ciphers
     ciphers += ['CAMELLIA128', 'CAMELLIA192', 'CAMELLIA256']
     if RNP_TWOFISH:
@@ -1953,6 +1977,32 @@ class Keystore(unittest.TestCase):
         self.assertRegex(out, RE_MULTIPLE_SUBKEY_3, KEY_LIST_WRONG)
         clear_keyrings()
 
+    def test_edit_key_add_subkey_v6(self):
+        '''
+        Generate v6 key (primary + initial subkey) via the expert mode, then
+        add one more subkey through the --edit-key --add-subkey flow.
+        RFC 9580, 10.1.1: every subkey of a v6 primary key must be a v6 subkey.
+        '''
+        if not RNP_CRYPTO_REFRESH:
+            self.skipTest('No crypto-refresh support')
+        clear_keyrings()
+        # Generate v6 primary with the initial subkey
+        ret, _, _ = run_proc(RNPK, ['--homedir', RNPDIR, '--password', PASSWORD,
+                                    '--userid', 'v6_add_subkey@rnp', '--expert', '--generate-key'],
+                             '23\n')
+        self.assertEqual(ret, 0, KEY_GEN_FAILED)
+        # Add another subkey with default parameters
+        ret, _, _ = run_proc(RNPK, ['--homedir', RNPDIR, '--password', PASSWORD,
+                                    '--edit-key', '--add-subkey', 'v6_add_subkey@rnp'])
+        self.assertEqual(ret, 0, 'Failed to add new subkey')
+        # Both secret subkeys must be v6 packets
+        params = ['--homedir', RNPDIR, '--list-packets', os.path.join(RNPDIR, SECRING)]
+        ret, out, _ = run_proc(RNP, params)
+        self.assertEqual(ret, 0, 'Failed to list packets')
+        versions = re.findall(r'Secret subkey packet\n\s*version: (\d+)', out)
+        self.assertEqual(versions, ['6', '6'], 'Subkeys of a v6 primary must be v6')
+        clear_keyrings()
+
     def test_expert_mode_no_endless_loop(self):
         TOO_MANY=r'(?s)Too many attempts. Aborting.'
         UID='noendlessloop@rnp'
@@ -2268,9 +2318,27 @@ class Misc(unittest.TestCase):
                   path_for_gpg(dst), path_for_gpg(src)]
         ret, _, _ = run_proc(GPG, params)
         self.assertEqual(ret, 0, 'gpg symmetric encryption failed')
-        # Decrypt encrypted file with RNP
+        # Note: modern GnuPG ignores --disable-mdc and still produces SEIPD, so this must work
         rnp_decrypt_file(dst, dec)
         compare_files(src, dec, RNP_DATA_DIFFERS)
+        remove_files(src, dst, dec)
+
+    def test_decryption_unprotected_sed(self):
+        # Symmetrically Encrypted Data packet (tag 9) must be refused by default (#2136)
+        dec = os.path.join(WORKDIR, 'no-mdc.dec')
+        params = ['--homedir', data_path(KEYRING_DIR_1), '--password', 'password', '--decrypt',
+                  data_path('test_messages/message.txt.enc-no-mdc'), '--output', dec]
+        ret, _, err = run_proc(RNP, params)
+        self.assertNotEqual(ret, 0, 'unprotected data was decrypted')
+        self.assertRegex(err, r'(?s)^.*Refusing to decrypt Symmetrically Encrypted Data packet.*')
+        self.assertFalse(os.path.isfile(dec) and os.path.getsize(dec) > 0, 'data was output')
+        remove_files(dec)
+        # Explicitly allowed: decrypted with warning
+        ret, _, err = run_proc(RNP, params + ['--allow-unprotected'])
+        self.assertEqual(ret, 0, 'rnp decryption failed')
+        self.assertRegex(err, r'(?s)^.*Warning: message was not integrity protected.*')
+        compare_files(data_path('test_messages/message.txt'), dec, RNP_DATA_DIFFERS)
+        remove_files(dec)
 
     def test_encryption_s2k(self):
         src, dst, dec = reg_workfiles('cleartext', '.txt', '.gpg', '.rnp')
@@ -2922,6 +2990,22 @@ class Misc(unittest.TestCase):
         ret, _, _ = run_proc(RNPK, ['--homedir', RNPDIR, '--unknown-option', '--help'])
         self.assertNotEqual(ret, 0, 'rnpkeys should return non-zero exit code for unknown command line options')
 
+    def test_no_arguments(self):
+        """rnp and rnpkeys called without any arguments (argc < 2) must print
+        the usage message and exit with a non-zero code."""
+        # rnp exits with EXIT_ERROR (2) and prints the same usage as --help
+        ret, out, _ = run_proc(RNP, [])
+        self.assertEqual(ret, 2, 'invalid exit code of \'rnp\' without arguments')
+        self.assertRegex(out, r'(?s)^.*Usage: rnp --command \[options\] \[files\].*$')
+        _, hlp, _ = run_proc(RNP, ['--help'])
+        self.assertEqual(out, hlp, 'rnp without arguments must print the --help output')
+        # rnpkeys exits with EXIT_FAILURE (1) and prints the same usage as --help
+        ret, out, _ = run_proc(RNPK, [])
+        self.assertEqual(ret, 1, 'invalid exit code of \'rnpkeys\' without arguments')
+        self.assertRegex(out, r'(?s)^.*Usage: rnpkeys --command \[options\] \[files\].*$')
+        _, hlp, _ = run_proc(RNPK, ['--help'])
+        self.assertEqual(out, hlp, 'rnpkeys without arguments must print the --help output')
+
     def test_input_from_specifier(self):
         KEY_LIST = r'(?s)^.*' \
         r'1 key found.*' \
@@ -3314,7 +3398,7 @@ class Misc(unittest.TestCase):
         'Backend: Botan.*' \
         'Backend version: ([a-zA-Z\\.0-9]+).*$'
         OPENSSL_BACKEND_VERSION = r'(?s)^.*' \
-        'Backend: OpenSSL.*' \
+        'Backend: (?:OpenSSL|LibreSSL).*' \
         'Backend version: ([a-zA-Z\\.0-9]+).*$'
         # Run without parameters and make sure it matches
         ret, out, _ = run_proc(RNP, [])
@@ -3338,29 +3422,25 @@ class Misc(unittest.TestCase):
         self.assertNotRegex(err, r'(?is)^.*pgp_sa_to_openssl_string.*$')
         self.assertNotRegex(err, r'(?is)^.*unknown.*$')
 
-        # In case when there are several openssl installations
+        # In case when there are several openssl or botan installations
         # testing environment is supposed to point to the right one
-        # through OPENSSL_ROOT_DIR environment variable
+        # through RNP_TESTS_OPENSSL_ROOT or RNP_TESTS_BOTAN_ROOT environment variable
         if is_windows():
             backend_prog += '.exe'
-        backend_prog_ext = None
         if openssl_root is not None:
-            backend_prog_ext = shutil.which(backend_prog, path = openssl_root + '/bin')
+            search_dirs = [openssl_root + '/bin']
         else:
-        # In all other cases
-        # check that botan or openssl executable binary exists in PATH
-            backend_prog_ext = shutil.which(backend_prog)
-            # Distro packages install botan2 and botan3 as separate binaries
-            # (botan2, botan3); the plain `botan` symlink may point at either.
-            # If rnp was built against botan 3.x but PATH's `botan` is botan2
-            # (or vice versa), look up the versioned binary that matches.
-            if backend_prog == 'botan' and backend_prog_ext is not None:
-                rnp_botan_major = match.group(1).split('.')[0]
-                versioned = 'botan' + rnp_botan_major
-                if versioned != 'botan':
-                    versioned_ext = shutil.which(versioned)
-                    if versioned_ext is not None:
-                        backend_prog_ext = versioned_ext
+            # Check for the botan binary next to the installation rnp was built
+            # with, so a different botan binary in PATH does not fail the check
+            search_dirs = [os.getenv('PATH')]
+            botan_root = os.getenv('RNP_TESTS_BOTAN_ROOT')
+            if botan_root is not None:
+                search_dirs.insert(0, botan_root + '/bin')
+        # Distro packages install botan2 and botan3 as separate binaries
+        # (botan2, botan3); the plain `botan` symlink may point at either.
+        # The binary with the major version rnp was built with is preferred.
+        backend_major = match.group(1).split('.')[0] if backend_prog == 'botan' else None
+        backend_prog_ext = find_backend_prog(backend_prog, backend_major, search_dirs)
 
         if backend_prog_ext is None:
             return
@@ -3400,6 +3480,20 @@ class Misc(unittest.TestCase):
         ret, _, err = run_proc(RNP, ['--list-packets', data_path('test_key_edge_cases/alice-wrong-mpi-bit-count.pgp')])
         self.assertEqual(ret, 0)
         self.assertRegex(err, WRONG_MPI_BITS)
+
+    def test_key_wrong_lbits(self):
+        # v4 self-signatures with wrong left 16 bits but valid material, see #2191
+        kdir = os.path.join(WORKDIR, '.rnp-lbits')
+        os.makedirs(kdir, exist_ok=True)
+        try:
+            ret, _, _ = run_proc(RNPK, ['--homedir', kdir, '--import', data_path('test_key_edge_cases/key-wrong-lbits-0001.asc')])
+            self.assertEqual(ret, 0)
+            ret, out, _ = run_proc(RNPK, ['--homedir', kdir, '--list-keys', '--with-sigs'])
+            self.assertEqual(ret, 0)
+            self.assertRegex(out, r'(?s)^.*pub +2048/RSA 3b132d4dbbae5d31 2016-01-03 \[SC\].*Paul Wouters.*sub +2048/RSA 39d749ae2942c932 2016-01-03 \[E\].*$')
+            self.assertNotRegex(out, r'(?s)^.*(\[INVALID\]|\[invalid\]).*$')
+        finally:
+            shutil.rmtree(kdir, ignore_errors=True)
 
     def test_eddsa_small_x(self):
         os.rename(RNPDIR, RNPDIR + '-old')
@@ -3472,13 +3566,14 @@ class Misc(unittest.TestCase):
         self.assertRegex(out, r'(?s)^.*Cv25519 key bits are set correctly and do not require fixing.*$')
         ret, _, _ = run_proc(RNP, ['--homedir', RNPDIR, '-d', data_path(MSG_ES_25519)])
         self.assertEqual(ret, 0)
-        ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--import', os.path.join(RNPDIR, SECRING)])
-        self.assertEqual(ret, 0)
-        ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '-d', data_path(MSG_ES_25519)])
-        self.assertEqual(ret, 0)
-        # Remove key
-        ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--yes', '--delete-secret-key', 'dde0ee539c017d2bd3f604a53176fc1486aa2528'])
-        self.assertEqual(ret, 0)
+        if not GPG_BROKEN_ECDH_IMPORT:
+            ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--import', os.path.join(RNPDIR, SECRING)])
+            self.assertEqual(ret, 0)
+            ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '-d', data_path(MSG_ES_25519)])
+            self.assertEqual(ret, 0)
+            # Remove key
+            ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--yes', '--delete-secret-key', 'dde0ee539c017d2bd3f604a53176fc1486aa2528'])
+            self.assertEqual(ret, 0)
         ret, _, _ = run_proc(RNPK, ['--homedir', RNPDIR, '--remove-key', '--force', 'dde0ee539c017d2bd3f604a53176fc1486aa2528'])
         self.assertEqual(ret, 0)
         # Make sure protected secret key works the same way
@@ -3563,11 +3658,7 @@ class Misc(unittest.TestCase):
                 ret, _, _ = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '-z', '0', '-r', 'alice', '--aead=eax',
                                            '--set-filename', 'cleartext-z0.txt', '--aead-chunk-bits=1', '-e', srctxt, '--output', enc])
                 self.assertEqual(ret, 0)
-                if RNP_CRYPTO_REFRESH:
-                    # with crypto refresh code we set the empty filename
-                    self.assertEqual(os.path.getsize(enc), eax_size - len('cleartext-z0.txt'))
-                else:
-                    self.assertEqual(os.path.getsize(enc), eax_size)
+                self.assertEqual(os.path.getsize(enc), eax_size)
                 # Decrypt with RNP again
                 ret, _, _ = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '-d', enc, '--output', dec])
                 self.assertEqual(file_text(srctxt), file_text(dec))
@@ -3582,11 +3673,7 @@ class Misc(unittest.TestCase):
                 ret, _, _ = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '-z', '0', '-r', 'alice', '--aead=ocb',
                                            '--set-filename', 'cleartext-z0.txt', '--aead-chunk-bits=1', '-e', srctxt, '--output', enc])
                 self.assertEqual(ret, 0)
-                if RNP_CRYPTO_REFRESH:
-                    # with crypto refresh code we set the empty filename
-                    self.assertEqual(os.path.getsize(enc), ocb_size - len('cleartext-z0.txt'))
-                else:
-                    self.assertEqual(os.path.getsize(enc), ocb_size)
+                self.assertEqual(os.path.getsize(enc), ocb_size)
                 # Decrypt with RNP again
                 ret, _, _ = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '-d', enc, '--output', dec])
                 self.assertEqual(file_text(srctxt), file_text(dec))
@@ -4216,6 +4303,18 @@ class Misc(unittest.TestCase):
         self.assertNotEqual(ret, 0)
         self.assertRegex(err, r'(?s)^.*Conflicting commands!*')
 
+    def test_hidden_recipient_v6_two_anonymous(self):
+        # Delta Chat (rpgp) style: v6 PKESKs with anonymous recipient + SEIPDv2.
+        # Our key may be the first or the second of several anonymous recipients.
+        seckey = data_path('test_messages/dc-anon-v6/sec.asc')
+        for name in ['msg-one-anon.pgp', 'msg-two-anon-first.pgp', 'msg-two-anon-second.pgp']:
+            msg = data_path('test_messages/dc-anon-v6/' + name)
+            ret, out, _ = run_proc(RNP, ['--keyfile', seckey, '--notty', '--allow-hidden', '-d', msg, '--output', '-'])
+            if not RNP_CRYPTO_REFRESH:
+                continue
+            self.assertEqual(ret, 0, name)
+            self.assertIn('hello from deltachat core', out)
+
     def test_hidden_recipient(self):
         seckey = data_path(SECRING_1)
         msg1 = data_path('test_messages/message.txt.enc-hidden-1')
@@ -4606,9 +4705,13 @@ class Encryption(unittest.TestCase):
         if not RNP_AEAD:
             self.skipTest('AEAD is not available for RNP - skipping.')
         CIPHERS = rnp_supported_ciphers(True)
-        AEADS = [None, 'eax', 'ocb']
-        if not RNP_AEAD_EAX:
-            AEADS.remove('eax')
+        AEADS = [None]
+        if RNP_AEAD_EAX:
+            AEADS += ['eax']
+        if RNP_AEAD_OCB:
+            AEADS += ['ocb']
+        if RNP_AEAD_GCM:
+            AEADS += ['gcm']
         AEAD_C = list_upto(CIPHERS, Encryption.RUNS)
         AEAD_M = list_upto(AEADS, Encryption.RUNS)
         AEAD_B = list_upto([None, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 16], Encryption.RUNS)
@@ -4620,7 +4723,9 @@ class Encryption(unittest.TestCase):
                                                AEAD_M, AEAD_B, Encryption.Z_R):
             if RNP_BOTAN_OCB_AV and (aead == 'ocb') and (size > 30000):
                 continue
-            rnp_sym_encryption_rnp_aead(size, cipher, z, [aead, bits], GPG_AEAD)
+            # GnuPG has no GCM, and the bare --aead default is OCB only when available
+            usegpg = GPG_AEAD and (aead != 'gcm') and (aead is not None or RNP_AEAD_OCB)
+            rnp_sym_encryption_rnp_aead(size, cipher, z, [aead, bits], usegpg)
 
     def test_sym_encryption_aead_def_mode(self):
         if not RNP_AEAD:
@@ -4628,12 +4733,15 @@ class Encryption(unittest.TestCase):
 
         src, enc = reg_workfiles('cleartext', '.txt', '.enc')
         random_text(src, 20000)
-        # Check whether by default OCB is selected
+        # Check that the default is OCB when available, and GCM otherwise
         ret, _, _ = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '--output', enc, '--aead', '-z', '0', '-c', src])
         self.assertEqual(ret, 0)
         ret, out, _ = run_proc(RNP, ['--homedir', RNPDIR, '--list-packets', enc])
         self.assertEqual(ret, 0)
-        self.assertRegex(out, r'(?s)^.*AEAD\-encrypted data packet.*aead algorithm: 2 \(OCB\)')
+        if RNP_AEAD_OCB:
+            self.assertRegex(out, r'(?s)^.*AEAD\-encrypted data packet.*aead algorithm: 2 \(OCB\)')
+        else:
+            self.assertRegex(out, r'(?s)^.*AEAD\-encrypted data packet.*aead algorithm: 3 \(GCM\)')
         # Try to use EAX and see whether there is a warning
         remove_files(enc)
         ret, _, err = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '--output', enc, '--aead=eax', '-z', '0', '-c', src])
@@ -4647,6 +4755,8 @@ class Encryption(unittest.TestCase):
     def test_sym_encrypted__rnp_aead_botan_crash(self):
         if RNP_BOTAN_OCB_AV:
             return
+        if not RNP_AEAD_OCB:
+            self.skipTest('AEAD-OCB is not available for RNP - skipping.')
         dst, = reg_workfiles('cleartext', '.txt')
         rnp_decrypt_file(data_path('test_messages/message.aead-windows-issue'), dst)
         remove_files(dst)
@@ -4667,17 +4777,19 @@ class Encryption(unittest.TestCase):
         else:
             self.assertEqual(ret, 1)
             self.assertRegex(err, r'(?s)^.*Invalid AEAD algorithm: EAX')
-        # Check non-AES OCB mode
-        ret, _, err = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '--output', enc, '--cipher', 'CAMELLIA192', '--aead=ocb', '--aead-chunk-bits', '2', '-z', '0', '-c', src])
-        if RNP_AEAD_OCB_AES:
+        # Check non-AES AEAD mode
+        aead_opt = '--aead=ocb' if RNP_AEAD_OCB else '--aead=gcm'
+        ret, _, err = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '--output', enc, '--cipher', 'CAMELLIA192', aead_opt, '--aead-chunk-bits', '2', '-z', '0', '-c', src])
+        if RNP_BACKEND == 'openssl':
             self.assertEqual(ret, 1)
-            self.assertRegex(err, r'(?s)^.*Only AES-OCB is supported by the OpenSSL backend')
+            self.assertRegex(
+              err, r'(?s)^.*Only AES with the OCB or GCM mode is supported by the OpenSSL backend')
         else:
             self.assertEqual(ret, 0)
             rnp_decrypt_file(enc, dst)
             remove_files(dst, enc)
-        # Check default (AES) OCB
-        ret, _, err = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '--output', enc, '--aead=ocb', '--aead-chunk-bits', '2', '-z', '0', '-c', src])
+        # Check the default (AES) AEAD mode
+        ret, _, err = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '--output', enc, '--aead', '--aead-chunk-bits', '2', '-z', '0', '-c', src])
         self.assertEqual(ret, 0)
         rnp_decrypt_file(enc, dst)
         remove_files(src, dst, enc)
@@ -4688,18 +4800,22 @@ class Encryption(unittest.TestCase):
             self.assertEqual(ret, 0)
             rnp_decrypt_file(enc, dst)
             remove_files(dst, enc)
-        if RNP_AEAD_OCB:
+        if RNP_AEAD:
             ret, _, err = run_proc(RNP, ['--homedir', RNPDIR, '--password', PASSWORD, '--output', enc, '--aead-chunk-bits', '2', '-z', '0', '-c', src])
             self.assertEqual(ret, 0)
             rnp_decrypt_file(enc, dst)
         remove_files(src, dst, enc)
 
     def fill_aeads(self, runs):
-        aead = [None, [None]]
+        aead = [None]
+        if RNP_AEAD:
+            aead += [[None]]
         if RNP_AEAD_EAX:
             aead += [['eax']]
         if RNP_AEAD_OCB:
             aead += [['ocb']]
+        if RNP_AEAD_GCM:
+            aead += [['gcm']]
         return list_upto(aead, runs)
 
     def gpg_supports(self, aead):
@@ -4707,7 +4823,11 @@ class Encryption(unittest.TestCase):
             return False
         if (aead == ['ocb']) and not GPG_AEAD_OCB:
             return False
-        if (aead == [None]) and not GPG_AEAD_OCB:
+        # GnuPG has no GCM
+        if aead == ['gcm']:
+            return False
+        # the bare --aead default is OCB only when OCB is available
+        if (aead == [None]) and (not GPG_AEAD_OCB or not RNP_AEAD_OCB):
             return False
         return True
 
@@ -4921,6 +5041,56 @@ class Encryption(unittest.TestCase):
         clear_workfiles()
         shutil.rmtree(RNPDIR_PQC, ignore_errors=True)
 
+    def test_pqc_list_packets_labels(self):
+        if not (RNP_PQC and RNP_CRYPTO_REFRESH):
+            return
+        cases = [
+            ('draft-ietf-openpgp-pqc/v6-mldsa-65-sample-pk.asc',
+             ['ML-DSA-65 + Ed25519', 'ML-KEM-768 + X25519']),
+            ('draft-ietf-openpgp-pqc/v6-mldsa-87-sample-pk.asc',
+             ['ML-DSA-87 + Ed448', 'ML-KEM-1024 + X448']),
+            ('draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary41-sub37.asc',
+             ['ML-DSA-65 + NIST P-384', 'ML-KEM-768 + NIST P-384']),
+            ('draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary42-sub38.asc',
+             ['ML-DSA-87 + NIST P-521', 'ML-KEM-1024 + NIST P-521']),
+        ]
+        if RNP_BRAINPOOL:
+            cases.extend([
+                ('draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary43-sub39.asc',
+                 ['ML-DSA-65 + brainpoolP384r1', 'ML-KEM-768 + brainpoolP384r1']),
+                ('draft-ietf-openpgp-pqc-nist-bp-comp/pubkey-primary44-sub40.asc',
+                 ['ML-DSA-87 + brainpoolP512r1', 'ML-KEM-1024 + brainpoolP512r1']),
+            ])
+        for rel, expected in cases:
+            ret, out, err = run_proc(RNP, ['--list-packets', data_path(rel)])
+            self.assertEqual(ret, 0, err)
+            for label in expected:
+                self.assertIn(label, out, f'{label} missing from --list-packets of {rel}')
+
+    def test_pqc_keygen_non_interactive(self):
+        if not (RNP_PQC and RNP_CRYPTO_REFRESH):
+            return
+        homedir = RNPDIR + '_pqc_cli_alg'
+        os.mkdir(homedir, 0o700)
+        try:
+            uid = 'pqc-cli-alg@rnp'
+            ret, out, err = run_proc(
+                RNPK,
+                ['--homedir', homedir, '--password', PASSWORD, '--notty',
+                 '--userid', uid, '--alg', 'ML-DSA-65+ED25519',
+                 '--sub-alg', 'ML-KEM-768+X25519', '--generate-key'])
+            self.assertEqual(ret, 0, err)
+            self.assertIn('ML-DSA-65+ED25519', out)
+            self.assertIn('ML-KEM-768+X25519', out)
+            src, dst, dec = reg_workfiles('pqc_cli_alg', '.txt', '.rnp', '.dec')
+            random_text(src, 1024)
+            rnp_encrypt_and_sign_file(src, dst, [uid], [], [uid], [PASSWORD],
+                                      aead=['ocb'], homedir=homedir)
+            rnp_decrypt_file(dst, dec, password=PASSWORD, homedir=homedir)
+            compare_files(src, dec, RNP_DATA_DIFFERS)
+            clear_workfiles()
+        finally:
+            shutil.rmtree(homedir, ignore_errors=True)
 
     def test_encryption_weird_userids_special_1(self):
         uid = WEIRD_USERID_SPECIAL_CHARS
@@ -5008,15 +5178,18 @@ class Encryption(unittest.TestCase):
         # Due to issue in GnuPG it reports successful import of non-tweaked secret key in batch mode
         ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--import', data_path(KEY_25519_NOTWEAK_SEC)])
         self.assertEqual(ret, 0)
-        ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '-d', data_path(MSG_ES_25519)])
-        self.assertNotEqual(ret, 0)
+        # Older GnuPG versions fail to use the non-tweaked secret key, while newer ones tweak it for use and decrypt successfully
+        ret, dec_out, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '-d', data_path(MSG_ES_25519)])
+        if ret == 0:
+            self.assertEqual(dec_out, file_text(data_path('test_messages/message.txt')))
         ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--yes', '--delete-secret-key', 'dde0ee539c017d2bd3f604a53176fc1486aa2528'])
         self.assertEqual(ret, 0)
         # Make sure GPG imports tweaked key and successfully decrypts message
-        ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--import', data_path('test_key_edge_cases/key-25519-tweaked-sec.asc')])
-        self.assertEqual(ret, 0)
-        ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '-d', data_path(MSG_ES_25519)])
-        self.assertEqual(ret, 0)
+        if not GPG_BROKEN_ECDH_IMPORT:
+            ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '--import', data_path('test_key_edge_cases/key-25519-tweaked-sec.asc')])
+            self.assertEqual(ret, 0)
+            ret, _, _ = run_proc(GPG, ['--batch', '--homedir', GPGHOME, '-d', data_path(MSG_ES_25519)])
+            self.assertEqual(ret, 0)
         # Generate
         pipe = pswd_pipe(PASSWORD)
         ret, _, _ = run_proc(RNPK, ['--homedir', RNPDIR, '--pass-fd', str(pipe), '--userid',
@@ -5074,7 +5247,8 @@ class Encryption(unittest.TestCase):
         # List packets
         ret, out, _ = run_proc(RNP, ['--list-packets', enc])
         self.assertEqual(ret, 0)
-        self.assertRegex(out, r'(?s)^.*tag 20, partial len.*AEAD-encrypted data packet.*version: 1.*AES-256.*OCB.*chunk size: 12.*')
+        aeadname = 'OCB' if RNP_AEAD_OCB else 'GCM'
+        self.assertRegex(out, r'(?s)^.*tag 20, partial len.*AEAD-encrypted data packet.*version: 1.*AES-256.*' + aeadname + r'.*chunk size: 12.*')
         # Attempt to encrypt with too high AEAD bits value
         ret, _, err = run_proc(RNP, ['--keyfile', pubkey, '-r', 'alice', '--aead', '--aead-chunk-bits', '17', '-e', src, '--output', enc])
         self.assertEqual(ret, 2)
@@ -5101,7 +5275,7 @@ class Encryption(unittest.TestCase):
         ret, out, err = run_proc(GPG, ['--batch', '--homedir', GPGHOME, GPG_LOOPBACK, '--passphrase', PASSWORD, '--list-packets', enc])
         self.assertEqual(ret, 0)
         self.assertRegex(err, r'(?s)^.*gpg: encrypted with .*dummy1@rnp.*')
-        self.assertRegex(out, r'(?s)^.*:pubkey enc packet: version 3.*:encrypted data packet:.*mdc_method: 2.*' \
+        self.assertRegex(out, r'(?s)^.*:pubkey enc packet: version 3.*:encrypted data packet:.*mdc(_method)?: 2.*' \
                               r':onepass_sig packet:.*:literal data packet.*:signature packet.*')
         # Decrypt with GnuPG
         ret, _, err = run_proc(GPG, ['--batch', '--homedir', GPGHOME, GPG_LOOPBACK, '--passphrase', PASSWORD, '--output', dec, '-d', enc])
@@ -5164,7 +5338,7 @@ class Encryption(unittest.TestCase):
         self.assertEqual(ret, 0)
         self.assertRegex(out, r'(?s)This is test message to be.*')
         self.assertRegex(err, r'(?s)Good signature made.*using SM2 key 3a143c1695ae14c9.*')
-        shutil.rmtree(RNPDIR2, ignore_errors=True)        
+        shutil.rmtree(RNPDIR2, ignore_errors=True)
 
     def test_decrypt_signonly_key(self):
         ret, _, err = run_proc(RNP, ['--keyfile', data_path('test_messages/key-rsas-rsae.asc'), '--decrypt', data_path('test_messages/message-encrypted-rsas.txt.pgp')])
@@ -5201,7 +5375,7 @@ class Encryption(unittest.TestCase):
             key = m.group(1)
             self.assertNotIn(key, keys)
             keys.add(key)
-        
+
         shutil.rmtree(RNPDIR2, ignore_errors=True)
         shutil.rmtree(GPGDIR2, ignore_errors=True)
 
@@ -5254,9 +5428,10 @@ class Compression(unittest.TestCase):
             rnp_encrypt_file_ex(src, enc, [], None, None, None, z, False)
 
             # Decrypt encrypted file with GPG
-            gpg_decrypt_file(enc, dst, PASSWORD)
-            compare_files(src, dst, GPG_DATA_DIFFERS)
-            remove_files(dst)
+            if not GPG_BROKEN_ECDH_IMPORT:
+                gpg_decrypt_file(enc, dst, PASSWORD)
+                compare_files(src, dst, GPG_DATA_DIFFERS)
+                remove_files(dst)
             # Decrypt encrypted file with RNP
             rnp_decrypt_file(enc, dst)
             compare_files(src, dst, RNP_DATA_DIFFERS)
@@ -5400,13 +5575,16 @@ class SignDefault(unittest.TestCase):
         # Make sure we can import a public key
         ret, out, err = run_proc(RNPK, ['--homedir', RNPDIR2, '--import', data_path('test_stream_key_load/dsa4096-eg4096.pub.asc')])
         self.assertEqual(ret, 0)
-        if RNP_BACKEND == 'botan':
-            self.assertRegex(out, r'(?s)^.*pub.*4096/DSA.*7146fc248bf7c656.*SC.*sub.*4096/ElGamal.*0e6f2feced5d0e7f.*')
-            self.assertRegex(err, r'(?s)^.*Import finished: 2 keys processed, 2 new public keys.*')
-        else:
+        self.assertRegex(err, r'(?s)^.*Import finished: 2 keys processed, 2 new public keys.*')
+        # OpenSSL cannot use DSA for signature operations at all. Since Botan 3.14
+        # DSA keys are restricted to the FIPS 186-4 (L, N) size ranges, see
+        # https://github.com/randombit/botan/pull/6039 - so the out-of-range
+        # 4096-bit DSA key is imported, but is listed as invalid and cannot be
+        # used for the signature operations below.
+        if RNP_BACKEND != 'botan' or re.search(r'INVALID', out):
             self.assertRegex(out, r'(?s)^.*pub.*4096/DSA.*7146fc248bf7c656.*INVALID.*sub.*4096/ElGamal.*0e6f2feced5d0e7f.*')
-            self.assertRegex(err, r'(?s)^.*Import finished: 2 keys processed, 2 new public keys.*')
             return
+        self.assertRegex(out, r'(?s)^.*pub.*4096/DSA.*7146fc248bf7c656.*SC.*sub.*4096/ElGamal.*0e6f2feced5d0e7f.*')
 
         # Make sure we can verify signature
         ret, _, err = run_proc(RNP, ['--homedir', RNPDIR2, '--verify', data_path('test_messages/message.txt.signed-dsa4096')])
@@ -5784,6 +5962,63 @@ class EncryptSignRSA(Encrypt, Sign):
     @classmethod
     def tearDownClass(cls):
         Encrypt.tearDownClass()
+
+class PkeskV6(unittest.TestCase):
+    '''RFC 9580 PKESK v6 + SEIPD v2 to a v4 ECDH Curve25519Legacy subkey.
+
+    Messages are from Delta Chat / rpgp (anonymous recipient) and sq (recipient
+    fingerprint). See https://github.com/rnpgp/rnp/issues/1770.
+    '''
+
+    def test_ecdh_legacy_interop(self):
+        if not RNP_CRYPTO_REFRESH or not RNP_AEAD_OCB:
+            self.skipTest('crypto refresh with OCB is required')
+        base = 'test_messages/pkeskv6-ecdh'
+        seckey = data_path(base + '/seckey.asc')
+        v1 = data_path(base + '/seipdv1-anon.asc')
+        v2 = data_path(base + '/seipdv2-anon.asc')
+        v2_fp = data_path(base + '/seipdv2-fp.asc')
+        dec = os.path.join(WORKDIR, 'pkeskv6.dec')
+        plain = 'hello from deltachat core'
+        hidden_ignored = r'(?s)^.*Warning: message has hidden recipient, but it was ignored\..*'
+        hidden_try = r'(?s)^.*This message has hidden recipient\. Will attempt to use all secret keys.*'
+        good_sig = r'(?s)^.*Signature\(s\) verified successfully.*'
+
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '-d', v2_fp, '--output', dec])
+        self.assertEqual(ret, 0)
+        self.assertNotRegex(err, r'hidden recipient')
+        self.assertEqual(file_text(dec), 'hello v2 visible\n')
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '-v', v2_fp])
+        self.assertEqual(ret, 0)
+        self.assertNotRegex(err, r'Signature verification failure')
+        remove_files(dec)
+
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '-d', v2, '--output', dec])
+        self.assertNotEqual(ret, 0)
+        self.assertRegex(err, hidden_ignored)
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '--allow-hidden', '-d', v2, '--output', dec])
+        self.assertEqual(ret, 0)
+        self.assertRegex(err, hidden_try)
+        self.assertRegex(err, good_sig)
+        self.assertEqual(file_text(dec), plain)
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '--allow-hidden', '-v', v2])
+        self.assertEqual(ret, 0)
+        self.assertRegex(err, good_sig)
+        remove_files(dec)
+
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '-d', v1, '--output', dec])
+        self.assertNotEqual(ret, 0)
+        self.assertRegex(err, hidden_ignored)
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '--allow-hidden', '-d', v1, '--output', dec])
+        self.assertEqual(ret, 0)
+        self.assertRegex(err, hidden_try)
+        self.assertRegex(err, good_sig)
+        self.assertEqual(file_text(dec), plain)
+        ret, _, err = run_proc(RNP, ['--keyfile', seckey, '--notty', '--allow-hidden', '-v', v1])
+        self.assertEqual(ret, 0)
+        self.assertRegex(err, good_sig)
+        remove_files(dec)
+
 
 def test_suites(tests):
     if hasattr(tests, '__iter__'):

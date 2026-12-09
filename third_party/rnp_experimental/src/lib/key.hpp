@@ -77,6 +77,8 @@ class Key {
     void       validate_primary(KeyStore &keyring);
     void       merge_validity(const pgp_validity_t &src);
     uint64_t   valid_till_common(bool expiry) const;
+    void       refresh_revokers();
+    void       update_revocation(Signature &sig);
     bool       write_sec_pgp(pgp_dest_t &       dst,
                              pgp_key_pkt_t &    seckey,
                              const std::string &password,
@@ -144,6 +146,9 @@ class Key {
 #if defined(ENABLE_PQC)
     bool        is_pqc() const noexcept;
     static bool is_pqc_alg(pgp_pubkey_alg_t alg);
+#if defined(ENABLE_CRYPTO_REFRESH)
+    static bool is_pqc_v6_only_alg(pgp_pubkey_alg_t alg);
+#endif
 #endif
     /**
      * @brief Check whether key is usable for the specified operation.
@@ -282,7 +287,9 @@ class Key {
      *            UserID::None for direct-key signature,
      *            UserID::Primary for any primary key,
      *            UserID::Any for any uid.
-     * @param validated set to true whether signature must be validated
+     * @param validated set to true whether signature must be validated, otherwise signatures
+     *                  which are not validated yet or are invalid only because of the weak
+     *                  hash or expiration are returned as well.
      * @return pointer to signature object or NULL if failed/not found.
      */
     Signature *latest_selfsig(uint32_t uid, bool validated = true);
@@ -290,13 +297,21 @@ class Key {
     /**
      * @brief Get the latest valid subkey binding. Should be called on subkey.
      *
-     * @param validated set to true whether binding signature must be validated
+     * @param validated set to true whether binding signature must be validated, otherwise
+     *                  see latest_selfsig().
      * @return pointer to signature object or NULL if failed/not found.
      */
     Signature *latest_binding(bool validated = true);
 
     /** @brief Returns true if signature is produced by the key itself. */
     bool is_signer(const Signature &sig) const;
+
+    /**
+     * @brief Check whether signature's issuer may make it over the key: the key itself, or
+     *        the designated revoker for the key revocation. Subkey's binding and revocation
+     *        must be issued by its primary key.
+     */
+    bool is_authorized(const Signature &sig) const;
 
     /** @brief Returns true if key is expired according to sig. */
     bool expired_with(const Signature &sig, uint64_t at) const;

@@ -66,8 +66,9 @@ Raw::parse_data(const uint8_t *data, size_t size)
 };
 
 bool
-Raw::parse(const uint8_t *data, size_t size)
+Raw::parse(const uint8_t *data, size_t size, size_t depth)
 {
+    parse_depth_ = depth;
     if (!check_size(size)) {
         RNP_LOG("wrong len %zu of subpacket type %" PRIu8, size, raw_type_);
         return false;
@@ -176,6 +177,8 @@ Raw::create(uint8_t type, bool hashed, bool critical)
     case (uint8_t) Type::PreferredAEAD:
         return RawPtr(new PreferredAEAD(hashed, critical));
 #if defined(ENABLE_CRYPTO_REFRESH)
+    case (uint8_t) Type::IntendedRecipientFingerprint:
+        return RawPtr(new IntendedRecipientFingerprint(hashed, critical));
     case (uint8_t) Type::PreferredAEADv6:
         return RawPtr(new PreferredAEADv6(hashed, critical));
 #endif
@@ -192,7 +195,7 @@ Raw::create(Type type, bool hashed, bool critical)
 }
 
 RawPtr
-Raw::create(const uint8_t *data, size_t size, bool hashed)
+Raw::create(const uint8_t *data, size_t size, bool hashed, size_t depth)
 {
     if (!size) {
         RNP_LOG("got subpacket with 0 length");
@@ -201,8 +204,10 @@ Raw::create(const uint8_t *data, size_t size, bool hashed)
     bool    critical = data[0] & 0x80;
     uint8_t type = data[0] & 0x7f;
     auto    sub = create(type, hashed, critical);
-    if (!sub || ((sub->type() == Type::Unknown) && critical) ||
-        !sub->parse(data + 1, size - 1)) {
+    /* Unknown subpacket (including the critical one) is kept as unparsed Raw subpacket,
+     * so the signature can still be loaded. Signature with the unknown critical subpacket
+     * is marked as invalid during the validation, see RFC 9580: 5.2.3.16. */
+    if (!sub || !sub->parse(data + 1, size - 1, depth)) {
         return nullptr;
     }
     return sub;
@@ -505,10 +510,10 @@ NotationData::parse_data(const uint8_t *data, size_t size)
 void
 NotationData::set_human_readable(bool value) noexcept
 {
+    /* RFC 9580: only bit 7 of the first flags octet is defined, the rest must be zero */
+    flags_ = {};
     if (value) {
-        flags_[0] |= 0x80;
-    } else {
-        flags_[0] &= ~0x80;
+        flags_[0] = 0x80;
     }
 }
 
@@ -670,9 +675,13 @@ EmbeddedSignature::check_size(size_t size) const noexcept
 bool
 EmbeddedSignature::parse_data(const uint8_t *data, size_t size)
 {
+    if (parse_depth_ >= MAX_EMBEDDED_SIGNATURE_DEPTH) {
+        RNP_LOG("embedded signature nesting is too deep: %zu", parse_depth_);
+        return false;
+    }
     pgp_packet_body_t pkt(data, size);
     Signature         sig;
-    if (sig.parse(pkt)) {
+    if (sig.parse(pkt, parse_depth_ + 1)) {
         return false;
     }
     signature_ = std::unique_ptr<Signature>(new Signature(std::move(sig)));
@@ -732,6 +741,37 @@ IssuerFingerprint::clone() const
 {
     return RawPtr(new IssuerFingerprint(*this));
 }
+
+#if defined(ENABLE_CRYPTO_REFRESH)
+/* Intended recipient fingerprint signature subpacket */
+void
+IntendedRecipientFingerprint::write_data()
+{
+    data_.resize(fp_.size() + 1);
+    data_[0] = version_;
+    memcpy(data_.data() + 1, fp_.data(), fp_.size());
+}
+
+bool
+IntendedRecipientFingerprint::check_size(size_t size) const noexcept
+{
+    return (size >= 21) && (size <= PGP_MAX_FINGERPRINT_SIZE + 1);
+}
+
+bool
+IntendedRecipientFingerprint::parse_data(const uint8_t *data, size_t size)
+{
+    version_ = data[0];
+    fp_ = pgp::Fingerprint(data + 1, size - 1);
+    return true;
+}
+
+RawPtr
+IntendedRecipientFingerprint::clone() const
+{
+    return RawPtr(new IntendedRecipientFingerprint(*this));
+}
+#endif
 
 List::List(const List &src)
 {

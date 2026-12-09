@@ -39,6 +39,7 @@
 #include "stream-def.h"
 #include "stream-dump.h"
 #include "stream-armor.h"
+#include "stream-key.h"
 #include "stream-packet.h"
 #include "stream-parse.h"
 #include "types.h"
@@ -76,6 +77,7 @@ static const id_str_pair packet_tag_map[] = {
   {PGP_PKT_SE_IP_DATA, "Symmetric Encrypted and Integrity Protected Data"},
   {PGP_PKT_MDC, "Modification Detection Code"},
   {PGP_PKT_AEAD_ENCRYPTED, "AEAD Encrypted Data Packet"},
+  {PGP_PKT_PADDING, "Padding"},
   {0x00, NULL},
 };
 
@@ -124,6 +126,9 @@ static const id_str_pair sig_subpkt_type_map[] = {
   {PGP_SIG_SUBPKT_EMBEDDED_SIGNATURE, "embedded signature"},
   {PGP_SIG_SUBPKT_ISSUER_FPR, "issuer fingerprint"},
   {PGP_SIG_SUBPKT_PREFERRED_AEAD, "preferred AEAD algorithms"},
+#if defined(ENABLE_CRYPTO_REFRESH)
+  {PGP_SIG_SUBPKT_INTENDED_RECIPIENT_FP, "intended recipient fingerprint"},
+#endif
   {0x00, NULL},
 };
 
@@ -158,16 +163,16 @@ static const id_str_pair pubkey_alg_map[] = {
 #endif
 #if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
   {PGP_PKA_KYBER1024_X448, "ML-KEM-1024 + X448"},
-  {PGP_PKA_KYBER768_P384, "ML-KEM-768 + NIST P-256"},
-  {PGP_PKA_KYBER1024_P521, "ML-KEM-1024 + NIST P-384"},
-  {PGP_PKA_KYBER768_BP384, "ML-KEM-768 + Brainpool256"},
-  {PGP_PKA_KYBER1024_BP512, "ML-KEM-1024 + Brainpool384"},
-  {PGP_PKA_DILITHIUM3_ED25519, "ML-DSA-65 + ED25519"},
-  {PGP_PKA_DILITHIUM5_ED448, "ML-DSA-87 + X448"},
-  {PGP_PKA_DILITHIUM3_P384, "ML-DSA-65 + NIST P-256"},
-  {PGP_PKA_DILITHIUM5_P521, "ML-DSA-87 + NIST P-384"},
-  {PGP_PKA_DILITHIUM3_BP384, "ML-DSA-65 + Brainpool256"},
-  {PGP_PKA_DILITHIUM5_BP512, "ML-DSA-87 + Brainpool384"},
+  {PGP_PKA_KYBER768_P384, "ML-KEM-768 + NIST P-384"},
+  {PGP_PKA_KYBER1024_P521, "ML-KEM-1024 + NIST P-521"},
+  {PGP_PKA_KYBER768_BP384, "ML-KEM-768 + brainpoolP384r1"},
+  {PGP_PKA_KYBER1024_BP512, "ML-KEM-1024 + brainpoolP512r1"},
+  {PGP_PKA_DILITHIUM3_ED25519, "ML-DSA-65 + Ed25519"},
+  {PGP_PKA_DILITHIUM5_ED448, "ML-DSA-87 + Ed448"},
+  {PGP_PKA_DILITHIUM3_P384, "ML-DSA-65 + NIST P-384"},
+  {PGP_PKA_DILITHIUM5_P521, "ML-DSA-87 + NIST P-521"},
+  {PGP_PKA_DILITHIUM3_BP384, "ML-DSA-65 + brainpoolP384r1"},
+  {PGP_PKA_DILITHIUM5_BP512, "ML-DSA-87 + brainpoolP512r1"},
   {PGP_PKA_SPHINCSPLUS_SHAKE_128f, "SLH-DSA-SHAKE-128f"},
   {PGP_PKA_SPHINCSPLUS_SHAKE_128s, "SLH-DSA-SHAKE-128s"},
   {PGP_PKA_SPHINCSPLUS_SHAKE_256s, "SLH-DSA-SHAKE-256s"},
@@ -218,6 +223,7 @@ static const id_str_pair aead_alg_map[] = {
   {PGP_AEAD_NONE, "None"},
   {PGP_AEAD_EAX, "EAX"},
   {PGP_AEAD_OCB, "OCB"},
+  {PGP_AEAD_GCM, "GCM"},
   {0x00, NULL},
 };
 
@@ -347,7 +353,7 @@ dst_print_vec(pgp_dest_t &                dst,
     if (!dumpbin) {
         dst_printf(dst, "%s\n", name);
     } else {
-        std::vector<char> hex(2 * data.size());
+        std::vector<char> hex(2 * data.size() + 1);
         vsnprinthex(hex.data(), hex.size(), data.data(), data.size());
         dst_printf(dst, "%s, %s\n", name, hex.data());
     }
@@ -853,6 +859,13 @@ DumpContextDst::dump_signature_subpacket(const pkt::sigsub::Raw &subpkt)
         dst_print_fp(dst, sname, sub.fp());
         break;
     }
+#if defined(ENABLE_CRYPTO_REFRESH)
+    case pkt::sigsub::Type::IntendedRecipientFingerprint: {
+        auto &sub = dynamic_cast<const pkt::sigsub::IntendedRecipientFingerprint &>(subpkt);
+        dst_print_fp(dst, "intended recipient fingerprint", sub.fp());
+        break;
+    }
+#endif
     case pkt::sigsub::Type::PreferredAEAD: {
         auto &sub = dynamic_cast<const pkt::sigsub::PreferredAEAD &>(subpkt);
         dst_print_algs(dst, "preferred aead algorithms", sub.algs(), aead_alg_map);
@@ -1158,6 +1171,10 @@ DumpContextDst::dump_key()
     pgp_key_pkt_t key;
     auto          ret = key.parse(src);
     if (ret) {
+        const char *legacy = legacy_pqc_alg_description(key.alg);
+        if (legacy) {
+            dst_printf(dst, "%s; the key cannot be read and must be regenerated\n\n", legacy);
+        }
         return ret;
     }
 
@@ -1467,7 +1484,7 @@ DumpContextDst::dump_one_pass()
     dst_print_palg(dst, NULL, onepass.palg);
 #if defined(ENABLE_CRYPTO_REFRESH)
     if (onepass.version == PGP_OPS_V6) {
-        dst_print_vec(dst, "salt", onepass.salt, false);
+        dst_print_hex(dst, "salt", onepass.salt.data(), onepass.salt.size(), false);
     }
 #endif
     if (onepass.version == PGP_OPS_V3) {
@@ -1475,7 +1492,7 @@ DumpContextDst::dump_one_pass()
     }
 #if defined(ENABLE_CRYPTO_REFRESH)
     if (onepass.version == PGP_OPS_V6) {
-        dst_print_fp(dst, NULL, onepass.fp);
+        dst_print_fp(dst, "signing key fingerprint", onepass.fp);
     }
 #endif
     dst_printf(dst, "nested: %d\n", (int) onepass.nested);
@@ -1488,7 +1505,7 @@ rnp_result_t
 DumpContextDst::dump_compressed()
 {
     std::unique_ptr<Source> zsrc(new Source());
-    auto                    ret = init_compressed_src(&zsrc->src(), &src);
+    auto                    ret = init_compressed_src(&zsrc->src(), &src, nullptr);
     if (ret) {
         return ret;
     }
@@ -1612,7 +1629,7 @@ DumpContextDst::dump_raw_packets()
             size_t rlen = hdr.pkt_len + hdr.hdr_len;
             bool   part = false;
 
-            if (!hdr.pkt_len || (rlen > 1024 + hdr.hdr_len)) {
+            if (!hdr.pkt_len || (hdr.pkt_len > 1024)) {
                 rlen = 1024 + hdr.hdr_len;
                 part = true;
             }
@@ -1798,6 +1815,26 @@ obj_add_mpi_json(nlohmann::ordered_json &obj, const char *name, const mpi &mpi, 
     snprintf(strname, sizeof(strname), "%s.raw", name);
     return rnp::json::add_hex(obj, strname, mpi.data(), mpi.size());
 }
+
+#if defined(ENABLE_CRYPTO_REFRESH) || defined(ENABLE_PQC)
+static bool
+obj_add_vec_json(nlohmann::ordered_json &    obj,
+                 const char *                name,
+                 const std::vector<uint8_t> &vec,
+                 bool                        contents)
+{
+    char strname[64] = {0};
+    snprintf(strname, sizeof(strname), "%s.bytes", name);
+    if (!rnp::json::add(obj, strname, (int) vec.size())) {
+        return false; // LCOV_EXCL_LINE
+    }
+    if (!contents) {
+        return true;
+    }
+    snprintf(strname, sizeof(strname), "%s.raw", name);
+    return rnp::json::add_hex(obj, strname, vec);
+}
+#endif
 
 static bool
 subpacket_obj_add_algs(nlohmann::ordered_json &    obj,
@@ -1999,6 +2036,12 @@ DumpContextJson::dump_signature_subpacket(const pkt::sigsub::Raw &subpkt,
         auto &sub = dynamic_cast<const pkt::sigsub::IssuerFingerprint &>(subpkt);
         return rnp::json::add(obj, "fingerprint", sub.fp());
     }
+#if defined(ENABLE_CRYPTO_REFRESH)
+    case pkt::sigsub::Type::IntendedRecipientFingerprint: {
+        auto &sub = dynamic_cast<const pkt::sigsub::IntendedRecipientFingerprint &>(subpkt);
+        return rnp::json::add(obj, "fingerprint", sub.fp());
+    }
+#endif
     case pkt::sigsub::Type::NotationData: {
         auto &sub = dynamic_cast<const pkt::sigsub::NotationData &>(subpkt);
         if (!rnp::json::add(obj, "human", sub.human_readable()) ||
@@ -2136,10 +2179,20 @@ DumpContextJson::dump_signature_pkt(const pkt::Signature &sig, nlohmann::ordered
     }
     /* LCOV_EXCL_END */
 #if defined(ENABLE_CRYPTO_REFRESH)
-    case PGP_PKA_ED25519:
-    case PGP_PKA_ED448:
-        /* TODO */
+    case PGP_PKA_ED25519: {
+        auto &ed = dynamic_cast<const Ed25519SigMaterial &>(*sigmaterial);
+        if (!obj_add_vec_json(material, "sig", ed.sig.sig, dump_mpi)) {
+            return RNP_ERROR_OUT_OF_MEMORY; // LCOV_EXCL_LINE
+        }
         break;
+    }
+    case PGP_PKA_ED448: {
+        auto &ed = dynamic_cast<const Ed448SigMaterial &>(*sigmaterial);
+        if (!obj_add_vec_json(material, "sig", ed.sig.sig, dump_mpi)) {
+            return RNP_ERROR_OUT_OF_MEMORY; // LCOV_EXCL_LINE
+        }
+        break;
+    }
 #endif
 #if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
     case PGP_PKA_DILITHIUM3_ED25519:
@@ -2152,16 +2205,24 @@ DumpContextJson::dump_signature_pkt(const pkt::Signature &sig, nlohmann::ordered
         FALLTHROUGH_STATEMENT;
     case PGP_PKA_DILITHIUM3_BP384:
         FALLTHROUGH_STATEMENT;
-    case PGP_PKA_DILITHIUM5_BP512:
-        /* TODO */
+    case PGP_PKA_DILITHIUM5_BP512: {
+        auto &dilithium = dynamic_cast<const DilithiumSigMaterial &>(*sigmaterial);
+        if (!obj_add_vec_json(material, "sig", dilithium.sig.sig, dump_mpi)) {
+            return RNP_ERROR_OUT_OF_MEMORY; // LCOV_EXCL_LINE
+        }
         break;
+    }
     case PGP_PKA_SPHINCSPLUS_SHAKE_128f:
         FALLTHROUGH_STATEMENT;
     case PGP_PKA_SPHINCSPLUS_SHAKE_128s:
         FALLTHROUGH_STATEMENT;
-    case PGP_PKA_SPHINCSPLUS_SHAKE_256s:
-        /* TODO */
+    case PGP_PKA_SPHINCSPLUS_SHAKE_256s: {
+        auto &slhdsa = dynamic_cast<const SlhdsaSigMaterial &>(*sigmaterial);
+        if (!obj_add_vec_json(material, "sig", slhdsa.sig.sig, dump_mpi)) {
+            return RNP_ERROR_OUT_OF_MEMORY; // LCOV_EXCL_LINE
+        }
         break;
+    }
 #endif
     default:
         break;
@@ -2245,12 +2306,22 @@ DumpContextJson::dump_key_material(const KeyMaterial *material, nlohmann::ordere
         return true;
     }
 #if defined(ENABLE_CRYPTO_REFRESH)
-    case PGP_PKA_ED25519:
-    case PGP_PKA_X25519:
-    case PGP_PKA_ED448:
-    case PGP_PKA_X448:
-        /* TODO */
-        return true;
+    case PGP_PKA_ED25519: {
+        auto &ed25519 = dynamic_cast<const Ed25519KeyMaterial &>(*material);
+        return obj_add_vec_json(jso, "pub", ed25519.pub(), dump_mpi);
+    }
+    case PGP_PKA_X25519: {
+        auto &x25519 = dynamic_cast<const X25519KeyMaterial &>(*material);
+        return obj_add_vec_json(jso, "pub", x25519.pub(), dump_mpi);
+    }
+    case PGP_PKA_ED448: {
+        auto &ed448 = dynamic_cast<const pgp::Ed448KeyMaterial &>(*material);
+        return obj_add_vec_json(jso, "pub", ed448.pub(), dump_mpi);
+    }
+    case PGP_PKA_X448: {
+        auto &x448 = dynamic_cast<const pgp::X448KeyMaterial &>(*material);
+        return obj_add_vec_json(jso, "pub", x448.pub(), dump_mpi);
+    }
 #endif
 #if defined(ENABLE_PQC)
     case PGP_PKA_KYBER768_X25519:
@@ -2265,9 +2336,11 @@ DumpContextJson::dump_key_material(const KeyMaterial *material, nlohmann::ordere
     case PGP_PKA_KYBER768_BP384:
         FALLTHROUGH_STATEMENT;
     case PGP_PKA_KYBER1024_BP512:
-        // TODO
 #endif
-        return true;
+    {
+        auto &kyber = dynamic_cast<const MlkemEcdhKeyMaterial &>(*material);
+        return obj_add_vec_json(jso, "pub", kyber.pub().get_encoded(), dump_mpi);
+    }
 #endif
 #if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
     case PGP_PKA_DILITHIUM3_ED25519:
@@ -2280,16 +2353,18 @@ DumpContextJson::dump_key_material(const KeyMaterial *material, nlohmann::ordere
         FALLTHROUGH_STATEMENT;
     case PGP_PKA_DILITHIUM3_BP384:
         FALLTHROUGH_STATEMENT;
-    case PGP_PKA_DILITHIUM5_BP512:
-        /* TODO */
-        return true;
+    case PGP_PKA_DILITHIUM5_BP512: {
+        auto &dilithium = dynamic_cast<const DilithiumEccKeyMaterial &>(*material);
+        return obj_add_vec_json(jso, "pub", dilithium.pub().get_encoded(), dump_mpi);
+    }
     case PGP_PKA_SPHINCSPLUS_SHAKE_128f:
         FALLTHROUGH_STATEMENT;
     case PGP_PKA_SPHINCSPLUS_SHAKE_128s:
         FALLTHROUGH_STATEMENT;
-    case PGP_PKA_SPHINCSPLUS_SHAKE_256s:
-        /* TODO */
-        return true;
+    case PGP_PKA_SPHINCSPLUS_SHAKE_256s: {
+        auto &sphincs = dynamic_cast<const SlhdsaKeyMaterial &>(*material);
+        return obj_add_vec_json(jso, "pub", sphincs.pub().get_encoded(), dump_mpi);
+    }
 #endif
     default:
         return false;
@@ -2562,8 +2637,7 @@ DumpContextJson::dump_one_pass(nlohmann::ordered_json &pkt)
     }
 #if defined(ENABLE_CRYPTO_REFRESH)
     if (onepass.version == PGP_OPS_V6 &&
-        !rnp::json::add(
-          pkt, "salt", (const char *) onepass.salt.data(), onepass.salt.size())) {
+        !rnp::json::add_hex(pkt, "salt", onepass.salt.data(), onepass.salt.size())) {
         return RNP_ERROR_OUT_OF_MEMORY; // LCOV_EXCL_LINE
     }
 #endif
@@ -2595,7 +2669,7 @@ rnp_result_t
 DumpContextJson::dump_compressed(nlohmann::ordered_json &pkt)
 {
     std::unique_ptr<Source> zsrc(new Source());
-    auto                    ret = init_compressed_src(&zsrc->src(), &src);
+    auto                    ret = init_compressed_src(&zsrc->src(), &src, nullptr);
     if (ret) {
         return ret;
     }

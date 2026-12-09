@@ -45,9 +45,9 @@ class Signature {
     std::vector<uint8_t> preferred(sigsub::Type type) const;
     void                 set_preferred(const std::vector<uint8_t> &data, sigsub::Type type);
     rnp_result_t         parse_v2v3(pgp_packet_body_t &pkt);
-    rnp_result_t         parse_v4up(pgp_packet_body_t &pkt);
+    rnp_result_t         parse_v4up(pgp_packet_body_t &pkt, size_t depth);
     bool                 get_subpkt_len(pgp_packet_body_t &pkt, size_t &len);
-    bool                 parse_subpackets(uint8_t *buf, size_t len, bool hashed);
+    bool                 parse_subpackets(uint8_t *buf, size_t len, bool hashed, size_t depth);
     static bool          version_supported(pgp_version_t version);
 
     const sigsub::RevocationKey *revoker_subpkt() const noexcept;
@@ -118,6 +118,9 @@ class Signature {
 
     /* @brief Check whether v4 signature has subpacket of the specified type/hashedness */
     bool has_subpkt(uint8_t stype, bool hashed = true) const;
+    /** @brief Check whether signature has an unknown critical subpacket in the hashed
+     *         area. Such signature must be treated as invalid, see RFC 9580: 5.2.3.16. */
+    bool has_unknown_critical() const;
     /* @brief Check whether signature has signing key id (via v3 field, or v4 key id/key fp
      * subpacket) */
     bool has_keyid() const;
@@ -142,9 +145,26 @@ class Signature {
      */
     Fingerprint keyfp() const noexcept;
 
+    /**
+     * @brief Whether the hashed issuer fingerprint used by has_keyfp()/keyfp() has an
+     *        acceptable version octet.
+     * RFC 9580 §5.2.3.35 requires that octet to equal the signature version. A mismatch makes
+     * the signature malformed. This is enforced for v4 and v6 only. LibrePGP does not require
+     * rejecting a v5 mismatch, and older RNP builds wrote octet 4 for every signature when
+     * crypto-refresh was off, so a v5 signature is not rejected here.
+     */
+    bool issuer_fp_version_matches() const noexcept;
+
     /** @brief Set signing key's fingerprint. Works only for signatures with version 4 and up,
      *         so version should be set prior to fingerprint. */
     void set_keyfp(const Fingerprint &fp);
+
+#if defined(ENABLE_CRYPTO_REFRESH)
+    /** @brief Add the intended recipient fingerprint subpacket (RFC 9580, 5.2.3.36).
+     *         Several subpackets may be added. Works for signatures with version 4 and up,
+     *         so version should be set prior to it. */
+    void set_intended_recipient_fp(const Fingerprint &fp, uint8_t key_version, bool critical);
+#endif
 
     /**
      * @brief Get signature's creation time
@@ -397,7 +417,7 @@ class Signature {
      * @param pkt packet body with data.
      * @return RNP_SUCCESS or error code if failed. May also throw an exception.
      */
-    rnp_result_t parse(pgp_packet_body_t &pkt);
+    rnp_result_t parse(pgp_packet_body_t &pkt, size_t depth = 0);
 
     /**
      * @brief Parse signature packet from source.

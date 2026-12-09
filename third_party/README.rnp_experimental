@@ -2,7 +2,7 @@ Directory ./rnp_experimental contains a second copy of rnp which has been
 obtained from:
 https://github.com/rnpgp/rnp
 
-[commit 4f5c4e6e9b9a895762290bf03ed342ea8e69bbd2]
+[commit 431db332bbc7977a294e70ee3e3f7e0d7255efa5]
 
 rnp_experimental is used to test an unreleased RNP upstream snapshot
 in Thunderbird Daily builds.

@@ -31,6 +31,7 @@
 #include <cstdint>
 #include "config.h"
 #include "mpi.hpp"
+#include "secure_bytes.h"
 #include <cassert>
 #include <memory>
 #include <openssl/bn.h>
@@ -48,6 +49,42 @@
 #endif
 
 namespace rnp {
+
+/* Wipes the contents of the wrapped container on destruction, covering
+ * all exit paths of functions that hold secret material in plain
+ * vectors (Cure53 RIB-01-008). */
+class VectorWipe {
+    std::vector<uint8_t> *v_;
+
+  public:
+    explicit VectorWipe(std::vector<uint8_t> &v) : v_(&v)
+    {
+    }
+    ~VectorWipe()
+    {
+        secure_wipe(v_->data(), v_->size());
+    }
+    VectorWipe(const VectorWipe &) = delete;
+    VectorWipe &operator=(const VectorWipe &) = delete;
+};
+
+/* Same for a raw buffer with fixed extent. */
+class MemWipe {
+    void * buf_;
+    size_t len_;
+
+  public:
+    MemWipe(void *buf, size_t len) : buf_(buf), len_(len)
+    {
+    }
+    ~MemWipe()
+    {
+        secure_wipe(buf_, len_);
+    }
+    MemWipe(const MemWipe &) = delete;
+    MemWipe &operator=(const MemWipe &) = delete;
+};
+
 class bn {
     BIGNUM *      _bn;
     const BIGNUM *_c_bn;
@@ -73,7 +110,7 @@ class bn {
 
         _bn = BN_new();
         if (_bn && !BN_bin2bn(val->data(), val->size(), _bn)) {
-            BN_free(_bn);
+            BN_clear_free(_bn);
             _bn = NULL;
         }
     }
@@ -92,7 +129,7 @@ class bn {
         if (&src == this) {
             return *this;
         }
-        BN_free(_bn);
+        BN_clear_free(_bn);
         _bn = src._bn;
         src._bn = NULL;
         _c_bn = src._c_bn;
@@ -102,7 +139,7 @@ class bn {
 
     ~bn()
     {
-        BN_free(_bn);
+        BN_clear_free(_bn);
     }
 
     explicit operator bool() const
@@ -113,7 +150,7 @@ class bn {
     BIGNUM **
     ptr() noexcept
     {
-        BN_free(_bn);
+        BN_clear_free(_bn);
         _bn = NULL;
         return &_bn;
     }
@@ -186,16 +223,6 @@ struct BNCtxDeleter {
 };
 
 using BNCtx = std::unique_ptr<BN_CTX, BNCtxDeleter>;
-
-struct BNRecpCtxDeleter {
-    void
-    operator()(BN_RECP_CTX *ptr) const
-    {
-        BN_RECP_CTX_free(ptr);
-    }
-};
-
-using BNRecpCtx = std::unique_ptr<BN_RECP_CTX, BNRecpCtxDeleter>;
 
 struct BNMontCtxDeleter {
     void
@@ -325,6 +352,16 @@ struct ParamDeleter {
     void
     operator()(OSSL_PARAM *ptr) const
     {
+        if (!ptr) {
+            return;
+        }
+        /* scrub the parameter data, which carries raw key material, before
+         * the array itself is released */
+        for (OSSL_PARAM *p = ptr; p->key != NULL; p++) {
+            if (p->data != NULL && p->data_size > 0) {
+                OPENSSL_cleanse(p->data, p->data_size);
+            }
+        }
         OSSL_PARAM_free(ptr);
     }
 };

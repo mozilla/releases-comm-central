@@ -33,7 +33,13 @@
 #include "types.h"
 #include "ossl_utils.hpp"
 #include <openssl/evp.h>
+#include <openssl/opensslv.h>
 #include <cassert>
+
+#if defined(LIBRESSL_VERSION_NUMBER) || defined(OPENSSL_IS_BORINGSSL) || \
+  OPENSSL_VERSION_NUMBER < 0x30500000L
+#error "OpenSSL PQC support requires OpenSSL 3.5 or newer."
+#endif
 
 namespace {
 
@@ -116,11 +122,15 @@ sphincsplus_generate_keypair(rnp::RNG *rng, pgp_pubkey_alg_t alg)
     rnp::ossl::evp::PKey pkey(pkey_raw);
 
     size_t pub_len = 0, priv_len = 0;
-    EVP_PKEY_get_raw_public_key(pkey.get(), NULL, &pub_len);
-    EVP_PKEY_get_raw_private_key(pkey.get(), NULL, &priv_len);
+    if (EVP_PKEY_get_raw_public_key(pkey.get(), NULL, &pub_len) <= 0 ||
+        EVP_PKEY_get_raw_private_key(pkey.get(), NULL, &priv_len) <= 0) {
+        RNP_LOG("failed to get SLH-DSA key sizes: %s", rnp::ossl::latest_err());
+        throw rnp::rnp_exception(RNP_ERROR_GENERIC);
+    }
 
     std::vector<uint8_t> pub(pub_len);
     std::vector<uint8_t> priv(priv_len);
+    rnp::VectorWipe      priv_wipe{priv};
     if (EVP_PKEY_get_raw_public_key(pkey.get(), pub.data(), &pub_len) <= 0 ||
         EVP_PKEY_get_raw_private_key(pkey.get(), priv.data(), &priv_len) <= 0) {
         RNP_LOG("failed to extract SLH-DSA key material: %s", rnp::ossl::latest_err());
@@ -148,7 +158,9 @@ pgp_sphincsplus_private_key_t::sign(rnp::RNG *                   rng,
                                     const uint8_t *              msg,
                                     size_t                       msg_len) const
 {
-    assert(is_initialized_);
+    if (!is_initialized_) {
+        throw rnp::rnp_exception(RNP_ERROR_BAD_STATE);
+    }
     auto pkey = load_slhdsa_privkey(key_encoded_, pk_alg_);
     if (!pkey) {
         RNP_LOG("failed to load SLH-DSA private key: %s", rnp::ossl::latest_err());
@@ -179,7 +191,9 @@ pgp_sphincsplus_public_key_t::verify(const pgp_sphincsplus_signature_t *sig,
                                      const uint8_t *                    msg,
                                      size_t                             msg_len) const
 {
-    assert(is_initialized_);
+    if (!is_initialized_) {
+        throw rnp::rnp_exception(RNP_ERROR_BAD_STATE);
+    }
     auto pkey = load_slhdsa_pubkey(key_encoded_, pk_alg_);
     if (!pkey) {
         RNP_LOG("failed to load SLH-DSA public key: %s", rnp::ossl::latest_err());

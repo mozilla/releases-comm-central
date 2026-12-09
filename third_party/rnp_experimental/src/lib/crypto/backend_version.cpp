@@ -27,7 +27,8 @@
 #include "backend_version.h"
 #include "logging.h"
 #if defined(CRYPTO_BACKEND_BOTAN)
-#include <botan/version.h>
+#include <botan/ffi.h>
+#include <cstdio>
 #elif defined(CRYPTO_BACKEND_OPENSSL)
 #include <openssl/opensslv.h>
 #include <openssl/crypto.h>
@@ -53,7 +54,11 @@ backend_string()
 #if defined(CRYPTO_BACKEND_BOTAN)
     return "Botan";
 #elif defined(CRYPTO_BACKEND_OPENSSL)
+#if defined(LIBRESSL_VERSION_NUMBER)
+    return "LibreSSL";
+#else
     return "OpenSSL";
+#endif
 #else
 #error "Unknown backend"
 #endif
@@ -63,16 +68,24 @@ const char *
 backend_version()
 {
 #if defined(CRYPTO_BACKEND_BOTAN)
-    return Botan::short_version_cstr();
+    static char version[32] = {};
+    if (!version[0]) {
+        snprintf(version,
+                 sizeof(version),
+                 "%u.%u.%u",
+                 botan_version_major(),
+                 botan_version_minor(),
+                 botan_version_patch());
+    }
+    return version;
 #elif defined(CRYPTO_BACKEND_OPENSSL)
     /* Use regexp to retrieve version (second word) from version string
-     * like "OpenSSL 1.1.1l  24 Aug 2021"
-     * */
+     * like "OpenSSL 1.1.1l  24 Aug 2021" or "LibreSSL 4.3.2". */
     static char version[32] = {};
     if (version[0]) {
         return version;
     }
-    const char *   reg = "OpenSSL (([0-9]+\\.[0-9]+\\.[0-9]+)[a-z]*(-[a-z0-9]+)*) ";
+    const char *   reg = "(OpenSSL|LibreSSL) (([0-9]+\\.[0-9]+\\.[0-9]+)[a-z]*(-[a-z0-9]+)*)";
 #ifndef RNP_USE_STD_REGEX
     static regex_t r;
     regmatch_t     matches[5];
@@ -89,9 +102,9 @@ backend_version()
         RNP_LOG("regexec() failed on %s: %d", ver, res);
         return "unknown";
     }
-    assert(sizeof(version) > matches[1].rm_eo - matches[1].rm_so);
-    memcpy(version, ver + matches[1].rm_so, matches[1].rm_eo - matches[1].rm_so);
-    version[matches[1].rm_eo - matches[1].rm_so] = '\0';
+    assert(sizeof(version) > matches[2].rm_eo - matches[2].rm_so);
+    memcpy(version, ver + matches[2].rm_so, matches[2].rm_eo - matches[2].rm_so);
+    version[matches[2].rm_eo - matches[2].rm_so] = '\0';
 #else
     static std::regex re(reg, std::regex_constants::extended);
     std::smatch       result;
@@ -100,8 +113,8 @@ backend_version()
         RNP_LOG("std::regex_search failed on \"%s\"", ver.c_str());
         return "unknown";
     }
-    assert(sizeof(version) > result[1].str().size());
-    strncpy(version, result[1].str().c_str(), sizeof(version) - 1);
+    assert(sizeof(version) > result[2].str().size());
+    strncpy(version, result[2].str().c_str(), sizeof(version) - 1);
 #endif
     return version;
 #else

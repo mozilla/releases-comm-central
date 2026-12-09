@@ -126,8 +126,6 @@ KeyStore::write()
 
     /* write g10 key store to the directory */
     if (format == KeyFormat::G10) {
-        char chpath[MAXPATHLEN];
-
         struct stat path_stat;
         if (rnp_stat(path.c_str(), &path_stat) != -1) {
             if (!S_ISDIR(path_stat.st_mode)) {
@@ -147,9 +145,11 @@ KeyStore::write()
 
         for (auto &key : keys) {
             auto grip = bin_to_hex(key.grip().data(), key.grip().size());
-            snprintf(chpath, sizeof(chpath), "%s/%s.key", path.c_str(), grip.c_str());
+            /* no MAXPATHLEN-sized buffer: GNU/Hurd does not define it, and a
+             * std::string cannot truncate long paths */
+            std::string chpath = path + "/" + grip + ".key";
 
-            if (init_tmpfile_dest(&keydst, chpath, true)) {
+            if (init_tmpfile_dest(&keydst, chpath.c_str(), true)) {
                 RNP_LOG("failed to create file");
                 return false;
             }
@@ -240,9 +240,16 @@ KeyStore::refresh_subkey_grips(Key &key)
             if (subsig.sig.type() != PGP_SIG_SUBKEY) {
                 continue;
             }
-            if (subsig.sig.has_keyfp() && (key.fp() == subsig.sig.keyfp())) {
-                found = true;
-                break;
+            if (subsig.sig.has_keyfp()) {
+                /* Version mismatch: do not use this signature's key id. A matching
+                 * version with different fingerprint bytes still falls through, as before. */
+                if (!subsig.sig.issuer_fp_version_matches()) {
+                    continue;
+                }
+                if (key.fp() == subsig.sig.keyfp()) {
+                    found = true;
+                    break;
+                }
             }
             if (subsig.sig.has_keyid() && (key.keyid() == subsig.sig.keyid())) {
                 found = true;
@@ -649,9 +656,15 @@ KeyStore::primary_key(const Key &subkey)
         }
 
         Key *primary = get_signer(subsig.sig);
-        if (primary && primary->is_primary()) {
-            return primary;
+        if (!primary || !primary->is_primary()) {
+            continue;
         }
+        /* Fingerprint lookup ignores the version octet. Do not bind a subkey to a
+         * primary whose issuer fingerprint version does not match the signature. */
+        if (subsig.sig.has_keyfp() && !subsig.sig.issuer_fp_version_matches()) {
+            continue;
+        }
+        return primary;
     }
     return nullptr;
 }

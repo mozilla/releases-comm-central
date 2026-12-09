@@ -109,6 +109,30 @@ typedef struct pgp_key_sequence_t {
     std::vector<pgp_transferable_key_t> keys;
 } pgp_key_sequence_t;
 
+/**
+ * @brief Whether a key-loading error may be skipped instead of failing the load.
+ *
+ * Unsupported-algorithm entries (RNP_ERROR_NOT_SUPPORTED) are always skippable,
+ * regardless of the lenient mode. Malformed entries (RNP_ERROR_BAD_FORMAT) are
+ * skippable only in the lenient (skiperrors) mode. Any other error is fatal.
+ */
+bool error_skippable(rnp_result_t ret, bool skiperrors) noexcept;
+
+/**
+ * @brief Describe a provisional post-quantum algorithm identifier used by rnp 0.18.x.
+ *
+ * rnp 0.18.x used public key algorithm identifiers 105 to 119 for the post-quantum
+ * algorithms while their specification was still a draft. RFC 9980 specifies identifiers 30
+ * to 36, and the Internet-Draft draft-ietf-openpgp-nist-bp-comp specifies identifiers 37 to
+ * 44. The composite algorithms also use other elliptic curves now, so a key that carries a
+ * provisional identifier cannot be read. The identifiers are recognized to explain why such
+ * a key is skipped.
+ *
+ * @param alg public key algorithm identifier from a key packet
+ * @return a description of the identifier, or nullptr if alg is not one of them
+ */
+const char *legacy_pqc_alg_description(pgp_pubkey_alg_t alg) noexcept;
+
 /* Process single primary key or subkey, skipping all key-related packets on error.
    If key.key.tag is zero, then (on success) result is subkey and it is stored in
    key.subkeys[0].
@@ -121,6 +145,10 @@ rnp_result_t process_pgp_key_auto(pgp_source_t &          src,
                                   bool                    skiperrors);
 
 rnp_result_t process_pgp_keys(pgp_source_t &src, pgp_key_sequence_t &keys, bool skiperrors);
+
+/* Skip packets which must be ignored per RFC 9580: unknown non-critical packets
+ * (type IDs 40-63) and padding packets. Returns false on a read error. */
+bool skip_ignorable_packets(pgp_source_t &src);
 
 rnp_result_t process_pgp_key(pgp_source_t &src, pgp_transferable_key_t &key, bool skiperrors);
 

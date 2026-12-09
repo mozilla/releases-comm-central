@@ -80,11 +80,112 @@ skip_pgp_packets(pgp_source_t &src, const std::set<pgp_pkt_type_t> &pkts)
     return true;
 }
 
+bool
+error_skippable(rnp_result_t ret, bool skiperrors) noexcept
+{
+    if (ret == RNP_ERROR_NOT_SUPPORTED) {
+        return true;
+    }
+    return skiperrors && (ret == RNP_ERROR_BAD_FORMAT);
+}
+
+/* rnp 0.18.x used the provisional identifiers 105 to 119 as constants of its own enum, so the
+ * constants no longer exist and the values are unknown to this version. Identifiers 105, 107
+ * and 109 lie in the private or experimental range 100 to 110 of the OpenPGP algorithm
+ * registry, and 111 to 119 are unassigned there, so no key that rnp 0.19.0 writes carries
+ * them. RFC 9980 specifies identifiers 30 to 36, and the Internet-Draft
+ * draft-ietf-openpgp-nist-bp-comp specifies identifiers 37 to 44. */
+const char *
+legacy_pqc_alg_description(pgp_pubkey_alg_t alg) noexcept
+{
+    switch ((int) alg) {
+    case 105:
+        return "algorithm 105 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-KEM-768 + X25519, which RFC 9980 replaced with identifier 35";
+    case 107:
+        return "algorithm 107 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-DSA-65 + Ed25519, which RFC 9980 replaced with identifier 30";
+    case 109:
+        return "algorithm 109 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for SLH-DSA-SHA2, which RFC 9980 did not standardize";
+    case 111:
+        return "algorithm 111 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-KEM-768 + NIST P-256, which rnp 0.19.0 replaced with ML-KEM-768 "
+               "+ NIST P-384 under identifier 37";
+    case 112:
+        return "algorithm 112 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-KEM-1024 + NIST P-384, which rnp 0.19.0 replaced with "
+               "ML-KEM-1024 + NIST P-521 under identifier 38";
+    case 113:
+        return "algorithm 113 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-KEM-768 + brainpoolP256r1, which rnp 0.19.0 replaced with "
+               "ML-KEM-768 + brainpoolP384r1 under identifier 39";
+    case 114:
+        return "algorithm 114 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-KEM-1024 + brainpoolP384r1, which rnp 0.19.0 replaced with "
+               "ML-KEM-1024 + brainpoolP512r1 under identifier 40";
+    case 115:
+        return "algorithm 115 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-DSA-65 + NIST P-256, which rnp 0.19.0 replaced with ML-DSA-65 + "
+               "NIST P-384 under identifier 41";
+    case 116:
+        return "algorithm 116 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-DSA-87 + NIST P-384, which rnp 0.19.0 replaced with ML-DSA-87 + "
+               "NIST P-521 under identifier 42";
+    case 117:
+        return "algorithm 117 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-DSA-65 + brainpoolP256r1, which rnp 0.19.0 replaced with "
+               "ML-DSA-65 + brainpoolP384r1 under identifier 43";
+    case 118:
+        return "algorithm 118 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for ML-DSA-87 + brainpoolP384r1, which rnp 0.19.0 replaced with "
+               "ML-DSA-87 + brainpoolP512r1 under identifier 44";
+    case 119:
+        return "algorithm 119 is the provisional post-quantum identifier that rnp 0.18.x "
+               "used for SLH-DSA-SHAKE, which RFC 9980 replaced with identifiers 32, 33 and "
+               "34 (SLH-DSA-SHAKE-128s, 128f and 256s)";
+    default:
+        return nullptr;
+    }
+}
+
+/* RFC 9580, 4.3: packets with type IDs 40-63 are non-critical, so packets of
+ * these types unknown to us MUST be ignored when encountered in a packet
+ * sequence. This also covers padding packets (5.14), which must be ignored
+ * wherever they appear. */
+static bool
+pkt_is_ignorable(int ptag)
+{
+    return ((ptag >= 40) && (ptag <= 63)) || (ptag == PGP_PKT_PADDING);
+}
+
+bool
+skip_ignorable_packets(pgp_source_t &src)
+{
+    int pkt = stream_pkt_type(src);
+    while (pkt_is_ignorable(pkt)) {
+        uint64_t ppos = src.readb;
+        RNP_LOG("skipping non-critical packet %d at %" PRIu64, pkt, ppos);
+        if (stream_skip_packet(&src)) {
+            RNP_LOG("failed to skip packet at %" PRIu64, ppos);
+            return false;
+        }
+        pkt = stream_pkt_type(src);
+    }
+    return pkt >= 0;
+}
+
 static rnp_result_t
 process_pgp_key_signatures(pgp_source_t &src, pgp::pkt::Signatures &sigs, bool skiperrors)
 {
     int ptag;
-    while ((ptag = stream_pkt_type(src)) == PGP_PKT_SIGNATURE) {
+    while (true) {
+        if (!skip_ignorable_packets(src) && src.error()) {
+            return RNP_ERROR_READ;
+        }
+        if ((ptag = stream_pkt_type(src)) != PGP_PKT_SIGNATURE) {
+            break;
+        }
         uint64_t sigpos = src.readb;
         try {
             pgp::pkt::Signature sig;
@@ -134,6 +235,9 @@ process_pgp_subkey(pgp_source_t &src, pgp_transferable_subkey_t &subkey, bool sk
     int ptag;
     subkey = pgp_transferable_subkey_t();
     uint64_t keypos = src.readb;
+    if (!skip_ignorable_packets(src) && src.error()) {
+        return RNP_ERROR_READ;
+    }
     if (!is_subkey_pkt(ptag = stream_pkt_type(src))) {
         RNP_LOG("wrong subkey ptag: %d at %" PRIu64, ptag, keypos);
         return RNP_ERROR_BAD_FORMAT;
@@ -167,7 +271,15 @@ process_pgp_key_auto(pgp_source_t &          src,
 {
     key = {};
     uint64_t srcpos = src.readb;
-    int      ptag = stream_pkt_type(src);
+    if (!skip_ignorable_packets(src) && src.error()) {
+        return RNP_ERROR_READ;
+    }
+    int ptag = stream_pkt_type(src);
+    if (ptag <= 0) {
+        /* eof or invalid header: only ignorable packets were skipped, if any */
+        RNP_LOG("wrong key tag: %d at pos %" PRIu64, ptag, src.readb);
+        return (ptag == 0) ? RNP_ERROR_BAD_STATE : RNP_ERROR_BAD_FORMAT;
+    }
     if (is_subkey_pkt(ptag) && allowsub) {
         pgp_transferable_subkey_t subkey;
         rnp_result_t              ret = process_pgp_subkey(src, subkey, skiperrors);
@@ -184,16 +296,6 @@ process_pgp_key_auto(pgp_source_t &          src,
             ret = RNP_ERROR_BAD_STATE;
         }
         return ret;
-    }
-
-    /* In permissive mode, skip private/experimental packets (tags 60-63, RFC 4880 §4.3)
-     * instead of aborting the import. */
-    if (skiperrors && (ptag >= 60) && (ptag <= 63)) {
-        RNP_LOG("skipping experimental packet tag %d at pos %" PRIu64, ptag, src.readb);
-        if (stream_skip_packet(&src)) {
-            return RNP_ERROR_READ;
-        }
-        return RNP_ERROR_BAD_FORMAT;
     }
 
     rnp_result_t ret = RNP_ERROR_BAD_FORMAT;
@@ -247,10 +349,19 @@ process_pgp_keys(pgp_source_t &src, pgp_key_sequence_t &keys, bool skiperrors)
         if (armor.eof()) {
             break;
         }
+        /* RFC 9580, 4.3: ignore unknown non-critical and padding packets anywhere
+         * in the sequence */
+        if (!skip_ignorable_packets(armor.src()) && armor.error()) {
+            keys.keys.clear();
+            return RNP_ERROR_READ;
+        }
+        if (armor.eof()) {
+            break;
+        }
         /* Attempt to read the next key */
         pgp_transferable_key_t curkey;
         rnp_result_t ret = process_pgp_key_auto(armor.src(), curkey, false, skiperrors);
-        if (ret && (!skiperrors || (ret != RNP_ERROR_BAD_FORMAT))) {
+        if (ret && !error_skippable(ret, skiperrors)) {
             keys.keys.clear();
             return ret;
         }
@@ -259,7 +370,14 @@ process_pgp_keys(pgp_source_t &src, pgp_key_sequence_t &keys, bool skiperrors)
             continue;
         }
         has_secret |= (curkey.key.tag == PGP_PKT_SECRET_KEY);
-        has_public |= (curkey.key.tag == PGP_PKT_PUBLIC_KEY);
+        /* public primary key with secret subkey(s) is not a public key, see #1469 */
+        if (curkey.key.tag == PGP_PKT_PUBLIC_KEY) {
+            bool sec_sub = false;
+            for (auto &subkey : curkey.subkeys) {
+                sec_sub |= (subkey.subkey.tag == PGP_PKT_SECRET_SUBKEY);
+            }
+            has_public |= !sec_sub;
+        }
 
         keys.keys.emplace_back(std::move(curkey));
     }
@@ -292,6 +410,21 @@ process_pgp_key(pgp_source_t &src, pgp_transferable_key_t &key, bool skiperrors)
     }
 
     rnp_result_t ret = key.key.parse(armor.src());
+    if (ret == RNP_ERROR_NOT_SUPPORTED) {
+        /* unknown or unsupported-in-this-build key algorithm: skip the rest of
+         * this transferable key (user ids, subkeys) and let the caller continue
+         * with the next one, see issue #2370 */
+        RNP_LOG("skipping key with unsupported algorithm at %" PRIu64, keypos);
+        key.key = {};
+        skip_pgp_packets(armor.src(),
+                         {PGP_PKT_TRUST,
+                          PGP_PKT_SIGNATURE,
+                          PGP_PKT_USER_ID,
+                          PGP_PKT_USER_ATTR,
+                          PGP_PKT_PUBLIC_SUBKEY,
+                          PGP_PKT_SECRET_SUBKEY});
+        return ret;
+    }
     if (ret) {
         RNP_LOG("failed to parse key pkt at %" PRIu64, keypos);
         key.key = {};
@@ -308,7 +441,13 @@ process_pgp_key(pgp_source_t &src, pgp_transferable_key_t &key, bool skiperrors)
     }
 
     /* user ids/attrs with signatures */
-    while ((ptag = stream_pkt_type(armor.src())) > 0) {
+    while (true) {
+        if (!skip_ignorable_packets(armor.src()) && armor.src().error()) {
+            return RNP_ERROR_READ;
+        }
+        if ((ptag = stream_pkt_type(armor.src())) <= 0) {
+            break;
+        }
         if ((ptag != PGP_PKT_USER_ID) && (ptag != PGP_PKT_USER_ATTR)) {
             break;
         }
@@ -327,16 +466,20 @@ process_pgp_key(pgp_source_t &src, pgp_transferable_key_t &key, bool skiperrors)
     }
 
     /* subkeys with signatures */
-    while ((ptag = stream_pkt_type(armor.src())) > 0) {
-        if (!is_subkey_pkt(ptag)) {
+    while (ptag > 0) {
+        if (!skip_ignorable_packets(armor.src()) && armor.src().error()) {
+            return RNP_ERROR_READ;
+        }
+        if (!is_subkey_pkt(ptag = stream_pkt_type(armor.src()))) {
             break;
         }
 
         pgp_transferable_subkey_t subkey;
         ret = process_pgp_subkey(armor.src(), subkey, skiperrors);
-        if ((ret == RNP_ERROR_BAD_FORMAT) && skiperrors &&
+        if (((ret == RNP_ERROR_BAD_FORMAT) && skiperrors ||
+             (ret == RNP_ERROR_NOT_SUPPORTED)) &&
             skip_pgp_packets(armor.src(), {PGP_PKT_TRUST, PGP_PKT_SIGNATURE})) {
-            /* skip malformed subkey */
+            /* skip malformed subkey or subkey with unsupported algorithm */
             continue;
         }
         if (ret) {
@@ -735,7 +878,6 @@ encrypt_secret_key(pgp_key_pkt_t *key, const char *password, rnp::RNG &rng)
     try {
         /* build secret key data */
         pgp_packet_body_t body(PGP_PKT_RESERVED);
-        body.mark_secure();
         write_secret_key_mpis(body, *key);
 
         /* check whether data is not encrypted */
@@ -1141,8 +1283,18 @@ pgp_key_pkt_t::parse(pgp_source_t &src)
     alg = (pgp_pubkey_alg_t) analg;
     material = pgp::KeyMaterial::create(alg);
     if (!material) {
-        RNP_LOG("unknown key algorithm: %d", (int) alg);
-        return RNP_ERROR_BAD_FORMAT;
+        /* Unknown or unsupported-in-this-build algorithm (for example a PQC
+         * algorithm when the build has ENABLE_PQC off, issue #2370). The whole
+         * packet is already framed and read, so skip the rest of it and let the
+         * caller skip the key while continuing with the rest of the keyring. */
+        const char *legacy = legacy_pqc_alg_description(alg);
+        if (legacy) {
+            RNP_LOG("%s; the key cannot be read and must be regenerated", legacy);
+        } else {
+            RNP_LOG("unknown key algorithm: %d", (int) alg);
+        }
+        pkt.skip(pkt.left());
+        return RNP_ERROR_NOT_SUPPORTED;
     }
     switch (version) {
     case PGP_V2:
@@ -1172,7 +1324,7 @@ pgp_key_pkt_t::parse(pgp_source_t &src)
 
 #if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
     /* PQC only for v6 keys aside from MLKEM768+X25519 */
-    if (rnp::Key::is_pqc_alg(alg) && version < PGP_V6 && alg != PGP_PKA_KYBER768_X25519) {
+    if (rnp::Key::is_pqc_v6_only_alg(alg) && version < PGP_V6) {
         RNP_LOG("Invalid algorithm for key version");
         return RNP_ERROR_BAD_FORMAT;
     }
@@ -1185,6 +1337,13 @@ pgp_key_pkt_t::parse(pgp_source_t &src)
 
     /* fill hashed data used for signatures */
     pub_data.assign(pkt.data(), pkt.data() + pkt.size() - pkt.left());
+
+    /* the algorithm-specific fields must exactly fill a public key packet
+     * body; secret key packets continue with the protection fields below */
+    if (!is_secret_key_pkt(tag) && pkt.left()) {
+        RNP_LOG("extra data at the end of the key packet");
+        return RNP_ERROR_BAD_FORMAT;
+    }
 
     /* secret key fields if any */
     if (is_secret_key_pkt(tag)) {

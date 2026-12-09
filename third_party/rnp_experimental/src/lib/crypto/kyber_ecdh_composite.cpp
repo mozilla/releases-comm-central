@@ -31,13 +31,17 @@
 #include "ecdh_utils.h"
 #include "kem_combiner.hpp"
 #if defined(CRYPTO_BACKEND_BOTAN)
-#include <botan/rfc3394.h>
-#include <botan/symkey.h>
+#include <botan/ffi.h>
+#include <cstdio>
 #elif defined(CRYPTO_BACKEND_OPENSSL)
 #include <openssl/evp.h>
 #include "ossl_utils.hpp"
 #endif
 #include <cassert>
+
+/* Buffer for the AES key wrap algorithm name, like "AES-256", including the
+ * terminating zero */
+static constexpr size_t AESKW_ALG_NAME_LEN = 16;
 
 pgp_kyber_ecdh_composite_key_t::~pgp_kyber_ecdh_composite_key_t()
 {
@@ -229,20 +233,20 @@ pgp_kyber_ecdh_composite_private_key_t::pgp_kyber_ecdh_composite_private_key_t(
   const uint8_t *key_encoded, size_t key_encoded_len, pgp_pubkey_alg_t pk_alg)
     : pk_alg_(pk_alg)
 {
-    parse_component_keys(std::vector<uint8_t>(key_encoded, key_encoded + key_encoded_len));
+    parse_component_keys(key_encoded, key_encoded_len);
 }
 
 pgp_kyber_ecdh_composite_private_key_t::pgp_kyber_ecdh_composite_private_key_t(
   std::vector<uint8_t> const &key_encoded, pgp_pubkey_alg_t pk_alg)
     : pk_alg_(pk_alg)
 {
-    parse_component_keys(key_encoded);
+    parse_component_keys(key_encoded.data(), key_encoded.size());
 }
 
 pgp_kyber_ecdh_composite_private_key_t::pgp_kyber_ecdh_composite_private_key_t(
-  std::vector<uint8_t> const &ecdh_key_encoded,
-  std::vector<uint8_t> const &kyber_key_encoded,
-  pgp_pubkey_alg_t            pk_alg)
+  const rnp::SecureBytes &ecdh_key_encoded,
+  const rnp::SecureBytes &kyber_key_encoded,
+  pgp_pubkey_alg_t        pk_alg)
     : pk_alg_(pk_alg)
 {
     if (ecdh_curve_privkey_size(pk_alg_to_curve_id(pk_alg)) != ecdh_key_encoded.size() ||
@@ -293,9 +297,10 @@ pgp_kyber_ecdh_composite_private_key_t::encoded_size(pgp_pubkey_alg_t pk_alg)
 }
 
 void
-pgp_kyber_ecdh_composite_private_key_t::parse_component_keys(std::vector<uint8_t> key_encoded)
+pgp_kyber_ecdh_composite_private_key_t::parse_component_keys(const uint8_t *key_encoded,
+                                                             size_t         key_encoded_len)
 {
-    if (key_encoded.size() != encoded_size(pk_alg_)) {
+    if (key_encoded_len != encoded_size(pk_alg_)) {
         RNP_LOG("ML-KEM composite key format invalid: length mismatch");
         throw rnp::rnp_exception(RNP_ERROR_BAD_PARAMETERS);
     }
@@ -305,9 +310,9 @@ pgp_kyber_ecdh_composite_private_key_t::parse_component_keys(std::vector<uint8_t
     size_t            split_at = ecdh_curve_privkey_size(pk_alg_to_curve_id(pk_alg_));
 
     kyber_key_ = std::unique_ptr<pgp_kyber_private_key_t>(new pgp_kyber_private_key_t(
-      key_encoded.data() + split_at, key_encoded.size() - split_at, kyber_param));
-    ecdh_key_ = std::unique_ptr<ecdh_kem_private_key_t>(
-      new ecdh_kem_private_key_t(key_encoded.data(), split_at, ecdh_curve));
+      rnp::SecureBytes(key_encoded + split_at, key_encoded + key_encoded_len), kyber_param));
+    ecdh_key_ = std::unique_ptr<ecdh_kem_private_key_t>(new ecdh_kem_private_key_t(
+      rnp::SecureBytes(key_encoded, key_encoded + split_at), ecdh_curve));
 
     is_initialized_ = true;
 }
@@ -332,7 +337,15 @@ pgp_kyber_ecdh_composite_private_key_t::decrypt(
     }
 
     // Compute (eccKeyShare) := eccKem.decap(eccCipherText, eccPrivateKey)
-    pgp_curve_t          curve = pk_alg_to_curve_id(pk_alg_);
+    pgp_curve_t curve = pk_alg_to_curve_id(pk_alg_);
+    /* the composite ciphertext must hold the ECDH ephemeral key share and
+     * the ML-KEM ciphertext, exactly as assembled on the encrypting side */
+    if (enc->composite_ciphertext.size() !=
+        ecdh_curve_ephemeral_size(curve) +
+          kyber_ciphertext_size(pk_alg_to_kyber_id(pk_alg_))) {
+        RNP_LOG("invalid kyber-ecdh composite ciphertext length");
+        return RNP_ERROR_BAD_PARAMETERS;
+    }
     std::vector<uint8_t> ecdh_encapsulated_keyshare = std::vector<uint8_t>(
       enc->composite_ciphertext.data(),
       enc->composite_ciphertext.data() + ecdh_curve_ephemeral_size(curve));
@@ -346,11 +359,14 @@ pgp_kyber_ecdh_composite_private_key_t::decrypt(
     std::vector<uint8_t> kyber_encapsulated_keyshare = std::vector<uint8_t>(
       enc->composite_ciphertext.begin() + ecdh_curve_ephemeral_size(curve),
       enc->composite_ciphertext.end());
-    kyber_keyshare = kyber_key_->decapsulate(
-      rng, kyber_encapsulated_keyshare.data(), kyber_encapsulated_keyshare.size());
-    if (res) {
+    /* kyber decapsulation reports failures via rnp::rnp_exception; map it to
+     * the error code here, so this method does not throw */
+    try {
+        kyber_keyshare = kyber_key_->decapsulate(
+          rng, kyber_encapsulated_keyshare.data(), kyber_encapsulated_keyshare.size());
+    } catch (const rnp::rnp_exception &e) {
         RNP_LOG("error when decrypting kyber-ecdh encrypted session key");
-        return res;
+        return e.code();
     }
 
     // Compute KEK
@@ -361,19 +377,24 @@ pgp_kyber_ecdh_composite_private_key_t::decrypt(
                                    ecdh_kyber_pub_key.get_ecdh_encoded(),
                                    pk_alg());
 #if defined(CRYPTO_BACKEND_BOTAN)
-    Botan::SymmetricKey kek(kek_vec);
-    // Compute sessionKey := AESKeyUnwrap(KEK, C) with AES-256 as per [RFC3394], aborting if
-    // the 64 bit integrity check fails
-    Botan::secure_vector<uint8_t> tmp_out;
-    try {
-        tmp_out =
-          Botan::rfc3394_keyunwrap(Botan::secure_vector<uint8_t>(enc->wrapped_sesskey.begin(),
-                                                                 enc->wrapped_sesskey.end()),
-                                   kek);
-    } catch (const std::exception &e) {
-        RNP_LOG("Keyunwrap failed: %s", e.what());
+    /* Compute sessionKey := AESKeyUnwrap(KEK, C) with AES-256 as per [RFC3394],
+     * aborting if the 64 bit integrity check fails */
+    char name[AESKW_ALG_NAME_LEN];
+    snprintf(name, sizeof(name), "AES-%zu", 8 * kek_vec.size());
+    std::vector<uint8_t> tmp_out(enc->wrapped_sesskey.size());
+    size_t               tmp_out_len = tmp_out.size();
+    if (botan_nist_kw_dec(name,
+                          0,
+                          enc->wrapped_sesskey.data(),
+                          enc->wrapped_sesskey.size(),
+                          kek_vec.data(),
+                          kek_vec.size(),
+                          tmp_out.data(),
+                          &tmp_out_len)) {
+        RNP_LOG("Keyunwrap failed");
         return RNP_ERROR_DECRYPT_FAILED;
     }
+    tmp_out.resize(tmp_out_len);
 
     if (*out_len < tmp_out.size()) {
         RNP_LOG("buffer for decryption result too small");
@@ -429,17 +450,15 @@ pgp_kyber_ecdh_composite_private_key_t::secure_clear()
     is_initialized_ = false;
 }
 
-std::vector<uint8_t>
+rnp::SecureBytes
 pgp_kyber_ecdh_composite_private_key_t::get_encoded() const
 {
     initialized_or_throw();
-    std::vector<uint8_t> result;
-    std::vector<uint8_t> ecdh_key_encoded = ecdh_key_->get_encoded();
-    std::vector<uint8_t> kyber_key_encoded = kyber_key_->get_encoded();
+    rnp::SecureBytes ecdh_key_encoded = ecdh_key_->get_encoded();
+    rnp::SecureBytes kyber_key_encoded = kyber_key_->get_encoded();
 
-    result.insert(result.end(), std::begin(ecdh_key_encoded), std::end(ecdh_key_encoded));
-    result.insert(result.end(), std::begin(kyber_key_encoded), std::end(kyber_key_encoded));
-    return result;
+    ecdh_key_encoded.append(kyber_key_encoded);
+    return ecdh_key_encoded;
 };
 
 pgp_kyber_ecdh_composite_public_key_t::pgp_kyber_ecdh_composite_public_key_t(
@@ -532,15 +551,25 @@ pgp_kyber_ecdh_composite_public_key_t::encrypt(rnp::RNG *                  rng,
                                                                 ecdh_key_.get_encoded(),
                                                                 pk_alg());
 #if defined(CRYPTO_BACKEND_BOTAN)
-    Botan::SymmetricKey kek(kek_vec);
-    // Compute C := AESKeyWrap(KEK, sessionKey) with AES-256 as per [RFC3394] that includes a
-    // 64 bit integrity check
-    try {
-        out->wrapped_sesskey = Botan::unlock(Botan::rfc3394_keywrap(
-          Botan::secure_vector<uint8_t>(session_key, session_key + session_key_len), kek));
-    } catch (const std::exception &e) {
-        RNP_LOG("Keywrap failed: %s", e.what());
-        return RNP_ERROR_ENCRYPT_FAILED;
+    /* Compute C := AESKeyWrap(KEK, sessionKey) with AES-256 as per [RFC3394],
+     * including the 64 bit integrity check */
+    {
+        char name[AESKW_ALG_NAME_LEN];
+        snprintf(name, sizeof(name), "AES-%zu", 8 * kek_vec.size());
+        out->wrapped_sesskey.assign(session_key_len + 8, 0);
+        size_t wrapped_len = out->wrapped_sesskey.size();
+        if (botan_nist_kw_enc(name,
+                              0,
+                              session_key,
+                              session_key_len,
+                              kek_vec.data(),
+                              kek_vec.size(),
+                              out->wrapped_sesskey.data(),
+                              &wrapped_len)) {
+            RNP_LOG("Keywrap failed");
+            return RNP_ERROR_ENCRYPT_FAILED;
+        }
+        out->wrapped_sesskey.resize(wrapped_len);
     }
 #elif defined(CRYPTO_BACKEND_OPENSSL)
     // Compute C := AESKeyWrap(KEK, sessionKey) with AES-256 as per [RFC3394]

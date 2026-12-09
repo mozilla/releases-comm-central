@@ -33,9 +33,15 @@
 #include "types.h"
 #include "ossl_utils.hpp"
 #include <openssl/evp.h>
+#include <openssl/opensslv.h>
 #include <openssl/core_names.h>
 #include <openssl/param_build.h>
 #include <cassert>
+
+#if defined(LIBRESSL_VERSION_NUMBER) || defined(OPENSSL_IS_BORINGSSL) || \
+  OPENSSL_VERSION_NUMBER < 0x30500000L
+#error "OpenSSL PQC support requires OpenSSL 3.5 or newer."
+#endif
 
 namespace {
 
@@ -114,15 +120,19 @@ dilithium_generate_keypair(rnp::RNG *rng, dilithium_parameter_e dilithium_param)
     rnp::ossl::evp::PKey pkey(pkey_raw);
 
     size_t pub_len = 0;
-    EVP_PKEY_get_raw_public_key(pkey.get(), NULL, &pub_len);
+    if (EVP_PKEY_get_raw_public_key(pkey.get(), NULL, &pub_len) <= 0) {
+        RNP_LOG("failed to get ML-DSA public key size: %s", rnp::ossl::latest_err());
+        throw rnp::rnp_exception(RNP_ERROR_GENERIC);
+    }
     std::vector<uint8_t> pub(pub_len);
     if (EVP_PKEY_get_raw_public_key(pkey.get(), pub.data(), &pub_len) <= 0) {
         RNP_LOG("failed to get ML-DSA public key: %s", rnp::ossl::latest_err());
         throw rnp::rnp_exception(RNP_ERROR_GENERIC);
     }
 
-    uint8_t    seed_buf[32];
-    OSSL_PARAM sparams[] = {OSSL_PARAM_construct_octet_string(
+    uint8_t      seed_buf[32];
+    rnp::MemWipe seed_wipe{seed_buf, sizeof(seed_buf)};
+    OSSL_PARAM   sparams[] = {OSSL_PARAM_construct_octet_string(
                               OSSL_PKEY_PARAM_ML_DSA_SEED, seed_buf, sizeof(seed_buf)),
                             OSSL_PARAM_END};
     if (EVP_PKEY_get_params(pkey.get(), sparams) <= 0) {
@@ -141,7 +151,9 @@ dilithium_generate_keypair(rnp::RNG *rng, dilithium_parameter_e dilithium_param)
 std::vector<uint8_t>
 pgp_dilithium_private_key_t::sign(rnp::RNG *rng, const uint8_t *msg, size_t msg_len) const
 {
-    assert(is_initialized_);
+    if (!is_initialized_) {
+        throw rnp::rnp_exception(RNP_ERROR_BAD_STATE);
+    }
     auto pkey = load_dilithium_privkey(key_encoded_, dilithium_param_);
     if (!pkey) {
         RNP_LOG("failed to load ML-DSA private key: %s", rnp::ossl::latest_err());
@@ -173,7 +185,9 @@ pgp_dilithium_public_key_t::verify_signature(const uint8_t *msg,
                                              const uint8_t *signature,
                                              size_t         signature_len) const
 {
-    assert(is_initialized_);
+    if (!is_initialized_) {
+        throw rnp::rnp_exception(RNP_ERROR_BAD_STATE);
+    }
     auto pkey = load_dilithium_pubkey(key_encoded_, dilithium_param_);
     if (!pkey) {
         RNP_LOG("failed to load ML-DSA public key: %s", rnp::ossl::latest_err());

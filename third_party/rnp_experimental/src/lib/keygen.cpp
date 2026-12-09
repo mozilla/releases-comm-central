@@ -27,12 +27,18 @@
 #include "keygen.hpp"
 #include <cassert>
 #include <algorithm>
+#include <rnp/rnp.h> // RNP_ALGNAME_* (and their RNP_EXPERIMENTAL_* guards)
 #include "librekey/key_store_g10.h"
 
 namespace rnp {
 KeygenParams::KeygenParams(pgp_pubkey_alg_t alg, SecurityContext &ctx)
     : alg_(alg), hash_(PGP_HASH_UNKNOWN), version_(PGP_V4), ctx_(ctx)
 {
+#if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
+    if (Key::is_pqc_v6_only_alg(alg)) {
+        version_ = PGP_V6;
+    }
+#endif
     key_params_ = pgp::KeyParams::create(alg);
 }
 
@@ -53,6 +59,12 @@ KeygenParams::check_defaults() noexcept
 bool
 KeygenParams::validate() const noexcept
 {
+#if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
+    if (Key::is_pqc_v6_only_alg(alg()) && (version() < PGP_V6)) {
+        RNP_LOG("Algorithm %d requires a version 6 key", (int) alg());
+        return false;
+    }
+#endif
     return true;
 }
 
@@ -117,23 +129,23 @@ static const id_str_pair pubkey_alg_map[] = {
   {PGP_PKA_X25519, "X25519"},
 #endif
 #if defined(ENABLE_PQC)
-  {PGP_PKA_KYBER768_X25519, "ML-KEM-768_X25519"},
+  {PGP_PKA_KYBER768_X25519, RNP_ALGNAME_KYBER768_X25519},
 #endif
 #if defined(ENABLE_PQC) && defined(ENABLE_CRYPTO_REFRESH)
-  {PGP_PKA_KYBER1024_X448, "Kyber-X448"},
-  {PGP_PKA_KYBER768_P384, "ML-KEM-768_P384"},
-  {PGP_PKA_KYBER1024_P521, "ML-KEM-1024_P521"},
-  {PGP_PKA_KYBER768_BP384, "ML-KEM-768_BP384"},
-  {PGP_PKA_KYBER1024_BP512, "ML-KEM-1024_BP512"},
-  {PGP_PKA_DILITHIUM3_ED25519, "ML-DSA-65_ED25519"},
-  {PGP_PKA_DILITHIUM5_ED448, "Dilithium-ED448"},
-  {PGP_PKA_DILITHIUM3_P384, "ML-DSA-65_P384"},
-  {PGP_PKA_DILITHIUM5_P521, "ML-DSA-87_P521"},
-  {PGP_PKA_DILITHIUM3_BP384, "ML-DSA-65_BP384"},
-  {PGP_PKA_DILITHIUM5_BP512, "ML-DSA-87_BP512"},
-  {PGP_PKA_SPHINCSPLUS_SHAKE_128f, "SLH-DSA-SHAKE-128f"},
-  {PGP_PKA_SPHINCSPLUS_SHAKE_128s, "SLH-DSA-SHAKE-128s"},
-  {PGP_PKA_SPHINCSPLUS_SHAKE_256s, "SLH-DSA-SHAKE-256s"},
+  {PGP_PKA_KYBER1024_X448, RNP_ALGNAME_KYBER1024_X448},
+  {PGP_PKA_KYBER768_P384, RNP_ALGNAME_KYBER768_P384},
+  {PGP_PKA_KYBER1024_P521, RNP_ALGNAME_KYBER1024_P521},
+  {PGP_PKA_KYBER768_BP384, RNP_ALGNAME_KYBER768_BP384},
+  {PGP_PKA_KYBER1024_BP512, RNP_ALGNAME_KYBER1024_BP512},
+  {PGP_PKA_DILITHIUM3_ED25519, RNP_ALGNAME_DILITHIUM3_ED25519},
+  {PGP_PKA_DILITHIUM5_ED448, RNP_ALGNAME_DILITHIUM5_ED448},
+  {PGP_PKA_DILITHIUM3_P384, RNP_ALGNAME_DILITHIUM3_P384},
+  {PGP_PKA_DILITHIUM5_P521, RNP_ALGNAME_DILITHIUM5_P521},
+  {PGP_PKA_DILITHIUM3_BP384, RNP_ALGNAME_DILITHIUM3_BP384},
+  {PGP_PKA_DILITHIUM5_BP512, RNP_ALGNAME_DILITHIUM5_BP512},
+  {PGP_PKA_SPHINCSPLUS_SHAKE_128f, RNP_ALGNAME_SPHINCSPLUS_SHAKE_128f},
+  {PGP_PKA_SPHINCSPLUS_SHAKE_128s, RNP_ALGNAME_SPHINCSPLUS_SHAKE_128s},
+  {PGP_PKA_SPHINCSPLUS_SHAKE_256s, RNP_ALGNAME_SPHINCSPLUS_SHAKE_256s},
 #endif
   {0, NULL}};
 
@@ -183,8 +195,9 @@ load_generated_g10_key(
     if (!key_store) {
         return false;
     }
-    /* Write g10 seckey */
+    /* Write g10 seckey. It is written unprotected, so the buffer must be wiped on release */
     MemoryDest memdst(NULL, 0);
+    memdst.set_secure(true);
     if (!g10_write_seckey(&memdst.dst(), newkey, NULL, ctx)) {
         RNP_LOG("failed to write generated seckey");
         return false;
@@ -283,6 +296,12 @@ KeygenParams::generate(BindingParams &                binding,
     if (!primary_sec.is_primary() || !primary_pub.is_primary() || !primary_sec.is_secret() ||
         !primary_pub.is_public()) {
         RNP_LOG("invalid parameters");
+        return false;
+    }
+    if (version() != primary_pub.version()) {
+        RNP_LOG("Subkey version (%d) must match primary key version (%d)",
+                (int) version(),
+                (int) primary_pub.version());
         return false;
     }
     subkey_sec = {};
@@ -426,7 +445,15 @@ UserPrefs::check_defaults(pgp_version_t version, pgp_pubkey_alg_t pk_alg)
 #endif
     }
 #if defined(ENABLE_CRYPTO_REFRESH)
-    if (aead_prefs.empty() && (version == PGP_V6)) {
+    if (aead_prefs.empty() && ((version == PGP_V6)
+#if defined(ENABLE_PQC)
+                               || Key::is_pqc_alg(pk_alg)
+#endif
+                                 )) {
+        /* Per RFC 9980 §7.1, a certificate that contains a PQ(/T) key SHOULD
+         * include the pair AES-256 with OCB in the Preferred AEAD Ciphersuites
+         * subpacket. v6 keys get the full matrix; v4 PQ keys (only
+         * ML-KEM-768+X25519 is valid for v4) get at minimum AES-256+OCB. */
         for (auto sym_alg : symm_algs) {
             aead_prefs.push_back(sym_alg);
             aead_prefs.push_back(PGP_AEAD_OCB);
