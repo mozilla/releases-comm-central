@@ -1627,8 +1627,16 @@ function updateItem(item, itipItemItem) {
     newItem.setCategories(cats);
 
     const invitedAttendeeId = oldItem.getProperty("X-MOZ-INVITED-ATTENDEE");
-    if (invitedAttendeeId && newItem.getAttendeeById(invitedAttendeeId)) {
-      newItem.setProperty("X-MOZ-INVITED-ATTENDEE", invitedAttendeeId);
+    if (invitedAttendeeId) {
+      // An identity picked in the identity prompt that is not on the guest
+      // list was only added locally, so the update does not carry it.
+      const oldAttendee = oldItem.getAttendeeById(invitedAttendeeId);
+      if (oldAttendee && !newItem.getAttendeeById(invitedAttendeeId)) {
+        newItem.addAttendee(oldAttendee.clone());
+      }
+      if (newItem.getAttendeeById(invitedAttendeeId)) {
+        newItem.setProperty("X-MOZ-INVITED-ATTENDEE", invitedAttendeeId);
+      }
     }
   }
 
