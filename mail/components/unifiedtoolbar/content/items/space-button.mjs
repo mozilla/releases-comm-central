@@ -4,7 +4,7 @@
 
 import { UnifiedToolbarButton } from "chrome://messenger/content/unifiedtoolbar/unified-toolbar-button.mjs";
 
-/* import-globals-from ../../../../base/content/spacesToolbar.js */
+/* globals gSpacesToolbar */ // from spacesToolbar.js
 
 /**
  * Unified toolbar button that opens a specific space.

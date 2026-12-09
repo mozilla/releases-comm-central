@@ -4,7 +4,7 @@
 
 import { UnifiedToolbarButton } from "./unified-toolbar-button.mjs";
 
-/* import-globals-from ../../../base/content/globalOverlay.js */
+/* globals getEnabledControllerForCommand */ // from globalOverlay.js
 
 /**
  * Mail tab specific unified toolbar button. Instead of tracking a global

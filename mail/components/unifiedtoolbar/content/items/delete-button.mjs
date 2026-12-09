@@ -4,7 +4,7 @@
 
 import { MailTabButton } from "chrome://messenger/content/unifiedtoolbar/mail-tab-button.mjs";
 
-/* import-globals-from ../../../../base/content/globalOverlay.js */
+/* globals getEnabledControllerForCommand, goDoCommand */ // from globalOverlay.js
 
 /**
  * Unified toolbar button that deletes the selected message or folder.
