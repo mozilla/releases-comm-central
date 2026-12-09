@@ -27,6 +27,7 @@ nsIMAPHostInfo::nsIMAPHostInfo(const char* serverKey,
   fUsingSubscription = true;
   server->GetUsingSubscription(&fUsingSubscription);
   fOnlineTrashFolderExists = false;
+  fOnlineTrashFolderName.Truncate();
   fShouldAlwaysListInbox = true;
   fPasswordVerifiedOnline = false;
   fDeleteIsMoveToTrash = true;
@@ -323,6 +324,24 @@ NS_IMETHODIMP nsImapHostSessionList::GetOnlineTrashFolderExistsForHost(
   if (host) result = host->fOnlineTrashFolderExists;
   PR_ExitMonitor(gCachedHostInfoMonitor);
   return (host == NULL) ? NS_ERROR_ILLEGAL_VALUE : NS_OK;
+}
+
+NS_IMETHODIMP nsImapHostSessionList::SetOnlineTrashFolderNameForHost(
+    const char* serverKey, const nsACString& name) {
+  PR_EnterMonitor(gCachedHostInfoMonitor);
+  nsIMAPHostInfo* host = FindHost(serverKey);
+  if (host) host->fOnlineTrashFolderName = name;
+  PR_ExitMonitor(gCachedHostInfoMonitor);
+  return host ? NS_OK : NS_ERROR_ILLEGAL_VALUE;
+}
+
+NS_IMETHODIMP nsImapHostSessionList::GetOnlineTrashFolderNameForHost(
+    const char* serverKey, nsACString& result) {
+  PR_EnterMonitor(gCachedHostInfoMonitor);
+  nsIMAPHostInfo* host = FindHost(serverKey);
+  if (host) result = host->fOnlineTrashFolderName;
+  PR_ExitMonitor(gCachedHostInfoMonitor);
+  return host ? NS_OK : NS_ERROR_ILLEGAL_VALUE;
 }
 
 NS_IMETHODIMP nsImapHostSessionList::AddNewNamespaceForHost(

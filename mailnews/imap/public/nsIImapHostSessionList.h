@@ -78,6 +78,15 @@ class nsIImapHostSessionList : public nsISupports {
   NS_IMETHOD GetOnlineTrashFolderExistsForHost(const char* serverKey,
                                                bool& result) = 0;
 
+  // The name of the trash folder's mailbox as the server knows it, which is
+  // what COPY and SELECT take, empty if the account has no trash folder.
+  // Folder discovery runs on the main thread and leaves the name here for the
+  // imap thread, which can't look at folders itself.
+  NS_IMETHOD SetOnlineTrashFolderNameForHost(const char* serverKey,
+                                             const nsACString& name) = 0;
+  NS_IMETHOD GetOnlineTrashFolderNameForHost(const char* serverKey,
+                                             nsACString& result) = 0;
+
   // INBOX
   NS_IMETHOD GetOnlineInboxPathForHost(const char* serverKey,
                                        nsString& result) = 0;

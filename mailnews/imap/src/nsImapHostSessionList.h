@@ -36,6 +36,9 @@ class nsIMAPHostInfo {
   bool fNamespacesOverridable;
   bool fUsingSubscription;
   bool fOnlineTrashFolderExists;
+  // Kept across discoveries, unlike fOnlineTrashFolderExists, so that it stays
+  // usable while one is running.
+  nsCString fOnlineTrashFolderName;
   bool fShouldAlwaysListInbox;
   bool fHaveAdminURL;
   bool fPasswordVerifiedOnline;
@@ -115,6 +118,10 @@ class nsImapHostSessionList : public nsIImapHostSessionList,
                                                bool exists) override;
   NS_IMETHOD GetOnlineTrashFolderExistsForHost(const char* serverKey,
                                                bool& result) override;
+  NS_IMETHOD SetOnlineTrashFolderNameForHost(const char* serverKey,
+                                             const nsACString& name) override;
+  NS_IMETHOD GetOnlineTrashFolderNameForHost(const char* serverKey,
+                                             nsACString& result) override;
 
   // INBOX
   NS_IMETHOD GetOnlineInboxPathForHost(const char* serverKey,

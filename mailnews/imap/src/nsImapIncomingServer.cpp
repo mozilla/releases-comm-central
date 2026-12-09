@@ -1502,6 +1502,21 @@ nsresult nsImapIncomingServer::UpdateTrashFolderFlag() {
     }
   }
 
+  // The imap thread can't look at folders, so leave the mailbox name where it
+  // can find it, for the commands that address the trash folder directly.
+  nsAutoCString onlineTrashFolderName;
+  nsCOMPtr<nsIMsgImapMailFolder> imapTrashFolder(
+      do_QueryInterface(theTrashFolder));
+  if (imapTrashFolder) {
+    imapTrashFolder->GetOnlineName(onlineTrashFolderName);
+  }
+  nsCOMPtr<nsIImapHostSessionList> hostSession =
+      do_GetService("@mozilla.org/messenger/imaphostsessionlist;1");
+  if (hostSession) {
+    hostSession->SetOnlineTrashFolderNameForHost(m_serverKey.get(),
+                                                 onlineTrashFolderName);
+  }
+
   return NS_OK;
 }
 
@@ -2837,50 +2852,15 @@ NS_IMETHODIMP nsImapIncomingServer::GetTrashFolderName(nsACString& retval) {
 
 NS_IMETHODIMP nsImapIncomingServer::SetTrashFolderName(
     const nsACString& chvalue) {
-  // Clear trash flag from the old pref.
-  // Despite its name, this returns the trash folder path, for example
+  // Despite its name, this holds the trash folder path, for example
   // INBOX/Trash.
-  bool useUTF8 = false;
-  GetUtf8AcceptEnabled(&useUTF8);
-  nsAutoCString oldTrashName;
-  nsresult rv = GetTrashFolderName(oldTrashName);
-  if (NS_SUCCEEDED(rv)) {
-    nsAutoCString oldTrashNameUtf7or8;
-    nsCOMPtr<nsIMsgFolder> oldFolder;
-    // 'trashFolderName' being a path here works well since this is appended
-    // to the server's root folder in GetFolder().
-    if (useUTF8) {
-      oldTrashNameUtf7or8 = oldTrashName;
-    } else {
-      CopyUTF16toMUTF7(NS_ConvertUTF8toUTF16(oldTrashName),
-                       oldTrashNameUtf7or8);
-    }
-    rv = GetFolder(oldTrashNameUtf7or8, getter_AddRefs(oldFolder));
-    if (NS_SUCCEEDED(rv) && oldFolder) {
-      oldFolder->ClearFlag(nsMsgFolderFlags::Trash);
-    }
-  }
+  nsresult rv = SetStringValue(PREF_TRASH_FOLDER_PATH, chvalue);
+  NS_ENSURE_SUCCESS(rv, rv);
 
-  // If the user configured delete mode (model) is currently "move to trash",
-  // mark the newly designated trash folder name as the active trash
-  // destination folder.
-  int32_t deleteModel;
-  rv = GetDeleteModel(&deleteModel);
-  if (NS_SUCCEEDED(rv) && (deleteModel == nsMsgImapDeleteModels::MoveToTrash)) {
-    nsAutoCString newTrashNameUtf7or8;
-    if (useUTF8) {
-      newTrashNameUtf7or8 = chvalue;
-    } else {
-      CopyUTF16toMUTF7(NS_ConvertUTF8toUTF16(chvalue), newTrashNameUtf7or8);
-    }
-    nsCOMPtr<nsIMsgFolder> newTrashFolder;
-    rv = GetFolder(newTrashNameUtf7or8, getter_AddRefs(newTrashFolder));
-    if (NS_SUCCEEDED(rv) && newTrashFolder) {
-      newTrashFolder->SetFlag(nsMsgFolderFlags::Trash);
-    }
-  }
-
-  return SetStringValue(PREF_TRASH_FOLDER_PATH, chvalue);
+  // Which folder is the trash folder now follows from the path, and from the
+  // delete model, which may not use a trash folder at all.
+  UpdateTrashFolderFlag();
+  return NS_OK;
 }
 
 NS_IMETHODIMP

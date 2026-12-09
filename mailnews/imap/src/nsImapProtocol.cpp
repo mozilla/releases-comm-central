@@ -3214,12 +3214,22 @@ void nsImapProtocol::ProcessSelectedStateURL() {
             bool trashFolderExists = false;
             m_hostSessionList->GetOnlineTrashFolderExistsForHost(
                 GetImapServerKey(), trashFolderExists);
-            if (trashFolderExists && !m_trashFolderPath.IsEmpty()) {
+            // The name of the folder in use as trash, which is the folder the
+            // server reports as \Trash unless one was picked. Until folder
+            // discovery has run it is only the configured path, which is the
+            // best guess available and what earlier versions always used.
+            nsAutoCString onlineTrashName;
+            m_hostSessionList->GetOnlineTrashFolderNameForHost(
+                GetImapServerKey(), onlineTrashName);
+            if (onlineTrashName.IsEmpty()) {
+              onlineTrashName = m_trashFolderPath;
+            }
+            if (trashFolderExists && !onlineTrashName.IsEmpty()) {
               // Trash folder exists and have the trash folder path so do a
               // "copy" of the message set to Trash. (Note: Copy of gmail
               // messages to Trash actually expunges the messages from source
               // folder so gmail copy to trash is effective move to trash.)
-              Copy(messageIdString.get(), m_trashFolderPath.get(), true);
+              Copy(messageIdString.get(), onlineTrashName.get(), true);
               if (GetServerStateParser().LastCommandSuccessful()) {
                 // Obtain new UIDs for the trash folder from COPYUID response
                 // code
@@ -3246,7 +3256,7 @@ void nsImapProtocol::ProcessSelectedStateURL() {
                   // just moved to trash. However, don't do a folder update to
                   // avoid showing a temporary message count change and unread
                   // message indication.
-                  SelectMailbox(m_trashFolderPath.get(), true);
+                  SelectMailbox(onlineTrashName.get(), true);
                   if (GetServerStateParser().LastCommandSuccessful()) {
                     // Now selected on Trash.
                     ProcessStoreFlags(trashIdString, true, kImapMsgDeletedFlag,
