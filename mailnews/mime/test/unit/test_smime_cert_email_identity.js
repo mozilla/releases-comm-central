@@ -3,10 +3,15 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /**
- * Tests that S/MIME recipient certificates are only found for the e-mail
- * addresses that issuing CAs' rfc822Name name constraints apply to.
+ * Tests that S/MIME certificates are only matched to the e-mail addresses
+ * that issuing CAs' rfc822Name name constraints apply to, both when looking
+ * up recipient certificates and when checking the From address of a signed
+ * message.
  */
 
+var { MessageInjection } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/MessageInjection.sys.mjs"
+);
 var { SmimeUtils } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/SmimeUtils.sys.mjs"
 );
@@ -15,11 +20,48 @@ const certDB = Cc["@mozilla.org/security/x509certdb;1"].getService(
   Ci.nsIX509CertDB
 );
 const certs = new Map();
+const dataDir = "../../../data/smime/email-identity/";
+
+const signedMessages = [
+  {
+    filename: "san-and-subject-email.from-san.eml",
+    status: Ci.nsICMSMessageErrors.SUCCESS,
+  },
+  {
+    filename: "san-and-subject-email.from-subject.eml",
+    status: Ci.nsICMSMessageErrors.VERIFY_HEADER_MISMATCH,
+  },
+  {
+    filename: "san-directoryname-email.from-dirname.eml",
+    status: Ci.nsICMSMessageErrors.VERIFY_HEADER_MISMATCH,
+  },
+  {
+    filename: "subject-email-only.from-subject.eml",
+    status: Ci.nsICMSMessageErrors.SUCCESS,
+  },
+];
+
+/**
+ * @implements {nsIMsgSMIMESink}
+ */
+const smimeSink = {
+  expectSignedStatus() {
+    this._deferred = Promise.withResolvers();
+    return this._deferred.promise;
+  },
+  ignoreStatusFrom() {},
+  signatureProcessingStarted() {},
+  signedStatus(nestingLevel, signatureStatus) {
+    this._deferred.resolve(signatureStatus);
+  },
+  resetSignedStatus() {},
+  encryptionStatus() {},
+};
+
+let gInbox;
 
 async function addCert(name, trust) {
-  const pem = await IOUtils.readUTF8(
-    do_get_file(`../../../data/smime/email-identity/${name}.pem`).path
-  );
+  const pem = await IOUtils.readUTF8(do_get_file(`${dataDir}${name}.pem`).path);
   return certDB.addCertFromBase64(
     pem.replace(/-----(BEGIN|END) CERTIFICATE-----|\s/g, ""),
     trust
@@ -42,6 +84,7 @@ function findCert(email) {
 }
 
 add_setup(async function () {
+  gInbox = new MessageInjection({ mode: "local" }).getInboxFolder();
   SmimeUtils.ensureNSS();
   await addCert("root", "C,C,C");
   for (const name of [
@@ -57,6 +100,21 @@ add_setup(async function () {
         `NSS should report ceo@victim.example for ${name}`
       );
     }
+  }
+
+  for (const { filename } of signedMessages) {
+    const copyListener = new PromiseTestUtils.PromiseCopyListener();
+    MailServices.copy.copyFileMessage(
+      do_get_file(`${dataDir}${filename}`),
+      gInbox,
+      null,
+      true,
+      0,
+      "",
+      copyListener,
+      false
+    );
+    await copyListener.promise;
   }
 });
 
@@ -110,4 +168,18 @@ add_task(function test_getIdentityEmailAddresses() {
     ["subject-only@victim.example"],
     "the subject emailAddress should be returned without a subjectAltName"
   );
+});
+
+add_task(async function test_signerAddressMatch() {
+  for (const [index, { filename, status }] of signedMessages.entries()) {
+    const hdr = mailTestUtils.getMsgHdrN(gInbox, index);
+    const statusPromise = smimeSink.expectSignedStatus();
+    await apply_mime_conversion(hdr.folder.getUriForMsg(hdr), smimeSink)
+      .promise;
+    Assert.equal(
+      await statusPromise,
+      status,
+      `signature status of ${filename}`
+    );
+  }
 });

@@ -37,3 +37,7 @@ To regenerate them, e.g. after changing a .certspec file, run from the root
 of the source tree:
 
   ./mach generate-test-certs comm/mailnews/test/data/smime/email-identity/*.certspec
+
+The signed .eml files in email-identity/ use these certificates and the
+default pycert key. To regenerate them, e.g. after regenerating the
+certificates, run generate-signed.sh from inside email-identity/.
