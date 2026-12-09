@@ -8,10 +8,13 @@
 
 "use strict";
 
-var { create_body_part, create_enclosure_attachment } =
-  ChromeUtils.importESModule(
-    "resource://testing-common/mail/AttachmentHelpers.sys.mjs"
-  );
+var {
+  create_body_part,
+  create_detached_attachment,
+  create_enclosure_attachment,
+} = ChromeUtils.importESModule(
+  "resource://testing-common/mail/AttachmentHelpers.sys.mjs"
+);
 var { be_in_folder, create_folder, get_about_message, select_click_row } =
   ChromeUtils.importESModule(
     "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
@@ -28,6 +31,7 @@ const aboutMessage = get_about_message();
 let folder;
 let regularMessage;
 let linkMessage;
+let detachedMessage;
 
 add_setup(async function () {
   folder = await create_folder("AttachmentDragStart");
@@ -47,7 +51,20 @@ add_setup(async function () {
       ]),
     }),
   ]);
-  await add_message_sets_to_folders([folder], [regularMessage, linkMessage]);
+  const detachedFile = await IOUtils.getFile(
+    getTestFilePath("data/attachment.txt")
+  );
+  detachedMessage = new SyntheticMessageSet([
+    create_message({
+      bodyPart: create_body_part("Here is a detached file", [
+        create_detached_attachment(detachedFile, "text/plain"),
+      ]),
+    }),
+  ]);
+  await add_message_sets_to_folders(
+    [folder],
+    [regularMessage, linkMessage, detachedMessage]
+  );
   await be_in_folder(folder);
   registerCleanupFunction(() => folder.deleteSelf(false));
 });
@@ -76,8 +93,10 @@ function dragStart(element) {
  * @param {SyntheticMessageSet} message - A message with one attachment.
  * @param {string} name - The attachment name.
  * @param {boolean} allowed - Whether the attachment should be transferred.
+ * @param {boolean} [attachable=allowed] - Whether the attachment should be
+ *   transferred in a form a composer can attach.
  */
-async function checkDragStart(message, name, allowed) {
+async function checkDragStart(message, name, allowed, attachable = allowed) {
   await select_click_row(message, AccessibilityUtils);
   const attachmentList = aboutMessage.document.getElementById("attachmentList");
   await TestUtils.waitForCondition(
@@ -98,6 +117,11 @@ async function checkDragStart(message, name, allowed) {
         item.attachment.url,
         `Dragging ${element.id || "item"} should transfer the attachment url`
       );
+      Assert.equal(
+        dataTransfer.types.includes("text/x-moz-url"),
+        attachable,
+        `Dragging ${element.id || "item"} should ${attachable ? "" : "not "}transfer an attachable url`
+      );
     } else {
       Assert.equal(
         dataTransfer.mozItemCount,
@@ -114,4 +138,8 @@ add_task(async function test_drag_regular_attachment() {
 
 add_task(async function test_drag_disallowed_link_attachment() {
   await checkDragStart(linkMessage, "link.txt", false);
+});
+
+add_task(async function test_drag_detached_attachment() {
+  await checkDragStart(detachedMessage, "attachment.txt", true, false);
 });
