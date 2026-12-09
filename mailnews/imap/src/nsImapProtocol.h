@@ -51,6 +51,7 @@
 #include "nsHashPropertyBag.h"
 #include "nsMailChannel.h"
 
+#include "mozilla/Atomics.h"
 #include "mozilla/Monitor.h"
 
 class nsIMAPMessagePartID;
@@ -427,9 +428,7 @@ class nsImapProtocol : public nsIImapProtocol,
   PRThread* m_thread;
   // used to notify the arrival of a new url to be processed
   mozilla::ReentrantMonitor m_urlReadyToRunMonitor;
-  mozilla::ReentrantMonitor m_pseudoInterruptMonitor;
   mozilla::ReentrantMonitor m_dataMemberMonitor;
-  mozilla::ReentrantMonitor m_threadDeathMonitor;
   mozilla::ReentrantMonitor m_waitForBodyIdsMonitor;
   mozilla::ReentrantMonitor m_fetchBodyListMonitor;
   mozilla::ReentrantMonitor m_passwordReadyMonitor;
@@ -533,18 +532,18 @@ class nsImapProtocol : public nsIImapProtocol,
   nsresult SendData(const char* dataBuffer, bool aSuppressLogging = false);
 
   // state ported over from 4.5
-  bool m_pseudoInterrupted;
+  mozilla::Atomic<bool, mozilla::ReleaseAcquire> m_pseudoInterrupted{false};
   bool m_active;
   bool m_folderNeedsSubscribing;
   bool m_folderNeedsACLRefreshed;
 
-  bool m_threadShouldDie;
+  mozilla::Atomic<bool, mozilla::ReleaseAcquire> m_threadShouldDie{false};
 
   // use to prevent re-entering TellThreadToDie.
   bool m_inThreadShouldDie;
   // If the UI thread has signalled the IMAP thread to die, and the
   // connection has timed out, this will be set to FALSE.
-  bool m_safeToCloseConnection;
+  mozilla::Atomic<bool, mozilla::ReleaseAcquire> m_safeToCloseConnection{false};
 
   RefPtr<nsImapFlagAndUidState> m_flagState;
   nsMsgBiffState m_currentBiffState;

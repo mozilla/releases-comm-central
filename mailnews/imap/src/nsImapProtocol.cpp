@@ -511,9 +511,7 @@ class nsImapProtocolMainLoopRunnable final : public mozilla::Runnable {
 
 nsImapProtocol::nsImapProtocol()
     : m_urlReadyToRunMonitor("imapUrlReadyToRun"),
-      m_pseudoInterruptMonitor("imapPseudoInterrupt"),
       m_dataMemberMonitor("imapDataMember"),
-      m_threadDeathMonitor("imapThreadDeath"),
       m_waitForBodyIdsMonitor("imapWaitForBodyIds"),
       m_fetchBodyListMonitor("imapFetchBodyList"),
       m_passwordReadyMonitor("imapPasswordReady"),
@@ -1274,11 +1272,8 @@ nsImapProtocol::TellThreadToDie(bool aIsSafeToClose) {
     m_server = nullptr;
     me_server = nullptr;
   }
-  {
-    ReentrantMonitorAutoEnter deathMon(m_threadDeathMonitor);
-    m_safeToCloseConnection = aIsSafeToClose;
-    m_threadShouldDie = true;
-  }
+  m_safeToCloseConnection = aIsSafeToClose;
+  m_threadShouldDie = true;
   if (m_transport) {
     m_transport->Close(NS_ERROR_ABORT);
   }
@@ -1413,10 +1408,7 @@ void nsImapProtocol::TellThreadToDie() {
   }
   Log("TellThreadToDie", nullptr, "close socket connection");
 
-  {
-    ReentrantMonitorAutoEnter mon(m_threadDeathMonitor);
-    m_threadShouldDie = true;
-  }
+  m_threadShouldDie = true;
   ReentrantMonitorAutoEnter urlReadyMon(m_urlReadyToRunMonitor);
   urlReadyMon.NotifyAll();
 }
@@ -1527,11 +1519,8 @@ void nsImapProtocol::ImapThreadMainLoop() {
 
     // wait for a URL or idle response to process...
     while (!DeathSignalReceived()) {
-      {
-        ReentrantMonitorAutoEnter mon(m_threadDeathMonitor);
-        if (m_threadShouldDie) {
-          break;
-        }
+      if (m_threadShouldDie) {
+        break;
       }
       {
         ReentrantMonitorAutoEnter mon(m_urlReadyToRunMonitor);
@@ -4016,10 +4005,12 @@ void nsImapProtocol::HandleMessageDownLoadLine(const char* line,
 
     // normalize line endings to CRLF unless we are saving the message to disk
     bool canonicalLineEnding = true;
-    nsCOMPtr<nsIMsgMessageUrl> msgUrl = do_QueryInterface(m_runningUrl);
-
-    if (m_imapAction == nsIImapUrl::nsImapSaveMessageToDisk && msgUrl)
-      msgUrl->GetCanonicalLineEnding(&canonicalLineEnding);
+    if (m_imapAction == nsIImapUrl::nsImapSaveMessageToDisk) {
+      nsCOMPtr<nsIMsgMessageUrl> msgUrl = do_QueryInterface(m_runningUrl);
+      if (msgUrl) {
+        msgUrl->GetCanonicalLineEnding(&canonicalLineEnding);
+      }
+    }
 
     NS_ASSERTION(MSG_LINEBREAK_LEN == 1 || (MSG_LINEBREAK_LEN == 2 &&
                                             !PL_strcmp(CRLF, MSG_LINEBREAK)),
@@ -4799,6 +4790,10 @@ uint32_t nsImapProtocol::CountMessagesInIdString(const char* idString) {
 // did in 4.5 - we need to think about this some. Some of it may just go away in
 // the new world order
 bool nsImapProtocol::DeathSignalReceived() {
+  if (!m_threadShouldDie) {
+    return false;
+  }
+
   // ignore mock channel status if we've been pseudo interrupted
   // ### need to make sure we clear pseudo interrupted status appropriately.
   if (!GetPseudoInterrupted()) {
@@ -4810,9 +4805,7 @@ bool nsImapProtocol::DeathSignalReceived() {
     }
   }
 
-  // Check the other way of cancelling.
-  ReentrantMonitorAutoEnter threadDeathMon(m_threadDeathMonitor);
-  return m_threadShouldDie;
+  return true;
 }
 
 NS_IMETHODIMP nsImapProtocol::ResetToAuthenticatedState() {
@@ -4829,14 +4822,10 @@ NS_IMETHODIMP nsImapProtocol::GetSelectedMailboxName(char** folderName) {
   return NS_OK;
 }
 
-bool nsImapProtocol::GetPseudoInterrupted() {
-  ReentrantMonitorAutoEnter pseudoInterruptMon(m_pseudoInterruptMonitor);
-  return m_pseudoInterrupted;
-}
+bool nsImapProtocol::GetPseudoInterrupted() { return m_pseudoInterrupted; }
 
 NS_IMETHODIMP
 nsImapProtocol::PseudoInterrupt(bool interrupt) {
-  ReentrantMonitorAutoEnter pseudoInterruptMon(m_pseudoInterruptMonitor);
   m_pseudoInterrupted = interrupt;
   if (interrupt) Log("CONTROL", NULL, "PSEUDO-Interrupted");
   return NS_OK;
