@@ -5,7 +5,7 @@
 const lazy = {};
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "mail.feedback",
+    logModule: "mail.feedback",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.feedback.loglevel",
   });

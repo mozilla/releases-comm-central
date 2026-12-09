@@ -22,7 +22,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "openpgp",
+    logModule: "openpgp",
     maxLogLevel: "Warn",
     maxLogLevelPref: "openpgp.loglevel",
   });

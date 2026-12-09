@@ -9,7 +9,7 @@ import { MailServices } from "resource:///modules/MailServices.sys.mjs";
  */
 export var NntpUtils = {
   logger: console.createInstance({
-    prefix: "mailnews.nntp",
+    logModule: "mailnews.nntp",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mailnews.nntp.loglevel",
   }),

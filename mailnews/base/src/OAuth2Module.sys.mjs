@@ -9,7 +9,7 @@ import { OAuth2Providers } from "resource:///modules/OAuth2Providers.sys.mjs";
 import { enforcePrimaryPassword } from "resource:///modules/PrimaryPassword.sys.mjs";
 
 const log = console.createInstance({
-  prefix: "mailnews.oauth",
+  logModule: "mailnews.oauth",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mailnews.oauth.loglevel",
 });

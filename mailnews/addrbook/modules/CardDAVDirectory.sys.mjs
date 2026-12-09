@@ -28,7 +28,7 @@ const NAMESPACE_STRING = Object.entries(PREFIX_BINDINGS)
   .join(" ");
 
 const log = console.createInstance({
-  prefix: "carddav.sync",
+  logModule: "carddav.sync",
   maxLogLevel: "Warn",
   maxLogLevelPref: "carddav.sync.loglevel",
 });

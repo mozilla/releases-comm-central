@@ -12,7 +12,7 @@ const PREF_LOGLEVEL = "browser.policies.loglevel";
 
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "ProxyPolicies",
+    logModule: "ProxyPolicies",
     // tip: set maxLogLevel to "debug" and use log.debug() to create detailed
     // messages during development. See LOG_LEVELS in Console.sys.mjs for details.
     maxLogLevel: "Error",

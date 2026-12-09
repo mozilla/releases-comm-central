@@ -69,7 +69,7 @@ export class NntpClient {
     this._server = server;
     this._reset();
     this._logger = console.createInstance({
-      prefix: "mailnews.nntp",
+      logModule: "mailnews.nntp",
       maxLogLevel: "Warn",
       maxLogLevelPref: "mailnews.nntp.loglevel",
     });

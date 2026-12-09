@@ -12,7 +12,7 @@
 import { MailServices } from "resource:///modules/MailServices.sys.mjs";
 
 const log = console.createInstance({
-  prefix: "mail.periodicfilters",
+  logModule: "mail.periodicfilters",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.periodicfilters.loglevel",
 });

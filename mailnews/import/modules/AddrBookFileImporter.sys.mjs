@@ -41,7 +41,7 @@ export class AddrBookFileImporter {
   onProgress = (_current, _total) => {};
 
   _logger = console.createInstance({
-    prefix: "mail.import",
+    logModule: "mail.import",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.import.loglevel",
   });

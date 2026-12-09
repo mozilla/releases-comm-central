@@ -24,7 +24,7 @@ Activity.prototype = {
 
   _initLogging() {
     this.log = console.createInstance({
-      prefix: "mail.activity",
+      logModule: "mail.activity",
       maxLogLevel: "Warn",
       maxLogLevelPref: "mail.activity.loglevel",
     });

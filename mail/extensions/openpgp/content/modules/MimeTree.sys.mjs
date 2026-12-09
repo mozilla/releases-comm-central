@@ -24,7 +24,7 @@ ChromeUtils.defineLazyGetter(lazy, "l10n", () => {
 });
 
 var log = console.createInstance({
-  prefix: "openpgp",
+  logModule: "openpgp",
   maxLogLevel: "Warn",
   maxLogLevelPref: "openpgp.loglevel",
 });

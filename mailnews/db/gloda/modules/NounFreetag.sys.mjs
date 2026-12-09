@@ -20,7 +20,7 @@ FreeTag.prototype = {
  */
 export var FreeTagNoun = {
   _log: console.createInstance({
-    prefix: "gloda.noun.freetag",
+    logModule: "gloda.noun.freetag",
     maxLogLevel: "Warn",
     maxLogLevelPref: "gloda.loglevel",
   }),

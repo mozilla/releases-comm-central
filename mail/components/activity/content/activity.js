@@ -12,7 +12,7 @@ var activityObject = {
   _activityMgrListener: null,
   _activitiesView: null,
   _activityLogger: console.createInstance({
-    prefix: "mail.activity",
+    logModule: "mail.activity",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.activity.loglevel",
   }),

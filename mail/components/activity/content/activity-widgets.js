@@ -29,7 +29,7 @@
       if (!this.hasChildNodes()) {
         // fetch the activity and set the base attributes
         this.log = console.createInstance({
-          prefix: "mail.activity",
+          logModule: "mail.activity",
           maxLogLevel: "Warn",
           maxLogLevelPref: "mail.activity.loglevel",
         });

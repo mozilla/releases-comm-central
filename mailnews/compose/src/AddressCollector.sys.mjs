@@ -10,7 +10,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "addresscollector",
+    logModule: "addresscollector",
     maxLogLevel: "Warn",
   });
 });

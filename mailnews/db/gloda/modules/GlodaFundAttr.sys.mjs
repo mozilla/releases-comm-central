@@ -27,7 +27,7 @@ export var GlodaFundAttr = {
 
   init() {
     this._log = console.createInstance({
-      prefix: "gloda.fundattr",
+      logModule: "gloda.fundattr",
       maxLogLevel: "Warn",
       maxLogLevelPref: "gloda.loglevel",
     });

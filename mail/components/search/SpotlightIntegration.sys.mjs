@@ -162,7 +162,7 @@ export class SearchIntegration extends SearchSupport {
     this.#metadataDir.append("Metadata");
     this.#metadataDir.append("Thunderbird");
 
-    this._initLogging();
+    this._initLogging("spotlight");
 
     const enabled = this._prefBranch.getBoolPref("enable", false);
     if (enabled) {

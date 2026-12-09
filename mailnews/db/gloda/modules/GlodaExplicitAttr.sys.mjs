@@ -28,7 +28,7 @@ export var GlodaExplicitAttr = {
 
   init() {
     this._log = console.createInstance({
-      prefix: "gloda.explattr",
+      logModule: "gloda.explattr",
       maxLogLevel: "Warn",
       maxLogLevelPref: "gloda.loglevel",
     });

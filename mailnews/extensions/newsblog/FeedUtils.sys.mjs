@@ -2141,7 +2141,7 @@ export var FeedUtils = {
 
 ChromeUtils.defineLazyGetter(FeedUtils, "log", function () {
   return console.createInstance({
-    prefix: "feeds",
+    logModule: "feeds",
     maxLogLevelPref: "feeds.loglevel",
   });
 });

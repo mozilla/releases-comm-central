@@ -6,7 +6,7 @@ export function ActivityManager() {}
 
 ActivityManager.prototype = {
   log: console.createInstance({
-    prefix: "mail.activity",
+    logModule: "mail.activity",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.activity.loglevel",
   }),

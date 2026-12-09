@@ -809,9 +809,14 @@ export class SearchSupport {
    * @type {ConsoleInstance}
    */
   _log = null;
-  _initLogging() {
+
+  /**
+   * @param {string} prefix - The label printed before each log message.
+   */
+  _initLogging(prefix) {
     this._log = console.createInstance({
-      prefix: this._prefBase.slice(0, -1),
+      logModule: "mail.search",
+      prefix,
       maxLogLevel: "Warn",
       maxLogLevelPref: `${this._prefBase}loglevel`,
     });

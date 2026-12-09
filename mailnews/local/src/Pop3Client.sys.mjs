@@ -99,10 +99,11 @@ export class Pop3Client {
     this._sink.popServer = server;
 
     this._logger = console.createInstance({
-      // Prefix is "pop3.serverXX.YYY, e.g., where "serverXX" is server key
-      // string and  YYY is run sequence number (modulo 1000) so YYY goes
+      logModule: "mailnews.pop3",
+      // Prefix is "serverXX #YYY", where "serverXX" is server key
+      // string and YYY is run sequence number (modulo 1000) so YYY goes
       // from 0 to 999.
-      prefix: `pop3.${this._server.key}.${Pop3Client.#runSeq++ % 1000}`,
+      prefix: `${this._server.key} #${Pop3Client.#runSeq++ % 1000}`,
       maxLogLevel: "Warn",
       maxLogLevelPref: "mailnews.pop3.loglevel",
     });

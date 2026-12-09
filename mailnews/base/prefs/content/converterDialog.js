@@ -33,7 +33,7 @@ window.addEventListener("DOMContentLoaded", () => {
 });
 
 var log = console.createInstance({
-  prefix: "mail.mailstoreconverter",
+  logModule: "mail.mailstoreconverter",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.mailstoreconverter.loglevel",
 });

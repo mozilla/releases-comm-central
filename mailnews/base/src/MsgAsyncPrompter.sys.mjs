@@ -25,7 +25,7 @@ ChromeUtils.defineLazyGetter(lazy, "brandFullName", function () {
 });
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "mail.asyncprompter",
+    logModule: "mail.asyncprompter",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.asyncprompter.loglevel",
   });

@@ -9,7 +9,7 @@ import ICAL from "resource:///modules/calendar/Ical.sys.mjs";
 const lazy = {};
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "calendar",
+    logModule: "calendar",
     maxLogLevel: "Warn",
     maxLogLevelPref: "calendar.loglevel",
   });

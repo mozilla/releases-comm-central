@@ -13,7 +13,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
  */
 export class CalendarFileImporter {
   _logger = console.createInstance({
-    prefix: "mail.import",
+    logModule: "mail.import",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.import.loglevel",
   });

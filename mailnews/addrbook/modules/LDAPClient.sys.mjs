@@ -36,7 +36,7 @@ export class LDAPClient {
     this._callbackMap = new Map();
 
     this._logger = console.createInstance({
-      prefix: "mailnews.ldap",
+      logModule: "mailnews.ldap",
       maxLogLevel: "Warn",
       maxLogLevelPref: "mailnews.ldap.loglevel",
     });

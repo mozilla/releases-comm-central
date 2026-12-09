@@ -7,7 +7,7 @@ import { Gloda } from "resource:///modules/gloda/Gloda.sys.mjs";
 import { GlodaConstants } from "resource:///modules/gloda/GlodaConstants.sys.mjs";
 
 var LOG = console.createInstance({
-  prefix: "gloda.noun.mimetype",
+  logModule: "gloda.noun.mimetype",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });

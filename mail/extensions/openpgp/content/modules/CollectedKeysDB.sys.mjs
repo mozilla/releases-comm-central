@@ -13,7 +13,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
  * Database of collected OpenPGP keys.
  */
 var log = console.createInstance({
-  prefix: "openpgp",
+  logModule: "openpgp",
   maxLogLevel: "Warn",
   maxLogLevelPref: "openpgp.loglevel",
 });

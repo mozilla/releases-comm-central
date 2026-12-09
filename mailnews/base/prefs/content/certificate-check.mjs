@@ -29,7 +29,7 @@ const InputStreamPump = Components.Constructor(
 );
 
 const log = console.createInstance({
-  prefix: "certificate check",
+  logModule: "mail.certificate-check",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.certificate-check.loglevel",
 });

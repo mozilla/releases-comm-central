@@ -245,7 +245,7 @@ function deepCopy(original) {
 }
 
 var gAccountSetupLogger = console.createInstance({
-  prefix: "mail.setup",
+  logModule: "mail.setup",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.setup.loglevel",
 });

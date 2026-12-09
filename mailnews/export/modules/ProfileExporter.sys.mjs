@@ -51,7 +51,7 @@ const IGNORE_PATHS = [
  */
 export class ProfileExporter {
   _logger = console.createInstance({
-    prefix: "mail.export",
+    logModule: "mail.export",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.export.loglevel",
   });

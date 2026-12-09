@@ -44,7 +44,7 @@ export class ConfigVerifier {
     this.interactive = interactive;
     this._triedBothUsernames = false;
     this._log = console.createInstance({
-      prefix: "mail.setup",
+      logModule: "mail.setup",
       maxLogLevel: "Warn",
       maxLogLevelPref: "mail.setup.loglevel",
     });

@@ -33,7 +33,7 @@ export var JSAccountUtils = {};
 // Logging usage: set mailnews.jsaccount.loglevel to the word "Debug" to
 // increase logging level.
 var log = console.createInstance({
-  prefix: "mail.jsaccount",
+  logModule: "mail.jsaccount",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.jsaccount.loglevel",
 });

@@ -30,7 +30,7 @@ import { GlodaIndexer } from "resource:///modules/gloda/GlodaIndexer.sys.mjs";
 import { GlodaMsgIndexer } from "resource:///modules/gloda/IndexMsg.sys.mjs";
 
 var log = console.createInstance({
-  prefix: "gloda.testHelper",
+  logModule: "gloda.testHelper",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });

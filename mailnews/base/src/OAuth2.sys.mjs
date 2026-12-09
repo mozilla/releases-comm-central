@@ -34,7 +34,7 @@ ChromeUtils.defineLazyGetter(
 );
 
 const log = console.createInstance({
-  prefix: "mailnews.oauth",
+  logModule: "mailnews.oauth",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mailnews.oauth.loglevel",
 });

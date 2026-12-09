@@ -23,7 +23,7 @@ ChromeUtils.defineLazyGetter(
 );
 ChromeUtils.defineLazyGetter(lazy, "log", () =>
   console.createInstance({
-    prefix: "MessageSaver",
+    logModule: "MessageSaver",
     maxLogLevel: "Warn",
   })
 );

@@ -17,7 +17,7 @@ import { kPABData } from "resource://testing-common/mailnews/AddrBookTestUtils.s
 import { SyntheticMessageSet } from "resource://testing-common/mailnews/MessageGenerator.sys.mjs";
 
 var log = console.createInstance({
-  prefix: "gloda.helperFunctions",
+  logModule: "gloda.helperFunctions",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });

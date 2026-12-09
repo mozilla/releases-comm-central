@@ -18,7 +18,7 @@ const { FolderUtils } = ChromeUtils.importESModule(
 // XXX: merge into test_converter.js
 
 var log = console.createInstance({
-  prefix: "mail.mailstoreconverter",
+  logModule: "mail.mailstoreconverter",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.mailstoreconverter.loglevel",
 });

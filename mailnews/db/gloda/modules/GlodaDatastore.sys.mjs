@@ -27,7 +27,7 @@ var MAX_CACHE_SIZE = 64 * 1048576;
 var MEMSIZE_FALLBACK_BYTES = 256 * 1048576;
 
 var PCH_LOG = console.createInstance({
-  prefix: "gloda.ds.pch",
+  logModule: "gloda.ds.pch",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });
@@ -79,7 +79,7 @@ PostCommitHandler.prototype = {
 };
 
 var QFQ_LOG = console.createInstance({
-  prefix: "gloda.ds.qfq",
+  logModule: "gloda.ds.qfq",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });
@@ -1054,7 +1054,7 @@ export var GlodaDatastore = {
    */
   _init(aNounIDToDef) {
     this._log = console.createInstance({
-      prefix: "gloda.datastore",
+      logModule: "gloda.datastore",
       maxLogLevel: "Warn",
       maxLogLevelPref: "gloda.loglevel",
     });

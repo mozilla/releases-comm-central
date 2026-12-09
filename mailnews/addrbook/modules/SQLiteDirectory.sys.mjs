@@ -12,7 +12,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 
 var log = console.createInstance({
-  prefix: "mail.addr_book",
+  logModule: "mail.addr_book",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.addr_book.loglevel",
 });

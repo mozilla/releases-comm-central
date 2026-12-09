@@ -306,7 +306,7 @@ export var CardDAVUtils = {
     storePassword
   ) {
     const log = console.createInstance({
-      prefix: "carddav.setup",
+      logModule: "carddav.setup",
       maxLogLevel: "Warn",
       maxLogLevelPref: "carddav.setup.loglevel",
     });

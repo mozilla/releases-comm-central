@@ -162,7 +162,7 @@ export const MailNotificationManager = new (class {
     this._pendingFolders = new Set();
 
     this._logger = console.createInstance({
-      prefix: "mail.notification",
+      logModule: "mail.notification",
       maxLogLevel: "Warn",
       maxLogLevelPref: "mail.notification.loglevel",
     });

@@ -5,7 +5,7 @@
 import { ctypes } from "moz-src:///toolkit/components/ctypes/ctypes.sys.mjs";
 
 var log = console.createInstance({
-  prefix: "openpgp",
+  logModule: "openpgp",
   maxLogLevel: "Warn",
   maxLogLevelPref: "openpgp.loglevel",
 });

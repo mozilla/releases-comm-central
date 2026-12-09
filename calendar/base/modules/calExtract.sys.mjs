@@ -5,7 +5,7 @@
 const lazy = {};
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "calendar.calExtract",
+    logModule: "calendar.calExtract",
     maxLogLevel: "Warn",
     maxLogLevelPref: "calendar.loglevel",
   });

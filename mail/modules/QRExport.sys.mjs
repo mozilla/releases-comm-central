@@ -11,7 +11,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 });
 ChromeUtils.defineLazyGetter(lazy, "log", () =>
   console.createInstance({
-    prefix: "QRExport",
+    logModule: "QRExport",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.qrexport.loglevel",
   })

@@ -12,7 +12,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 ChromeUtils.defineLazyGetter(lazy, "console", () =>
   console.createInstance({
-    prefix: "InAppNotifications",
+    logModule: "InAppNotifications",
     maxLogLevel: "Warn",
   })
 );

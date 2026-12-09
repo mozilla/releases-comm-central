@@ -7,7 +7,7 @@
  */
 
 var log = console.createInstance({
-  prefix: "mailnews.database.dbcache",
+  logModule: "mailnews.database.dbcache",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mailnews.database.dbcache.loglevel",
 });

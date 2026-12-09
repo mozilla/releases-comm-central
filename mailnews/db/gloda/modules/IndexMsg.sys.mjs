@@ -377,7 +377,7 @@ function MessagesByMessageIdCallback(
 
 MessagesByMessageIdCallback.prototype = {
   _log: console.createInstance({
-    prefix: "gloda.index_msg.mbm",
+    logModule: "gloda.index_msg.mbm",
     maxLogLevel: "Warn",
     maxLogLevelPref: "gloda.loglevel",
   }),
@@ -477,7 +477,7 @@ export var GlodaMsgIndexer = {
    */
   _datastore: GlodaDatastore,
   _log: console.createInstance({
-    prefix: "gloda.index_msg",
+    logModule: "gloda.index_msg",
     maxLogLevel: "Warn",
     maxLogLevelPref: "gloda.loglevel",
   }),

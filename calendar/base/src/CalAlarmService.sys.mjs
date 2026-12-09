@@ -299,7 +299,7 @@ CalAlarmService.prototype = {
   }),
 
   _logger: console.createInstance({
-    prefix: "calendar.alarms",
+    logModule: "calendar.alarms",
     maxLogLevel: "Warn",
     maxLogLevelPref: "calendar.alarms.loglevel",
   }),

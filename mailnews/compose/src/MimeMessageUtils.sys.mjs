@@ -19,13 +19,13 @@ ChromeUtils.defineLazyGetter(
  */
 export var MsgUtils = {
   sendLogger: console.createInstance({
-    prefix: "mailnews.send",
+    logModule: "mailnews.send",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mailnews.send.loglevel",
   }),
 
   smtpLogger: console.createInstance({
-    prefix: "mailnews.smtp",
+    logModule: "mailnews.smtp",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mailnews.smtp.loglevel",
   }),

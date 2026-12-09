@@ -127,7 +127,7 @@ export var GlodaIndexer = {
    *  GlodaDatastore.
    */
   _log: console.createInstance({
-    prefix: "gloda.indexer",
+    logModule: "gloda.indexer",
     maxLogLevel: "Warn",
     maxLogLevelPref: "gloda.loglevel",
   }),

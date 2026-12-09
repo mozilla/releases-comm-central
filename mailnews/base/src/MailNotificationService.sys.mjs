@@ -28,7 +28,7 @@ export const MailNotificationService = new (class {
 
   constructor() {
     this.#log = console.createInstance({
-      prefix: "mail.notification",
+      logModule: "mail.notification",
       maxLogLevel: "Warn",
       maxLogLevelPref: "mail.notification.loglevel",
     });

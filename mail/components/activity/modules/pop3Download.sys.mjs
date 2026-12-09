@@ -29,7 +29,7 @@ export var pop3DownloadModule = {
   get log() {
     delete this.log;
     return (this.log = console.createInstance({
-      prefix: "mail.activity",
+      logModule: "mail.activity",
       maxLogLevel: "Warn",
       maxLogLevelPref: "mail.activity.loglevel",
     }));

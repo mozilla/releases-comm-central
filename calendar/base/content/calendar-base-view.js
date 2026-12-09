@@ -79,7 +79,8 @@
       // For some unknown reason, `console.createInstance` isn't available when
       // `ensureInitialized` runs.
       this.mLog = console.createInstance({
-        prefix: `calendar.baseview (${this.constructor.name})`,
+        logModule: "calendar.baseview",
+        prefix: this.constructor.name,
         maxLogLevel: "Warn",
         maxLogLevelPref: "calendar.baseview.loglevel",
       });

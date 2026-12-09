@@ -19,7 +19,7 @@ import { CommonUtils } from "resource://services-common/utils.sys.mjs";
 import { HttpServer } from "resource://testing-common/httpd.sys.mjs";
 
 const logger = console.createInstance({
-  prefix: "CalDAVServer",
+  logModule: "CalDAVServer",
   maxLogLevel: "Log",
 });
 

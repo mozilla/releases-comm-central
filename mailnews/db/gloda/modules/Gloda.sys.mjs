@@ -153,7 +153,7 @@ export var Gloda = {
    */
   _initLogging() {
     this._log = console.createInstance({
-      prefix: "gloda",
+      logModule: "gloda",
       maxLogLevel: "Warn",
       maxLogLevelPref: "gloda.loglevel",
     });

@@ -462,7 +462,7 @@ add_task(async function test_search_ranking_idiom_score() {
  */
 var GenericIndexer = {
   _log: console.createInstance({
-    prefix: "gloda.test",
+    logModule: "gloda.test",
     maxLogLevel: "Warn",
     maxLogLevelPref: "gloda.test.loglevel",
   }),

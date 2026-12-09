@@ -10,7 +10,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "mailnews.ldap",
+    logModule: "mailnews.ldap",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mailnews.ldap.loglevel",
   });

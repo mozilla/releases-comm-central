@@ -177,7 +177,7 @@ export class SearchIntegration extends SearchSupport {
   constructor() {
     super();
 
-    this._initLogging();
+    this._initLogging("winsearch");
 
     let serviceRunning = false;
     try {

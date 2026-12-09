@@ -155,7 +155,7 @@ const Steps = {
  */
 class ImporterController {
   _logger = console.createInstance({
-    prefix: "mail.import",
+    logModule: "mail.import",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mail.import.loglevel",
   });

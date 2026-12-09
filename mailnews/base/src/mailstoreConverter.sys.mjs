@@ -5,7 +5,7 @@
 import { FileUtils } from "resource://gre/modules/FileUtils.sys.mjs";
 
 const log = console.createInstance({
-  prefix: "mail.mailstoreconverter",
+  logModule: "mail.mailstoreconverter",
   maxLogLevel: "Warn",
   maxLogLevelPref: "mail.mailstoreconverter.loglevel",
 });

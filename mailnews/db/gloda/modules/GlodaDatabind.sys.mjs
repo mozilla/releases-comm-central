@@ -8,7 +8,8 @@ export function GlodaDatabind(aNounDef, aDatastore) {
   this._tableDef = aNounDef.schema;
   this._datastore = aDatastore;
   this._log = console.createInstance({
-    prefix: `gloda.databind.${this._tableName}`,
+    logModule: "gloda.databind",
+    prefix: this._tableName,
     maxLogLevel: "Warn",
     maxLogLevelPref: "gloda.loglevel",
   });

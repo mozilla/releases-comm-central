@@ -14,7 +14,7 @@ export class Pop3Channel {
   QueryInterface = ChromeUtils.generateQI(["nsIChannel", "nsIRequest"]);
 
   _logger = console.createInstance({
-    prefix: "mailnews.pop3",
+    logModule: "mailnews.pop3",
     maxLogLevel: "Warn",
     maxLogLevelPref: "mailnews.pop3.loglevel",
   });

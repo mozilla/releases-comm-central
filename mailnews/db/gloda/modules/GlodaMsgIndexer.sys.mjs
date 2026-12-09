@@ -24,7 +24,7 @@ export var GlodaABIndexer = {
   enable() {
     if (this._log == null) {
       this._log = console.createInstance({
-        prefix: "gloda.index_ab",
+        logModule: "gloda.index_ab",
         maxLogLevel: "Warn",
         maxLogLevelPref: "gloda.loglevel",
       });
@@ -140,7 +140,7 @@ export var GlodaABAttrs = {
 
   init() {
     this._log = console.createInstance({
-      prefix: "gloda.abattrs",
+      logModule: "gloda.abattrs",
       maxLogLevel: "Warn",
       maxLogLevelPref: "gloda.loglevel",
     });

@@ -11,7 +11,7 @@ import { GlodaConstants } from "resource:///modules/gloda/GlodaConstants.sys.mjs
 import { GlodaDatastore } from "resource:///modules/gloda/GlodaDatastore.sys.mjs";
 
 var log = console.createInstance({
-  prefix: "gloda.queryHelper",
+  logModule: "gloda.queryHelper",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });

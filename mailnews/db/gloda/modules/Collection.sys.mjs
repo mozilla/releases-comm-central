@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 var LOG = console.createInstance({
-  prefix: "gloda.collection",
+  logModule: "gloda.collection",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });

@@ -7,7 +7,7 @@ import { GlodaConstants } from "resource:///modules/gloda/GlodaConstants.sys.mjs
 import { MailServices } from "resource:///modules/MailServices.sys.mjs";
 
 var LOG = console.createInstance({
-  prefix: "gloda.datamodel",
+  logModule: "gloda.datamodel",
   maxLogLevel: "Warn",
   maxLogLevelPref: "gloda.loglevel",
 });

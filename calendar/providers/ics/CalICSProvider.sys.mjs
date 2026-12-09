@@ -14,7 +14,7 @@ import {
 const lazy = {};
 ChromeUtils.defineLazyGetter(lazy, "log", () => {
   return console.createInstance({
-    prefix: "CalICSProvider",
+    logModule: "CalICSProvider",
     maxLogLevel: "Warn",
     maxLogLevelPref: "calendar.loglevel",
   });

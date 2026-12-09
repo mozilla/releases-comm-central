@@ -37,7 +37,7 @@ add_task(async function test_updatesUnreadCount() {
   Object.defineProperty(manager, "_osIntegration", {
     value: { updateUnreadCount: trayUpdate },
   });
-  manager._logger = console.createInstance({ prefix: "test.notification" });
+  manager._logger = console.createInstance({ logModule: "test.notification" });
 
   const l10n = new Localization(["messenger/messenger.ftl"], true);
   for (const showBadge of [true, false]) {
