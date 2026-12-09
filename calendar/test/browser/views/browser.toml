@@ -35,6 +35,8 @@ subsuite = "thunderbird"
 
 ["browser_dayView.js"]
 
+["browser_eventLayout.js"]
+
 ["browser_monthView.js"]
 
 ["browser_multiweekView.js"]

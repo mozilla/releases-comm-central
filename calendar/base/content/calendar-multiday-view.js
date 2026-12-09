@@ -134,6 +134,17 @@
   }
 
   /**
+    * Return a CSS expression that rounds a fractional position
+    * to the nearest whole CSS pixel.
+    *
+    * @param {number} fraction - The fractional position.
+    * @returns {string} The CSS rounding expression.
+    */
+  function roundPosition(fraction) {
+    return `round(nearest, ${fraction * 100}%, 1px)`;
+  }
+
+  /**
    * The MozCalendarEventColumn widget used for displaying event boxes in one column per day.
    * It is used to make the week view layout in the calendar. It manages the layout of the
    * events given via add/deleteEvent.
@@ -673,12 +684,19 @@
      * @param {"vertical"|"horizontal"} orient - The orientation of the column.
      */
     #setLayoutPosition(element, layoutInfo, orient) {
-      // FIXME: offset and length should be in % of parent's dimension, so we
-      // can avoid pixelsPerMinute.
-      const offset = `${layoutInfo.start * this.pixelsPerMinute}px`;
-      const length = `${(layoutInfo.end - layoutInfo.start) * this.pixelsPerMinute}px`;
-      const secondaryOffset = `${layoutInfo.secondaryOffset * 100}%`;
-      const secondaryLength = `${layoutInfo.secondaryLength * 100}%`;
+      // The primary axis covers the full day.
+      const offset = roundPosition(layoutInfo.start / MINUTES_IN_DAY);
+      const end = roundPosition(layoutInfo.end / MINUTES_IN_DAY);
+
+      const secondaryOffset = roundPosition(layoutInfo.secondaryOffset);
+      const secondaryEnd = roundPosition(
+        layoutInfo.secondaryOffset + layoutInfo.secondaryLength
+      );
+
+      // Derive sizes from rounded edges instead of rounding sizes independently.
+      const length = `calc(${end} - ${offset})`;
+      const secondaryLength = `calc(${secondaryEnd} - ${secondaryOffset})`;
+
       if (orient == "vertical") {
         element.style.height = length;
         element.style.width = secondaryLength;
@@ -777,8 +795,9 @@
         // start/end minutes of this day instead.
         const start = Math.max(startMinute, 0);
         // NOTE: The end can overflow the end of the day due to the minDuration.
+        const logicalEnd = Math.min(endMinute, MINUTES_IN_DAY);
         const end = Math.max(start + minDuration, Math.min(endMinute, MINUTES_IN_DAY));
-        return { eventData, startDate, endDate, start, end };
+        return { eventData, startDate, endDate, start, end, logicalEnd };
       });
       eventList.sort(sortByStart);
 
@@ -843,7 +862,7 @@
         // overlap anything else in this Column, it must have a start time
         // that is later than or equal to the end time of the last Event in
         // this column.
-        const column = block.columns.find(col => start >= col[col.length - 1].end);
+        const column = block.columns.find(col => start >= col[col.length - 1].logicalEnd);
         if (column) {
           // It fits in this Column, so we push it to the end (preserving the
           // eventList ordering within the Column).
@@ -869,7 +888,7 @@
               // Already processed this Event in an earlier Column.
               continue;
             }
-            const { start, end } = eventInfo;
+            const { start, logicalEnd } = eventInfo;
             let colSpan = 1;
             // Currently, the Event is only contained in one Column. We want to
             // first try and stretch it across several continuous columns.
@@ -889,7 +908,7 @@
               let indexInCol;
               for (indexInCol = 0; indexInCol < neighbourColumn.length; indexInCol++) {
                 const otherEventInfo = neighbourColumn[indexInCol];
-                if (end <= otherEventInfo.start) {
+                if (logicalEnd <= otherEventInfo.start) {
                   // The end of this Event is before or equal to the start of
                   // the other Event, so it cannot overlap.
                   // Moreover, the rest of the Events in this neighbouring
@@ -900,7 +919,7 @@
                   // Event in this neighbouring Column that starts after this
                   // Event.
                   break;
-                } else if (start < otherEventInfo.end) {
+                } else if (start < otherEventInfo.logicalEnd) {
                   // The end of this Event is after the start of the other
                   // Event, and the start of this Event is before the end of
                   // the other Event. So they must overlap.
@@ -923,6 +942,20 @@
             eventInfo.processed = true;
             eventInfo.secondaryOffset = colIndex / totalCols;
             eventInfo.secondaryLength = colSpan / totalCols;
+          }
+        }
+
+        // An event's visual end may be extended by minDuration past its logical
+        // end, which can overlap the next event in the same lane. Shrink the
+        // visual end down to the next event's start but never below the logical
+        // end, so short adjacent events tile cleanly instead of overlapping.
+        for (const column of columns) {
+          for (let i = 0; i < column.length - 1; i++) {
+            const current = column[i];
+            const next = column[i + 1];
+            if (current.end > next.start) {
+              current.end = Math.max(current.logicalEnd, next.start);
+            }
           }
         }
 
