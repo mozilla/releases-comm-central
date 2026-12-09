@@ -1776,12 +1776,7 @@ export class IMAP_RFC3501_handler {
         }
       }
     }
-    set.sort();
-    for (let i = set.length - 1; i > 0; i--) {
-      if (set[i] == set[i - 1]) {
-        set.splice(i, 0);
-      }
-    }
+    set = [...new Set(set)].sort((a, b) => a - b);
 
     if (!ids) {
       ids = [];
