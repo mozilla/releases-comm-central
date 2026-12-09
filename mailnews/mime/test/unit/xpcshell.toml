@@ -63,6 +63,9 @@ tags = [
 
 ["test_rfc822_body.js"]
 
+["test_smime_cert_email_identity.js"]
+tags = ["smime"]
+
 ["test_smime_decrypt.js"]
 tags = [
   "openpgp",
