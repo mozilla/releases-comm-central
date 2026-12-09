@@ -284,13 +284,13 @@
   &.link-button {
     background-color: transparent;
     color: var(--button-link-text-color);
+    text-decoration: underline;
     border-color: transparent;
 
     &:hover {
       background-color: transparent;
-      color: var(--button-link-text-color);
+      color: var(--button-link-hover-text-color);
       border-color: transparent;
-      text-decoration: underline;
       cursor: pointer;
 
       &:active {

@@ -978,7 +978,6 @@ div:has(legend) {
 
   & .button.link-button {
     min-block-size: 0;
-    font-size: 0.9rem;
   }
 }
 
