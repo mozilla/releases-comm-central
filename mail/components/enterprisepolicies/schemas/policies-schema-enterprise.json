@@ -580,6 +580,45 @@
       "x-restart-required": true
     },
 
+    "ExtensionInstallAllowlist": {
+      "type": "array",
+      "x-compatibility": {
+        "thunderbird": { "version_added": "164" },
+        "thunderbird_esr": { "version_added": "164" },
+        "thunderbird_enterprise": { "version_added": "164" }
+      },
+      "x-restart-required": false,
+      "items": {
+        "type": "string"
+      }
+    },
+
+    "ExtensionInstallBlocklist": {
+      "type": "array",
+      "x-compatibility": {
+        "thunderbird": { "version_added": "164" },
+        "thunderbird_esr": { "version_added": "164" },
+        "thunderbird_enterprise": { "version_added": "164" }
+      },
+      "x-restart-required": false,
+      "items": {
+        "type": "string"
+      }
+    },
+
+    "ExtensionInstallForcelist": {
+      "type": "array",
+      "x-compatibility": {
+        "thunderbird": { "version_added": "164" },
+        "thunderbird_esr": { "version_added": "164" },
+        "thunderbird_enterprise": { "version_added": "164" }
+      },
+      "x-restart-required": false,
+      "items": {
+        "type": "string"
+      }
+    },
+
     "Extensions": {
       "type": "object",
       "x-compatibility": {
