@@ -1099,11 +1099,14 @@ export var itip = {
               cancelled = true;
             },
             onOk(identity) {
-              att = new lazy.CalAttendee();
-              att.id = `mailto:${identity.email}`;
-              att.commonName = identity.fullName;
-              att.isOrganizer = false;
-              item.addAttendee(att);
+              att = item.getAttendeeById(`mailto:${identity.email}`);
+              if (!att) {
+                att = new lazy.CalAttendee();
+                att.id = `mailto:${identity.email}`;
+                att.commonName = identity.fullName;
+                att.isOrganizer = false;
+                item.addAttendee(att);
+              }
             },
           }
         );

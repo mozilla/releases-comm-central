@@ -265,6 +265,14 @@ add_task(async function testMajorUpdateKeepsPromptedIdentity() {
     await clickAction(win, "imipAcceptButton");
     await dialogPromise;
 
+    const event = (await CalendarTestUtils.monthView.waitForItemAt(window, 3, 4, 1)).item;
+    compareProperties(event.getAttendeeById(`mailto:${identity.email}`), {
+      commonName: "Receiver",
+      userType: "INDIVIDUAL",
+      rsvp: "TRUE",
+      participationStatus: "ACCEPTED",
+    });
+
     await BrowserTestUtils.closeWindow(win);
     await doMajorUpdateTest({
       transport,
