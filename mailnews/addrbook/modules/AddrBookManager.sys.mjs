@@ -20,7 +20,12 @@ const URI_REGEXP = /^([\w-]+):\/\/([\w\.-]*)([/:].*|$)/;
 let store = null;
 
 /** Valid address book types. This differs by operating system. */
-const types = ["jsaddrbook", "jscarddav", "moz-abldapdirectory"];
+const types = [
+  "jsaddrbook",
+  "jscarddav",
+  "moz-abldapdirectory",
+  "moz-abgraphdirectory",
+];
 if (AppConstants.platform == "macosx") {
   types.push("moz-abosxdirectory");
 } else if (AppConstants.platform == "win") {
@@ -155,6 +160,12 @@ function ensureInitialized() {
           case Ci.nsIAbManager.CARDDAV_DIRECTORY_TYPE:
             if (fileName) {
               const uri = `jscarddav://${fileName}`;
+              createDirectoryObject(uri, true);
+            }
+            break;
+          case Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE:
+            {
+              const uri = `moz-abgraphdirectory://${prefName}`;
               createDirectoryObject(uri, true);
             }
             break;
@@ -448,6 +459,20 @@ AddrBookManager.prototype = {
             : "jscarddav";
         uri = `${scheme}://${file.leafName}`;
         const dir = createDirectoryObject(uri, true);
+        updateSortedDirectoryList();
+        Services.obs.notifyObservers(dir, "addrbook-directory-created");
+        break;
+      }
+      case Ci.nsIAbManager.GRAPH_DIRECTORY_TYPE: {
+        prefName = ensureUniquePrefName();
+        Services.prefs.setStringPref(`${prefName}.name`, dirName);
+        Services.prefs.setStringPref(`${prefName}.description`, dirName);
+        Services.prefs.setIntPref(`${prefName}.dirType`, type);
+        Services.prefs.setStringPref(`${prefName}.endpointUri`, uri);
+        Services.prefs.setStringPref(`${prefName}.uid`, uid);
+
+        const directoryUri = `moz-abgraphdirectory://${prefName}`;
+        const dir = createDirectoryObject(directoryUri, true);
         updateSortedDirectoryList();
         Services.obs.notifyObservers(dir, "addrbook-directory-created");
         break;

@@ -25,6 +25,7 @@ interface nsIAbManager : nsISupports
   const unsigned long JS_DIRECTORY_TYPE = 101;
   const unsigned long CARDDAV_DIRECTORY_TYPE = 102;
   const unsigned long ASYNC_DIRECTORY_TYPE = 103;
+  const unsigned long GRAPH_DIRECTORY_TYPE = 104;
 
   /**
    * Returns an array containing all the top-level directories.

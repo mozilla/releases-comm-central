@@ -11,6 +11,7 @@ messenger.jar:
   content/messenger/accountcreation/views/email.mjs                                       (views/email.mjs)
   content/messenger/accountcreation/views/start.mjs                                       (views/start.mjs)
   content/messenger/accountcreation/content/widgets/address-book-account-select.mjs       (content/widgets/address-book-account-select.mjs)
+  content/messenger/accountcreation/content/widgets/address-book-graph-account-form.mjs   (content/widgets/address-book-graph-account-form.mjs)
   content/messenger/accountcreation/content/widgets/address-book-ldap-account-form.mjs    (content/widgets/address-book-ldap-account-form.mjs)
   content/messenger/accountcreation/content/widgets/address-book-local-form.mjs           (content/widgets/address-book-local-form.mjs)
   content/messenger/accountcreation/content/widgets/address-book-option-select.mjs        (content/widgets/address-book-option-select.mjs)
@@ -39,6 +40,7 @@ messenger.jar:
 
 # Templates
   content/messenger/accountcreation/templates/address-book-account-select.html       (templates/address-book-account-select.html)
+  content/messenger/accountcreation/templates/address-book-graph-account-form.html   (templates/address-book-graph-account-form.html)
   content/messenger/accountcreation/templates/address-book-ldap-account-form.html    (templates/address-book-ldap-account-form.html)
   content/messenger/accountcreation/templates/address-book-local-form.html           (templates/address-book-local-form.html)
   content/messenger/accountcreation/templates/address-book-option-select.html        (templates/address-book-option-select.html)

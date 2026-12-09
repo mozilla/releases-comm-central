@@ -1094,4 +1094,6 @@ pref("mail.microsoft.useM365Sandbox", false);
 pref("calendar.graph.enabled", true);
 #else
 pref("calendar.graph.enabled", false);
-#endif  
+#endif
+
+pref("addressbook.graph.enabled", false);

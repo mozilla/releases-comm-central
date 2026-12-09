@@ -3,6 +3,7 @@
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import accountHubAddressBookAccountSelectTemplate from "chrome://messenger/content/accountcreation/templates/address-book-account-select.html" with { type: "text" };
+import accountHubAddressBookGraphAccountFormTemplate from "chrome://messenger/content/accountcreation/templates/address-book-graph-account-form.html" with { type: "text" };
 import accountHubAddressBookLdapAccountFormTemplate from "chrome://messenger/content/accountcreation/templates/address-book-ldap-account-form.html" with { type: "text" };
 import accountHubAddressBookLocalFormTemplate from "chrome://messenger/content/accountcreation/templates/address-book-local-form.html" with { type: "text" };
 import accountHubAddressBookOptionSelectTemplate from "chrome://messenger/content/accountcreation/templates/address-book-option-select.html" with { type: "text" };
@@ -37,6 +38,8 @@ import accountHubStepTemplate from "chrome://messenger/content/accountcreation/t
 export const templates = {
   "address-book-account-select.html":
     accountHubAddressBookAccountSelectTemplate,
+  "address-book-graph-account-form.html":
+    accountHubAddressBookGraphAccountFormTemplate,
   "address-book-ldap-account-form.html":
     accountHubAddressBookLdapAccountFormTemplate,
   "address-book-local-form.html": accountHubAddressBookLocalFormTemplate,

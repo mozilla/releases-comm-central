@@ -32,6 +32,11 @@ class AddressBookOptionSelect extends AccountHubStep {
     this.ready = this.l10n.translateFragment(this);
 
     this.showBrandingHeader();
+
+    // Only show the Graph address book option if the preference is enabled.
+    if (Services.prefs.getBoolPref("addressbook.graph.enabled", false)) {
+      this.querySelector("#newGraphAddressBook").hidden = false;
+    }
   }
 
   /**

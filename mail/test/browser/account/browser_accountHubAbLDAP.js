@@ -286,20 +286,3 @@ function subtest_checkSimpleLDAPDirectoryData(directory) {
     "The base DN should match what was inputted"
   );
 }
-
-/**
- * Deletes the provided LDAP directory and closes the address book tab.
- *
- * @param {nsIAbDirectory} directory - The LDAP Directory.
- */
-async function deleteDirectory(directory) {
-  const removePromise = TestUtils.topicObserved(
-    "addrbook-directory-deleted",
-    subject => subject == directory
-  );
-  MailServices.ab.deleteAddressBook(directory.URI);
-  await removePromise;
-
-  const tabmail = document.getElementById("tabmail");
-  tabmail.closeOtherTabs(0);
-}

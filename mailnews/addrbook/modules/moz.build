@@ -10,6 +10,7 @@ EXTRA_JS_MODULES += [
     "AddrBookUtils.sys.mjs",
     "CardDAVDirectory.sys.mjs",
     "CardDAVUtils.sys.mjs",
+    "GraphDirectory.sys.mjs",
     "LDAPClient.sys.mjs",
     "LDAPConnection.sys.mjs",
     "LDAPDirectory.sys.mjs",

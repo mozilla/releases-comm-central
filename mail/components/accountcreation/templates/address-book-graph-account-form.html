@@ -1,0 +1,86 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+     - License, v. 2.0. If a copy of the MPL was not distributed with this
+     - file, you can obtain one at http://mozilla.org/MPL/2.0/. -->
+
+<template id="accountHubAddressBookGraphAccountFormTemplate">
+  <form
+    id="graphAccountForm"
+    class="account-hub-address-book-form stacked"
+    slot="content"
+  >
+    <div class="hub-body remote-ab-form-body">
+      <div class="input-control">
+        <input
+          id="name"
+          type="text"
+          required="required"
+          class="input-field animated"
+          aria-invalid="false"
+        />
+        <label
+          for="name"
+          class="animated"
+          data-l10n-id="account-hub-address-book-name-label"
+        >
+        </label>
+        <img src="" alt="" class="form-icon icon-danger input-warning" />
+        <img src="" alt="" class="form-icon icon-success input-success" />
+        <span
+          id="nameErrorMessage"
+          class="input-error-message"
+          data-l10n-id="account-hub-address-book-name-error-text"
+        >
+        </span>
+      </div>
+      <div class="input-control">
+        <input
+          id="endpointUri"
+          type="url"
+          required="required"
+          class="input-field animated"
+          aria-invalid="false"
+          placeholder=""
+        />
+        <label
+          for="endpointUri"
+          class="animated"
+          data-l10n-id="account-hub-address-book-graph-endpointuri-label"
+        >
+        </label>
+        <img src="" alt="" class="form-icon icon-danger input-warning" />
+        <img src="" alt="" class="form-icon icon-success input-success" />
+        <span
+          id="hosturiErrorMessage"
+          class="input-error-message"
+          data-l10n-id="account-hub-address-book-graph-endpointuri-error-text"
+        >
+        </span>
+      </div>
+      <div class="input-control">
+        <input
+          id="username"
+          type="text"
+          required="required"
+          class="input-field animated"
+          aria-invalid="false"
+          placeholder=""
+        />
+        <label
+          for="username"
+          class="animated"
+          data-l10n-id="account-hub-address-book-graph-username-label"
+        >
+        </label>
+        <img src="" alt="" class="form-icon icon-danger input-warning" />
+        <img src="" alt="" class="form-icon icon-success input-success" />
+        <span
+          id="usernameErrorMessage"
+          class="input-error-message"
+          data-l10n-id="account-hub-address-book-graph-username-error-text"
+        >
+        </span>
+      </div>
+      <button type="submit" hidden="hidden"></button>
+    </div>
+  </form>
+</template>

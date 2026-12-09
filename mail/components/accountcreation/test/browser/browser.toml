@@ -23,6 +23,8 @@ support-files = ["files/**"]
 
 ["browser_accountHubAddressBookLdapAccountForm.js"]
 
+["browser_accountHubAddressBookGraphAccountForm.js"]
+
 ["browser_accountHubAddressBookLocalForm.js"]
 
 ["browser_accountHubAddressBookOptionSelect.js"]
