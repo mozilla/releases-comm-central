@@ -29,16 +29,6 @@ const allowedPoliciesDifferences = {
     "        }",
     "      }",
   ],
-  DefaultDownloadDirectory: [
-    "~ onBeforeAddons:",
-    "  ...",
-    '          "browser.download.dir",',
-    "          lazy.replacePathVariables(param)",
-    "        );",
-    "+       // If a custom download directory is being used, just lock folder list to 2.",
-    '+       lazy.PoliciesUtils.setAndLockPref("browser.download.folderList", 2);',
-    "      }",
-  ],
   DisableDeveloperTools: [
     "~ onBeforeAddons:",
     "  ...",

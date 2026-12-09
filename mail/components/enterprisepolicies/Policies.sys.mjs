@@ -676,8 +676,8 @@ export var Policies = {
         "browser.download.dir",
         lazy.replacePathVariables(param)
       );
-      // If a custom download directory is being used, just lock folder list to 2.
-      lazy.PoliciesUtils.setAndLockPref("browser.download.folderList", 2);
+      // Don't lock folderList; that disables the download folder UI.
+      lazy.PoliciesUtils.setDefaultPref("browser.download.folderList", 2);
     },
   },
 

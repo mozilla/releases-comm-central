@@ -52,6 +52,21 @@ add_task(async function test_defaultdownload() {
     "browser.download.dir should be ${home}/Downloads."
   );
   is(
+    Services.prefs.getIntPref("browser.download.folderList"),
+    2,
+    "browser.download.folderList should be 2."
+  );
+  is(
+    Services.prefs.prefIsLocked("browser.download.folderList"),
+    false,
+    "browser.download.folderList should be unlocked."
+  );
+  is(
+    contentDocument.getElementById("chooseFolder").disabled,
+    false,
+    "chooseFolder should be enabled."
+  );
+  is(
     Services.prefs.getBoolPref("browser.download.useDownloadDir"),
     true,
     "browser.download.useDownloadDir should be true."
