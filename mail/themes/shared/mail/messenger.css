@@ -38,6 +38,10 @@ body {
   flex-direction: column;
 }
 
+#titlebar {
+  background-color: var(--color-surface-lower);
+}
+
 #messengerWindow {
   text-rendering: optimizeLegibility;
   min-block-size: 95px;
@@ -46,6 +50,7 @@ body {
 
 #messengerBody {
   flex: 1;
+  background-color: var(--color-surface-lower);
 }
 
 p {

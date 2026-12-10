@@ -69,6 +69,7 @@ body {
   block-size: 100%;
   margin: 0;
   text-shadow: none;
+  background-color: var(--color-surface-lower);
 
   display: grid;
   --folderPaneSplitter-width: 18em;
@@ -141,12 +142,16 @@ body {
   container-type: inline-size;
   grid-area: threads;
   box-sizing: border-box;
+  background-color: var(--color-surface-base);
   min-block-size: 110px;
   min-inline-size: 300px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
   contain: strict;
+  border-radius: var(--container-border-radius);
+  border: 1px solid var(--color-surface-deep);
+  border-block-end: none;
 }
 
 #messagePaneSplitter {
@@ -156,7 +161,7 @@ body {
 #messagePane {
   grid-area: message;
   box-sizing: border-box;
-  background-color: var(--color-surface-raised);
+  background-color: var(--color-surface-base);
   /* Matches the collapse-height and collapse-width on the splitter. */
   min-block-size: 100px;
   min-inline-size: 300px;
@@ -164,6 +169,7 @@ body {
   display: flex;
   flex-direction: column;
   contain: strict;
+  border-radius: var(--container-border-radius);
 }
 
 #accountCentralBrowser {
@@ -449,7 +455,6 @@ body {
   & > li {
     &:not(:first-of-type) > .mode-container {
       justify-content: space-between;
-      border-block-start: 1px solid var(--sidebar-border);
     }
 
     &.unselectable > .mode-container {
@@ -464,11 +469,13 @@ body {
     & > .mode-container {
       & > .mode-name {
         font-weight: 600;
-        font-size: 1.1rem;
+        font-size: 0.9rem;
+        color: var(--color-text-muted);
         min-block-size: initial;
         padding-block: var(--folder-mode-name-padding);
         padding-inline-start: 12px;
         flex: 1;
+        text-transform: uppercase;
       }
 
       & > .mode-button {

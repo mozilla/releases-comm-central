@@ -46,7 +46,6 @@
 
 unified-toolbar {
   display: block;
-  border-block-end: 1px solid rgba(0, 0, 0, 0.15);
 }
 
 #unifiedToolbarContainer {

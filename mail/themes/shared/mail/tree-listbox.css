@@ -15,7 +15,6 @@
   --tree-header-table-height: calc(round(up, 1.7em, 1px) + 7px);
   --tree-header-cell-padding: 6px;
   --tree-header-cell-indent: 0;
-  --card-container-padding-block: 2px;
 
   &[uidensity="compact"] {
     --list-item-min-height: 18px;
@@ -29,7 +28,6 @@
     --tree-header-table-height: max(27px, round(up, 1.4em, 1px));
     --tree-header-cell-padding: 3px;
     --tree-header-cell-indent: 3px;
-    --card-container-padding-block: 1px;
   }
 
   &[uidensity="touch"] {
@@ -46,10 +44,8 @@
 
   @media not (forced-colors) {
     --tree-focus-outline: transparent;
+    --tree-card-selected-bar: var(--color-surface-border);
     --tree-card-background: var(--color-surface-base);
-    --tree-card-border: var(--color-surface-border);
-    --tree-card-border-hover: color-mix(in srgb, var(--selected-item-color) 70%, transparent);
-    --tree-card-border-focus: var(--selected-item-color);
 
     /* Selection Colors */
     --tree-card-background-current: light-dark(
@@ -57,14 +53,13 @@
       color-mix(in srgb, var(--selected-item-color) 15%, var(--tree-card-background))
     );
     --tree-card-background-selected: light-dark(
-      color-mix(in srgb, var(--selected-item-color) 15%, var(--tree-card-background)),
-      color-mix(in srgb, var(--selected-item-color) 20%, var(--tree-card-background))
+      color-mix(in srgb, var(--selected-item-color) 5%, var(--tree-card-background)),
+      color-mix(in srgb, var(--selected-item-color) 10%, var(--tree-card-background))
     );
     --tree-card-background-selected-current: light-dark(
-      color-mix(in srgb, var(--selected-item-color) 15%, var(--tree-card-background)),
-      color-mix(in srgb, var(--selected-item-color) 25%, var(--tree-card-background))
+      color-mix(in srgb, var(--selected-item-color) 10%, var(--tree-card-background)),
+      color-mix(in srgb, var(--selected-item-color) 20%, var(--tree-card-background))
     );
-    --tree-card-border-selected: color-mix(in srgb, var(--selected-item-color) 30%, transparent);
 
     /* Unfocused Colors */
     --tree-card-background-current-unfocused: light-dark(
@@ -83,7 +78,6 @@
       color-mix(in srgb, var(--color-surface-deep) 10%, transparent),
       color-mix(in srgb, var(--color-surface-deep) 45%, transparent)
     );
-    --tree-card-border-selected-unfocused: var(--color-surface-border-intense);
 
     --listbox-selected-bg: var(--color-surface-deep);
     --listbox-focused-selected-bg: var(--selected-item-color);
@@ -105,15 +99,12 @@
   @media (forced-colors) {
     --tree-focus-outline: SelectedItem;
     --tree-view-bg: Canvas;
+    --tree-card-selected-bar: SelectedItem;
     --tree-card-background: Canvas;
-    --tree-card-border: CanvasText;
-    --tree-card-border-hover: SelectedItem;
     /* Selection Colors */
     --tree-card-background-current: color-mix(in srgb, Canvas 95%, SelectedItem);
     --tree-card-background-selected: color-mix(in srgb, Canvas 90%, SelectedItem);
     --tree-card-background-selected-current: SelectedItem;
-    --tree-card-border-selected: color-mix(in srgb, CanvasText 30%, SelectedItem);
-    --tree-card-border-focus: color-mix(in srgb, CanvasText 20%, SelectedItem);
     /* Unfocused Colors */
     --tree-card-background-current-unfocused: color-mix(in srgb, Canvas 90%, CanvasText);
     --tree-card-background-selected-unfocused: color-mix(in srgb, Canvas 80%, CanvasText);
@@ -220,22 +211,25 @@
   /* Card mode */
 
   & > .card-layout {
+    &.selected > td > .card-container::before {
+      transform: translateX(0);
+    }
+
     /* Hover */
     &:is(:hover, :focus, :focus-within) {
       --tree-card-background: var(--tree-card-background-current);
-      --tree-card-border: var(--tree-card-border-hover);
-
-      & .card-container {
-        border-color: var(--tree-card-border);
-      }
     }
 
     @media (prefers-reduced-motion: no-preference) {
       & .card-container {
         transition:
-          background-color var(--transition-duration) ease,
-          color var(--transition-duration) ease,
-          border-color var(--transition-duration) ease;
+          background-color var(--transition-duration) var(--transition-timing),
+          color var(--transition-duration) var(--transition-timing),
+          border-color var(--transition-duration) var(--transition-timing);
+
+        &::before {
+          transition: transform var(--transition-duration) var(--transition-timing);
+        }
       }
     }
   }
@@ -248,16 +242,14 @@
 
     &.current {
       --tree-card-background: var(--tree-card-background-current);
-      --tree-card-border: var(--tree-card-border-focus);
     }
 
     &.selected {
+      --tree-card-selected-bar: var(--selected-item-color);
       --tree-card-background: var(--tree-card-background-selected);
-      --tree-card-border: var(--tree-card-border-selected);
 
       &.current {
         --tree-card-background: var(--tree-card-background-selected-current);
-        --tree-card-border: var(--tree-card-border-focus);
 
         &:hover:not(:active) {
           --tree-card-background: var(--tree-card-background-current);
@@ -280,7 +272,6 @@
 
     &.selected {
       --tree-card-background: var(--tree-card-background-selected-unfocused);
-      --tree-card-border: var(--tree-card-border-selected-unfocused);
     }
 
     &.selected.current {
@@ -301,13 +292,24 @@
   }
 
   & > .card-layout > td {
-    padding: var(--card-container-padding-block) 3px;
+    padding: 0;
 
     & > .card-container {
+      position: relative;
       block-size: 100%;
       background-color: var(--tree-card-background);
-      border: 1px solid var(--tree-card-border);
-      border-radius: var(--listbox-border-radius);
+      border-block-end: 1px solid var(--color-surface-deep);
+
+      &::before {
+        display: block;
+        content: "";
+        position: absolute;
+        inset-block: 0;
+        inset-inline-start: 0;
+        inline-size: var(--space-step);
+        background-color: var(--tree-card-selected-bar);
+        transform: translateX(calc(var(--space-step) * -1));
+      }
 
       @media (-moz-overlay-scrollbars) {
         padding-inline-end: env(scrollbar-inline-size);
@@ -397,14 +399,8 @@ th[is="tree-view-table-header-cell"] {
 
   & hr[is="pane-splitter"] {
     position: absolute;
-    inset-inline-end: 4px;
-    inset-block: 3px;
-    border-inline-start-style: none !important;
-    border-inline-end-style: solid;
-
-    &:hover:not(:active, [disabled]) {
-      background-color: var(--selected-item-color);
-    }
+    inset-inline-end: 0;
+    inset-block: 0;
   }
 
   &:is(.last-column, .column-dragging) hr {

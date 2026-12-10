@@ -17,7 +17,7 @@ export default {
 export const Tree = () => html`
   <style>
     :root {
-      --sidebar-background: var(--layout-background-2);
+      --sidebar-background: var(--color-surface-deep);
     }
     ul {
       background: var(--sidebar-background);
@@ -56,7 +56,7 @@ export const Tree = () => html`
 export const TreeTable = () => html`
   <style>
     :root {
-      --sidebar-background: var(--layout-background-2);
+      --sidebar-background: var(--color-surface-deep);
     }
     table {
       background: var(--sidebar-background);

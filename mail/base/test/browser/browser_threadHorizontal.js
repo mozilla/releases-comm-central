@@ -72,10 +72,14 @@ add_task(async function testHorizontalScroll() {
   await hiddenPromise;
 
   const threadPane = about3Pane.document.getElementById("threadPane");
+  // Account for the border pixel wrapping the threadPane. It seems that even
+  // removing the box-sizing CSS attribute doesn't fix the issue and the
+  // getBoundingClientRect() method doesn't account for the border size.
+  const borderSpace = 2;
 
   Assert.equal(
-    threadPane.getBoundingClientRect().width,
-    threadTree.table.getBoundingClientRect().width,
+    Math.round(threadPane.getBoundingClientRect().width) - borderSpace,
+    Math.round(threadTree.table.getBoundingClientRect().width),
     "The tree table and the parent container should have the same width"
   );
 
@@ -131,14 +135,14 @@ add_task(async function testHorizontalScroll() {
 
   await TestUtils.waitForCondition(
     () =>
-      threadTree.table.getBoundingClientRect().width ==
-      threadPane.getBoundingClientRect().width,
+      Math.round(threadTree.table.getBoundingClientRect().width) ==
+      Math.round(threadPane.getBoundingClientRect().width) - borderSpace,
     "Waiting for the tree table to shrink within the boundaries of its parent"
   );
 
   Assert.equal(
-    threadPane.getBoundingClientRect().width,
-    threadTree.table.getBoundingClientRect().width,
+    Math.round(threadPane.getBoundingClientRect().width) - borderSpace,
+    Math.round(threadTree.table.getBoundingClientRect().width),
     "The tree table and the parent container should have the same width"
   );
 

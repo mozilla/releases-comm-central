@@ -8,7 +8,7 @@
     --list-container-background-selected: color-mix(in srgb, var(--layout-background-3) 20%, transparent);
     --list-container-border-selected: light-dark(var(--color-gray-40), var(--color-gray-60));
     --list-container-background-selected-current: color-mix(in srgb, var(--layout-background-3) 40%, transparent);
-    --list-container-border-selected-current: light-dark(color-mix(in srgb, var(--layout-border-1) 80%, transparent), var(--layout-border-1));
+    --list-container-border-selected-current: var(--color-surface-border);
     --list-container-background-hover: color-mix(in srgb, var(--selected-item-color) 10%, transparent);
     --list-container-border-hover: color-mix(in srgb, var(--selected-item-color) 60%, transparent);
     --list-container-background-selected-focused: color-mix(in srgb, var(--selected-item-color) 7%, transparent);

@@ -32,7 +32,6 @@
     --read-status-fill: transparent;
     --read-status-stroke: transparent;
     --new-subject-color: AccentColor;
-    --thread-line-color: light-dark(var(--color-ink-40), var(--color-ink-50));
     --new-color: AccentColor;
     /* Spam Colors */
     --tree-card-border-hover-spam: light-dark(var(--color-red-30), var(--color-red-80));
@@ -55,7 +54,8 @@
   @media (prefers-contrast) {
     --read-status-fill: transparent;
     --read-status-stroke: transparent;
-    --thread-line-color: CanvasText;
+    --new-subject-color: AccentColor;
+    --new-color: SelectedItem;
     /* Spam Colors */
     --focus-outline-spam: light-dark(var(--color-red-70), var(--color-red-40));
     --tree-card-border-hover-spam: var(--color-red-50);
@@ -68,8 +68,6 @@
 }
 
 #threadTree[rows="thread-card"] {
-  padding-block: 2px;
-
   /* Default Card */
   & .card-layout {
     outline-color: transparent;
@@ -80,12 +78,8 @@
       --read-status-fill: var(--unread-indicator-fill);
       --read-status-stroke: var(--unread-indicator-stroke);
 
-      & .card-container {
-        box-shadow: var(--shadow-1);
-
-        & :is(.sender, .subject) {
-          font-weight: bold;
-        }
+      & .card-container:is(.sender, .subject) {
+        font-weight: bold;
       }
 
       &:not(.selected, :hover, :focus, :focus-within) {
@@ -301,8 +295,7 @@
         display: grid;
         grid-template-columns: auto 1fr;
         box-sizing: border-box;
-        position: relative;
-        overflow: visible;
+        overflow: hidden;
         isolation: isolate;
 
         & .thread-card-column {
@@ -348,6 +341,7 @@
 
         & .read-status-column {
           inline-size: var(--read-status-size);
+          margin-inline-start: var(--space-step);
         }
 
         & .read-status {
@@ -485,6 +479,8 @@
 
   /* Thread Children */
   & .card-layout[data-properties~="thread-children"] {
+    background-color: var(--color-surface-lower);
+
     & td {
       --circle-size: 12px;
       padding-inline-start: calc(var(--thread-child-start) + var(--circle-size));
@@ -498,7 +494,7 @@
         inset-inline-start: calc((var(--tree-card-inline) * 2) - var(--circle-size) / 2);
         -moz-context-properties: fill, stroke;
         fill: transparent;
-        stroke: var(--thread-line-color);
+        stroke: var(--color-surface-border-intense);
         line-height: 0;
       }
 
@@ -509,7 +505,7 @@
         block-size: var(--thread-line-height);
         --line-width: 1px;
         inline-size: var(--line-width);
-        border-inline-start: var(--line-width) dashed var(--thread-line-color);
+        border-inline-start: var(--line-width) dashed var(--color-surface-border-intense);
         inset-inline-start: calc((var(--tree-card-inline) * 2) - var(--line-width) / 2);
         inset-block: 0;
       }

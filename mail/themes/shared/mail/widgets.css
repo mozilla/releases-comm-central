@@ -119,10 +119,6 @@
     &:enabled {
       color: var(--button-hover-text-color);
       box-shadow: var(--button-pressed-shadow);
-
-      &:hover {
-        background-color: var(--toolbar-button-hover-checked-color);
-      }
     }
   }
 
@@ -361,10 +357,6 @@
       border-color: var(--button-primary-border-color);
       box-shadow: var(--button-pressed-indicator-shadow);
     }
-
-    &:hover {
-      background-color: var(--toolbar-button-hover-checked-color);
-    }
   }
 
   /* Pill Button */
@@ -529,7 +521,7 @@
     font-size: 0.75rem;
     line-height: 1;
     font-weight: bold;
-    border: 1px solid color-mix(in srgb, var(--layout-border-2) 60%, transparent);
+    border: 1px solid var(--color-surface-border);
     border-radius: 3px;
     display: inline-block;
     padding: 2px 3px;

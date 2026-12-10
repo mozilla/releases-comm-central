@@ -188,11 +188,9 @@ add_task(async function testSwitchToCardsView() {
   const tableRow = threadTree.getRowAtIndex(1);
   const tableData = tableRow.querySelector(".card-container");
   const rowHeight = getComputedStyle(tableRow).getPropertyValue("height");
-  const containerHeightNoPadding = getComputedStyle(tableData)
+  const containerHeight = getComputedStyle(tableData)
     .getPropertyValue("height")
     .slice(0, -2);
-  // Add 4 px of padding to the computed height.
-  const containerHeight = parseFloat(containerHeightNoPadding) + 4;
   Assert.equal(
     rowHeight,
     `${containerHeight}px`,

@@ -29,7 +29,7 @@ export const ListContainer = () => html`
 export const List = ({ expanded }) => html`
   <style>
     :root {
-      --sidebar-background: var(--layout-background-2);
+      --sidebar-background: var(--color-surface-lower);
     }
   </style>
   <ul role="tree" style="background: var(--sidebar-background)">

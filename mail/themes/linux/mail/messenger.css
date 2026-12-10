@@ -38,6 +38,7 @@
 #navigation-toolbox {
   background-color: transparent;
   border-block-start: none;
+  overflow: hidden;
 
   :root:not([lwtheme]) & {
     background-color: -moz-headerbar;

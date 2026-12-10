@@ -5,17 +5,17 @@
 @import url("chrome://messenger/skin/shared/threadCard.css");
 
 :root {
-  --thread-pane-header-padding: 3px;
-  --thread-pane-container-gap: 3px;
-  --tree-row-padding: 3px;
+  --thread-pane-header-padding: calc(3 * var(--space-step));
+  --thread-pane-container-gap: var(--space-step);
+  --tree-row-padding: var(--space-step);
 
   &[uidensity="compact"] {
     --thread-pane-container-gap: 0;
   }
 
   &[uidensity="touch"] {
-    --thread-pane-container-gap: 6px;
-    --thread-pane-header-padding: 6px;
+    --thread-pane-container-gap: calc(2 * var(--space-step));
+    --thread-pane-header-padding: calc(2 * var(--space-step));
   }
 
   @media not (prefers-contrast) {
@@ -575,24 +575,28 @@ tr[data-properties~="outgoing"].selected .correspondentcol-column {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 3px;
+  gap: var(--space-step);
   color: var(--color-text-base);
   padding-inline: var(--thread-pane-header-padding);
-  background-color: var(--color-surface-base);
-  border-block-end: 1px solid var(--color-surface-border);
+  padding-block: calc(2 * var(--space-step));
+  border-block-end: 1px solid var(--sidebar-border);
 }
 
-.list-header-bar-container-start,
 .list-header-bar-container-end {
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: var(--space-step);
   overflow: hidden;
-  padding: var(--thread-pane-header-padding) 3px;
 }
 
 .list-header-bar-container-start {
-  flex-shrink: 1;
+  display: block;
+  flex: 1 1 0;
+  overflow: hidden;
+
+  & .list-header-title {
+    margin-block-end: var(--space-step);
+  }
 }
 
 .list-header-bar-container-end .button:focus-visible {
@@ -601,19 +605,26 @@ tr[data-properties~="outgoing"].selected .correspondentcol-column {
 
 .list-header-title {
   font-size: 1.2rem;
-  font-weight: 600;
+  font-weight: 700;
   margin-block: 0;
   overflow: hidden;
   white-space: nowrap;
-  flex-shrink: 1;
   text-overflow: ellipsis;
+  color: var(--color-text-secondary);
 }
 
 .thread-pane-count-info {
-  white-space: nowrap;
   font-size: 1rem;
   font-weight: normal;
-  padding-inline-start: 9px;
+  color: var(--color-text-muted);
+  display: flex;
+  gap: calc(3 * var(--space-step));
+
+  & span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
 }
 
 #threadPaneQuickFilterButton {

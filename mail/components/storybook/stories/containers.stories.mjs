@@ -22,21 +22,21 @@ export const Containers = () => html`
 
 export const SidebarPanelHeader = () => html`
   <div style="display: flex">
-    <aside style="flex-grow: 1; background-color: var(--layout-background-2)">
+    <aside style="flex-grow: 1; background-color: var(--color-surface-lower)">
       <header class="sidebar-panel-header">
         <button class="button button-flat icon-button icon-only" type="button" style="background-image: var(--icon-clock)" title="Second most common action around here"></button>
         <button class="button button-primary icon-button" type="button" style="background-image: var(--icon-add);" title="Do the most common thing you'd do here, usually creating something new">Primary Action</button>
         <button class="button button-flat icon-button icon-only" type="button" style="background-image: var(--icon-more)" title="Menu"></button>
       </header>
     </aside>
-    <main style="flex-grow: 9; background-color: var(--layout-background-0); padding: 1em; height: 300px">The header on the left side is created using the <code>sidebar-panel-header</code> class. It expects multiple buttons.</code>.</main>
+    <main style="flex-grow: 9; background-color: var(--color-surface-base); padding: 1em; height: 300px">The header on the left side is created using the <code>sidebar-panel-header</code> class. It expects multiple buttons.</code>.</main>
   </div>
 `;
 
 export const SidebarPanelScroll = () => html`
   <div
     class="sidebar-panel-scroll"
-    style="--sidebar-background: var(--layout-background-2); height: 200px; overflow-y: auto; background: var(--sidebar-background);"
+    style="--sidebar-background: var(--color-surface-lower); height: 200px; overflow-y: auto; background: var(--sidebar-background);"
   >
     <div style="height: 500px; padding-inline: 1em">
       This scroll container has the <code>sidebar-panel-scroll</code> class,

@@ -15,10 +15,10 @@
 
 @media not (prefers-contrast) {
   #messengerWindow:not([lwtheme]) {
-    background-color: light-dark(var(--color-gray-20), var(--color-gray-90));
+    background-color: var(--color-surface-lower);
 
     &:-moz-window-inactive {
-      background-color: light-dark(var(--color-gray-10), var(--color-gray-90));
+      background-color: light-dark(color-mix(in srgb, var(--color-surface-lower) 70%, white), color-mix(in srgb, var(--color-surface-lower) 70%, black));
     }
   }
 

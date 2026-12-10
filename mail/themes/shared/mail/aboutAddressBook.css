@@ -309,7 +309,8 @@ body {
   flex-direction: column;
   overflow-y: hidden;
   font-size: 1rem;
-  background-color: var(--layout-background-1);
+  background-color: var(--color-surface-base);
+  border-inline: 1px solid var(--color-surface-deep);
 }
 
 #cardsPaneHeader {
@@ -355,10 +356,6 @@ body:not(.layout-table):not(.all-ab-selected) ~ menupopup#sortContext > menuitem
   border-block-start: 1px solid var(--sidebar-border);
   -moz-context-properties: fill;
   fill: currentColor;
-
-  &[rows="ab-card-row"] {
-    padding-block: 2px;
-  }
 }
 
 #placeholderEmptyBook::before,

@@ -29,8 +29,8 @@
     --appmenu-warning-background-color-active: light-dark(#ffe38f, hsla(55, 100%, 50%, 0.3));
     --appmenu-warning-color: light-dark(black, #f9f9fa);
     --appmenu-warning-border-color: light-dark(hsl(45, 100%, 77%), hsla(55, 100%, 50%, 0.3));
-    --appmenu-icons-fill: light-dark(color-mix(in srgb, var(--color-ink-70) 20%, transparent), color-mix(in srgb, var(--color-ink-10) 20%, transparent));
-    --appmenu-icons-stroke: light-dark(var(--color-ink-70), var(--color-ink-10));
+    --appmenu-icons-fill: color-mix(in srgb, var(--color-text-secondary) 20%, transparent);
+    --appmenu-icons-stroke: var(--color-text-secondary);
   }
 
   @media (prefers-contrast) {

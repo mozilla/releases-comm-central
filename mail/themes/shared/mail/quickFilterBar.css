@@ -12,7 +12,6 @@
 
 #quick-filter-bar {
   --button-margin: 3px;
-  background-color: var(--color-surface-subtle);
   padding: var(--qfb-padding);
   border-block-end: 1px solid var(--sidebar-border);
   color: var(--color-text-base);

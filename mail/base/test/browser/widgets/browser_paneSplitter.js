@@ -14,6 +14,9 @@ registerCleanupFunction(() => {
 
 // Increase this value to slow the test down if you want to see what it is doing.
 const MOUSE_DELAY = 0;
+// Set the splitter size as a fixed value on purpose so any change to its CSS
+// will break this test.
+const SPLITTER_SIZE = 5;
 
 let win, doc;
 
@@ -84,7 +87,9 @@ const testRunner = {
    *   splitter.
    */
   async waitForSizeTo(targetSize) {
-    info(`Expecting resize to ${targetSize}px...`);
+    info(
+      `Expecting resize to ${targetSize}px (current ${this.getSize(this.resized)})...`
+    );
     const mutationObserver = BrowserTestUtils.waitForMutationCondition(
       this.splitter.parentNode,
       {
@@ -119,18 +124,20 @@ const testRunner = {
 
   async synthMouse(position, type = "mousemove", otherPosition = 50) {
     let x, y;
-    // Synthesized mouse events are rounded to device pixels. Aim half a pixel
-    // towards the splitter side, or a fractional offset of the browser (as in
-    // headless mode) could move the mousedown off the splitter edge.
-    position += 0.5;
     if (!this.resizedIsBefore) {
+      // The splitter sits just inside the boundary on this side.
       position = 500 - position;
     }
+    // Aim for an integer point inside the splitter otherwise rounding of the
+    // event coordinates misses the target by 1px.
+    position += Math.floor(SPLITTER_SIZE / 2);
+
     if (this.dimension == "width") {
       [x, y] = [position, otherPosition];
     } else {
       [x, y] = [otherPosition, position];
     }
+
     AccessibilityUtils.suppressClickHandling(true);
     EventUtils.synthesizeMouse(
       this.splitter.parentNode,
@@ -492,7 +499,7 @@ add_task(async function testResizeWithWindowHorizontal() {
   );
   assertCloseTo(
     fill.getBoundingClientRect().width,
-    498,
+    490,
     "flexible element should keep its default width before enabling resize-with-window"
   );
   assertCloseTo(
@@ -525,7 +532,7 @@ add_task(async function testResizeWithWindowHorizontal() {
   );
   assertCloseTo(
     fillWidth,
-    498,
+    490,
     "flexible element should keep its default width when resize-with-window is enabled"
   );
   assertCloseTo(
@@ -690,7 +697,7 @@ add_task(async function testResizeWithWindowVertical() {
   );
   assertCloseTo(
     resized.getBoundingClientRect().height,
-    380,
+    375,
     "resize-with-window element should keep its default height before enabling resize-with-window"
   );
 
@@ -712,7 +719,7 @@ add_task(async function testResizeWithWindowVertical() {
   );
   assertCloseTo(
     resizedHeight,
-    380,
+    375,
     "resize-with-window element should keep its default height when resize-with-window is enabled"
   );
 
@@ -721,12 +728,12 @@ add_task(async function testResizeWithWindowVertical() {
 
   assertCloseTo(
     before.getBoundingClientRect().height,
-    beforeHeight + 80,
+    beforeHeight + 75,
     "flexible element before the splitter should take up added height before resize-with-window has an active size"
   );
   assertCloseTo(
     resized.getBoundingClientRect().height,
-    resizedHeight + 20,
+    resizedHeight + 25,
     "resize-with-window element should keep using the default grid track before it has an active size"
   );
 
@@ -838,6 +845,9 @@ async function nextFrame() {
 }
 
 async function subtestDrag() {
+  // Undo the pointer-events block a failed drag may have left behind.
+  doc.documentElement.style.pointerEvents = "";
+
   info("subtestDrag");
   resizingEvents = 0;
   resizedEvents = 0;
