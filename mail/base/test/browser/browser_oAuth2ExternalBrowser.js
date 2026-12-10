@@ -11,8 +11,61 @@ const { OAuth2TestUtils } = ChromeUtils.importESModule(
 const { PromptTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/PromptTestUtils.sys.mjs"
 );
+const { MockExternalProtocolService } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/MockExternalProtocolService.sys.mjs"
+);
 
 let oAuth2Server;
+
+const l10n = new Localization(["messenger/oauth.ftl"]);
+
+/**
+ * Collect the status updates sent through the feedback service.
+ *
+ * @returns {{statuses: object[], stop: Function}}
+ */
+function recordStatuses() {
+  const statuses = [];
+  const listener = event => {
+    if ("meteors" in event.data) {
+      statuses.push({
+        statusMessage: event.data.statusMessage,
+        meteors: event.data.meteors,
+      });
+    }
+  };
+  window.addEventListener("message", listener);
+  return {
+    statuses,
+    stop: () => window.removeEventListener("message", listener),
+  };
+}
+
+/**
+ * Wait until the expected statuses have been reported in this order, ignoring
+ * statuses reported by anything else.
+ *
+ * @param {object[]} statuses - Statuses collected by `recordStatuses`.
+ * @param {object[]} expected
+ */
+async function waitForStatuses(statuses, expected) {
+  await TestUtils.waitForCondition(
+    () => {
+      let found = 0;
+      for (const { statusMessage, meteors } of statuses) {
+        if (
+          statusMessage == expected[found].statusMessage &&
+          meteors == expected[found].meteors &&
+          ++found == expected.length
+        ) {
+          return true;
+        }
+      }
+      return false;
+    },
+    `statuses should include ${JSON.stringify(expected)} in order`
+  );
+}
 
 add_setup(async () => {
   oAuth2Server = await OAuth2TestUtils.startServer();
@@ -418,3 +471,248 @@ add_task(
     }
   }
 );
+
+add_task(async function test_signInStatus() {
+  const { statuses, stop } = recordStatuses();
+  const module = new OAuth2Module();
+  Assert.ok(
+    module.initFromHostname("external.test", "julia@foo.invalid", "imap")
+  );
+  const externalOAuthURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const deferred = Promise.withResolvers();
+  module.getAccessToken({
+    onSuccess: deferred.resolve,
+    onFailure: deferred.reject,
+  });
+
+  const url = await externalOAuthURL;
+  await OAuth2TestUtils.submitOAuthURL(url, {
+    expectedScope: "test_mail",
+    username: "user",
+    password: "password",
+  });
+  Assert.ok(await deferred.promise, "should get a token");
+  await waitForStatuses(statuses, [
+    {
+      statusMessage: await l10n.formatValue("oauth-waiting-for-browser", {
+        username: "julia@foo.invalid",
+      }),
+      meteors: "start-meteors",
+    },
+    {
+      statusMessage: await l10n.formatValue("oauth-signed-in", {
+        username: "julia@foo.invalid",
+      }),
+      meteors: "stop-meteors",
+    },
+  ]);
+  stop();
+
+  OAuth2TestUtils.forgetObjects();
+  await Services.logins.removeAllLoginsAsync();
+});
+
+add_task(async function test_signInTimesOut() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["mailnews.oauth.externalTimeout", 1]],
+  });
+  const { statuses, stop } = recordStatuses();
+  const module = new OAuth2Module();
+  Assert.ok(
+    module.initFromHostname("external.test", "julia@foo.invalid", "imap")
+  );
+  const externalOAuthURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const deferred = Promise.withResolvers();
+  module.getAccessToken({
+    onSuccess: deferred.resolve,
+    onFailure: deferred.reject,
+  });
+  await externalOAuthURL;
+
+  await Assert.rejects(
+    deferred.promise,
+    e => e == Cr.NS_ERROR_ABORT,
+    "the sign-in should fail when it times out"
+  );
+  await waitForStatuses(statuses, [
+    {
+      statusMessage: await l10n.formatValue("oauth-waiting-for-browser", {
+        username: "julia@foo.invalid",
+      }),
+      meteors: "start-meteors",
+    },
+    {
+      statusMessage: await l10n.formatValue("oauth-sign-in-timed-out", {
+        username: "julia@foo.invalid",
+      }),
+      meteors: "stop-meteors",
+    },
+  ]);
+  stop();
+
+  MockExternalProtocolService.init();
+  await Assert.rejects(
+    module._oauth.connect(true, false),
+    /Sign-in paused/,
+    "a new sign-in should be refused during the cooldown after a timeout"
+  );
+  // A rejected refresh token shouldn't start a new sign-in either.
+  module._oauth.refreshToken = "invalid_token";
+  await Assert.rejects(
+    module._oauth.connect(true, false),
+    /invalid_grant/,
+    "a rejected refresh token should not start a sign-in during the cooldown"
+  );
+  // Fails if the browser was opened again.
+  MockExternalProtocolService.cleanup();
+
+  const server = MailServices.accounts.createIncomingServer(
+    "julia@foo.invalid",
+    "external.test",
+    "imap"
+  );
+  server.authMethod = Ci.nsMsgAuthMethod.OAuth2;
+  OAuth2Module.resetSignIn(server);
+  MailServices.accounts.removeIncomingServer(server, false);
+  const restartedURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const restarted = Promise.withResolvers();
+  module.getAccessToken({
+    onSuccess: restarted.resolve,
+    onFailure: restarted.reject,
+  });
+  await OAuth2TestUtils.submitOAuthURL(await restartedURL, {
+    expectedScope: "test_mail",
+    username: "user",
+    password: "password",
+  });
+  Assert.ok(
+    await restarted.promise,
+    "a sign-in the user asked for should not wait for the cooldown"
+  );
+
+  await SpecialPowers.popPrefEnv();
+  OAuth2TestUtils.forgetObjects();
+  await Services.logins.removeAllLoginsAsync();
+});
+
+add_task(async function test_resetPendingSignIn() {
+  // Replacing a waiting sign-in shouldn't depend on the timeout.
+  await SpecialPowers.pushPrefEnv({
+    set: [["mailnews.oauth.externalTimeout", 0]],
+  });
+  const module = new OAuth2Module();
+  Assert.ok(
+    module.initFromHostname("external.test", "julia@foo.invalid", "imap")
+  );
+  const firstURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const first = Promise.withResolvers();
+  module.getAccessToken({ onSuccess: first.resolve, onFailure: first.reject });
+  await firstURL;
+
+  module.resetSignIn();
+  await Assert.rejects(
+    first.promise,
+    e => e == Cr.NS_ERROR_ABORT,
+    "the waiting sign-in should be cancelled"
+  );
+
+  const secondURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const second = Promise.withResolvers();
+  module.getAccessToken({
+    onSuccess: second.resolve,
+    onFailure: second.reject,
+  });
+  await OAuth2TestUtils.submitOAuthURL(await secondURL, {
+    expectedScope: "test_mail",
+    username: "user",
+    password: "password",
+  });
+  Assert.ok(await second.promise, "the new sign-in should complete");
+
+  await SpecialPowers.popPrefEnv();
+  OAuth2TestUtils.forgetObjects();
+  await Services.logins.removeAllLoginsAsync();
+});
+
+add_task(async function test_declinedSignInPauses() {
+  const module = new OAuth2Module();
+  Assert.ok(
+    module.initFromHostname("external.test", "julia@foo.invalid", "imap")
+  );
+  const externalOAuthURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const deferred = Promise.withResolvers();
+  module.getAccessToken({
+    onSuccess: deferred.resolve,
+    onFailure: deferred.reject,
+  });
+
+  // Redirect back with an error, like the provider does when the user cancels.
+  const authURL = new URL(await externalOAuthURL);
+  const redirect = new URL(authURL.searchParams.get("redirect_uri"));
+  redirect.searchParams.set("error", "access_denied");
+  redirect.searchParams.set("state", authURL.searchParams.get("state"));
+  await fetch(redirect);
+  await Assert.rejects(
+    deferred.promise,
+    e => e == Cr.NS_ERROR_ABORT,
+    "the declined sign-in should fail"
+  );
+
+  MockExternalProtocolService.init();
+  await Assert.rejects(
+    module._oauth.connect(true, false),
+    /Sign-in paused/,
+    "no new sign-in should start right after the user declined one"
+  );
+  // Fails if the browser was opened again.
+  MockExternalProtocolService.cleanup();
+
+  OAuth2TestUtils.forgetObjects();
+  await Services.logins.removeAllLoginsAsync();
+});
+
+add_task(async function test_joinPendingSignIn() {
+  const first = new OAuth2Module();
+  Assert.ok(
+    first.initFromHostname("external.test", "julia@foo.invalid", "imap")
+  );
+  const externalOAuthURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const firstToken = Promise.withResolvers();
+  first.getAccessToken({
+    onSuccess: firstToken.resolve,
+    onFailure: firstToken.reject,
+  });
+  const url = await externalOAuthURL;
+
+  // Like a parallel Exchange Autodiscover request for the same account.
+  const second = new OAuth2Module();
+  Assert.ok(
+    second.initFromHostname("external.test", "julia@foo.invalid", "imap")
+  );
+  Assert.ok(
+    second.hasPendingRequest,
+    "the sign-in waiting in the browser should be pending for another module"
+  );
+  const secondToken = Promise.withResolvers();
+  second.getAccessToken({
+    onSuccess: secondToken.resolve,
+    onFailure: secondToken.reject,
+  });
+
+  MockExternalProtocolService.init();
+  await OAuth2TestUtils.submitOAuthURL(url, {
+    expectedScope: "test_mail",
+    username: "user",
+    password: "password",
+  });
+  Assert.ok(await firstToken.promise, "the first request should get a token");
+  Assert.ok(
+    await secondToken.promise,
+    "the second request should get a token from the same sign-in"
+  );
+  // Fails if the browser was opened again.
+  MockExternalProtocolService.cleanup();
+
+  OAuth2TestUtils.forgetObjects();
+  await Services.logins.removeAllLoginsAsync();
+});

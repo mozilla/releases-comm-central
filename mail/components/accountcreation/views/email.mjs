@@ -737,6 +737,7 @@ class AccountHubEmail extends HTMLElement {
           "thundermail.com"
         );
         oauth2Module.initFromHostname(hostname, null, "imap");
+        oauth2Module.resetSignIn();
 
         this.#startLoading("account-hub-oauth-pending");
         this.abortable = new AbortController();

@@ -10,6 +10,7 @@
 import { CryptoUtils } from "moz-src:///services/crypto/modules/utils.sys.mjs";
 import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 import { openLinkExternally } from "resource:///modules/LinkHelper.sys.mjs";
+import { clearTimeout, setTimeout } from "resource://gre/modules/Timer.sys.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -26,6 +27,22 @@ XPCOMUtils.defineLazyPreferenceGetter(
   lazy,
   "useSchemeRedirect",
   "mailnews.oauth.useSchemeRedirect"
+);
+XPCOMUtils.defineLazyPreferenceGetter(
+  lazy,
+  "externalTimeout",
+  "mailnews.oauth.externalTimeout"
+);
+XPCOMUtils.defineLazyPreferenceGetter(
+  lazy,
+  "signInCooldown",
+  "mailnews.oauth.signInCooldown"
+);
+XPCOMUtils.defineLazyServiceGetter(
+  lazy,
+  "feedback",
+  "@mozilla.org/messenger/feedback-service;1",
+  Ci.nsIFeedbackService
 );
 ChromeUtils.defineLazyGetter(
   lazy,
@@ -55,6 +72,22 @@ const COOLDOWN_MS = 3 * 1000;
  * @type {Map<string, number>}
  */
 var gCooldown = new Map();
+
+/**
+ * Maps endpoint and username keys to the time until which no new sign-in is
+ * started, after a sign-in timed out in the external browser or the user
+ * declined it.
+ *
+ * @type {Map<string, integer>}
+ */
+var gPausedSignIns = new Map();
+
+/**
+ * OAuth2 objects with a sign-in waiting in the external browser.
+ *
+ * @type {Set<OAuth2>}
+ */
+var gExternalSignIns = new Set();
 
 /**
  * @param {string} base64 - Data encoded in base64.
@@ -145,6 +178,11 @@ OAuth2.prototype = {
   // exchange has started. A late cancel (e.g. from a verification teardown)
   // must not clobber the in-flight result once this is set.
   _authorizationReceived: false,
+  // Timer for the timeout of a sign-in in the external browser.
+  _timeoutTimer: null,
+  // The name shown in the status bar while a sign-in in the external browser
+  // is in progress, or null.
+  _signInName: null,
 
   /**
    * Obtain an access token for this endpoint. If an access token has already
@@ -164,7 +202,10 @@ OAuth2.prototype = {
     const { promise, resolve, reject } = Promise.withResolvers();
     this._promise = promise;
     this._resolve = resolve;
-    this._reject = reject;
+    this._reject = error => {
+      this._endSignInStatus();
+      reject(error);
+    };
 
     if (this.refreshToken) {
       this.requestAccessToken(this.refreshToken, true);
@@ -174,6 +215,11 @@ OAuth2.prototype = {
     } else if (gConnecting.get(this.authorizationEndpoint)) {
       log.warn("Attempted OAuth flow with a window already active");
       this._reject("Window already open");
+    } else if ((gPausedSignIns.get(this._pausedSignInKey) ?? 0) > Date.now()) {
+      log.warn(
+        `Not starting a sign-in for ${this.username} until the cooldown ends`
+      );
+      this._reject("Sign-in paused");
     } else if ((gCooldown.get(this.authorizationEndpoint) ?? 0) > Date.now()) {
       log.warn("Attempted OAuth flow with a cooldown still active");
       this._reject("Cooldown still active");
@@ -204,6 +250,7 @@ OAuth2.prototype = {
    */
   requestAuthorization(isReauthentication = false) {
     this._authorizationReceived = false;
+    this._endSignInStatus();
     const authEndpointURL = new URL(this.authorizationEndpoint);
 
     authEndpointURL.searchParams.append("response_type", "code");
@@ -306,9 +353,69 @@ OAuth2.prototype = {
         '{ "error": "external_browser_launch_failed" }',
         "external browser launch failure"
       );
+    } else if (!(this.request instanceof InternalRequest)) {
+      this._startSignInTimeout();
     }
   },
+
+  /**
+   * Fail a sign-in in the external browser that isn't completed in time, and
+   * show in the status bar that it's waiting until then.
+   */
+  _startSignInTimeout() {
+    clearTimeout(this._timeoutTimer);
+    gExternalSignIns.add(this);
+    if (lazy.externalTimeout <= 0) {
+      return;
+    }
+    this._signInName =
+      this.username || new URL(this.authorizationEndpoint).hostname;
+    lazy.feedback.reportStatus(
+      lazy.l10n.formatValueSync("oauth-waiting-for-browser", {
+        username: this._signInName,
+      }),
+      "start-meteors"
+    );
+    this._timeoutTimer = setTimeout(() => {
+      log.warn(`Sign-in to ${this._signInName} timed out`);
+      this.finishAuthorizationRequest();
+      gPausedSignIns.set(
+        this._pausedSignInKey,
+        Date.now() + lazy.signInCooldown * 1000
+      );
+      this._endSignInStatus("oauth-sign-in-timed-out");
+      this.onAuthorizationFailed(
+        Cr.NS_ERROR_NET_TIMEOUT,
+        '{ "error": "timed_out" }',
+        "timed out"
+      );
+    }, lazy.externalTimeout * 1000);
+  },
+
+  /**
+   * End the status bar message for a sign-in in the external browser, if any.
+   *
+   * @param {string} [l10nId] - The final status to show, if any.
+   */
+  _endSignInStatus(l10nId) {
+    if (!this._signInName) {
+      return;
+    }
+    const status = l10nId
+      ? lazy.l10n.formatValueSync(l10nId, { username: this._signInName })
+      : "";
+    this._signInName = null;
+    lazy.feedback.reportStatus(status, "stop-meteors");
+  },
+
+  get _pausedSignInKey() {
+    return `${this.authorizationEndpoint} ${this.username}`;
+  },
+
   finishAuthorizationRequest() {
+    clearTimeout(this._timeoutTimer);
+    this._timeoutTimer = null;
+    gExternalSignIns.delete(this);
     gConnecting.set(this.authorizationEndpoint, false);
     Services.obs.removeObserver(this, "quit-application-granted");
     if (this.request) {
@@ -394,6 +501,11 @@ OAuth2.prototype = {
           errorDescription += ` See ${url.searchParams.get("error_uri")}.`;
         }
         log.error(`Authorization error [${error}]: ${errorDescription}`);
+        // E.g. the user declined, so don't ask again right away.
+        gPausedSignIns.set(
+          this._pausedSignInKey,
+          Date.now() + lazy.signInCooldown * 1000
+        );
       }
       this.onAuthorizationFailed(null, aURL, reason);
     }
@@ -476,7 +588,11 @@ OAuth2.prototype = {
           // That is, the token expired or was revoked (user changed password?).
           this.accessToken = null;
           this.refreshToken = null;
-          if (result.error == "invalid_grant" && !this._isRetrying) {
+          if (
+            result.error == "invalid_grant" &&
+            !this._isRetrying &&
+            (gPausedSignIns.get(this._pausedSignInKey) ?? 0) <= Date.now()
+          ) {
             // Retry the auth flow once, otherwise give up. "invalid_grant"
             // typically (but not always) means the refresh token was bad.
             this.telemetryData.reason = "invalid grant";
@@ -531,6 +647,7 @@ OAuth2.prototype = {
         }
 
         this.recordTelemetry("succeeded");
+        this._endSignInStatus("oauth-signed-in");
         this._resolve();
       })
       .catch(err => {
@@ -584,11 +701,38 @@ OAuth2.prototype = {
 };
 
 /**
+ * Let a sign-in start right away for the given endpoint and username: forget
+ * a recent timeout, and cancel a sign-in still waiting in the external browser
+ * so a new one is opened.
+ *
+ * @param {string} authorizationEndpoint
+ * @param {string} username
+ */
+OAuth2.resetSignIn = function (authorizationEndpoint, username) {
+  gPausedSignIns.delete(`${authorizationEndpoint} ${username}`);
+  gCooldown.delete(authorizationEndpoint);
+  for (const oauth of gExternalSignIns) {
+    if (
+      oauth.authorizationEndpoint == authorizationEndpoint &&
+      oauth.username == username
+    ) {
+      oauth.finishAuthorizationRequest();
+      oauth.onAuthorizationFailed(
+        Cr.NS_ERROR_ABORT,
+        '{ "error": "user_cancel" }',
+        "cancelled"
+      );
+    }
+  }
+};
+
+/**
  * Reset the global state variables.
  */
 OAuth2.clearState = function () {
   log.debug("Clearing state");
   gCooldown.clear();
+  gPausedSignIns.clear();
   gConnecting.clear();
 };
 
@@ -736,7 +880,8 @@ class URLCallbackRequest {
   constructor(oauth) {
     this.oauth = oauth;
     this.redirectURI = oauth.schemeRedirect;
-    URLCallbackRequest.instances.set(this.oauth._authorizationState, this);
+    this.state = oauth._authorizationState;
+    URLCallbackRequest.instances.set(this.state, this);
   }
 
   /**
@@ -750,9 +895,12 @@ class URLCallbackRequest {
   }
 
   /**
-   * The request has completed and can be closed.
+   * The request has completed or was abandoned, so a late redirect to it
+   * should be ignored.
    */
-  close() {}
+  close() {
+    URLCallbackRequest.instances.delete(this.state);
+  }
 
   /**
    * The user was redirected to a net.thunderbird:// URL after authentication
@@ -761,7 +909,6 @@ class URLCallbackRequest {
    * @param {string} url
    */
   urlReceived(url) {
-    URLCallbackRequest.instances.delete(this.oauth._authorizationState);
     this.oauth.finishAuthorizationRequest();
     this.oauth.onAuthorizationReceived(url);
   }
@@ -862,6 +1009,7 @@ class ExternalRequest {
     const listener = {
       QueryInterface: ChromeUtils.generateQI(["nsIServerSocketListener"]),
       _oauth: this.oauth,
+      _request: this,
       _closed: false,
       _receivedRequest: false,
       _connections: new Set(),
@@ -962,6 +1110,10 @@ class ExternalRequest {
             .catch(error => log.error(error));
         }
         Services.tm.dispatchToMainThread(() => {
+          // The sign-in may have timed out in the meantime.
+          if (!this._request._active) {
+            return;
+          }
           // Focus return needs to happen first, before the window reference is
           // cleaned up.
           this._returnFocus();
@@ -985,6 +1137,9 @@ class ExternalRequest {
           })
           .catch(error => log.error(error));
         Services.tm.dispatchToMainThread(() => {
+          if (!this._request._active) {
+            return;
+          }
           this._returnFocus();
           this._oauth.finishAuthorizationRequest();
           this._oauth.onAuthorizationFailed(

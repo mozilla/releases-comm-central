@@ -25,6 +25,7 @@ ChromeUtils.defineESModuleGetters(this, {
   MailUtils: "resource:///modules/MailUtils.sys.mjs",
   makeMozIconSrcSet: "resource:///modules/MozIconUtils.mjs",
   MimeParser: "resource:///modules/mimeParser.sys.mjs",
+  OAuth2Module: "resource:///modules/OAuth2Module.sys.mjs",
   TransportErrorUrlListener:
     "resource:///modules/TransportErrorUrlListener.sys.mjs",
   UIDensity: "resource:///modules/UIDensity.sys.mjs",
@@ -1484,6 +1485,7 @@ function GetNewMsgs(server, folder) {
   // Note that for Global Inbox folder.server != server when we want to get
   // messages for a specific account.
 
+  OAuth2Module.resetSignIn(server);
   // Whenever we do get new messages, clear the old new messages.
   folder.biffState = Ci.nsIMsgFolder.nsMsgBiffState_NoMail;
   folder.clearNewMessages();
@@ -1550,6 +1552,7 @@ function GetMessagesForAllAuthenticatedAccounts() {
         !server.passwordPromptRequired
       ) {
         if (server.type == "pop3") {
+          OAuth2Module.resetSignIn(server);
           CoalesceGetMsgsForPop3ServersByDestFolder(
             server,
             pop3DownloadServersArray,

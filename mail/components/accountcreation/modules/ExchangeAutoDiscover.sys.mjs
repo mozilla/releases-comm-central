@@ -97,6 +97,11 @@ async function startFetchWithAuth(url, username, password, callArgs) {
       oauth2Module.cancelPrompt();
     };
     callArgs.signal.addEventListener("abort", abortOauth, { once: true });
+    // Requests for other Autodiscover URLs run in parallel, so join a sign-in
+    // one of them already started instead of replacing it.
+    if (!oauth2Module.hasPendingRequest) {
+      oauth2Module.resetSignIn();
+    }
     try {
       const token = await new Promise((resolve, reject) => {
         oauth2Module.getAccessToken({

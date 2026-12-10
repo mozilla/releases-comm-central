@@ -45,7 +45,7 @@ add_setup(async function () {
   await createServers([
     serverDefs.imap.tls,
     serverDefs.imap.expiredTLS,
-    serverDefs.imap.oAuth,
+    { ...serverDefs.imap.oAuth, aliases: [["external.test", 143]] },
     serverDefs.pop3.tls,
     serverDefs.pop3.expiredTLS,
   ]);
@@ -259,4 +259,62 @@ add_task(async function testIMAPCancelOAuth() {
 
   OAuth2TestUtils.forgetObjects();
   OAuth2TestUtils.stopServer();
+});
+
+/**
+ * Tests that account setup starts a new sign-in in the external browser right
+ * away, even if one for the same account just timed out.
+ */
+add_task(async function testIMAPOAuthAfterTimeout() {
+  await OAuth2TestUtils.startServer();
+  await SpecialPowers.pushPrefEnv({
+    set: [["mailnews.oauth.externalTimeout", 1]],
+  });
+  const oAuthModule = new OAuth2Module();
+  oAuthModule.initFromHostname("external.test", "user", "imap");
+  const timedOutURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const timedOut = Promise.withResolvers();
+  oAuthModule.getAccessToken({
+    onSuccess: timedOut.resolve,
+    onFailure: timedOut.reject,
+  });
+  await timedOutURL;
+  await Assert.rejects(
+    timedOut.promise,
+    e => e == Cr.NS_ERROR_ABORT,
+    "the sign-in should time out"
+  );
+  await SpecialPowers.popPrefEnv();
+
+  const config = {
+    incoming: {
+      type: "imap",
+      hostname: "external.test",
+      port: 143,
+      socketType: Ci.nsMsgSocketType.plain,
+      auth: Ci.nsMsgAuthMethod.OAuth2,
+      username: "user",
+      password: "password",
+    },
+    outgoing: {},
+    identity: {
+      emailAddress: "user@external.test",
+    },
+  };
+  const externalOAuthURL = OAuth2TestUtils.promiseExternalOAuthURL();
+  const verification = verifier.verifyConfig(config);
+  await OAuth2TestUtils.submitOAuthURL(await externalOAuthURL, {
+    expectedHint: "user",
+    expectedScope: "test_mail",
+    username: "user",
+    password: "password",
+  });
+  Assert.ok(
+    await verification,
+    "account setup should not wait for the cooldown after a timeout"
+  );
+
+  OAuth2TestUtils.forgetObjects();
+  OAuth2TestUtils.stopServer();
+  await Services.logins.removeAllLoginsAsync();
 });

@@ -1068,6 +1068,11 @@ pref("mailnews.oauth.loglevel", "Warn");
 pref("mailnews.oauth.usePrivateBrowser", false);
 // Use the system browser for OAuth instead of a Thunderbird window.
 pref("mailnews.oauth.useExternalBrowser", true);
+// Seconds to wait for an OAuth sign-in in the system browser, 0 for no limit.
+pref("mailnews.oauth.externalTimeout", 300);
+// Seconds before starting another OAuth sign-in after one timed out or was
+// declined. Get Messages and account setup start one right away.
+pref("mailnews.oauth.signInCooldown", 900);
 #ifndef MOZ_ESR
 // Use a net.thunderbird: URL instead of localhost for redirection.
 pref("mailnews.oauth.useSchemeRedirect", true);

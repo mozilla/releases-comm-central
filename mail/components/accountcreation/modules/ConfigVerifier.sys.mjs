@@ -448,6 +448,9 @@ export class ConfigVerifier {
     this._log.info("verifyLogon for server at " + this.server.hostname);
 
     this.server.password = this.config.incoming.password;
+    if (this.interactive) {
+      lazy.OAuth2Module.resetSignIn(this.server);
+    }
     const uri = this.server.verifyLogon(this, this.interactive);
 
     if (uri instanceof Ci.nsIMsgMailNewsUrl) {
