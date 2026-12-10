@@ -30,6 +30,8 @@ tags = ["compact"]
 
 ["test_fileName.js"]
 
+["test_filterFolderDeleted.js"]
+
 ["test_filterFolderMoveFailure.js"]
 
 ["test_folderLoaded.js"]

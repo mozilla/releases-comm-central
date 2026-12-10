@@ -791,6 +791,11 @@ interface nsIMsgFolder : nsISupports {
   const unsigned long allMessageCountNotifications    = 0;
   void enableNotifications(in long notificationType, in boolean enable);
   boolean isCommandEnabled(in ACString command);
+  /**
+   * Find filters targeting this folder, or update their destination to folder.
+   * Disable matching filters when moving from outside Trash into Trash.
+   * Passing null only detects matches.
+   */
   boolean matchOrChangeFilterDestination(in nsIMsgFolder folder,
                                          in boolean caseInsensitive);
   AString getStringWithFolderNameFromBundle(in string msgName);

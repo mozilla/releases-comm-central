@@ -1014,7 +1014,7 @@ nsresult nsMsgFilterList::GetVersion(int16_t* aResult) {
 
 NS_IMETHODIMP nsMsgFilterList::MatchOrChangeFilterTarget(
     const nsACString& oldFolderUri, const nsACString& newFolderUri,
-    bool caseInsensitive, bool* found) {
+    bool caseInsensitive, bool disable, bool* found) {
   NS_ENSURE_ARG_POINTER(found);
 
   uint32_t numFilters = 0;
@@ -1059,6 +1059,10 @@ NS_IMETHODIMP nsMsgFilterList::MatchOrChangeFilterTarget(
             if (!newFolderUri.IsEmpty()) {
               rv = filterAction->SetTargetFolderUri(newFolderUri);
               NS_ENSURE_SUCCESS(rv, rv);
+              if (disable) {
+                rv = filter->SetEnabled(false);
+                NS_ENSURE_SUCCESS(rv, rv);
+              }
             }
           }
         }

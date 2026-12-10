@@ -794,7 +794,12 @@ nsresult AlertFilterChanged(nsIMsgFolder* folder) {
   return AlertFolderError(folder, "alertFilterChanged"_ns);
 }
 
-nsresult AlertFilterUpdateFailed(nsIMsgFolder* folder, nsresult status) {
+// Show a message from messenger/filterEditor.ftl about the filters for
+// `folder`. Add the folder path and server name to `args` as `$folder` and
+// `$server`.
+static nsresult AlertFilterFolderMessage(
+    nsIMsgFolder* folder, const nsACString& id,
+    nsTArray<std::pair<nsCString, nsCString>>&& args) {
   NS_ENSURE_ARG_POINTER(folder);
   nsCOMPtr<nsIMsgIncomingServer> server;
   MOZ_TRY(folder->GetServer(getter_AddRefs(server)));
@@ -804,18 +809,42 @@ nsresult AlertFilterUpdateFailed(nsIMsgFolder* folder, nsresult status) {
   MOZ_TRY(server->GetPrettyName(serverName));
   nsAutoCString folderPath;
   MOZ_TRY(folder->GetPrettyPath(folderPath));
-  nsAutoCString errorName;
-  mozilla::GetErrorName(status, errorName);
+  args.EmplaceBack("folder"_ns, folderPath);
+  args.EmplaceBack("server"_ns, serverName);
   RefPtr<mozilla::intl::Localization> l10n =
       mozilla::intl::Localization::Create({"messenger/filterEditor.ftl"_ns},
                                           true);
   nsCString message;
-  MOZ_TRY(LocalizeMessage(l10n, "filter-folder-update-failed"_ns,
-                          {{"folder"_ns, folderPath},
-                           {"server"_ns, serverName},
-                           {"errorName"_ns, errorName}},
-                          message));
+  MOZ_TRY(LocalizeMessage(l10n, id, args, message));
   return NotifyFolderError(NS_ConvertUTF8toUTF16(message), serverKey, nullptr);
+}
+
+nsresult AlertFilterUpdateFailed(nsIMsgFolder* folder, nsresult status) {
+  nsAutoCString errorName;
+  mozilla::GetErrorName(status, errorName);
+  nsTArray<std::pair<nsCString, nsCString>> args;
+  args.EmplaceBack("errorName"_ns, errorName);
+  return AlertFilterFolderMessage(folder, "filter-folder-update-failed"_ns,
+                                  std::move(args));
+}
+
+bool IsMoveIntoTrash(nsIMsgFolder* source, nsIMsgFolder* destination) {
+  bool sourceInTrash = false;
+  bool destinationInTrash = false;
+  return NS_SUCCEEDED(source->IsSpecialFolder(nsMsgFolderFlags::Trash, true,
+                                              &sourceInTrash)) &&
+         NS_SUCCEEDED(destination->IsSpecialFolder(
+             nsMsgFolderFlags::Trash, true, &destinationInTrash)) &&
+         destinationInTrash && !sourceInTrash;
+}
+
+nsresult AlertFilterDestinationChanged(nsIMsgFolder* source,
+                                       nsIMsgFolder* destination) {
+  if (!IsMoveIntoTrash(source, destination)) {
+    return AlertFilterChanged(source);
+  }
+  return AlertFilterFolderMessage(source, "filter-folder-moved-to-trash"_ns,
+                                  {});
 }
 
 /* NOTE: ~copied from uriloader/base/nsDocLoader.cpp */

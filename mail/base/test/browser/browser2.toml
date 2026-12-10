@@ -31,6 +31,8 @@ support-files = [
 
 ["browser_folderColorPersistence.js"]
 
+["browser_folderDeleteFilters.js"]
+
 ["browser_folderPropsPrivileges.js"]
 
 ["browser_folderTreeDetachedFolder.js"]

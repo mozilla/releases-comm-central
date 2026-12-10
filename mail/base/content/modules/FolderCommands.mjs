@@ -65,7 +65,7 @@ function serverDeletesToTrash(server) {
 
 /**
  * Ask the user to confirm deleting a folder, warning them separately if any
- * filters point at it.
+ * filters point at it or at one of its subfolders.
  *
  * @param {nsIMsgFolder} folder - The folder about to be deleted.
  * @param {boolean} [movesToTrash] - Whether the folder will end up in the
@@ -116,7 +116,12 @@ async function confirmFolderDeletion(
     }
   }
 
-  if (folder.matchOrChangeFilterDestination(null, false)) {
+  // Deleting a folder also affects filters for its subfolders.
+  if (
+    [folder, ...folder.descendants].some(f =>
+      f.matchOrChangeFilterDestination(null, false)
+    )
+  ) {
     const message = await document.l10n.formatValue(
       "folder-delete-filter-confirm",
       { name: folder.localizedName }

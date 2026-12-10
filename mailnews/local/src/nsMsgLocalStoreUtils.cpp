@@ -36,7 +36,7 @@ nsresult nsMsgLocalStoreUtils::UpdateFolderFilterDestinations(
   nsresult result =
       source->MatchOrChangeFilterDestination(destination, true, &changed);
   if (NS_SUCCEEDED(result) && changed) {
-    AlertFilterChanged(source);
+    AlertFilterDestinationChanged(source, destination);
   }
 
   nsTArray<RefPtr<nsIMsgFolder>> subFolders;

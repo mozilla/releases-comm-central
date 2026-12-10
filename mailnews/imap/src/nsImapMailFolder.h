@@ -361,6 +361,9 @@ class nsImapMailFolder : public nsMsgDBFolder,
   virtual ~nsImapMailFolder();
   // Helper methods
   nsresult RenameSubFolders(nsIMsgFolder* oldFolder) override;
+  // Keep filter failures separate so folder reconstruction can finish.
+  nsresult RenameSubFolders(nsIMsgFolder* oldFolder,
+                            nsresult& filterUpdateStatus);
   nsresult CreateFileForDB(const nsAString& userLeafName, nsIFile* baseDir,
                            nsIFile** dbFile);
   nsresult ExpungeAndCompact(nsIUrlListener* aListener, bool interactive);

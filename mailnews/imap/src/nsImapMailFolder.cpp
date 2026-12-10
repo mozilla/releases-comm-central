@@ -8153,6 +8153,7 @@ NS_IMETHODIMP nsImapMailFolder::RenameClient(nsIMsgFolder* msgFolder,
     rv = CopyFolderNameToUTF16(newLeafName, unicodeName);
     if (NS_SUCCEEDED(rv)) child->SetName(NS_ConvertUTF16toUTF8(unicodeName));
     imapFolder = do_QueryInterface(child);
+    nsresult filterUpdateStatus = NS_OK;
     if (imapFolder) {
       nsAutoCString onlineName(m_onlineFolderName);
 
@@ -8169,9 +8170,11 @@ NS_IMETHODIMP nsImapMailFolder::RenameClient(nsIMsgFolder* msgFolder,
         folderInfo->SetMailboxName(onlineName);
       }
       bool changed = false;
-      msgFolder->MatchOrChangeFilterDestination(
+      filterUpdateStatus = msgFolder->MatchOrChangeFilterDestination(
           child, false /*caseInsensitive*/, &changed);
-      if (changed) AlertFilterChanged(msgFolder);
+      if (NS_SUCCEEDED(filterUpdateStatus) && changed) {
+        AlertFilterDestinationChanged(msgFolder, child);
+      }
       if (m_copyState) {
         m_copyState->m_arrFolder = child;
       }
@@ -8181,7 +8184,8 @@ NS_IMETHODIMP nsImapMailFolder::RenameClient(nsIMsgFolder* msgFolder,
     unusedDB->Close(true);
     // We _know_ it's an IMAP folder, since our own AddSubfolderWithPath()
     // created it.
-    static_cast<nsImapMailFolder*>(child.get())->RenameSubFolders(msgFolder);
+    static_cast<nsImapMailFolder*>(child.get())
+        ->RenameSubFolders(msgFolder, filterUpdateStatus);
     nsCOMPtr<nsIMsgFolder> msgParent;
     msgFolder->GetParent(getter_AddRefs(msgParent));
     msgFolder->SetParent(nullptr);
@@ -8197,11 +8201,24 @@ NS_IMETHODIMP nsImapMailFolder::RenameClient(nsIMsgFolder* msgFolder,
     // properties on the source folder without experiencing failures.
     if (msgParent) msgParent->PropagateDelete(msgFolder, true);
     NotifyFolderAdded(child);
+    if (NS_FAILED(filterUpdateStatus)) {
+      AlertFilterUpdateFailed(child, filterUpdateStatus);
+    }
   }
   return rv;
 }
 
 nsresult nsImapMailFolder::RenameSubFolders(nsIMsgFolder* oldFolder) {
+  nsresult filterUpdateStatus = NS_OK;
+  nsresult rv = RenameSubFolders(oldFolder, filterUpdateStatus);
+  if (NS_FAILED(filterUpdateStatus)) {
+    AlertFilterUpdateFailed(this, filterUpdateStatus);
+  }
+  return rv;
+}
+
+nsresult nsImapMailFolder::RenameSubFolders(nsIMsgFolder* oldFolder,
+                                            nsresult& filterUpdateStatus) {
   m_initialized = true;
   nsTArray<RefPtr<nsIMsgFolder>> subFolders;
   nsresult rv = oldFolder->GetSubFolders(subFolders);
@@ -8271,10 +8288,17 @@ nsresult nsImapMailFolder::RenameSubFolders(nsIMsgFolder* oldFolder) {
       imapFolder->SetBoxFlags(boxflags);
 
       bool changed = false;
-      msgFolder->MatchOrChangeFilterDestination(
+      nsresult filterStatus = msgFolder->MatchOrChangeFilterDestination(
           child, false /*caseInsensitive*/, &changed);
-      if (changed) AlertFilterChanged(msgFolder);
-      static_cast<nsImapMailFolder*>(child.get())->RenameSubFolders(msgFolder);
+      if (NS_FAILED(filterStatus)) {
+        if (NS_SUCCEEDED(filterUpdateStatus)) {
+          filterUpdateStatus = filterStatus;
+        }
+      } else if (changed) {
+        AlertFilterDestinationChanged(msgFolder, child);
+      }
+      static_cast<nsImapMailFolder*>(child.get())
+          ->RenameSubFolders(msgFolder, filterUpdateStatus);
     }
   }
   return rv;

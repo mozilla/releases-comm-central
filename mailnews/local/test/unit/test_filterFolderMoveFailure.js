@@ -237,8 +237,8 @@ for (const store of localAccountUtils.pluggableStores) {
       "a completed move should remove the source folder"
     );
     Assert.ok(
-      filter.enabled,
-      "an active filter save failure should preserve the enabled filter in memory"
+      !filter.enabled,
+      "an active filter save failure should leave the filter disabled in memory"
     );
     Assert.equal(
       filter.getActionAt(0).targetFolderUri,
@@ -357,8 +357,8 @@ for (const store of localAccountUtils.pluggableStores) {
           reloaded.getFilterNamed(filter.filterName),
         ]) {
           Assert.ok(
-            current.enabled,
-            "a filter save failure should preserve enabled filters"
+            !current.enabled,
+            "a filter save failure should not prevent disabling other filters"
           );
           Assert.equal(
             current.getActionAt(0).targetFolderUri,
@@ -374,8 +374,8 @@ for (const store of localAccountUtils.pluggableStores) {
       );
       for (const current of [crossAccount, reloadedOther.getFilterAt(0)]) {
         Assert.ok(
-          current.enabled,
-          "a filter save failure should preserve enabled filters in another account"
+          !current.enabled,
+          "a filter save failure should not prevent disabling filters in another account"
         );
         Assert.equal(
           current.getActionAt(0).targetFolderUri,
@@ -442,9 +442,10 @@ for (const store of localAccountUtils.pluggableStores) {
       source.matchOrChangeFilterDestination(null, false),
       "an unrelated filter list failure should not prevent finding filters"
     );
-    const updatedMessage = Services.strings
-      .createBundle("chrome://messenger/locale/messenger.properties")
-      .GetStringFromName("alertFilterChanged");
+    const disabledMessage = await l10n.formatValue(
+      "filter-folder-moved-to-trash",
+      { folder: source.prettyPath, server: server.prettyName }
+    );
     alerts.length = 0;
     const listener = new PromiseTestUtils.PromiseCopyListener();
     MailServices.copy.copyFolder(source, trash, true, listener, false);
@@ -452,12 +453,12 @@ for (const store of localAccountUtils.pluggableStores) {
     const moved = trash.getChildNamed(source.name);
     Assert.deepEqual(
       alerts,
-      [updatedMessage],
+      [disabledMessage],
       "an unrelated filter list failure should not report a filter update failure"
     );
     Assert.ok(
-      filter.enabled,
-      "an unrelated filter list failure should preserve the enabled filter"
+      !filter.enabled,
+      "an unrelated filter list failure should not prevent disabling the filter"
     );
     Assert.equal(
       filter.getActionAt(0).targetFolderUri,

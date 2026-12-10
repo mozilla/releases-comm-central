@@ -1734,10 +1734,12 @@ nsMsgDBFolder::MatchOrChangeFilterDestination(nsIMsgFolder* newFolder,
   NS_ENSURE_SUCCESS(rv, rv);
 
   nsCString newUri;
+  bool disable = false;
   if (newFolder)  // for matching uri's this will be null
   {
     rv = newFolder->GetURI(newUri);
     NS_ENSURE_SUCCESS(rv, rv);
+    disable = IsMoveIntoTrash(this, newFolder);
   }
 
   nsCOMPtr<nsIMsgAccountManager> accountMgr =
@@ -1763,8 +1765,8 @@ nsMsgDBFolder::MatchOrChangeFilterDestination(nsIMsgFolder* newFolder,
         continue;
       }
       bool match = false;
-      rv = filterList->MatchOrChangeFilterTarget(oldUri, newUri,
-                                                 caseInsensitive, &match);
+      rv = filterList->MatchOrChangeFilterTarget(
+          oldUri, newUri, caseInsensitive, disable, &match);
       if (NS_SUCCEEDED(rv) && match) {
         *found = true;
         if (newFolder && !newUri.IsEmpty()) {
