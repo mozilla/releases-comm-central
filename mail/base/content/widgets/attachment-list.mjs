@@ -19,6 +19,8 @@ var { MailUtils } = ChromeUtils.importESModule(
  * @augments {MozElements.RichListBox}
  */
 class MozAttachmentlist extends MozElements.RichListBox {
+  #optimumWidthScheduled = false;
+
   constructor() {
     super();
 
@@ -88,13 +90,14 @@ class MozAttachmentlist extends MozElements.RichListBox {
     return this.querySelectorAll("richlistitem.attachmentItem");
   }
 
+  /**
+   * Get the index of an attachment item in the list.
+   *
+   * @param {MozRichlistitem} item - The attachment item to look for.
+   * @returns {integer} The index of the item, or -1 if it isn't in the list.
+   */
   getIndexOfItem(item) {
-    for (let i = 0; i < this._childNodes.length; i++) {
-      if (this._childNodes[i] === item) {
-        return i;
-      }
-    }
-    return -1;
+    return [...this._childNodes].indexOf(item);
   }
 
   getItemAtIndex(index) {
@@ -383,16 +386,17 @@ class MozAttachmentlist extends MozElements.RichListBox {
   }
 
   /**
-   * Get the attachment item node for the specified nsIMsgAttachment.
+   * Get the attachment item for the specified attachment.
+   *
+   * @param {nsIMsgAttachment|AttachmentInfo} attachment - The attachment to
+   *   look for.
+   * @returns {?MozRichlistitem} The attachment item, or null if the attachment
+   *   isn't in the list.
    */
-  findItemForAttachment(aAttachment) {
-    for (let i = 0; i < this.itemCount; i++) {
-      const item = this.getItemAtIndex(i);
-      if (item.attachment == aAttachment) {
-        return item;
-      }
-    }
-    return null;
+  findItemForAttachment(attachment) {
+    return (
+      [...this._childNodes].find(item => item.attachment == attachment) ?? null
+    );
   }
 
   _fireOnSelect() {
@@ -443,21 +447,41 @@ class MozAttachmentlist extends MozElements.RichListBox {
    * grid-like effect for the flex-wrapped attachment list.
    */
   setOptimumWidth() {
-    if (this._childNodes.length == 0) {
+    const children = this._childNodes;
+    if (children.length == 0) {
       return;
     }
 
-    let width = 0;
-    for (const child of this._childNodes) {
-      // Unset the width, then the child will expand or shrink to its
-      // "natural" size in the flex-wrapped container. I.e. its preferred
-      // width bounded by the width of the container's content space.
+    // Unset the widths, then each child will expand or shrink to its
+    // "natural" size in the flex-wrapped container. I.e. its preferred
+    // width bounded by the width of the container's content space.
+    // All widths are unset before any is measured, so that layout is only
+    // flushed once.
+    for (const child of children) {
       child.style.width = null;
+    }
+    let width = 0;
+    for (const child of children) {
       width = Math.max(width, child.getBoundingClientRect().width);
     }
-    for (const child of this._childNodes) {
+    for (const child of children) {
       child.style.width = `${width}px`;
     }
+  }
+
+  /**
+   * Call setOptimumWidth() once before the next repaint, however many times
+   * this is called until then.
+   */
+  scheduleOptimumWidth() {
+    if (this.#optimumWidthScheduled) {
+      return;
+    }
+    this.#optimumWidthScheduled = true;
+    requestAnimationFrame(() => {
+      this.#optimumWidthScheduled = false;
+      this.setOptimumWidth();
+    });
   }
 }
 

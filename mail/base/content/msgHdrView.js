@@ -1867,7 +1867,6 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
     const attachmentName = document.getElementById("attachmentName");
     const attachmentSize = document.getElementById("attachmentSize");
     const attachmentItem = attachmentList.findItemForAttachment(attachmentInfo);
-    const index = attachmentList.getIndexOfItem(attachmentItem);
 
     if (isFetching) {
       // Set elements busy to show the user this is potentially a long network
@@ -1886,6 +1885,7 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
       return;
     }
 
+    const index = attachmentList.getIndexOfItem(attachmentItem);
     if (index == -1) {
       // The user changed messages while fetching, then came back to the same
       // message. The reset of busy state has already happened and anyway the
@@ -1945,7 +1945,7 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
 
     // Reset widths since size may have changed; ensure no false cropping of
     // the attachment item name.
-    attachmentList.setOptimumWidth();
+    attachmentList.scheduleOptimumWidth();
   }
 }
 
