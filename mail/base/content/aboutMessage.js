@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/* globals Enigmail, MailE10SUtils */
+/* globals Enigmail */
 
 // mailCommon.js
 /* globals commandController, DBViewWrapper, dbViewWrapperListener,
@@ -34,6 +34,7 @@ ChromeUtils.defineESModuleGetters(
 );
 
 ChromeUtils.defineESModuleGetters(this, {
+  MailE10SUtils: "resource:///modules/MailE10SUtils.sys.mjs",
   NetUtil: "resource://gre/modules/NetUtil.sys.mjs",
   UIDensity: "resource:///modules/UIDensity.sys.mjs",
   UIFontSize: "resource:///modules/UIFontSize.sys.mjs",

@@ -5,24 +5,32 @@
 /* globals ReloadMessage, getMessagePaneBrowser, openContentTab,
    gMessageNotificationBar */
 
-var { MailServices } = ChromeUtils.importESModule(
+const { MailServices } = ChromeUtils.importESModule(
   "resource:///modules/MailServices.sys.mjs"
 );
-var { FeedUtils } = ChromeUtils.importESModule(
+const { FeedUtils } = ChromeUtils.importESModule(
   "resource:///modules/FeedUtils.sys.mjs"
 );
-var { MailE10SUtils } = ChromeUtils.importESModule(
+const { MailE10SUtils } = ChromeUtils.importESModule(
   "resource:///modules/MailE10SUtils.sys.mjs"
 );
-var { openLinkExternally } = ChromeUtils.importESModule(
+const { openLinkExternally } = ChromeUtils.importESModule(
   "resource:///modules/LinkHelper.sys.mjs"
 );
 
-ChromeUtils.defineESModuleGetters(this, {
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
   MsgHdrToMimeMessage: "resource:///modules/gloda/MimeMessage.sys.mjs",
 });
+ChromeUtils.defineLazyGetter(lazy, "log", () =>
+  console.createInstance({
+    logModule: "feeds",
+    prefix: "FeedMessageHandler",
+    maxLogLevelPref: "feeds.loglevel",
+  })
+);
 
-var FeedMessageHandler = {
+export const FeedMessageHandler = {
   gShowSummary: true,
   gToggle: false,
   kSelectOverrideWebPage: 0,
@@ -44,7 +52,6 @@ var FeedMessageHandler = {
 
   set onSelectPref(val) {
     Services.prefs.setIntPref("rss.show.summary", val);
-    ReloadMessage();
   },
 
   /**
@@ -64,7 +71,6 @@ var FeedMessageHandler = {
    *
    * @param {nsIMsgDBHdr} aMsgHdr - The message.
    * @param {boolean} aToggle - true if in toggle mode, false otherwise.
-   *
    * @returns {boolean} - true if summary is to be displayed, false if web page.
    */
   shouldShowSummary(aMsgHdr, aToggle) {
@@ -126,11 +132,10 @@ var FeedMessageHandler = {
    *
    * @param {nsIMsgDBHdr} aMessageHdr - The message.
    * @param {object} aWhere - name value=true pair, where name is in:
-   *                                    'messagepane', 'browser', 'tab', 'window'.
-   * @returns {void}
+   *   'messagepane', 'browser', 'tab', 'window'.
    */
   loadWebPage(aMessageHdr, aWhere) {
-    MsgHdrToMimeMessage(aMessageHdr, null, function (aMsgHdr, aMimeMsg) {
+    lazy.MsgHdrToMimeMessage(aMessageHdr, null, function (aMsgHdr, aMimeMsg) {
       if (
         aMimeMsg &&
         aMimeMsg.headers["content-base"] &&
@@ -145,21 +150,13 @@ var FeedMessageHandler = {
           url = decodeURIComponent(escape(url));
           uri = Services.io.newURI(url);
         } catch (ex) {
-          FeedUtils.log.info(
-            "FeedMessageHandler.loadWebPage: " +
-              "invalid Content-Base header url - " +
-              url
-          );
+          lazy.log.info(`Invalid Content-Base header url: ${url}`);
           return;
         }
         // Any message in a feed folder is shown this way, and the header comes
         // from the sender.
         if (!uri.schemeIs("http") && !uri.schemeIs("https")) {
-          FeedUtils.log.info(
-            "FeedMessageHandler.loadWebPage: " +
-              "not loading non-http Content-Base header url - " +
-              url
-          );
+          lazy.log.info(`Not loading non-http Content-Base header url: ${url}`);
           return;
         }
         //TODO browser currently only used from SearchDialog for kOpenLoadInBrowser
@@ -178,10 +175,7 @@ var FeedMessageHandler = {
           openContentTab(url, "window", null);
         }
       } else {
-        FeedUtils.log.info(
-          "FeedMessageHandler.loadWebPage: could not get " +
-            "Content-Base header url for this message"
-        );
+        lazy.log.info("Could not get the Content-Base header url");
       }
     });
   },
@@ -192,8 +186,7 @@ var FeedMessageHandler = {
    *
    * @param {nsIMsgDBHdr} aMsgHdr - The message.
    * @param {boolean} aShowSummary - true if summary is to be displayed,
-   *                                 false if web page.
-   * @returns {void}
+   *   false if web page.
    */
   setContent(aMsgHdr, aShowSummary) {
     if (aShowSummary) {
@@ -216,13 +209,15 @@ var FeedMessageHandler = {
   },
 };
 
-// Special case attempts to reply/forward/edit as new RSS articles. For
-// messages stored prior to Tb15, we are here only if the message's folder's
-// account server is rss and feed messages moved to other types will have their
-// summaries loaded, as viewing web pages only happened in an rss account.
-// The user may choose whether to load a summary or web page link by ensuring
-// the current feed message is being viewed as either a summary or web page.
-function openComposeWindowForRSSArticle(
+/**
+ * Special case attempts to reply/forward/edit as new RSS articles. For
+ * messages stored prior to Tb15, we are here only if the message's folder's
+ * account server is rss and feed messages moved to other types will have their
+ * summaries loaded, as viewing web pages only happened in an rss account.
+ * The user may choose whether to load a summary or web page link by ensuring
+ * the current feed message is being viewed as either a summary or web page.
+ */
+export function openComposeWindowForRSSArticle(
   aMsgComposeWindow,
   aMsgHdr,
   aMessageUri,
@@ -238,7 +233,6 @@ function openComposeWindowForRSSArticle(
       ? tabmail.selectedTab.mode.type == "folder"
       : false;
   const showingwebpage =
-    "FeedMessageHandler" in window &&
     !is3pane &&
     FeedMessageHandler.onOpenPref == FeedMessageHandler.kOpenWebPage;
 
@@ -294,7 +288,7 @@ function openComposeWindowForRSSArticle(
 
     try {
       // The feed's web page url is stored in the Content-Base header.
-      MsgHdrToMimeMessage(
+      lazy.MsgHdrToMimeMessage(
         msgHdr,
         null,
         function (messageHeader, aMimeMsg) {

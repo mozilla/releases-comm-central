@@ -4,10 +4,12 @@
 
 /* import-globals-from utilityOverlay.js */
 
-/* globals openComposeWindowForRSSArticle */ // From newsblogOverlay.js
-
 var { MailServices } = ChromeUtils.importESModule(
   "resource:///modules/MailServices.sys.mjs"
+);
+var { openComposeWindowForRSSArticle } = ChromeUtils.importESModule(
+  "moz-src:///comm/mailnews/extensions/newsblog/FeedMessageHandler.mjs",
+  { global: "current" }
 );
 ChromeUtils.defineESModuleGetters(this, {
   FeedUtils: "resource:///modules/FeedUtils.sys.mjs",

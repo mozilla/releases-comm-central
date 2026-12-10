@@ -909,8 +909,6 @@ function SelectFolder() {
   // TODO: Replace this.
 }
 
-function ReloadMessage() {}
-
 function messageFlavorDataProvider() {}
 
 messageFlavorDataProvider.prototype = {

@@ -4,7 +4,6 @@
 
 /* global gSpacesToolbar */
 
-/* import-globals-from ../../../mailnews/extensions/newsblog/newsblogOverlay.js */
 /* import-globals-from globalOverlay.js */
 /* import-globals-from mailCommands.js */
 /* import-globals-from mailCore.js */
@@ -19,6 +18,10 @@ var { XPCOMUtils } = ChromeUtils.importESModule(
   "resource://gre/modules/XPCOMUtils.sys.mjs"
 );
 
+var { FeedMessageHandler } = ChromeUtils.importESModule(
+  "moz-src:///comm/mailnews/extensions/newsblog/FeedMessageHandler.mjs",
+  { global: "current" }
+);
 ChromeUtils.defineESModuleGetters(this, {
   BrowserToolboxLauncher:
     "resource://devtools/client/framework/browser-toolbox/Launcher.sys.mjs",

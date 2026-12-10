@@ -234,7 +234,17 @@ add_task(async function test_feedBodyFormat_selectWebsite() {
 
   const composeWindowPromise = BrowserTestUtils.domWindowOpenedAndLoaded();
   about3Pane.commandController.doCommand("cmd_reply");
-  await BrowserTestUtils.closeWindow(await composeWindowPromise);
+  const composeWindow = await composeWindowPromise;
+  const composeEditor = composeWindow.GetCurrentEditorElement();
+  const composeBody = await TestUtils.waitForCondition(
+    () => composeEditor.contentDocument.body?.textContent
+  );
+  Assert.equal(
+    composeBody,
+    "https://example.org/browser/comm/mail/base/test/browser/files/sampleContent.html",
+    "a reply to a feed message shown as a web page should be a link to the page"
+  );
+  await BrowserTestUtils.closeWindow(composeWindow);
 
   about3Pane.threadTree.selectedIndex = -1; // Clear the displayed message.
 });

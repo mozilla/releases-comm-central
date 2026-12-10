@@ -9,7 +9,6 @@
 
 /* import-globals-from ../../../../toolkit/content/contentAreaUtils.js */
 /* import-globals-from ../../../calendar/base/content/imip-bar.js */
-/* import-globals-from ../../../mailnews/extensions/newsblog/newsblogOverlay.js */
 /* import-globals-from ../../extensions/smime/content/msgHdrViewSMIMEOverlay.js */
 /* import-globals-from aboutMessage.js */
 /* import-globals-from editContactPanel.js */
@@ -28,7 +27,14 @@ var { XPCOMUtils } = ChromeUtils.importESModule(
 var { MailServices } = ChromeUtils.importESModule(
   "resource:///modules/MailServices.sys.mjs"
 );
+var { FeedUtils } = ChromeUtils.importESModule(
+  "resource:///modules/FeedUtils.sys.mjs"
+);
 
+var { FeedMessageHandler } = ChromeUtils.importESModule(
+  "moz-src:///comm/mailnews/extensions/newsblog/FeedMessageHandler.mjs",
+  { global: "current" }
+);
 ChromeUtils.defineESModuleGetters(this, {
   AttachmentInfo: "resource:///modules/AttachmentInfo.sys.mjs",
   DragUtils: "moz-src:///comm/mail/modules/DragUtils.sys.mjs",

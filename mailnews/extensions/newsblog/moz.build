@@ -5,6 +5,10 @@
 with Files("**"):
     BUG_COMPONENT = ("Mailnews Core", "Feed Reader")
 
+MOZ_SRC_FILES += [
+    "FeedMessageHandler.mjs",
+]
+
 EXTRA_JS_MODULES += [
     "Feed.sys.mjs",
     "FeedItem.sys.mjs",

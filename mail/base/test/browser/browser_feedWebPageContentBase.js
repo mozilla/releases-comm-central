@@ -25,8 +25,12 @@ let feedFolder;
 
 add_setup(async () => {
   await SpecialPowers.pushPrefEnv({
-    // Always show feed messages as web pages.
-    set: [["rss.show.summary", 0]],
+    set: [
+      // Always show feed messages as web pages.
+      ["rss.show.summary", 0],
+      // Log refused Content-Base urls.
+      ["feeds.loglevel", "Info"],
+    ],
   });
 
   const feedAccount = FeedUtils.createRssAccount("feedWebPageContentBase");
@@ -103,38 +107,28 @@ add_task(async function test_httpContentBase() {
 add_task(async function test_nonHttpContentBase() {
   const getBrowser = () =>
     about3Pane.messageBrowser.contentWindow.getMessagePaneBrowser();
-  const originalInfo = FeedUtils.log.info;
-  let refused = false;
-  FeedUtils.log.info = function (message, ...args) {
-    if (String(message).includes("not loading non-http Content-Base")) {
-      refused = true;
-    }
-    return originalInfo.call(this, message, ...args);
-  };
-
-  try {
-    for (const [subject, wasLoaded, description] of [
-      [
-        "Data",
-        browser => browser.currentURI?.spec == DATA_URL,
-        "the data: Content-Base url should not be loaded",
-      ],
-      [
-        "Script",
-        // A javascript: url runs in the current document, so check its effect.
-        browser => browser.contentTitle == SCRIPT_TITLE,
-        "the javascript: Content-Base url should not run",
-      ],
-    ]) {
-      refused = false;
-      selectMessage(subject);
-      await TestUtils.waitForCondition(
-        () => refused || wasLoaded(getBrowser()),
-        `waiting for the Content-Base url of "${subject}" to be handled`
-      );
-      Assert.ok(!wasLoaded(getBrowser()), description);
-    }
-  } finally {
-    FeedUtils.log.info = originalInfo;
+  for (const [subject, wasLoaded, description] of [
+    [
+      "Data",
+      browser => browser.currentURI?.spec == DATA_URL,
+      "the data: Content-Base url should not be loaded",
+    ],
+    [
+      "Script",
+      // A javascript: url runs in the current document, so check its effect.
+      browser => browser.contentTitle == SCRIPT_TITLE,
+      "the javascript: Content-Base url should not run",
+    ],
+  ]) {
+    let refused = false;
+    TestUtils.consoleMessageObserved(message =>
+      String(message.arguments[0]).startsWith("Not loading non-http")
+    ).then(() => (refused = true));
+    selectMessage(subject);
+    await TestUtils.waitForCondition(
+      () => refused || wasLoaded(getBrowser()),
+      `waiting for the Content-Base url of "${subject}" to be handled`
+    );
+    Assert.ok(!wasLoaded(getBrowser()), description);
   }
 });

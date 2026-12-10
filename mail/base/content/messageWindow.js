@@ -487,9 +487,6 @@ var MessageWindowController = {
       case "cmd_newMessage":
         MsgNewMessage(null);
         break;
-      case "cmd_reload":
-        ReloadMessage();
-        break;
       case "cmd_find":
         document.getElementById("findToolbar").onFindCommand();
         break;

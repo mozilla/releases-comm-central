@@ -2,7 +2,6 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/* import-globals-from ../../../mailnews/extensions/newsblog/newsblogOverlay.js */
 /* import-globals-from ../../../mailnews/search/content/searchTerm.js */
 /* import-globals-from globalOverlay.js */
 
@@ -10,12 +9,20 @@
 
 "use strict";
 
+var { MailServices } = ChromeUtils.importESModule(
+  "resource:///modules/MailServices.sys.mjs"
+);
+var { FeedMessageHandler } = ChromeUtils.importESModule(
+  "moz-src:///comm/mailnews/extensions/newsblog/FeedMessageHandler.mjs",
+  { global: "current" }
+);
 ChromeUtils.importESModule("chrome://messenger/content/treecol-image.mjs", {
   global: "current",
 });
 ChromeUtils.defineESModuleGetters(this, {
   DBViewWrapper: "resource:///modules/DBViewWrapper.sys.mjs",
   DragUtils: "moz-src:///comm/mail/modules/DragUtils.sys.mjs",
+  FeedUtils: "resource:///modules/FeedUtils.sys.mjs",
   MailUtils: "resource:///modules/MailUtils.sys.mjs",
   TagUtils: "resource:///modules/TagUtils.sys.mjs",
   ThreadPaneColumns: "chrome://messenger/content/ThreadPaneColumns.mjs",
