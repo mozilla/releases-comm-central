@@ -89,6 +89,8 @@ tags = ["foldernames"]
 
 ["test_imapFilterActionsPostplugin.js"]
 
+["test_imapFilterCopyClosedDB.js"]
+
 ["test_imapFilterCopyFailure.js"]
 
 ["test_imapFilterCopyThenDelete.js"]

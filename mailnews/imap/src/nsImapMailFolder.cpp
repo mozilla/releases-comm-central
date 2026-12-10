@@ -8473,8 +8473,13 @@ nsresult nsImapMailFolder::ProcessDeferredFilterActions() {
   }
 
   if (!keysToDelete.IsEmpty()) {
-    nsresult rv = StoreImapFlags(kImapMsgSeenFlag | kImapMsgDeletedFlag, true,
-                                 keysToDelete, nullptr);
+    // The folder may have let go of its database while the copies were running.
+    // Make sure we have one before deleting anything on the server.
+    nsCOMPtr<nsIMsgDatabase> database;
+    nsresult rv = GetMsgDatabase(getter_AddRefs(database));
+    NS_ENSURE_SUCCESS(rv, rv);
+    rv = StoreImapFlags(kImapMsgSeenFlag | kImapMsgDeletedFlag, true,
+                        keysToDelete, nullptr);
     if (NS_FAILED(rv)) {
       // Treat the messages like failed copies so their headers reappear.
       finalResult = rv;
@@ -8485,9 +8490,9 @@ nsresult nsImapMailFolder::ProcessDeferredFilterActions() {
       }
     } else {
       for (nsMsgKey key : keysToDelete) {
-        mDatabase->MarkRead(key, true, nullptr);
-        mDatabase->MarkImapDeleted(key, true, nullptr);
-        mDatabase->MarkNotNew(key, nullptr);
+        database->MarkRead(key, true, nullptr);
+        database->MarkImapDeleted(key, true, nullptr);
+        database->MarkNotNew(key, nullptr);
       }
       if (!m_filterListRequiresBody && newMessagesToDelete > 0) {
         int32_t numNewMessages;
