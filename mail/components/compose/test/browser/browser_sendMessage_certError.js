@@ -165,6 +165,14 @@ async function subtest(
   const outgoingServer = MailServices.outgoingServer.createServer(
     serverDef.type
   );
+  registerCleanupFunction(() => {
+    if (serverDef.type == "smtp") {
+      // Not implemented for EWS.
+      outgoingServer.closeCachedConnections();
+    }
+    MailServices.outgoingServer.deleteServer(outgoingServer);
+  });
+
   let identity, port;
   if (serverDef.type == "smtp") {
     outgoingServer.QueryInterface(Ci.nsISmtpServer);
