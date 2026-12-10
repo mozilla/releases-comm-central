@@ -6705,7 +6705,7 @@ async function CompleteGenericSendMessage(msgType) {
         );
         if (keyData) {
           keyData =
-            " " + keyData.replace(/(.{72})/g, "$1\r\n ").replace(/\r\n $/, "");
+            " " + keyData.replace(/(.{76})/g, "$1\r\n ").replace(/\r\n $/, "");
           gMsgCompose.compFields.setHeader(
             "Autocrypt",
             "addr=" + fromMail + "; keydata=\r\n" + keyData
