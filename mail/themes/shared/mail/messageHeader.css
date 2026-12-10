@@ -506,6 +506,14 @@ button.email-action-button {
   }
 }
 
+#attachmentShowMore {
+  align-self: center;
+
+  #attachmentView:not(.list-expanded) > & {
+    display: none;
+  }
+}
+
 #attachmentView,
 #attachmentList {
   border-block-start: 1px solid var(--sidebar-border); /* The same color as the splitters */

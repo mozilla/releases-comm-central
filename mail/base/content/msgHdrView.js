@@ -1283,6 +1283,7 @@ function ClearCurrentHeaders() {
   attachmentName.replaceWith(attachmentName.cloneNode(true));
 
   document.getElementById("attachmentList").replaceChildren();
+  document.getElementById("attachmentShowMore").hidden = true;
 }
 
 function ShowMessageHeaderPane() {
@@ -1467,7 +1468,7 @@ function onShowAttachmentItemContextMenu() {
     contextMenu.triggerNode == attachmentInfo ||
     contextMenu.triggerNode.parentNode == attachmentInfo
   ) {
-    selectedAttachments = [attachmentList.getItemAtIndex(0).attachment];
+    selectedAttachments = [currentAttachments[0]];
     if (contextMenu.triggerNode == attachmentName) {
       attachmentName.toggleAttribute("selected", true);
     }
@@ -1665,6 +1666,7 @@ async function displayAttachmentsForExpandedView() {
     attachmentView.collapsed = true;
     attachmentSplitter.collapsed = true;
   } else if (!gBuildAttachmentsForCurrentMsg) {
+    gBuildAttachmentsForCurrentMsg = true;
     attachmentView.collapsed = false;
 
     var attachmentList = document.getElementById("attachmentList");
@@ -1678,17 +1680,16 @@ async function displayAttachmentsForExpandedView() {
 
     toggleAttachmentList(false);
 
-    for (const attachment of currentAttachments) {
-      // Create a new attachment widget
-      var displayName = SanitizeAttachmentDisplayName(attachment);
-      var item = attachmentList.appendItem(attachment, displayName);
-      item.setAttribute("tooltiptext", attachment.name);
-
-      // Get a detached file's size. For link attachments, the user must always
-      // initiate the fetch for privacy reasons.
-      if (attachment.isFileAttachment) {
-        await attachment.isEmpty();
-      }
+    // Get the size of detached files in the first batch. For link attachments,
+    // the user must always initiate the fetch for privacy reasons.
+    const batchSize = Services.prefs.getIntPref(
+      "mailnews.attachments.display.batch_size"
+    );
+    const fileAttachments = currentAttachments
+      .slice(0, batchSize)
+      .filter(attachment => attachment.isFileAttachment);
+    for (const attachment of fileAttachments) {
+      await attachment.isEmpty();
     }
 
     if (
@@ -1726,18 +1727,80 @@ async function displayAttachmentsForExpandedView() {
     // Show the appropriate toolbar button and label based on the number of
     // attachments.
     updateSaveAllAttachmentsButton();
+  }
+}
 
-    gBuildAttachmentsForCurrentMsg = true;
+/**
+ * Append the next batch of attachment items to the attachment list. Only a
+ * limited number of items is built at a time, so that messages with a huge
+ * number of attachments don't create an unbounded DOM.
+ *
+ * @returns {AttachmentInfo[]} The attachments that items were appended for.
+ */
+function appendAttachmentItems() {
+  const attachmentList = document.getElementById("attachmentList");
+  const showMore = document.getElementById("attachmentShowMore");
+  const batchSize = Services.prefs.getIntPref(
+    "mailnews.attachments.display.batch_size"
+  );
+  const externalAttachmentNotFound = document
+    .getElementById("bundle_messenger")
+    .getString("externalAttachmentNotFound");
+  const start = attachmentList.itemCount;
+  const attachments = currentAttachments.slice(start, start + batchSize);
+
+  for (const attachment of attachments) {
+    // Create a new attachment widget
+    const item = attachmentList.appendItem(
+      attachment,
+      SanitizeAttachmentDisplayName(attachment)
+    );
+    item.setAttribute("tooltiptext", attachment.name);
+    updateAttachmentItemExternal(item, externalAttachmentNotFound);
+  }
+
+  const remaining = currentAttachments.length - start - attachments.length;
+  showMore.hidden = remaining <= 0;
+  if (remaining > 0) {
+    document.l10n.setAttributes(showMore, "attachment-view-show-more", {
+      count: Math.min(remaining, batchSize),
+    });
+  }
+  return attachments;
+}
+
+/**
+ * Show the next batch of attachments in the attachment list.
+ */
+async function showMoreAttachmentItems() {
+  const attachmentList = document.getElementById("attachmentList");
+  const showMore = document.getElementById("attachmentShowMore");
+  const hadFocus = document.activeElement == showMore;
+  const start = attachmentList.itemCount;
+  const fileAttachments = appendAttachmentItems().filter(
+    attachment => attachment.isFileAttachment
+  );
+  attachmentList.setOptimumWidth();
+
+  // Don't lose the focus when the button is hidden after the last batch.
+  if (hadFocus && showMore.hidden) {
+    const item = attachmentList.getItemAtIndex(start);
+    attachmentList.selectItem(item);
+    attachmentList.ensureElementIsVisible(item);
+    attachmentList.focus();
+  }
+
+  for (const attachment of fileAttachments) {
+    await attachment.isEmpty();
   }
 }
 
 function displayAttachmentsForExpandedViewExternal() {
   const bundleMessenger = document.getElementById("bundle_messenger");
   const attachmentName = document.getElementById("attachmentName");
-  const attachmentList = document.getElementById("attachmentList");
 
   // Attachment bar single.
-  const firstAttachment = attachmentList.firstElementChild.attachment;
+  const firstAttachment = currentAttachments[0];
   const tooltiptext =
     firstAttachment.isExternalAttachment || firstAttachment.isDeleted
       ? ""
@@ -1781,40 +1844,49 @@ function displayAttachmentsForExpandedViewExternal() {
   if (firstAttachment.isDeleted) {
     attachmentName.classList.add("notfound");
   }
+}
 
-  // Expanded attachment list.
-  for (const attachmentitem of attachmentList.children) {
-    const attachment = attachmentitem.attachment;
-    if (attachment.isDeleted) {
+/**
+ * Update an attachment item for deleted and external attachments.
+ *
+ * @param {MozRichlistitem} attachmentitem - The attachment item to update.
+ * @param {string} externalAttachmentNotFound - Tooltip for an external
+ *   attachment whose file is missing.
+ */
+function updateAttachmentItemExternal(
+  attachmentitem,
+  externalAttachmentNotFound
+) {
+  const attachment = attachmentitem.attachment;
+  if (attachment.isDeleted) {
+    attachmentitem.classList.add("notfound");
+  }
+
+  if (attachment.isExternalAttachment) {
+    attachmentitem.setAttribute("tooltiptext", "");
+    attachmentitem.addEventListener("mouseover", () =>
+      top.MsgStatusFeedback.setOverLink(attachment.displayUrl)
+    );
+    attachmentitem.addEventListener("mouseout", () =>
+      top.MsgStatusFeedback.setOverLink("")
+    );
+    attachmentitem.addEventListener("focus", () =>
+      top.MsgStatusFeedback.setOverLink(attachment.displayUrl)
+    );
+    attachmentitem.addEventListener("blur", () =>
+      top.MsgStatusFeedback.setOverLink("")
+    );
+
+    attachmentitem
+      .querySelector(".attachmentcell-name")
+      .classList.add("text-link");
+    attachmentitem
+      .querySelector(".attachmentcell-extension")
+      .classList.add("text-link");
+
+    if (!attachment.hasFile) {
+      attachmentitem.setAttribute("tooltiptext", externalAttachmentNotFound);
       attachmentitem.classList.add("notfound");
-    }
-
-    if (attachment.isExternalAttachment) {
-      attachmentitem.setAttribute("tooltiptext", "");
-      attachmentitem.addEventListener("mouseover", () =>
-        top.MsgStatusFeedback.setOverLink(attachment.displayUrl)
-      );
-      attachmentitem.addEventListener("mouseout", () =>
-        top.MsgStatusFeedback.setOverLink("")
-      );
-      attachmentitem.addEventListener("focus", () =>
-        top.MsgStatusFeedback.setOverLink(attachment.displayUrl)
-      );
-      attachmentitem.addEventListener("blur", () =>
-        top.MsgStatusFeedback.setOverLink("")
-      );
-
-      attachmentitem
-        .querySelector(".attachmentcell-name")
-        .classList.add("text-link");
-      attachmentitem
-        .querySelector(".attachmentcell-extension")
-        .classList.add("text-link");
-
-      if (!attachment.hasFile) {
-        attachmentitem.setAttribute("tooltiptext", externalAttachmentNotFound);
-        attachmentitem.classList.add("notfound");
-      }
     }
   }
 }
@@ -1850,12 +1922,10 @@ function updateSaveAllAttachmentsButton() {
  * Update the attachments display info after a particular attachment's
  * existence has been verified.
  *
- * Note: this function must not modify `currentAttachments[index]`. The `index`
- * returned by `attachmentList.getIndexOfItem()` is an index into the DOM
- * attachment list, not into the `currentAttachments` array. The two are rebuilt
- * asynchronously and may transiently be out of sync, so indexing
- * `currentAttachments` by it is unsafe (it can point past the end and throw).
- * Instead, operate on `attachmentInfo` only.
+ * Note: don't index `currentAttachments` by a position in the attachment list.
+ * The two are rebuilt asynchronously and may transiently be out of sync, and
+ * the list only has items for the batches shown so far. Instead, operate on
+ * `attachmentInfo` only.
  *
  * @param {AttachmentInfo} attachmentInfo
  * @param {boolean} isFetching
@@ -1870,8 +1940,11 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
 
     if (isFetching) {
       // Set elements busy to show the user this is potentially a long network
-      // fetch for the link attachment.
-      attachmentList.setAttachmentLoaded(attachmentItem, false);
+      // fetch for the link attachment. Attachments past the shown batches
+      // have no item yet.
+      if (attachmentItem) {
+        attachmentList.setAttachmentLoaded(attachmentItem, false);
+      }
       return;
     }
 
@@ -1885,41 +1958,38 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
       return;
     }
 
-    const index = attachmentList.getIndexOfItem(attachmentItem);
-    if (index == -1) {
-      // The user changed messages while fetching, then came back to the same
-      // message. The reset of busy state has already happened and anyway the
-      // item has already been torn down so the index will be invalid; exit.
-      return;
-    }
-
     const tooltiptextExternalNotFound = attachmentName.getAttribute(
       "tooltiptextexternalnotfound"
     );
 
-    let sizeStr;
-    const bundle = document.getElementById("bundle_messenger");
-    if (attachmentInfo.size < 1) {
-      sizeStr = bundle.getString("attachmentSizeUnknown");
-    } else {
-      sizeStr = MailUtils.formatFileSize(attachmentInfo.size);
-    }
+    // Attachments past the shown batches, or all of them while the list is
+    // collapsed, have no item yet, but the attachment bar must still be
+    // updated.
+    if (attachmentItem) {
+      let sizeStr;
+      const bundle = document.getElementById("bundle_messenger");
+      if (attachmentInfo.size < 1) {
+        sizeStr = bundle.getString("attachmentSizeUnknown");
+      } else {
+        sizeStr = MailUtils.formatFileSize(attachmentInfo.size);
+      }
 
-    // The attachment listitem.
-    attachmentList.setAttachmentLoaded(attachmentItem, true);
-    attachmentList.setAttachmentSize(
-      attachmentItem,
-      attachmentInfo.hasFile ? sizeStr : ""
-    );
+      // The attachment listitem.
+      attachmentList.setAttachmentLoaded(attachmentItem, true);
+      attachmentList.setAttachmentSize(
+        attachmentItem,
+        attachmentInfo.hasFile ? sizeStr : ""
+      );
 
-    // FIXME: The UI logic for this should be moved to the attachment list or
-    // item itself.
-    if (attachmentInfo.hasFile) {
-      attachmentItem.removeAttribute("tooltiptext");
-      attachmentItem.classList.remove("notfound");
-    } else {
-      attachmentItem.setAttribute("tooltiptext", tooltiptextExternalNotFound);
-      attachmentItem.classList.add("notfound");
+      // FIXME: The UI logic for this should be moved to the attachment list or
+      // item itself.
+      if (attachmentInfo.hasFile) {
+        attachmentItem.removeAttribute("tooltiptext");
+        attachmentItem.classList.remove("notfound");
+      } else {
+        attachmentItem.setAttribute("tooltiptext", tooltiptextExternalNotFound);
+        attachmentItem.classList.add("notfound");
+      }
     }
 
     // The attachmentbar.
@@ -1933,7 +2003,7 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
     }
 
     // If it's the first one (and there's only one).
-    if (index == 0) {
+    if (attachmentInfo == currentAttachments[0]) {
       if (attachmentInfo.hasFile) {
         attachmentName.removeAttribute("tooltiptext");
         attachmentName.classList.remove("notfound");
@@ -1943,9 +2013,11 @@ function updateAttachmentsDisplay(attachmentInfo, isFetching) {
       }
     }
 
-    // Reset widths since size may have changed; ensure no false cropping of
-    // the attachment item name.
-    attachmentList.scheduleOptimumWidth();
+    if (attachmentItem) {
+      // Reset widths since size may have changed; ensure no false cropping of
+      // the attachment item name.
+      attachmentList.scheduleOptimumWidth();
+    }
   }
 }
 
@@ -2027,6 +2099,11 @@ function toggleAttachmentList(expanded, updateFocus) {
       attachmentSplitter.collapsed = false;
     }
 
+    // The items are only built once the list is first expanded, and all
+    // attachments of the message are known.
+    if (gBuildAttachmentsForCurrentMsg && attachmentList.itemCount == 0) {
+      appendAttachmentItems();
+    }
     attachmentList.setOptimumWidth();
 
     // Calculate the preferred height (the height that would allow us to fit
@@ -2359,8 +2436,7 @@ const attachmentListDNDObserver = {
 
 const attachmentNameDNDObserver = {
   onDragStart(event) {
-    const attachmentList = document.getElementById("attachmentList");
-    const attachment = attachmentList.getItemAtIndex(0).attachment;
+    const attachment = currentAttachments[0];
     if (attachment.hasFile) {
       DragUtils.setupAttachmentDataTransfer(event, [attachment]);
     }

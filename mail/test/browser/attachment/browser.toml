@@ -32,6 +32,8 @@ support-files = ["data/**"]
 
 ["browser_attachmentInPlainMsg.js"]
 
+["browser_attachmentListBatches.js"]
+
 ["browser_attachmentMenus.js"]
 
 ["browser_attachmentSize.js"]

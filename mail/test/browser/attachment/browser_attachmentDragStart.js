@@ -34,6 +34,9 @@ let linkMessage;
 let detachedMessage;
 
 add_setup(async function () {
+  await SpecialPowers.pushPrefEnv({
+    set: [["mailnews.attachments.display.start_expanded", true]],
+  });
   folder = await create_folder("AttachmentDragStart");
   regularMessage = new SyntheticMessageSet([
     create_message({

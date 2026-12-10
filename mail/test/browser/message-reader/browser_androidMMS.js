@@ -69,9 +69,8 @@ add_task(async function testMMS() {
     }
   );
 
-  const attachmentList = aboutMessage.document.getElementById("attachmentList");
   Assert.equal(
-    attachmentList.childNodes.length,
+    aboutMessage.currentAttachments.length,
     1,
     "should have one attachment"
   );

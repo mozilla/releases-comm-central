@@ -217,10 +217,7 @@ add_task(async function test_ignore_phishing_warning_from_eml_attachment() {
 
   // Open the attached message.
   const newWindowPromise = promise_new_window("mail:messageWindow");
-  aboutMessage.document
-    .getElementById("attachmentList")
-    .getItemAtIndex(0)
-    .attachment.open(aboutMessage.browsingContext);
+  aboutMessage.currentAttachments[0].open(aboutMessage.browsingContext);
   const msgc2 = await newWindowPromise;
   await wait_for_message_display_completion(msgc2, true);
 

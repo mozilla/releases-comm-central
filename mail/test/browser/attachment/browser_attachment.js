@@ -245,6 +245,7 @@ add_task(async function test_attachment_view_expanded() {
 });
 
 add_task(async function test_attachment_name_sanitization() {
+  await ensure_starts_expanded(true);
   await be_in_folder(folder);
 
   const aboutMessage = get_about_message();
@@ -271,6 +272,8 @@ add_task(async function test_attachment_name_sanitization() {
       }
     }
   }
+
+  await SpecialPowers.popPrefEnv();
 });
 
 add_task(async function test_long_attachment_name() {
@@ -305,7 +308,7 @@ add_task(async function test_attached_message_attachments() {
   // an outer text attachment, an attached email, and an inner text attachment.
   const aboutMessage = get_about_message();
   Assert.equal(
-    aboutMessage.document.getElementById("attachmentList").itemCount,
+    aboutMessage.currentAttachments.length,
     3,
     "The root message should list all three attachments"
   );
@@ -319,10 +322,7 @@ add_task(async function test_attached_message_attachments() {
     false,
     event => event.detail.tabInfo.mode.name == "mailMessageTab"
   );
-  aboutMessage.document
-    .getElementById("attachmentList")
-    .getItemAtIndex(1)
-    .attachment.open(aboutMessage.browsingContext);
+  aboutMessage.currentAttachments[1].open(aboutMessage.browsingContext);
   const {
     detail: { tabInfo },
   } = await tabOpenPromise;
@@ -331,8 +331,7 @@ add_task(async function test_attached_message_attachments() {
   // Make sure we have the expected number of attachments in the attached
   // message: just an inner text attachment.
   Assert.equal(
-    tabInfo.chromeBrowser.contentDocument.getElementById("attachmentList")
-      .itemCount,
+    tabInfo.chromeBrowser.contentWindow.currentAttachments.length,
     1,
     "The attached message should only list its own attachment"
   );

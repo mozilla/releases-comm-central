@@ -1221,11 +1221,9 @@ const menuTracker = {
         break;
       }
       case "attachmentListContext": {
-        const attachmentList =
-          menu.documentGlobal.document.getElementById("attachmentList");
-        const allMessageAttachments = [...attachmentList.children].map(
-          item => item.attachment
-        );
+        const allMessageAttachments = [
+          ...menu.documentGlobal.currentAttachments,
+        ];
         gMenuBuilder.build({
           menu,
           tab: menu.documentGlobal,
@@ -1248,7 +1246,7 @@ const menuTracker = {
           menu.triggerNode.parentNode == attachmentInfo
         ) {
           selectedMessageAttachments = [
-            attachmentList.getItemAtIndex(0).attachment,
+            menu.documentGlobal.currentAttachments[0],
           ];
         } else {
           selectedMessageAttachments = [...attachmentList.selectedItems].map(

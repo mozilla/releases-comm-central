@@ -409,6 +409,8 @@ pref("mail.ui-rdf.version", 0);
 // Overrides of the core mailnews.js and composer.js prefs
 /////////////////////////////////////////////////////////////////
 pref("mailnews.attachments.display.start_expanded", false);
+// The number of attachment items to build at once in the message reader.
+pref("mailnews.attachments.display.batch_size", 1000);
 // hidden pref for changing how we present attachments in the message pane
 pref("mail.pane_config.dynamic", 2);
 pref("editor.singleLine.pasteNewlines", 4);  // substitute commas for new lines in single line text boxes
