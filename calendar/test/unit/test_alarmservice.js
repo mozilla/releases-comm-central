@@ -1300,9 +1300,11 @@ add_task(async function test_snoozeAllIndependentAlarmsFromSnapshot() {
   const memory = await doRunTest();
 
   const date = cal.dtz.now();
+  const end = date.clone();
+  end.hour++;
   const items = [];
   for (let i = 0; i < 3; i++) {
-    const [item, alarm] = createEventWithAlarm(memory, date, date, "-PT5M");
+    const [item, alarm] = createEventWithAlarm(memory, date, end, "-PT5M");
     item.title = `snooze snapshot ${i}`;
     await memory.addItem(item);
     items.push({ item, alarm });
