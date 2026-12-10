@@ -349,12 +349,11 @@ MimeVerify.prototype = {
       // mime part was a signature and has been ignored, and "1.1"
       // might be an encrypted part that was allowed.
 
-      const currMsg = lazy.EnigmailURIs.msgIdentificationFromUrl(this.uri);
+      const normalizedSpec = lazy.EnigmailURIs.normalizedUrlSpec(this.uri);
       const parentToCheck = queryMimePartNumber == "1.1.1" ? "1.1" : "1";
       if (
         lazy.EnigmailSingletons.isLastDecryptedMessagePart(
-          currMsg.folder,
-          currMsg.msgNum,
+          normalizedSpec,
           parentToCheck
         )
       ) {
@@ -374,12 +373,11 @@ MimeVerify.prototype = {
         return true;
       }
 
-      const currMsg = lazy.EnigmailURIs.msgIdentificationFromUrl(this.uri);
+      const normalizedSpec = lazy.EnigmailURIs.normalizedUrlSpec(this.uri);
       if (
         queryMimePartNumber === msgPart + ".1.1" &&
         lazy.EnigmailSingletons.isLastDecryptedMessagePart(
-          currMsg.folder,
-          currMsg.msgNum,
+          normalizedSpec,
           msgPart + ".1"
         )
       ) {
@@ -461,14 +459,10 @@ MimeVerify.prototype = {
           if (uri) {
             const url =
               MailServices.messageServiceFromURI(uri).getUrlForUri(uri);
-            const otherId = lazy.EnigmailURIs.msgIdentificationFromUrl(url);
-            const thisId = lazy.EnigmailURIs.msgIdentificationFromUrl(this.uri);
+            const otherSpec = lazy.EnigmailURIs.normalizedUrlSpec(url);
+            const thisSpec = lazy.EnigmailURIs.normalizedUrlSpec(this.uri);
 
-            if (
-              url.host !== this.uri.host ||
-              otherId.folder !== thisId.folder ||
-              otherId.msgNum !== thisId.msgNum
-            ) {
+            if (!otherSpec || otherSpec != thisSpec) {
               return;
             }
           }

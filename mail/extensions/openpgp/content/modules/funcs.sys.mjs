@@ -273,22 +273,13 @@ export var EnigmailFuncs = {
    * @returns {boolean} true if the uri is for the current message.
    */
   isCurrentMessage(current, spec) {
-    // FIXME: it would be nicer to just be able to compare the URI specs.
-    // That does currently not work for all cases, e.g.
-    // mailbox:///...data/eml/signed-encrypted-autocrypt-gossip.eml?type=application/x-message-display&number=0 vs.
-    // file:///...data/eml/signed-encrypted-autocrypt-gossip.eml?type=application/x-message-display
-
     const uri = Services.io.newURI(spec);
     const uri2 =
       MailServices.messageServiceFromURI(current).getUrlForUri(current);
 
-    if (uri.host != uri2.host) {
-      return false;
-    }
-
-    const id = lazy.EnigmailURIs.msgIdentificationFromUrl(uri);
-    const id2 = lazy.EnigmailURIs.msgIdentificationFromUrl(uri2);
-    return id.folder === id2.folder && id.msgNum === id2.msgNum;
+    const normalizedSpec = lazy.EnigmailURIs.normalizedUrlSpec(uri);
+    const currentNormalizedSpec = lazy.EnigmailURIs.normalizedUrlSpec(uri2);
+    return !!normalizedSpec && normalizedSpec == currentNormalizedSpec;
   },
 
   /**

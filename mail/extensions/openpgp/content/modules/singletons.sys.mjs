@@ -10,17 +10,23 @@ export var EnigmailSingletons = {
   clearLastDecryptedMessage() {
     const lm = this.lastDecryptedMessage;
     lm.lastMessageData = "";
-    lm.lastMessageURI = null;
+    lm.lastMessageSpec = null;
     lm.mimePartNumber = "";
     lm.lastStatus = {};
     lm.gossip = [];
   },
 
-  isLastDecryptedMessagePart(folder, msgNum, mimePartNumber) {
+  /**
+   * @param {?string} normalizedSpec - Message URL spec, as returned by
+   *   EnigmailURIs.normalizedUrlSpec().
+   * @param {string} mimePartNumber
+   * @returns {boolean} true if normalizedSpec and mimePartNumber refer to the
+   *   last decrypted message part.
+   */
+  isLastDecryptedMessagePart(normalizedSpec, mimePartNumber) {
     const reval =
-      this.lastDecryptedMessage.lastMessageURI &&
-      this.lastDecryptedMessage.lastMessageURI.folder == folder &&
-      this.lastDecryptedMessage.lastMessageURI.msgNum == msgNum &&
+      !!normalizedSpec &&
+      this.lastDecryptedMessage.lastMessageSpec == normalizedSpec &&
       this.lastDecryptedMessage.mimePartNumber == mimePartNumber;
     return reval;
   },

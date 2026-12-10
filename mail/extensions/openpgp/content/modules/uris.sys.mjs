@@ -6,52 +6,46 @@
 
 export var EnigmailURIs = {
   /**
-   * Determine message number and folder from mailnews URI.
+   * Determine a string identifying the message a mailnews URL refers to,
+   * ignoring parts of the URL that don't affect which message it is (such as
+   * the MIME part or display options in the query).
    *
-   * @param {nsIURI} url - nsIURI of the message.
-   * @returns {?object} obj
-   * @returns {string} obj.msgNum - The message number, or "" if no URI scheme fits.
-   * @returns {string} obj.folder - The folder (or newsgroup) name.
+   * @param {?nsIURI} url - The URL of the message.
+   * @returns {?string} The message identity, or null if the URL doesn't
+   *   identify a message.
    */
-  msgIdentificationFromUrl(url) {
-    // sample URLs in Thunderbird
-    // Local folder: mailbox:///some/path/to/folder?number=359360
-    // IMAP: imap://user@host:port/fetch>some>path>111
-    // NNTP: news://some.host/some.service.com?group=some.group.name&key=3510
-    // also seen: e.g. mailbox:///some/path/to/folder?number=4455522&part=1.1.2&filename=test.eml
-    // mailbox:///...?number=4455522&part=1.1.2&filename=test.eml&type=application/x-message-display&filename=test.eml
-    // imap://user@host:port>UID>some>path>10?header=filter&emitter=js&examineEncryptedParts=true
-
-    if (!url) {
-      return null;
+  normalizedUrlSpec(url) {
+    if (url?.schemeIs("file")) {
+      // Standalone .eml files are loaded as mailbox URLs with number=0.
+      const spec = url.mutate().setQuery("").setRef("").finalize().spec;
+      url = Services.io.newURI(
+        `mailbox:${spec.slice("file:".length)}?number=0`
+      );
     }
 
-    let msgNum = "";
-    let msgFolder = "";
-
-    const pathQueryRef = "path" in url ? url.path : url.pathQueryRef;
-
-    if (url.schemeIs("mailbox")) {
-      msgNum = pathQueryRef.replace(/(.*[?&]number=)([0-9]+)([^0-9].*)?/, "$2");
-      msgFolder = pathQueryRef.replace(/\?.*/, "");
-    } else if (url.schemeIs("file")) {
-      msgNum = "0";
-      msgFolder = pathQueryRef.replace(/\?.*/, "");
-    } else if (url.schemeIs("imap")) {
-      const p = unescape(pathQueryRef);
-      msgNum = p.replace(/(.*>)([0-9]+)([^0-9].*)?/, "$2");
-      msgFolder = url.prePath + p.replace(/\?.*$/, "").replace(/>[^>]+$/, "");
-    } else if (url.schemeIs("news")) {
-      msgNum = pathQueryRef.replace(/(.*[?&]key=)([0-9]+)([^0-9].*)?/, "$2");
-      msgFolder =
-        url.prePath +
-        "/" +
-        pathQueryRef.replace(/(.*[?&]group=)([^&]+)(&.*)?/, "$2");
+    if (url?.schemeIs("news") || url?.schemeIs("snews")) {
+      // News URLs don't implement nsIMsgMessageUrl. With a group,
+      // NntpChannel fetches the article by group and key, so those identify
+      // it. Without one, it fetches the article by the Message-ID in the path.
+      const params = new URLSearchParams(url.query);
+      const group = params.get("group");
+      if (!group) {
+        const path = url.pathQueryRef.replace(/[?#].*/, "");
+        try {
+          return decodeURIComponent(path).includes("@")
+            ? `${url.prePath}${path}`
+            : null;
+        } catch {
+          return null;
+        }
+      }
+      const key = params.get("key");
+      if (!/^[0-9]+$/.test(key)) {
+        return null;
+      }
+      return `${url.prePath}/?group=${encodeURIComponent(group)}&key=${key}`;
     }
 
-    return {
-      msgNum,
-      folder: msgFolder.toLowerCase(),
-    };
+    return url instanceof Ci.nsIMsgMessageUrl ? url.normalizedSpec : null;
   },
 };
