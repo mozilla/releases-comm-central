@@ -5,6 +5,7 @@
 @import url("chrome://global/skin/menu.css");
 @import url("chrome://global/skin/in-content/common.css");
 @import url("chrome://messenger/skin/widgets.css");
+@import url("chrome://messenger/skin/shadows.css");
 @import url("chrome://messenger/skin/inContentDialog.css");
 @import url("chrome://messenger/skin/accountHubForms.css");
 
@@ -81,19 +82,16 @@ dialog {
     inset-block-end: -2px;
     inset-inline: calc(2 * var(--hub-blur-radius) + 5px);
     min-block-size: calc(3 * var(--hub-blur-radius));
-    background: linear-gradient(to right, rgba(159, 244, 240, 1), rgba(76, 177, 249, 1), rgba(168, 85, 247, 1));
+    background: light-dark(
+      linear-gradient(to right, var(--color-accent-teal-dark), var(--color-text-brand-dark), var(--color-accent-purple-light)),
+      linear-gradient(to right, var(--color-accent-teal-light), var(--color-primary-hover-light))
+    );
     filter: blur(var(--hub-blur-radius));
     z-index: -1;
   }
 
   &.account-hub-first-run::backdrop {
     background: rgba(0, 0, 0, 0.75);
-  }
-
-  @media (prefers-color-scheme: dark) {
-    &::after {
-      background: linear-gradient(to right, rgb(11, 140, 134, 1), rgba(28, 99, 149, 1));
-    }
   }
 
   &.minimized .account-hub-view {
@@ -416,6 +414,7 @@ header {
   max-inline-size: var(--hub-width);
   text-align: start;
   margin-inline: 0;
+  padding-block-end: var(--space-base);
 
   &.flex-direction-row {
     flex-direction: row;
@@ -905,7 +904,7 @@ header {
     }
   }
 
-  &.ink-button.button-advanced-configuration {
+  &.link-button.button-advanced-configuration {
     /* There should be 12px between the bottom of this button, and the top of
      * the footer buttons. We need to factor in the footer button's top margin,
      * and the 2px top padding of the 'dialog-menu-container' class */

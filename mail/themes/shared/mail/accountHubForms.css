@@ -544,6 +544,10 @@ div:has(legend) {
     line-height: normal;
     border: 1px solid transparent;
 
+    @media (prefers-reduced-motion: no-preference) {
+      transition: background-color var(--transition-duration) var(--transition-timing);
+    }
+
     & .badge:not(.experimental) {
       display: none;
     }
@@ -583,7 +587,7 @@ div:has(legend) {
           block-size: 5px;
           border-radius: 50%;
           transform: scale(0);
-          box-shadow: inset 1em 1em var(--color-surface-base);
+          box-shadow: inset 1em 1em var(--selected-item-text-color);
         }
 
         &:checked::before {
@@ -610,14 +614,14 @@ div:has(legend) {
       }
 
       & .config-text {
-        color: light-dark(#15427c, var(--color-text-base));
+        color: var(--color-text-base);
         background-color: var(--color-surface-base);
         padding-block: var(--hub-config-option-padding-block);
       }
 
       & input[type="radio"]:checked {
         border-width: 2px;
-        border-color: var(--color-surface-base);
+        border-color: var(--selected-item-text-color);
       }
 
       @media (prefers-color-scheme: light) {
@@ -625,6 +629,14 @@ div:has(legend) {
           background-color: var(--selected-item-color);
           color: var(--selected-item-text-color);
         }
+      }
+    }
+
+    &:not(.selected):hover {
+      background-color: color-mix(in srgb, var(--selected-item-color) 15%, var(--color-surface-base));
+
+      & input[type="radio"]:not(:checked) {
+        border-color: var(--selected-item-color);
       }
     }
   }
@@ -753,7 +765,7 @@ div:has(legend) {
   }
 
   & .config-header {
-    background-color: var(--color-primary-soft);
+    background-color: color-mix(in srgb, var(--selected-item-color) 15%, transparent);
     padding: var(--space-step) var(--hub-space-small);
     gap: var(--hub-space-small);
     border-radius: var(--button-border-radius);
@@ -1016,9 +1028,7 @@ button.account-hub-option-button {
   border: none;
   background-color: var(--color-surface-base);
   inline-size: 100%;
-  box-shadow:
-    0 12px 10px -10px rgba(0, 79, 155, 0.25),
-    0 0 5px 0 rgba(23, 95, 182, 0.1);
+  box-shadow: var(--shadow-1);
   overflow: hidden;
   flex-shrink: 0;
 
@@ -1035,23 +1045,15 @@ button.account-hub-option-button {
   &:enabled {
     &:hover,
     &:hover:active {
-      background-color: var(--color-primary-soft);
-
-      & .option-icon {
-        background-color: var(--color-primary-pressed);
-      }
+      background-color: color-mix(in srgb, var(--selected-item-color) 15%, var(--color-surface-base));
     }
 
     &:hover {
-      box-shadow:
-        0 25px 10px -20px rgba(0, 79, 155, 0.35),
-        0 0 5px 0 rgba(23, 95, 182, 0.2);
+      box-shadow: var(--shadow-2);
     }
 
     &:hover:active {
-      box-shadow:
-        0 5px 5px -5px rgba(0, 79, 155, 0.35),
-        0 0 5px 0 rgba(23, 95, 182, 0.2);
+      box-shadow: var(--shadow-1);
     }
   }
 
@@ -1091,9 +1093,7 @@ button.account-hub-option-button {
     &.address-book-option-icon {
       padding: 6px;
       background-color: var(--selected-item-color);
-      box-shadow:
-        0 3px 4px -2px rgba(25, 81, 143, 0.5),
-        0 -2px 0 0 rgb(0, 0, 0, 0.25) inset;
+      box-shadow: var(--shadow-1);
       border-radius: 5px;
     }
 

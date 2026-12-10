@@ -165,6 +165,8 @@
 
   --container-border-radius: 8px 8px 0 0;
 
+  --link-color-hover: var(--selected-item-color);
+
   @media not ((forced-colors) or (-moz-native-theme)) {
     &:where([theme-in-app], :not([lwtheme])) {
       --panel-background-color-dimmed: light-dark(color-mix(in srgb, currentColor 12%, transparent), color-mix(in srgb, currentColor 17%, transparent));
@@ -311,7 +313,7 @@
   --hub-success-hub-illustration-height: 167px;
   --hub-success-link-title-margin-block-start: 12px;
   --hub-success-link-container-margin-block-start: 9px;
-  --hub-address-book-option-select-gap: 18px;
+  --hub-address-book-option-select-gap: 12px;
   --hub-address-book-option-padding: 15px 21px;
   --hub-address-book-remote-form-gap: 3px;
 }
@@ -351,7 +353,7 @@
   --hub-success-hub-illustration-height: 130px;
   --hub-success-link-title-margin-block-start: 6px;
   --hub-success-link-container-margin-block-start: 6px;
-  --hub-address-book-option-select-gap: 12px;
+  --hub-address-book-option-select-gap: 8px;
   --hub-address-book-option-padding: 9px 15px;
   --hub-address-book-remote-form-gap: 3px;
 }
@@ -374,7 +376,7 @@
   --hub-sync-list-option-padding: 9px 15px;
   --hub-success-link-title-margin-block-start: 15px;
   --hub-success-link-container-margin-block-start: 12px;
-  --hub-address-book-option-select-gap: 21px;
+  --hub-address-book-option-select-gap: 20px;
   --hub-address-book-option-padding: 18px 24px;
   --hub-address-book-remote-form-gap: 6px;
 }
