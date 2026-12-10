@@ -5,6 +5,7 @@
 #include "msgCore.h"  // precompiled header...
 #include "nsMsgLocalStoreUtils.h"
 #include "nsIMsgDatabase.h"
+#include "nsIMsgFolder.h"
 #include "nsIRandomAccessStream.h"
 #include "HeaderReader.h"
 #include "nsCharSeparatedTokenizer.h"
@@ -27,6 +28,38 @@ nsresult nsMsgLocalStoreUtils::AddDirectorySeparator(nsIFile* path) {
   path->GetLeafName(leafName);
   leafName.AppendLiteral(FOLDER_SUFFIX);
   return path->SetLeafName(leafName);
+}
+
+nsresult nsMsgLocalStoreUtils::UpdateFolderFilterDestinations(
+    nsIMsgFolder* source, nsIMsgFolder* destination) {
+  bool changed = false;
+  nsresult result =
+      source->MatchOrChangeFilterDestination(destination, true, &changed);
+  if (NS_SUCCEEDED(result) && changed) {
+    AlertFilterChanged(source);
+  }
+
+  nsTArray<RefPtr<nsIMsgFolder>> subFolders;
+  nsresult rv = source->GetSubFolders(subFolders);
+  if (NS_FAILED(rv)) {
+    return NS_FAILED(result) ? result : rv;
+  }
+  for (nsIMsgFolder* folder : subFolders) {
+    nsAutoCString name;
+    nsCOMPtr<nsIMsgFolder> newFolder;
+    rv = folder->GetName(name);
+    if (NS_SUCCEEDED(rv)) {
+      rv = destination->GetChildNamed(name, getter_AddRefs(newFolder));
+    }
+    if (NS_SUCCEEDED(rv)) {
+      rv = newFolder ? UpdateFolderFilterDestinations(folder, newFolder)
+                     : NS_ERROR_UNEXPECTED;
+    }
+    if (NS_SUCCEEDED(result)) {
+      result = rv;
+    }
+  }
+  return result;
 }
 
 bool nsMsgLocalStoreUtils::nsShouldIgnoreFile(nsIFile* path) {

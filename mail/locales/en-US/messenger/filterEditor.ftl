@@ -113,6 +113,12 @@ filter-list-backup-message =
 filter-invalid-custom-header =
     One of your filters uses a custom header that contains an invalid character, such as ‘:’, a non-printable character, a non-ascii character, or an eight-bit ascii character. Please edit the msgFilterRules.dat file, which contains your filters, to remove invalid characters from your custom headers.
 
+# Variables:
+# $folder (String) - The path of the moved folder within its account.
+# $server (String) - The name of the account containing the moved folder.
+# $errorName (String) - The name of the error, such as NS_ERROR_FILE_ACCESS_DENIED.
+filter-folder-update-failed = Some filters associated with “{ $folder }” on { $server } could not be updated or saved ({ $errorName }). Check your message filters.
+
 ## Filter List Dialog
 
 filter-window-title = Message Filters

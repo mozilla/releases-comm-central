@@ -647,9 +647,6 @@ NS_IMETHODIMP nsMsgMaildirStore::CopyFolder(
   uint32_t flags;
   aSrcFolder->GetFlags(&flags);
   newMsgFolder->SetFlags(flags);
-  bool changed = false;
-  rv = aSrcFolder->MatchOrChangeFilterDestination(newMsgFolder, true, &changed);
-  if (changed) AlertFilterChanged(aSrcFolder);
 
   nsTArray<RefPtr<nsIMsgFolder>> subFolders;
   rv = aSrcFolder->GetSubFolders(subFolders);
@@ -675,6 +672,10 @@ NS_IMETHODIMP nsMsgMaildirStore::CopyFolder(
   }
 
   if (aIsMoveFolder && NS_SUCCEEDED(copyStatus)) {
+    rv = UpdateFolderFilterDestinations(aSrcFolder, newMsgFolder);
+    if (NS_FAILED(rv)) {
+      AlertFilterUpdateFailed(newMsgFolder, rv);
+    }
     if (localNewFolder) {
       nsCOMPtr<nsISupports> srcSupport(do_QueryInterface(aSrcFolder));
       localNewFolder->OnCopyCompleted(srcSupport, NS_OK);

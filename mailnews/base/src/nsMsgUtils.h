@@ -159,6 +159,9 @@ nsresult AlertFolderError(nsIMsgFolder* folder, nsresult status,
 /// follow it.
 nsresult AlertFilterChanged(nsIMsgFolder* folder);
 
+/// Report a failure to update or save filters for a moved folder tree.
+nsresult AlertFilterUpdateFailed(nsIMsgFolder* folder, nsresult status);
+
 nsresult NS_GetPersistentFile(const char* relPrefName, const char* absPrefName,
                               const char* dirServiceProp,  // Can be NULL
                               bool& gotRelPref, nsIFile** aFile,

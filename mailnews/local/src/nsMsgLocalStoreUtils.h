@@ -11,6 +11,7 @@
 #include "nsTArray.h"
 
 class nsIRandomAccessStream;
+class nsIMsgFolder;
 
 /**
  * Utility Class for handling local mail stores. Berkeley Mailbox
@@ -25,6 +26,10 @@ class nsMsgLocalStoreUtils {
   nsMsgLocalStoreUtils();
 
   static nsresult AddDirectorySeparator(nsIFile* path);
+  // Update filters for a moved folder tree once all descendants have copied.
+  // Return the first failure after attempting the rest of the tree.
+  static nsresult UpdateFolderFilterDestinations(nsIMsgFolder* source,
+                                                 nsIMsgFolder* destination);
   static nsresult ChangeKeywordsHelper(
       nsIRandomAccessStream* seekable, nsTArray<nsCString> const& keywordsToAdd,
       nsTArray<nsCString> const& keywordsToRemove, bool& notEnoughSpace);

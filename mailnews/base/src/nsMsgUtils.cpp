@@ -12,6 +12,7 @@
 #include "mozilla/ClearOnShutdown.h"
 #include "mozilla/Components.h"
 #include "mozilla/Encoding.h"
+#include "mozilla/ErrorNames.h"
 #include "mozilla/intl/FormatBuffer.h"
 #include "mozilla/intl/LocaleService.h"
 #include "mozilla/intl/Localization.h"
@@ -791,6 +792,30 @@ nsresult AlertFolderError(nsIMsgFolder* folder, nsresult status,
 
 nsresult AlertFilterChanged(nsIMsgFolder* folder) {
   return AlertFolderError(folder, "alertFilterChanged"_ns);
+}
+
+nsresult AlertFilterUpdateFailed(nsIMsgFolder* folder, nsresult status) {
+  NS_ENSURE_ARG_POINTER(folder);
+  nsCOMPtr<nsIMsgIncomingServer> server;
+  MOZ_TRY(folder->GetServer(getter_AddRefs(server)));
+  nsAutoCString serverKey;
+  MOZ_TRY(server->GetKey(serverKey));
+  nsAutoCString serverName;
+  MOZ_TRY(server->GetPrettyName(serverName));
+  nsAutoCString folderPath;
+  MOZ_TRY(folder->GetPrettyPath(folderPath));
+  nsAutoCString errorName;
+  mozilla::GetErrorName(status, errorName);
+  RefPtr<mozilla::intl::Localization> l10n =
+      mozilla::intl::Localization::Create({"messenger/filterEditor.ftl"_ns},
+                                          true);
+  nsCString message;
+  MOZ_TRY(LocalizeMessage(l10n, "filter-folder-update-failed"_ns,
+                          {{"folder"_ns, folderPath},
+                           {"server"_ns, serverName},
+                           {"errorName"_ns, errorName}},
+                          message));
+  return NotifyFolderError(NS_ConvertUTF8toUTF16(message), serverKey, nullptr);
 }
 
 /* NOTE: ~copied from uriloader/base/nsDocLoader.cpp */

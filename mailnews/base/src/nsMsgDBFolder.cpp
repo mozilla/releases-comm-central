@@ -1740,46 +1740,43 @@ nsMsgDBFolder::MatchOrChangeFilterDestination(nsIMsgFolder* newFolder,
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
-  nsCOMPtr<nsIMsgFilterList> filterList;
   nsCOMPtr<nsIMsgAccountManager> accountMgr =
       mozilla::components::AccountManager::Service();
   nsTArray<RefPtr<nsIMsgIncomingServer>> allServers;
   rv = accountMgr->GetAllServers(allServers);
   NS_ENSURE_SUCCESS(rv, rv);
 
+  nsresult filterUpdateStatus = NS_OK;
   for (auto server : allServers) {
-    if (server) {
-      bool canHaveFilters;
-      rv = server->GetCanHaveFilters(&canHaveFilters);
-      if (NS_SUCCEEDED(rv) && canHaveFilters) {
-        // update the filterlist to match the new folder name
-        rv = server->GetFilterList(getter_AddRefs(filterList));
-        if (NS_SUCCEEDED(rv) && filterList) {
-          bool match;
-          rv = filterList->MatchOrChangeFilterTarget(oldUri, newUri,
-                                                     caseInsensitive, &match);
-          if (NS_SUCCEEDED(rv) && match) {
-            *found = true;
-            if (newFolder && !newUri.IsEmpty())
-              rv = filterList->SaveToDefaultFile();
-          }
+    bool canHaveFilters = false;
+    if (!server || NS_FAILED(server->GetCanHaveFilters(&canHaveFilters)) ||
+        !canHaveFilters) {
+      continue;
+    }
+    // Update the active and the editable filter list. Skip a list that the
+    // server cannot load, because it has no filters to update.
+    for (bool editable : {false, true}) {
+      nsCOMPtr<nsIMsgFilterList> filterList;
+      rv = editable ? server->GetEditableFilterList(getter_AddRefs(filterList))
+                    : server->GetFilterList(getter_AddRefs(filterList));
+      if (NS_FAILED(rv) || !filterList) {
+        continue;
+      }
+      bool match = false;
+      rv = filterList->MatchOrChangeFilterTarget(oldUri, newUri,
+                                                 caseInsensitive, &match);
+      if (NS_SUCCEEDED(rv) && match) {
+        *found = true;
+        if (newFolder && !newUri.IsEmpty()) {
+          rv = filterList->SaveToDefaultFile();
         }
-        // update the editable filterlist to match the new folder name
-        rv = server->GetEditableFilterList(getter_AddRefs(filterList));
-        if (NS_SUCCEEDED(rv) && filterList) {
-          bool match;
-          rv = filterList->MatchOrChangeFilterTarget(oldUri, newUri,
-                                                     caseInsensitive, &match);
-          if (NS_SUCCEEDED(rv) && match) {
-            *found = true;
-            if (newFolder && !newUri.IsEmpty())
-              rv = filterList->SaveToDefaultFile();
-          }
-        }
+      }
+      if (NS_FAILED(rv) && NS_SUCCEEDED(filterUpdateStatus)) {
+        filterUpdateStatus = rv;
       }
     }
   }
-  return rv;
+  return filterUpdateStatus;
 }
 
 NS_IMETHODIMP
