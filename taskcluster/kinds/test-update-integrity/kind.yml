@@ -1,0 +1,136 @@
+# This Source Code Form is subject to the terms of the Mozilla Public
+# License, v. 2.0. If a copy of the MPL was not distributed with this
+# file, You can obtain one at http://mozilla.org/MPL/2.0/.
+---
+loader: taskgraph.loader.transform:loader
+
+transforms:
+    - taskgraph.transforms.from_deps
+    - gecko_taskgraph.transforms.update_integrity
+    - gecko_taskgraph.transforms.job
+    - gecko_taskgraph.transforms.task
+
+kind-dependencies:
+    - build-signing
+    - mar-signing
+    - mar-signing-l10n
+    - partials-signing
+    - repackage
+    - repackage-l10n
+    - l10n-signing
+    - toolchain
+
+only-for-build-platforms:
+    - linux64-shippable/opt
+    - linux64-aarch64-shippable/opt
+    - macosx64-shippable/opt
+    - win32-shippable/opt
+    - win64-shippable/opt
+    - win64-aarch64-shippable/opt
+
+tasks:
+    test-update-integrity:
+        description: verify update integrity
+        worker-type: b-linux
+        from-deps:
+            kinds: [mar-signing, mar-signing-l10n, partials-signing, repackage, repackage-l10n, build-signing, l10n-signing]
+            group-by: single-locale
+            copy-attributes: true
+            fetches:
+                mar-signing:
+                    - artifact: target.complete.mar
+                mar-signing-l10n:
+                    - artifact: "{locale}/target.complete.mar"
+
+        cert-overrides:
+            by-project:
+                try-comm-central:
+                    - nightly_aurora_level3_primary.der|dep1.der
+                    - nightly_aurora_level3_secondary.der|dep2.der
+                    - release_primary.der|dep1.der
+                    - release_secondary.der|dep2.der
+                default: null
+
+        archive-prefix:
+            by-project:
+                try-comm-central: ftp.stage.mozaws.net/pub
+                default: archive.mozilla.org/pub
+
+        product: thunderbird
+
+        locale-history-file: https://product-details.mozilla.org/1.0/thunderbird_history_locales.json
+
+        last-watershed:
+            by-release-type:
+                nightly:
+                    by-project:
+                        # ftp.stage.mozaws.net has no real nightly builds
+                        try-comm-central: null
+                        default:
+                            by-build-platform:
+                                .*aarch64.*: null
+                                default:
+                                    # first nightly in Ship-it's thunderbird_history_locales.json
+                                    buildid: "20250523100150"
+                                    version: "140.0a1"
+                beta:
+                    by-project:
+                        # ftp.stage.mozaws.net has no recent beta builds in releases/
+                        try-comm-central: null
+                        default:
+                            by-build-platform:
+                                .*aarch64.*: null
+                                default:
+                                    # same as release-update-verify-config
+                                    version: "79.0b2"
+                release:
+                    by-project:
+                        try-comm-central:
+                            version: "122.0"
+                        default:
+                            by-build-platform:
+                                .*aarch64.*: null
+                                win32.*:
+                                    # Balrog #18034-18036
+                                    version: "139.0"
+                                default:
+                                    # same as release-update-verify-config
+                                    version: "129.0"
+                esr.*:
+                    by-project:
+                        # ftp.stage.mozaws.net has no recent esr builds in releases/
+                        try-comm-central: null
+                        default:
+                            by-build-platform:
+                                .*aarch64.*: null
+                                default:
+                                    # Balrog #18025
+                                    version: "140.17.0esr"
+                default: null
+
+        treeherder:
+            symbol: UpInt({locale})
+            kind: other
+            tier: 1
+        worker:
+            artifacts:
+                - name: public/build
+                  type: directory
+                  path: /builds/worker/artifacts
+            docker-image:
+                in-tree: "update-verify"
+            chain-of-trust: true
+            max-run-time: 600
+        run:
+            using: run-task
+            sparse-profile: "update-verify"
+            cwd: "{checkout}"
+        use-python: default
+        fetches:
+            toolchain:
+                by-build-platform:
+                    mac.*:
+                        - linux64-marannon
+                        - linux64-libdmg
+                    default:
+                        - linux64-marannon

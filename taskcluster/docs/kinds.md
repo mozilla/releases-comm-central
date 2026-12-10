@@ -239,22 +239,9 @@ Signs source archives created during a release.
 
 Updates product, channel, and version metadata in Ship-It.
 
-## release-update-verify
-
-Verifies the contents and package of release update MARs.
-
 ## release-update-verify-config
 
-Creates configuration files used by `release-update-verify`.
-
-## release-update-verify-config-next
-
-Creates configuration files used by `release-update-verify-next`.
-
-## release-update-verify-next
-
-Verifies the contents and package of release and updare MARs from the previous
-ESR release.
+Creates configuration files used by `release-final-verify`.
 
 ## release-version-bump
 
@@ -413,6 +400,11 @@ depend on a build artifact, though often they do not.
 
 Runs Thunderbird test suites against build artifacts (e.g. xpcshell, mochitests,
 etc.).
+
+## test-update-integrity
+
+Applies the partial and complete MARs of a release to older Thunderbird builds
+and compares the result with the new installer.
 
 ## toolchain
 

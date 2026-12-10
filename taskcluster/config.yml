@@ -66,8 +66,7 @@ treeherder:
         'Rel': 'Release promotion'
         'rs': 'Repackage signing'
         'Snap': 'Snap image generation'
-        'UV': 'Update verify'
-        'UVnext': 'Update verify for esr-next'
+        'UpInt': 'MAR integrity tests'
 
         # mozlint
         'cpp': 'C/C++ checks'

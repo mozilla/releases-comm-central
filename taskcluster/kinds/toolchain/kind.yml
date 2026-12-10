@@ -34,6 +34,7 @@ reference-tasks:
     - linux64-libxml2
     - linux64-llvm-symbolizer
     - linux64-makecab
+    - linux64-marannon
     - linux64-mar-tools
     - linux64-minidump-stackwalk
     - linux64-mkbom
