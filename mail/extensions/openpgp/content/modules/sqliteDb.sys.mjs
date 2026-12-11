@@ -400,11 +400,11 @@ export var PgpSqliteDb2 = {
   },
 
   async acceptAsPersonalKey(fingerprint) {
-    this.updateAcceptance(fingerprint, null, "personal");
+    await this.updateAcceptance(fingerprint, null, "personal");
   },
 
   async deletePersonalKeyAcceptance(fingerprint) {
-    this.deleteAcceptance(fingerprint);
+    await this.deleteAcceptance(fingerprint);
   },
 
   async isAcceptedAsPersonalKey(fingerprint) {
