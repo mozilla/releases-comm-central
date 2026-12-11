@@ -136,7 +136,22 @@ class MessageCreateHandler : public IExchangeMessageCreateListener {
     // Parse the RFC5322 header block and apply to the nsIMsgDBHdr.
     nsCString headerBlock(MOZ_TRY(msgStream->HeaderBlock()));
     auto headerSpan = MOZ_TRY(msgStream->HeaderBlock());
-    RawHdr rawHdrData = ParseRawMailHeaders(headerSpan);
+    RawHdr rawHdrData = ReadRawMailHeaders(headerSpan);
+
+    // Decode just the subject for only this case. ApplyRawHdrToDbHdr tries to
+    // protect text that contains encoding markers (=?) by re-encoding them, so
+    // here we'll just decode the subject when loading a message from a local
+    // stream.
+    nsCOMPtr<nsIMimeConverter> mimeConverter;
+    mimeConverter = mozilla::components::MimeConverter::Service();
+    if (mimeConverter) {
+      mimeConverter->DecodeMimeHeaderToUTF8(rawHdrData.subject,
+                                            rawHdrData.charset.get(), true,
+                                            true, rawHdrData.subject);
+    } else {
+      NS_WARNING("Failed to create MIME converter.");
+    }
+
     // FIXME: There's no fallback when the "Date:" header is missing or out of
     // range, so the message ends up dated 1970.
     // https://bugzilla.mozilla.org/show_bug.cgi?id=2088347

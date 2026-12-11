@@ -363,5 +363,5 @@ fn recipient_to_string(recipient: &Recipient) -> Option<String> {
         email_address: email_address.as_deref(),
     };
 
-    Some(mailbox.to_string())
+    Some(mailbox.to_mime_string().unwrap_or_default())
 }

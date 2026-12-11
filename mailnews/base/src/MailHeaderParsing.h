@@ -17,6 +17,12 @@ class IHeaderBlock;
 struct RawHdr;
 
 /**
+ * Reads a raw RFC5322 message header block, leaving individual values within
+ * fields unparsed.
+ */
+RawHdr ReadRawMailHeaders(mozilla::Span<const char> raw);
+
+/**
  * Parses a raw RFC5322 message header block, using the values to fill out
  * a RawHdr struct ready for loading into our message DB.
  */

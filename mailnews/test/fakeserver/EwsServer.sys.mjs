@@ -286,7 +286,7 @@ const SERVER_BUSY_RESPONSE = `<?xml version="1.0" encoding="utf-8"?>
  * https://learn.microsoft.com/en-us/previous-versions/office/developer/exchange-server-2010/hh545614(v=exchg.140)
  */
 function buildInternetMessageHeaders(doc, syntheticMsg) {
-  const excluded = ["To", "From"];
+  const excluded = ["To", "From", "Cc"];
 
   const containerEl = doc.createElement("t:InternetMessageHeaders");
   for (const [name, value] of Object.entries(syntheticMsg.headers)) {

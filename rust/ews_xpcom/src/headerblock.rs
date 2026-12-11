@@ -16,7 +16,8 @@ fn mailbox_to_string(mailbox: &ews::Mailbox) -> String {
         name: mailbox.name.as_deref(),
         email_address: mailbox.email_address.as_deref(),
     }
-    .to_string()
+    .to_mime_string()
+    .unwrap_or_default()
 }
 
 fn flatten_recipients(recipients: &ews::ArrayOfRecipients) -> String {

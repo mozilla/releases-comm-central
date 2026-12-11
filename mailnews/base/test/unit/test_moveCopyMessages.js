@@ -145,21 +145,20 @@ async function addMessage(folder) {
  * @param {SyntheticMessage} synMessage
  */
 function checkMessage(message, synMessage) {
+  const parser = MailServices.headerParser;
   Assert.equal(message.date, synMessage.date.valueOf() * 1000);
   Assert.equal(message.messageId, synMessage.messageId);
-  Assert.equal(
-    message.ccList,
-    `"${synMessage.cc[0][0]}" <${synMessage.cc[0][1]}>`
-  );
-  Assert.equal(
-    message.author,
-    `"${synMessage.from[0]}" <${synMessage.from[1]}>`
-  );
+
+  const ccList = parser.parseEncodedHeader(message.ccList);
+  Assert.deepEqual([ccList[0].name, ccList[0].email], synMessage.cc[0]);
+
+  const author = parser.parseEncodedHeader(message.author);
+  Assert.deepEqual([author[0].name, author[0].email], synMessage.from);
+
   Assert.equal(message.subject, synMessage.subject);
-  Assert.equal(
-    message.recipients,
-    `"${synMessage.to[0][0]}" <${synMessage.to[0][1]}>`
-  );
+
+  const recipients = parser.parseEncodedHeader(message.recipients);
+  Assert.deepEqual([recipients[0].name, recipients[0].email], synMessage.to[0]);
 }
 
 /**

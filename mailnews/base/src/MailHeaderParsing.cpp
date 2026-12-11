@@ -34,18 +34,7 @@ static PRTime TimestampFromReceived(nsACString const& received) {
   return time;
 }
 
-// NOTE:
-// Does not attempt to use fallback timestamps.
-//  - RawHdr.date is from the "Date": header if it fits in the database,
-//    else 0.
-//  - RawHdr.dateReceived is from the first "Received:" header if it fits in
-//    the database, else 0.
-// Any fallback policy (e.g. to mbox timestamp or PR_Now()) is left up to
-// the caller.
-//
-// Does not generate missing Message-Id (nsParseMailMessageState uses an
-// md5sum of the header block).
-RawHdr ParseRawMailHeaders(mozilla::Span<const char> raw) {
+RawHdr ReadRawMailHeaders(mozilla::Span<const char> raw) {
   // NOTE: old code aggregates multiple To: and Cc: header occurrences.
   // Turns them into comma-separated lists.
   // See nsParseMailMessageState::FinalizeHeaders().
@@ -165,28 +154,13 @@ RawHdr ParseRawMailHeaders(mozilla::Span<const char> raw) {
     return true;  // Keep going.
   });
 
-  nsCOMPtr<nsIMimeConverter> mimeConverter;
-  mimeConverter = mozilla::components::MimeConverter::Service();
-  NS_ENSURE_TRUE(mimeConverter, out);
-  mimeConverter->DecodeMimeHeaderToUTF8(out.sender, out.charset.get(), true,
-                                        true, out.sender);
-  mimeConverter->DecodeMimeHeaderToUTF8(out.subject, out.charset.get(), true,
-                                        true, out.subject);
-
-  // Merge multiple "Cc:" values.
+  // Join multiple Cc and Bcc values.
   out.ccList = StringJoin(","_ns, ccValues);
-  mimeConverter->DecodeMimeHeaderToUTF8(out.ccList, out.charset.get(), true,
-                                        true, out.ccList);
-  // Merge multiple "Bcc:" values.
   out.bccList = StringJoin(","_ns, bccValues);
-  mimeConverter->DecodeMimeHeaderToUTF8(out.bccList, out.charset.get(), true,
-                                        true, out.bccList);
 
   // Fill in recipients, with fallbacks.
   if (!toValues.IsEmpty()) {
     out.recipients = StringJoin(","_ns, toValues);
-    mimeConverter->DecodeMimeHeaderToUTF8(out.recipients, out.charset.get(),
-                                          true, true, out.recipients);
   } else if (!out.ccList.IsEmpty()) {
     out.recipients = out.ccList;
   } else if (!newsgroups.IsEmpty()) {
@@ -247,6 +221,41 @@ RawHdr ParseRawMailHeaders(mozilla::Span<const char> raw) {
   return out;
 }
 
+// NOTE:
+// Does not attempt to use fallback timestamps.
+//  - RawHdr.date is from the "Date": header if it fits in the database,
+//    else 0.
+//  - RawHdr.dateReceived is from the first "Received:" header if it fits in
+//    the database, else 0.
+// Any fallback policy (e.g. to mbox timestamp or PR_Now()) is left up to
+// the caller.
+//
+// Does not generate missing Message-Id (nsParseMailMessageState uses an
+// md5sum of the header block).
+RawHdr ParseRawMailHeaders(mozilla::Span<const char> raw) {
+  auto out = ReadRawMailHeaders(raw);
+
+  nsCOMPtr<nsIMimeConverter> mimeConverter;
+  mimeConverter = mozilla::components::MimeConverter::Service();
+
+  if (mimeConverter) {
+    mimeConverter->DecodeMimeHeaderToUTF8(out.sender, out.charset.get(), true,
+                                          true, out.sender);
+    mimeConverter->DecodeMimeHeaderToUTF8(out.subject, out.charset.get(), true,
+                                          true, out.subject);
+    mimeConverter->DecodeMimeHeaderToUTF8(out.recipients, out.charset.get(),
+                                          true, true, out.recipients);
+    mimeConverter->DecodeMimeHeaderToUTF8(out.ccList, out.charset.get(), true,
+                                          true, out.ccList);
+    mimeConverter->DecodeMimeHeaderToUTF8(out.bccList, out.charset.get(), true,
+                                          true, out.bccList);
+  } else {
+    NS_WARNING("Failed to create MIME converter.");
+  }
+
+  return out;
+}
+
 RawHdr ParseHeaderBlock(IHeaderBlock* headers) {
   // Implementation Note:
   // This is a wrapper around ParseRawMailHeaders(), but it's really a
@@ -261,5 +270,5 @@ RawHdr ParseHeaderBlock(IHeaderBlock* headers) {
     NS_WARNING("IHeaderBlock.asRaw() failed.");
     return RawHdr{};  // Blank.
   }
-  return ParseRawMailHeaders(raw);
+  return ReadRawMailHeaders(raw);
 }

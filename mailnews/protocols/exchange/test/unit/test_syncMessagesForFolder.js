@@ -165,6 +165,14 @@ add_task(async function testSyncRecipientsGraph() {
   await testSyncRecipients(graphServer, incomingGraphServer);
 });
 
+add_task(async function testNonAsciiSubjectEws() {
+  await testNonAsciiSubject(ewsServer, incomingEwsServer);
+});
+
+add_task(async function testNonAsciiSubjectGraph() {
+  await testNonAsciiSubject(graphServer, incomingGraphServer);
+});
+
 add_task(async function testHeaderInjectionEws() {
   await testHeaderInjection(ewsServer, incomingEwsServer);
 });
@@ -789,7 +797,10 @@ async function testReplySubjects(mockServer, incomingServer) {
     id: message.messageId,
   });
   await syncFolder(incomingServer, folder);
-  Assert.equal(getMessageHeader().mime2DecodedSubject, "=?UTF-8?Q?hello?=");
+  Assert.equal(
+    getMessageHeader().mime2DecodedSubject,
+    "=?UTF-8?Q?=3D=3FUTF-8=3FQ=3Fhello=3F=3D?="
+  );
   Assert.ok(getMessageHeader().flags & Ci.nsMsgMessageFlags.HasRe);
 }
 
@@ -840,14 +851,43 @@ async function testSyncRecipients(mockServer, incomingServer) {
 
   Assert.equal(
     message.recipients,
-    '"Tinderbox" <tinderbox@foo.invalid>, "Alice" <alice@foo.invalid>',
+    "Tinderbox <tinderbox@foo.invalid>, Alice <alice@foo.invalid>",
     "the recipients property on the message should match the ones in the message"
   );
 
   Assert.equal(
     message.ccList,
-    '"Bob" <bob@foo.invalid>',
+    "Bob <bob@foo.invalid>",
     "the ccList property on the message should match the ones in the message"
+  );
+}
+
+async function testNonAsciiSubject(mockServer, incomingServer) {
+  const folderName = "nonAsciiSubject";
+  mockServer.appendRemoteFolder(
+    new RemoteFolder(folderName, "root", folderName, null)
+  );
+
+  const rootFolder = incomingServer.rootFolder;
+  await syncFolder(incomingServer, rootFolder);
+
+  const subject = "グレープフルーツ";
+
+  const msg = generator.makeMessage({
+    from: ["Alice", "alice@foo.invalid"],
+    subject,
+  });
+  mockServer.addMessages(folderName, [msg]);
+
+  await syncFolder(incomingServer, rootFolder);
+
+  const folder = rootFolder.getChildNamed(folderName);
+  Assert.equal(folder.getTotalMessages(true), 1, "Should have one message.");
+  const message = [...folder.messages][0];
+  Assert.equal(
+    message.mime2DecodedSubject,
+    subject,
+    "non-ASCII subject should match"
   );
 }
 

@@ -125,7 +125,7 @@ async function promiseAlert(expectedSender, expectedName, expectedPreview) {
   );
   Assert.stringContains(
     alert.text,
-    `from "${expectedSender}"`,
+    `from ${expectedSender}`,
     `notification should be about a message from ${expectedSender}`
   );
   Assert.stringContains(

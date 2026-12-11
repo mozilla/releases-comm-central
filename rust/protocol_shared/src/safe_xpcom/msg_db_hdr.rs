@@ -139,7 +139,7 @@ impl StaleMsgDbHeader {
 
     /// Convert types and forward to [`nsIMsgDBHdr::SetAuthor`].
     fn set_author(&self, author: Mailbox) -> Result<(), nsresult> {
-        let author = nsCString::from(author.to_string());
+        let author = nsCString::from(author.to_mime_string().unwrap_or_default());
         // SAFETY: We have converted all of the inputs into the appropriate
         // types to cross the Rust/C++ boundary.
         unsafe { self.0.SetAuthor(&raw const *author) }.to_result()
@@ -154,7 +154,8 @@ impl StaleMsgDbHeader {
         let reply_to = nsCString::from(
             reply_to
                 .into_iter()
-                .map(|r| r.to_string())
+                .map(|r| r.to_mime_string().unwrap_or_default())
+                .filter(|x| !x.is_empty())
                 .collect::<Vec<_>>()
                 .join(","),
         );
@@ -286,7 +287,8 @@ fn make_header_string_for_mailbox_list<'a>(
 ) -> String {
     let strings: Vec<_> = mailboxes
         .into_iter()
-        .map(|mailbox| mailbox.to_string())
+        .map(|mailbox| mailbox.to_mime_string().unwrap_or_default())
+        .filter(|x| !x.is_empty())
         .collect();
 
     strings.join(", ")
