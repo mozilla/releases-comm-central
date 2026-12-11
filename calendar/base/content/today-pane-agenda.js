@@ -40,7 +40,7 @@
         );
         this.addEventListener("drop", event => calendarCalendarButtonDNDObserver.onDrop(event));
         document
-          .getElementById("itemTooltip")
+          .getElementById("agenda-tooltip")
           .addEventListener("popupshowing", event => this._fillTooltip(event));
 
         XPCOMUtils.defineLazyPreferenceGetter(
@@ -293,24 +293,18 @@
       }
 
       /**
-       * Called in the 'popupshowing' event of #itemTooltip.
+       * Called in the 'popupshowing' event of #agenda-tooltip.
        *
        * @param {Event} event
        */
       _fillTooltip(event) {
-        const element = document.elementFromPoint(event.clientX, event.clientY);
-        if (!this.contains(element)) {
-          // Not on the agenda, ignore.
-          return;
-        }
-
-        if (!element.closest(".agenda-listitem-details")) {
-          // Not on an agenda item, cancel.
+        const details = document
+          .elementFromPoint(event.clientX, event.clientY)
+          ?.closest(".agenda-listitem-details");
+        const item = details?.closest(".agenda-listitem")?.item;
+        if (!this.contains(details) || !showToolTip(event.target, item)) {
           event.preventDefault();
-          return;
         }
-
-        showToolTip(event.target, element.closest(".agenda-listitem").item);
       }
     }
     customElements.define("agenda-list", Agenda, { extends: "ul" });
