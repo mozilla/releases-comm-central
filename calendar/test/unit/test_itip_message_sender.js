@@ -501,3 +501,78 @@ add_task(async function testNoMessagesForEncryptedInvitation() {
 
   await calendar.deleteItem(modifiedItem);
 });
+
+add_task(async function testNoMessagesForEncryptedInvitationException() {
+  const organizerId = cal.email.prependMailTo(eventOrganizerEmail);
+  const attendeeId = cal.email.prependMailTo(identityEmail);
+  const vevent = (extra, summary) => [
+    "BEGIN:VEVENT",
+    "UID:encrypted-series@example.com",
+    "DTSTAMP:20261209T090000Z",
+    ...extra,
+    "SEQUENCE:0",
+    `SUMMARY:${summary}`,
+    `ORGANIZER:${organizerId}`,
+    `ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:${attendeeId}`,
+    "END:VEVENT",
+  ];
+  const itipItem = Cc["@mozilla.org/calendar/itip-item;1"].createInstance(Ci.calIItipItem);
+  itipItem.init(
+    [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Test//Test//EN",
+      "METHOD:REQUEST",
+      ...vevent(
+        ["DTSTART:20261215T100000Z", "DTEND:20261215T110000Z", "RRULE:FREQ=WEEKLY;COUNT=3"],
+        "Series"
+      ),
+      ...vevent(
+        ["RECURRENCE-ID:20261222T100000Z", "DTSTART:20261222T130000Z", "DTEND:20261222T140000Z"],
+        "Moved occurrence"
+      ),
+      "END:VCALENDAR",
+      "",
+    ].join("\r\n")
+  );
+  cal.itip.markReceivedEncrypted(itipItem);
+
+  const [item] = itipItem.getItemList();
+  const rid = cal.createDateTime("20261222T100000Z");
+  Assert.equal(
+    item.recurrenceInfo.getExceptionFor(rid).getProperty("X-MOZ-RECEIVED-ENCRYPTED"),
+    "TRUE",
+    "the overridden occurrence should be marked as received encrypted"
+  );
+
+  // Events stored before exceptions got the marker only have it on the master.
+  const exception = item.recurrenceInfo.getExceptionFor(rid).clone();
+  exception.deleteProperty("X-MOZ-RECEIVED-ENCRYPTED");
+  item.recurrenceInfo.modifyException(exception, true);
+  const savedItem = await calendar.addItem(item);
+
+  const transport = {
+    sentCount: 0,
+    sendItems() {
+      this.sentCount++;
+      return true;
+    },
+  };
+  const savedException = savedItem.recurrenceInfo.getExceptionFor(rid);
+  Assert.equal(
+    savedException.getProperty("X-MOZ-RECEIVED-ENCRYPTED"),
+    null,
+    "the stored overridden occurrence should not have the marker"
+  );
+  const changedException = savedException.clone();
+  const currentUserAsAttendee = changedException.getAttendeeById(attendeeId);
+  currentUserAsAttendee.participationStatus = "DECLINED";
+
+  const sender = new CalItipMessageSender(savedException, currentUserAsAttendee);
+  sender.buildOutgoingMessages(Ci.calIOperationListener.MODIFY, changedException);
+  Assert.equal(sender.pendingMessageCount, 1, "there should be one pending REPLY");
+  Assert.ok(!sender.send(transport), "sending should be refused");
+  Assert.equal(transport.sentCount, 0, "nothing should be passed to the transport");
+
+  await calendar.deleteItem(savedItem);
+});

@@ -35,7 +35,10 @@ export class CalItipOutgoingMessage {
    * @returns {boolean} - True, if the message could be sent
    */
   send(transport) {
-    if (this.item.getProperty("X-MOZ-RECEIVED-ENCRYPTED") == "TRUE") {
+    if (
+      this.item.getProperty("X-MOZ-RECEIVED-ENCRYPTED") == "TRUE" ||
+      this.item.parentItem?.getProperty("X-MOZ-RECEIVED-ENCRYPTED") == "TRUE"
+    ) {
       console.warn(`Not sending ${this.method} for an event received in an encrypted message.`);
       return false;
     }

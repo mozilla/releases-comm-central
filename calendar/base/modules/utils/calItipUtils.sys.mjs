@@ -265,16 +265,25 @@ export var itip = {
   /**
    * Scope: iTIP message receiver
    *
-   * Marks the items of an iTIP item as received in an encrypted message.
+   * Marks the items of an iTIP item, and their overridden occurrences, as
+   * received in an encrypted message.
    *
    * @param {calIItipItem} itipItem
    */
   markReceivedEncrypted(itipItem) {
-    for (const item of itipItem.getItemList()) {
+    const mark = item => {
       const { stampTime, lastModifiedTime } = item;
       item.setProperty("X-MOZ-RECEIVED-ENCRYPTED", "TRUE");
       item.setProperty("DTSTAMP", stampTime);
       item.setProperty("LAST-MODIFIED", lastModifiedTime);
+    };
+    for (const item of itipItem.getItemList()) {
+      mark(item);
+      for (const rid of item.recurrenceInfo?.getExceptionIds() ?? []) {
+        const exception = item.recurrenceInfo.getExceptionFor(rid).clone();
+        mark(exception);
+        item.recurrenceInfo.modifyException(exception, true);
+      }
     }
   },
 

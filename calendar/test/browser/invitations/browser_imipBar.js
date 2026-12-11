@@ -243,6 +243,76 @@ add_task(async function testAcceptEncryptedInvitation() {
 });
 
 /**
+ * Tests that no response is sent when answering an overridden occurrence of a
+ * recurring invitation from an encrypted message.
+ */
+add_task(async function testAnswerEncryptedInvitationException() {
+  transport.reset();
+  const win = await openImipMessage(
+    new FileUtils.File(getTestFilePath("data/repeat-event-with-exception.eml"))
+  );
+  const aboutMessage = win.document.getElementById("messageBrowser").contentWindow;
+  const encryptedURIService = Cc["@mozilla.org/messenger/encrypted-msg-uris-service;1"].getService(
+    Ci.nsIEncryptedMsgURIsService
+  );
+  const msgURI = aboutMessage.gMessageURI;
+  encryptedURIService.rememberEncrypted(msgURI, true);
+  const rid = cal.createDateTime("20220317T110000Z");
+  let event;
+  try {
+    const imipBar = aboutMessage.document.getElementById("imip-bar");
+    const loaded = BrowserTestUtils.waitForEvent(aboutMessage, "MsgLoaded");
+    aboutMessage.ReloadMessage();
+    await loaded;
+    await TestUtils.waitForCondition(() => !imipBar.collapsed, "imip-bar shown after reload");
+    await clickAction(win, "imipAcceptRecurrencesButton");
+
+    await TestUtils.waitForCondition(async () => {
+      event = await calendar.getItem("02e79b97");
+      return event;
+    }, "the series should be stored");
+    Assert.equal(transport.sentItems.length, 0, "accepting should not send a response");
+    Assert.equal(
+      event.getProperty("X-MOZ-RECEIVED-ENCRYPTED"),
+      "TRUE",
+      "the stored series should be marked as received encrypted"
+    );
+    const exception = event.recurrenceInfo.getExceptionFor(rid);
+    Assert.ok(exception, "the overridden occurrence should be stored");
+    Assert.equal(
+      exception.getProperty("X-MOZ-RECEIVED-ENCRYPTED"),
+      "TRUE",
+      "the stored overridden occurrence should be marked as received encrypted"
+    );
+
+    const target = document.createXULElement("menuitem");
+    target.setAttribute("scope", "this-occurrence");
+    target.setAttribute("respvalue", "DECLINED");
+    target.setAttribute("respmode", "AUTO");
+    window.setContextPartstat(target, [exception]);
+
+    await TestUtils.waitForCondition(async () => {
+      event = await calendar.getItem("02e79b97");
+      return (
+        event.recurrenceInfo.getExceptionFor(rid).getAttendeeById("mailto:receiver@example.com")
+          .participationStatus == "DECLINED"
+      );
+    }, "the overridden occurrence should be declined");
+    // Let the modify transaction finish sending any response.
+    await TestUtils.waitForTick();
+    Assert.equal(
+      transport.sentItems.length,
+      0,
+      "declining the overridden occurrence should not send a response"
+    );
+  } finally {
+    encryptedURIService.forgetEncrypted(msgURI);
+  }
+  await calendar.deleteItem(event);
+  await BrowserTestUtils.closeWindow(win);
+});
+
+/**
  * Tests that the accept/decline buttons are still shown when the event is
  * already present in the calendar with a newer DTSTAMP (but the same SEQUENCE)
  * and the user's own participation status is still NEEDS-ACTION. This is the
