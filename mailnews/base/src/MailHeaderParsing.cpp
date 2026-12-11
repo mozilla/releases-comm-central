@@ -219,12 +219,12 @@ RawHdr ParseRawMailHeaders(mozilla::Span<const char> raw) {
     }
     // Ignore 'd'/'D' (deleted)
   }
-  if (mozstatus.Length() == 8 && MsgIsHex(mozstatus.get(), 8)) {
-    uint32_t xflags = MsgUnhex(mozstatus.get(), 8);
+  if (mozstatus2.Length() == 8 && MsgIsHex(mozstatus2.get(), 8)) {
+    uint32_t xflags = MsgUnhex(mozstatus2.get(), 8);
     // Mask out a few "phantom" flags, which shouldn't be persisted.
     xflags &= ~nsMsgMessageFlags::RuntimeOnly;
     // Only upper 16 bits used for "X-Mozilla-Status2:".
-    xflags |= xflags & 0xFFFF0000;
+    xflags &= 0xFFFF0000;
     out.flags |= xflags;
   }
 

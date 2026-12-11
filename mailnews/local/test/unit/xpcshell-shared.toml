@@ -1,5 +1,7 @@
 [DEFAULT]
 
+["test_addMessageStatusFlags.js"]
+
 ["test_localServerFromPrefs.js"]
 
 ["test_pop3ServerFromPrefs.js"]
