@@ -12,6 +12,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
 
 Preferences.addAll([
   { id: "mail.appearance.accentColor", type: "string" },
+  { id: "mail.dark-reader.enabled", type: "bool" },
+  { id: "mail.dark-reader.show-toggle", type: "bool" },
   { id: "mail.threadpane.listview", type: "int" },
   { id: "mail.threadpane.cardsview.rowcount", type: "int" },
   { id: "mailnews.default_view_flags", type: "int" },

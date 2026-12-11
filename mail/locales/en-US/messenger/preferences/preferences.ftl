@@ -675,17 +675,17 @@ conversation-view-beta-badge = Beta
 
 conversation-view-try-beta-link = Try it in Beta Features
 
-dark-mode-message-appearance = Message appearance
+dark-mode-message-body-legend = Dark mode for message body
 
-dark-mode-checkbox-label =
-    .label = Use dark mode for message text
+dark-mode-show-messages-checkbox =
+    .label = Show messages in dark mode
     .accesskey = d
-dark-mode-message-text-description = Applies a dark background to all incoming messages, even if the sender formatted them in light colors.
+dark-mode-show-messages-description = Displays every message on a dark background, even when the sender used light colors.
 
-dark-message-mode-toggle-label =
-    .label = Show dark message mode toggle
-    .accesskey = t
-dark-mode-toggle-description = Lets you quickly switch an email back to light mode while reading, without changing your main settings.
+dark-mode-toggle-button-checkbox =
+    .label = Add a light and dark toggle button to messages
+    .accesskey = m
+dark-mode-toggle-button-description = Adds a button to the message header that switches one message between light and dark. The setting above stays the same.
 
 general-folder-settings-header = Folder settings
 

@@ -40,6 +40,20 @@
                  class="tip-caption"/>
   </html:fieldset>
 
+  <html:fieldset id="darkModeGroup" data-category="paneAppearance">
+    <html:legend data-l10n-id="dark-mode-message-body-legend"></html:legend>
+    <checkbox id="darkReader"
+              data-l10n-id="dark-mode-show-messages-checkbox"
+              preference="mail.dark-reader.enabled"/>
+    <description data-l10n-id="dark-mode-show-messages-description"
+                 class="tip-caption indent"/>
+    <checkbox id="darkReaderToggle"
+              data-l10n-id="dark-mode-toggle-button-checkbox"
+              preference="mail.dark-reader.show-toggle"/>
+    <description data-l10n-id="dark-mode-toggle-button-description"
+                 class="tip-caption indent"/>
+  </html:fieldset>
+
   <html:fieldset id="layoutGroup" data-category="paneAppearance">
     <html:legend data-l10n-id="window-layout-legend"></html:legend>
     <hbox>

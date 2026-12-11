@@ -1157,13 +1157,6 @@ calendar-notifications-setting {
   }
 }
 
-/* Feature labels */
-
-.align-baseline {
-  align-items: baseline;
-  gap: calc(4 * var(--space-step));
-}
-
 .settings-callout {
   margin-block-end: calc(3 * var(--space-base));
   padding: calc(2 * var(--space-base));

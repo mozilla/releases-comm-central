@@ -125,14 +125,6 @@ add_task(async () => {
     {
       checkboxID: "showCondensedAddresses",
       pref: "mail.showCondensedAddresses",
-    },
-    {
-      checkboxID: "darkReader",
-      pref: "mail.dark-reader.enabled",
-    },
-    {
-      checkboxID: "darkReaderToggle",
-      pref: "mail.dark-reader.show-toggle",
     }
   );
 });

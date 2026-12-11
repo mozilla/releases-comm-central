@@ -505,3 +505,23 @@ add_task(async function test_layoutCheckboxes() {
 
   ({ prefsWindow, prefsDocument } = await openNewPrefsTab("paneAppearance"));
 });
+
+add_task(async function test_darkModeCheckboxes() {
+  // Checkbox test wants no open prefs tab.
+  await closePrefsTab();
+
+  await testCheckboxes(
+    "paneAppearance",
+    "darkModeGroup",
+    {
+      checkboxID: "darkReader",
+      pref: "mail.dark-reader.enabled",
+    },
+    {
+      checkboxID: "darkReaderToggle",
+      pref: "mail.dark-reader.show-toggle",
+    }
+  );
+
+  ({ prefsWindow, prefsDocument } = await openNewPrefsTab("paneAppearance"));
+});
