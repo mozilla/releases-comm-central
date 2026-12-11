@@ -53,6 +53,7 @@ module.exports = {
         ignoreFunctions: [
           "add" /* Used in mathml.css */,
           "-moz-symbolic-icon" /* Used for GTK icons */,
+          "contrast-color" /* Bug 2102489 can be removed when we bump packages */,
         ],
       },
     ],
