@@ -180,7 +180,7 @@ add_task(async function testSignedMessageComposition() {
   );
 
   Assert.equal(
-    aboutMessage.document.querySelector("#attachmentList").itemChildren.length,
+    aboutMessage.currentAttachments.length,
     0,
     "no keys attached to message"
   );
@@ -226,18 +226,16 @@ add_task(async function testSignedMessageWithKeyComposition() {
     "message has signed icon"
   );
 
-  const attachmentList = aboutMessage.document.querySelector("#attachmentList");
-
   Assert.equal(
-    attachmentList.itemChildren.length,
+    aboutMessage.currentAttachments.length,
     1,
     "message has one attachment"
   );
 
   Assert.ok(
-    attachmentList
-      .getItemAtIndex(0)
-      .attachment.name.includes(OpenPGPTestUtils.BOB_KEY_ID),
+    aboutMessage.currentAttachments[0].name.includes(
+      OpenPGPTestUtils.BOB_KEY_ID
+    ),
     "attachment name contains Bob's key id"
   );
 
@@ -353,7 +351,7 @@ add_task(async function testSignedEncryptedMessageComposition() {
   );
 
   Assert.equal(
-    aboutMessage.document.querySelector("#attachmentList").itemChildren.length,
+    aboutMessage.currentAttachments.length,
     0,
     "no keys attached to message"
   );
@@ -447,18 +445,16 @@ add_task(async function testSignedEncryptedMessageWithKeyComposition() {
     "message has encrypted icon"
   );
 
-  const attachmentList = aboutMessage.document.querySelector("#attachmentList");
-
   Assert.equal(
-    attachmentList.itemChildren.length,
+    aboutMessage.currentAttachments.length,
     1,
     "message has one attachment"
   );
 
   Assert.ok(
-    attachmentList
-      .getItemAtIndex(0)
-      .attachment.name.includes(OpenPGPTestUtils.BOB_KEY_ID),
+    aboutMessage.currentAttachments[0].name.includes(
+      OpenPGPTestUtils.BOB_KEY_ID
+    ),
     "attachment name contains Bob's key id"
   );
 

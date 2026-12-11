@@ -161,7 +161,7 @@ add_task(async function testSignedMessageComposition2() {
   );
 
   Assert.equal(
-    aboutMessage.document.querySelector("#attachmentList").itemChildren.length,
+    aboutMessage.currentAttachments.length,
     0,
     "there should be no keys attached to message"
   );
@@ -203,7 +203,7 @@ add_task(async function testSignedMessageComposition3() {
   );
 
   Assert.equal(
-    aboutMessage.document.querySelector("#attachmentList").itemChildren.length,
+    aboutMessage.currentAttachments.length,
     0,
     "there should be no keys attached to message"
   );

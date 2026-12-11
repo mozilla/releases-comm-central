@@ -44,7 +44,7 @@ add_setup(async function () {
 });
 
 add_task(async function test_attachment_list_batches() {
-  await select_click_row(0);
+  await select_click_row(0, AccessibilityUtils);
 
   const aboutMessage = get_about_message();
   const attachmentList = aboutMessage.document.getElementById("attachmentList");
@@ -118,7 +118,7 @@ add_task(async function test_unshown_external_attachment() {
     })
   );
   await be_in_folder(folder);
-  await select_click_row(0);
+  await select_click_row(0, AccessibilityUtils);
 
   const aboutMessage = get_about_message();
   const attachmentList = aboutMessage.document.getElementById("attachmentList");
@@ -164,7 +164,7 @@ add_task(async function test_external_attachment_collapsed() {
     })
   );
   await be_in_folder(folder);
-  await select_click_row(0);
+  await select_click_row(0, AccessibilityUtils);
 
   const aboutMessage = get_about_message();
   const attachmentList = aboutMessage.document.getElementById("attachmentList");
@@ -207,7 +207,7 @@ add_task(async function test_items_built_on_expand() {
     })
   );
   await be_in_folder(folder);
-  await select_click_row(0);
+  await select_click_row(0, AccessibilityUtils);
 
   const aboutMessage = get_about_message();
   const attachmentList = aboutMessage.document.getElementById("attachmentList");

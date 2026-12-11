@@ -178,8 +178,7 @@ async function testEncryptedMessageComposition(
     );
   } else {
     Assert.equal(
-      aboutMessage.document.querySelector("#attachmentList").itemChildren
-        .length,
+      aboutMessage.currentAttachments.length,
       0,
       "no keys should be attached to message"
     );
@@ -273,17 +272,15 @@ async function testEncryptedMessageWithKeyComposition(
     "message should have encrypted icon"
   );
 
-  const attachmentList = aboutMessage.document.querySelector("#attachmentList");
-
   await TestUtils.waitForCondition(
-    () => attachmentList.itemChildren.length == 1,
+    () => aboutMessage.currentAttachments.length == 1,
     "message should have one attachment"
   );
 
   Assert.ok(
-    attachmentList
-      .getItemAtIndex(0)
-      .attachment.name.includes(OpenPGPTestUtils.BOB_KEY_ID),
+    aboutMessage.currentAttachments[0].name.includes(
+      OpenPGPTestUtils.BOB_KEY_ID
+    ),
     "attachment name should contain Bob's key id"
   );
 
