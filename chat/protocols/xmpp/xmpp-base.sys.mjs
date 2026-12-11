@@ -1760,6 +1760,8 @@ export var XMPPAccountPrototype = {
       this.prefs.setStringPref("resource", this._jid.resource);
     }
 
+    this._bareJid = this.normalize(this._jid.jid);
+
     this._connection = new XMPPSession(
       this.getString("server") || this._jid.domain,
       this.getInt("port") || 5222,
@@ -2238,7 +2240,7 @@ export var XMPPAccountPrototype = {
         // account) or it has a 'from' attribute whose value matches the
         // user's bare JID <user@domainpart>.
         const from = aStanza.attributes.from;
-        if (from && from != this._jid.node + "@" + this._jid.domain) {
+        if (from && from != this._bareJid) {
           this.WARN("Ignoring potentially spoofed roster push.");
           return;
         }
@@ -2351,7 +2353,7 @@ export var XMPPAccountPrototype = {
     } else if (jid != this.normalize(this._connection._jid.jid)) {
       this.WARN("received presence stanza for unknown buddy " + from);
     } else if (
-      jid == this._jid.node + "@" + this._jid.domain &&
+      jid == this._bareJid &&
       this._connection._resource != this._parseJID(from).resource
     ) {
       // Ignore presence stanzas for another resource.
@@ -2610,36 +2612,70 @@ export var XMPPAccountPrototype = {
     return null;
   },
 
+  /**
+   * Handle XEP-0280: Message Carbons.
+   *
+   * If the given stanza is a carbon stanza, return the inner forwarded stanza.
+   *
+   * @param {Stanza} messageStanza - The received message stanza.
+   * @returns {[Stanza | null, boolean]} The stanza to continue processing (the
+   *   original stanza if this is not a carbon), or null to drop it; and whether
+   *   the forwarded message was sent by this account.
+   */
+  _maybeUnpackCarbonStanza(messageStanza) {
+    const carbonStanza =
+      messageStanza.getElement(["sent"]) ||
+      messageStanza.getElement(["received"]);
+    if (!carbonStanza) {
+      return [messageStanza, false];
+    }
+    if (carbonStanza.uri != Stanza.NS.carbons) {
+      this.WARN(
+        "Received a forwarded message which does not use the '" +
+          Stanza.NS.carbons +
+          "' namespace."
+      );
+      return [null, false];
+    }
+
+    // XEP-0280 Section 11: Carbons sent to a Carbons-enabled client MUST be
+    // from that user's bare JID. Ignore any copies that do not meet this
+    // requirement to prevent spoofing.
+    const fromJid = messageStanza.attributes.from;
+    const normalizedFromJid = fromJid ? this.normalize(fromJid) : null;
+    if (normalizedFromJid != this._bareJid) {
+      this.WARN(
+        "Ignoring forged message carbons from '" +
+          (fromJid || "<missing>") +
+          "'; expected " +
+          this._bareJid
+      );
+      return [null, false];
+    }
+
+    if (!this._isCarbonsEnabled) {
+      this.WARN(
+        "Received an unexpected forwarded message while message " +
+          "carbons are not enabled."
+      );
+      return [null, false];
+    }
+    return [
+      carbonStanza.getElement(["forwarded", "message"]),
+      carbonStanza.localName == "sent",
+    ];
+  },
+
   /* Called when a message stanza is received */
   onMessageStanza(aStanza) {
     // XEP-0280: Message Carbons.
     // Sending and Receiving Messages.
     // Indicates that the forwarded message was sent or received.
-    let isSent = false;
-    let carbonStanza =
-      aStanza.getElement(["sent"]) || aStanza.getElement(["received"]);
-    if (carbonStanza) {
-      if (carbonStanza.uri != Stanza.NS.carbons) {
-        this.WARN(
-          "Received a forwarded message which does not '" +
-            Stanza.NS.carbons +
-            "' namespace."
-        );
-        return;
-      }
-
-      isSent = carbonStanza.localName == "sent";
-      carbonStanza = carbonStanza.getElement(["forwarded", "message"]);
-      if (this._isCarbonsEnabled) {
-        aStanza = carbonStanza;
-      } else {
-        this.WARN(
-          "Received an unexpected forwarded message while message " +
-            "carbons are not enabled."
-        );
-        return;
-      }
+    const [forwardedStanza, isSent] = this._maybeUnpackCarbonStanza(aStanza);
+    if (!forwardedStanza) {
+      return;
     }
+    aStanza = forwardedStanza;
 
     // For forwarded sent messages, we need to use "to" attribute to
     // get the right conversation as from in this case is this account.

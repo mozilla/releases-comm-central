@@ -4,6 +4,8 @@
 
 ["test_dnsSrv.js"]
 
+["test_messageCarbons.js"]
+
 ["test_parseJidAndNormalization.js"]
 
 ["test_parseVCard.js"]
