@@ -103,7 +103,7 @@ class ATNUploader:
             langpack_path = self.langpack_dir / locale / "target.langpack.xpi"
 
             with open(langpack_path, "rb") as langpack_fd:
-                file = {"upload": ("upload", langpack_fd)}
+                file = {"upload": (f"{locale}.langpack.xpi", langpack_fd)}
                 data = {"channel": self.langpack_channel.value}
                 headers = self.mk_headers()
 
@@ -118,7 +118,8 @@ class ATNUploader:
                         raise TransientError(response=resp)
                     elif json_obj and "error" in json_obj:
                         if not json_obj["error"].startswith(ALREADY_UPLOADED):
-                            # Raise TransientError to trigger wrapping retry() method
+                            # Other 4xx errors are permanent, so fail without retrying
+                            resp.raise_for_status()
                             raise TransientError(response=resp)
                     elif not resp.ok:
                         resp.raise_for_status()
