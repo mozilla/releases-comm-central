@@ -26,7 +26,10 @@ add_task(function testRelations() {
     {
       folderId: grandparent,
       rootId: grandparent, // Root folders are their own root.
-      parentId: 0, // Root folders have no parent.
+      // Root folders have no parent. This is the value that we expect to
+      // receive over the XPCOM boundary (0), not the one stored in the database
+      // (null).
+      parentId: 0,
       childIds: [parent],
       descendantIds: [parent, child, grandchild, sibling],
       ancestorIds: [],

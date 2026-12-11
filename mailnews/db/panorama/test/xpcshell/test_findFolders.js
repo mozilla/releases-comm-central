@@ -75,7 +75,7 @@ async function testFolderDiscovery(server) {
   Assert.equal(folderDB.getFolderName(root), server.key);
   checkRow("folders", root, {
     id: root,
-    parent: 0,
+    parent: null,
     ordinal: null,
     name: server.key,
     flags: 0,

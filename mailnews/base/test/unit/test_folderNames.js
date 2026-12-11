@@ -68,6 +68,7 @@ add_task(function () {
 
   // Normal drafts folder as created by us, but with weird capitalisation to
   // prove it works. The case is "corrected" by nsMsgDBFolder::AddSubfolder.
+  dump("-------------------------\n");
   const draftsFolder1 = rootFolder.createLocalSubfolder("drAfTs");
   draftsFolder1.setFlag(Ci.nsMsgFolderFlags.Drafts);
   Assert.equal(draftsFolder1.name, "Drafts");

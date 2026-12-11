@@ -1,5 +1,5 @@
 INSERT INTO folders (id, parent, name) VALUES
-  (1, 0, 'grandparent'),
+  (1, NULL, 'grandparent'),
   (2, 1, 'left'),
   (3, 1, 'parent'),
   (4, 3, 'a'),
@@ -13,5 +13,5 @@ INSERT INTO folders (id, parent, name) VALUES
   (12, 11, 'd.1.1'),
   (13, 12, 'd.1.1.1'),
   (14, 1, 'right'),
-  (15, 0, 'other root'),
+  (15, NULL, 'other root'),
   (16, 15, 'other child');

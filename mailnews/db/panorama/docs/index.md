@@ -173,6 +173,24 @@ sparse array of messages that is populated on demand.
 
 ## Conventions and guidelines
 
+### Optional/nullable foreign keys
+
+Some message or folder properties, such as folder and thread parents, that are
+foreign keys referencing another row in the database, can yield a null value. An
+example of this is a folder hierarchy: the parent of a folder is referred to by
+its ID using a foreign key constraint, but a root folder has no parent.
+
+Such values are represented as `NULL` in the database, and must be compared
+using `IS` rather than `=` (since e.g. `WHERE parent = NULL` can't result in a
+match with SQLite, but `WHERE parent IS 1` can). On the C++ side, we use `Maybe`
+to carry these semantics; however, since XPIDL does not provide a way to
+represent optional values, we translate it to either the integer `0` (for folder
+IDs) or `nsMsgKey_None` (for message IDs) at the XPCOM boundary.
+
+Note that we cannot use `0` (or another sentinel value) as the value for
+non-existent IDs in the database, as referring to a non-`NULL` ID that doesn't
+exist would violate foreign key constraints.
+
 ### Integer types
 
 SQLite only provides one integer type (`INTEGER`), which size is determined

@@ -60,7 +60,7 @@ add_task(function testInsertRoot() {
 
   checkRow("folders", flipflop, {
     id: flipflop,
-    parent: 0,
+    parent: null,
     ordinal: null,
     name: "Flip/Flop",
     flags: 0,

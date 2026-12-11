@@ -13,37 +13,37 @@ add_setup(function () {
   // These id values are deliberately out-of-order. It shouldn't matter.
   installDB(`
     INSERT INTO folders (id, parent, ordinal, name, flags) VALUES
-      (7, 0, null, 'parent1', 0),
-      (10, 7, null, 'ëcho', 0),
-      (9, 7, null, 'Foxtrot', 0),
-      (15, 7, null, 'golf', 0),
-      (3, 7, null, 'Hotel', 0),
+      (7, NULL, NULL, 'parent1', 0),
+      (10, 7, NULL, 'ëcho', 0),
+      (9, 7, NULL, 'Foxtrot', 0),
+      (15, 7, NULL, 'golf', 0),
+      (3, 7, NULL, 'Hotel', 0),
 
-      (12, 0, null, 'parent2', 0),
+      (12, NULL, NULL, 'parent2', 0),
       (6, 12, 3, 'kilo', 0),
       (2, 12, 1, 'Lima', 0),
       (14, 12, 4, 'November', 0),
       (8, 12, 2, 'Quebec', 0),
 
-      (11, 0, null, 'parent3', 0),
+      (11, NULL, NULL, 'parent3', 0),
       (4, 11, 3, 'sierra', 0),
-      (13, 11, null, 'Tango', 0),
-      (1, 11, null, 'Uniform', 0),
+      (13, 11, NULL, 'Tango', 0),
+      (1, 11, NULL, 'Uniform', 0),
       (5, 11, 2, 'whisky', 0),
 
-      (16, 0, null, 'parent4', 0),
-      (21, 16, null, 'X-Ray', 0),
-      (23, 16, null, 'Yankee', 0),
-      (25, 16, null, 'Zulu', 0),
-      (24, 16, null, 'Sent', ${Ci.nsMsgFolderFlags.SentMail}),
-      (26, 16, null, 'Drafts', ${Ci.nsMsgFolderFlags.Drafts}),
-      (18, 16, null, 'Trash', ${Ci.nsMsgFolderFlags.Trash}),
-      (17, 16, null, 'Archives', ${Ci.nsMsgFolderFlags.Archive}),
-      (20, 16, null, 'Inbox', ${Ci.nsMsgFolderFlags.Inbox}),
-      (27, 16, null, 'Templates', ${Ci.nsMsgFolderFlags.Templates}),
-      (28, 16, null, 'Virtual', ${Ci.nsMsgFolderFlags.Virtual}),
-      (19, 16, null, 'Unsent Messages', ${Ci.nsMsgFolderFlags.Queue}),
-      (22, 16, null, 'Junk', ${Ci.nsMsgFolderFlags.Junk});
+      (16, NULL, NULL, 'parent4', 0),
+      (21, 16, NULL, 'X-Ray', 0),
+      (23, 16, NULL, 'Yankee', 0),
+      (25, 16, NULL, 'Zulu', 0),
+      (24, 16, NULL, 'Sent', ${Ci.nsMsgFolderFlags.SentMail}),
+      (26, 16, NULL, 'Drafts', ${Ci.nsMsgFolderFlags.Drafts}),
+      (18, 16, NULL, 'Trash', ${Ci.nsMsgFolderFlags.Trash}),
+      (17, 16, NULL, 'Archives', ${Ci.nsMsgFolderFlags.Archive}),
+      (20, 16, NULL, 'Inbox', ${Ci.nsMsgFolderFlags.Inbox}),
+      (27, 16, NULL, 'Templates', ${Ci.nsMsgFolderFlags.Templates}),
+      (28, 16, NULL, 'Virtual', ${Ci.nsMsgFolderFlags.Virtual}),
+      (19, 16, NULL, 'Unsent Messages', ${Ci.nsMsgFolderFlags.Queue}),
+      (22, 16, NULL, 'Junk', ${Ci.nsMsgFolderFlags.Junk});
   `);
 });
 

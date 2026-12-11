@@ -123,7 +123,8 @@ NS_IMETHODIMP Thread::EnumerateMessages(nsMsgKey parent,
 
 nsresult Thread::GetKeys(nsTArray<nsMsgKey>& keys) {
   if (mKeys.IsEmpty()) {
-    nsresult rv = MessageDB().ListThreadKeys(mFolderId, 0, mThreadId, mKeys);
+    nsresult rv =
+        MessageDB().ListThreadKeys(mFolderId, Nothing(), mThreadId, mKeys);
     NS_ENSURE_SUCCESS(rv, rv);
   }
   keys = mKeys.Clone();

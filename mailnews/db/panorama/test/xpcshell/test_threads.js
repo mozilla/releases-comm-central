@@ -14,12 +14,12 @@ const { ProfileCreator } = ChromeUtils.importESModule(
 add_setup(async function () {
   await installDB(`
     INSERT INTO folders (id, parent, name) VALUES
-      (1, 0, 'server1'),
+      (1, NULL, 'server1'),
       (2, 1, 'folderA');
 
     INSERT INTO messages (id, folderId, threadId, threadParent, messageId, date) VALUES
-      (1, 2, 1, 0, 'message1@invalid', UNIXEPOCH('2025-05-29') * 1000000),
-      (2, 2, 2, 0, 'message2@invalid', UNIXEPOCH('2025-05-30') * 1000000),
+      (1, 2, 1, NULL, 'message1@invalid', UNIXEPOCH('2025-05-29') * 1000000),
+      (2, 2, 2, NULL, 'message2@invalid', UNIXEPOCH('2025-05-30') * 1000000),
       (3, 2, 1, 1, 'message3@invalid', UNIXEPOCH('2025-05-31') * 1000000),
       (4, 2, 1, 1, 'message4@invalid', UNIXEPOCH('2025-06-01') * 1000000),
       (5, 2, 1, 3, 'message5@invalid', UNIXEPOCH('2025-06-02') * 1000000);
@@ -55,7 +55,7 @@ add_task(async function testEnumerateThreads() {
       const m = t.getChildHdrAt(0);
       Assert.equal(m.messageId, "message1@invalid");
       Assert.equal(m.threadId, 1);
-      Assert.equal(m.threadParent, 0);
+      Assert.equal(m.threadParent, 0xffffffff); // nsMsgKey_None
     }
 
     {
@@ -115,7 +115,7 @@ add_task(async function testEnumerateThreads() {
       const m = t.getChildHdrAt(0);
       Assert.equal(m.messageId, "message2@invalid");
       Assert.equal(m.threadId, 2);
-      Assert.equal(m.threadParent, 0);
+      Assert.equal(m.threadParent, 0xffffffff); // nsMsgKey_None
     }
 
     Assert.throws(() => t.getChildKeyAt(1), /NS_ERROR_UNEXPECTED/);

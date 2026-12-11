@@ -25,6 +25,18 @@ class mozIStorageStatement;
 
 namespace mozilla::mailnews {
 
+/**
+ * Utility function to instantiate a `Maybe` containing the provided raw value.
+ * If the value matches the sentinel value, this returns `Nothing()`.
+ */
+template <typename T>
+Maybe<T> XPCOMToMaybe(T rawValue, T sentinel) {
+  if (rawValue == sentinel) {
+    return Nothing();
+  }
+  return Some(rawValue);
+}
+
 class PerFolderDatabase;
 
 class DatabaseCore : public nsIDatabaseCore,

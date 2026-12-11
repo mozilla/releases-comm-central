@@ -29,7 +29,7 @@ add_task(async function () {
   Services.prefs.setStringPref("mail.server.server1.userName", "nobody");
   await installDB(`
     INSERT INTO folders (id, parent, name, flags) VALUES
-      (1, 0, 'server1', 0),
+      (1, NULL, 'server1', 0),
       (2, 1, 'Trash', 260),
       (3, 1, 'Unsent Messages', 2052);
   `);

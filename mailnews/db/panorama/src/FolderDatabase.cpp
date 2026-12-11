@@ -40,7 +40,7 @@ NS_IMETHODIMP FolderDatabase::GetFolderByPath(const nsACString& path,
                                               uint64_t* folderId) {
   NS_ENSURE_ARG_POINTER(folderId);
 
-  uint64_t curId = 0;  // start with root part.
+  Maybe<uint64_t> curId = Nothing();  // start with root part.
   for (auto const& part : path.Split('/')) {
     // Percent-decode each part.
     // Note, no NFC normalisation (GetFolderChildNamed() does that).
@@ -50,12 +50,12 @@ NS_IMETHODIMP FolderDatabase::GetFolderByPath(const nsACString& path,
     NS_UnescapeURL(name);
 
     curId = MOZ_TRY(GetFolderChildNamed(curId, name));
-    if (curId == 0) {
+    if (curId.isNothing()) {
       *folderId = 0;  // Path not found!
       return NS_OK;
     }
   }
-  *folderId = curId;
+  *folderId = curId.valueOr(0);
   return NS_OK;
 }
 
@@ -69,7 +69,7 @@ NS_IMETHODIMP FolderDatabase::GetMsgFolderForFolder(uint64_t folderId,
   nsresult rv;
 
   nsCString name = MOZ_TRY(GetFolderName(folderId));
-  uint64_t parentId = MOZ_TRY(GetFolderParent(folderId));
+  Maybe<uint64_t> parentId = MOZ_TRY(GetFolderParent(folderId));
   if (!parentId) {
     // If we're at the root, get the corresponding nsIMsgFolder from the
     // account manager.
@@ -85,7 +85,7 @@ NS_IMETHODIMP FolderDatabase::GetMsgFolderForFolder(uint64_t folderId,
 
   // Traverse up the ancestors until we get to the root.
   nsCOMPtr<nsIMsgFolder> msgParent;
-  rv = GetMsgFolderForFolder(parentId, getter_AddRefs(msgParent));
+  rv = GetMsgFolderForFolder(parentId.value(), getter_AddRefs(msgParent));
   NS_ENSURE_SUCCESS(rv, rv);
   if (!msgParent) {
     return NS_ERROR_FAILURE;
@@ -107,7 +107,7 @@ NS_IMETHODIMP FolderDatabase::InsertRoot(const nsACString& serverKey,
 
   // `serverKey` is almost certainly ASCII, but normalize it and be sure.
   nsCString nfcServerKey = MOZ_TRY(DatabaseUtils::Normalize(serverKey));
-  return InternalInsertFolder(0, nfcServerKey, rootId);
+  return InternalInsertFolder(Nothing(), nfcServerKey, rootId);
 }
 
 NS_IMETHODIMP FolderDatabase::InsertFolder(uint64_t parentId,
@@ -117,7 +117,7 @@ NS_IMETHODIMP FolderDatabase::InsertFolder(uint64_t parentId,
   NS_ENSURE_ARG_POINTER(childId);
 
   nsCString nfcName = MOZ_TRY(DatabaseUtils::Normalize(name));
-  return InternalInsertFolder(parentId, nfcName, childId);
+  return InternalInsertFolder(Some(parentId), nfcName, childId);
 }
 
 /**
@@ -125,10 +125,10 @@ NS_IMETHODIMP FolderDatabase::InsertFolder(uint64_t parentId,
  * This will fail if a folder with the given parent and name already
  * exists (because of unique (name,parent) constraint in db).
  *
- * `parentId` may be 0, to add a root folder.
+ * `parentId` may be `Nothing()`, to add a root folder.
  * `name` must already be normalized.
  */
-nsresult FolderDatabase::InternalInsertFolder(uint64_t parentId,
+nsresult FolderDatabase::InternalInsertFolder(Maybe<uint64_t> parentId,
                                               const nsACString& name,
                                               uint64_t* childId) {
   MOZ_ASSERT(MOZ_TRY(DatabaseUtils::Normalize(name)) == name);
@@ -143,7 +143,12 @@ nsresult FolderDatabase::InternalInsertFolder(uint64_t parentId,
   NS_ENSURE_SUCCESS(rv, rv);
   mozStorageStatementScoper scoper(stmt);
 
-  stmt->BindInt64ByName("parent"_ns, parentId);  // parentId can be 0 for root.
+  if (parentId.isSome()) {
+    stmt->BindInt64ByName("parent"_ns, parentId.value());
+  } else {
+    // Root folders have `NULL` as their parent.
+    stmt->BindNullByName("parent"_ns);
+  }
   stmt->BindUTF8StringByName("name"_ns, name);
   bool hasResult;
   rv = stmt->ExecuteStep(&hasResult);
@@ -173,14 +178,16 @@ nsresult FolderDatabase::InternalInsertFolder(uint64_t parentId,
 }
 
 NS_IMETHODIMP FolderDatabase::DeleteFolder(uint64_t folderId) {
-  uint64_t parentId = MOZ_TRY(GetFolderParent(folderId));
+  NS_ENSURE_ARG(folderId);
+
+  Maybe<uint64_t> parentId = MOZ_TRY(GetFolderParent(folderId));
   if (!parentId) {
     NS_WARNING("using DeleteFolder on a root folder is forbidden");
     return NS_ERROR_UNEXPECTED;
   }
 
   // Delete the target folder _AND_ all its descendants.
-  nsTArray<uint64_t> doomed = MOZ_TRY(GetFolderDescendants(folderId));
+  nsTArray<uint64_t> doomed = MOZ_TRY(GetFolderDescendants(Some(folderId)));
   doomed.AppendElement(folderId);
 
   // TODO: Presumably, we should also be deleting (or unlinking) any
@@ -211,13 +218,14 @@ NS_IMETHODIMP FolderDatabase::DeleteFolder(uint64_t folderId) {
   return NS_OK;
 }
 
-NS_IMETHODIMP FolderDatabase::Reconcile(uint64_t parentId,
+NS_IMETHODIMP FolderDatabase::Reconcile(uint64_t aParentId,
                                         const nsTArray<nsCString>& childNames) {
   // Step One: delete any folders in the db that aren't in the list (but
   // not virtual folders).
   // TODO: (BenC) - I don't think we should do this step. Even for local
   // folders, I think the database should be the source of truth for folder
   // existence.
+  Maybe<uint64_t> parentId = XPCOMToMaybe(aParentId, (uint64_t)0);
   nsTArray<uint64_t> childIds = MOZ_TRY(GetFolderChildrenUnsorted(parentId));
   for (auto childId : childIds) {
     nsCString childName = MOZ_TRY(GetFolderName(childId));
@@ -231,11 +239,12 @@ NS_IMETHODIMP FolderDatabase::Reconcile(uint64_t parentId,
 
   // Step Two: create any folders which are in `childNames`, but not in DB.
   for (auto const& childName : childNames) {
-    uint64_t childId = MOZ_TRY(GetFolderChildNamed(parentId, childName));
-    if (childId == 0) {
+    Maybe<uint64_t> childId = MOZ_TRY(GetFolderChildNamed(parentId, childName));
+    if (childId.isNothing()) {
       // It's not in the DB!
       uint64_t newChildId;
-      MOZ_TRY(InsertFolder(parentId, childName, &newChildId));
+      nsCString nfcName = MOZ_TRY(DatabaseUtils::Normalize(childName));
+      MOZ_TRY(InternalInsertFolder(parentId, nfcName, &newChildId));
     }
   }
 
@@ -243,8 +252,9 @@ NS_IMETHODIMP FolderDatabase::Reconcile(uint64_t parentId,
 }
 
 NS_IMETHODIMP
-FolderDatabase::MoveFolderWithin(uint64_t parentId, uint64_t childId,
+FolderDatabase::MoveFolderWithin(uint64_t aParentId, uint64_t childId,
                                  uint64_t beforeId) {
+  Maybe<uint64_t> parentId = XPCOMToMaybe(aParentId, (uint64_t)0);
   nsTArray<uint64_t> children = MOZ_TRY(GetFolderChildren(parentId));
 
   // Remove the folder we're moving around.
@@ -302,16 +312,21 @@ nsresult FolderDatabase::SaveOrdinals(nsTArray<uint64_t> const& folderIds) {
 
 // Null out the ordinal field for every child of this parent.
 NS_IMETHODIMP
-FolderDatabase::ResetChildOrder(uint64_t parentId) {
+FolderDatabase::ResetChildOrder(uint64_t aParentId) {
   nsCOMPtr<mozIStorageStatement> stmt;
   nsresult rv = DatabaseCore::GetStatement(
       "ResetOrdinals"_ns,
-      "UPDATE folders SET ordinal = NULL WHERE parent = :parent"_ns,
+      "UPDATE folders SET ordinal = NULL WHERE parent IS :parent"_ns,
       getter_AddRefs(stmt));
   NS_ENSURE_SUCCESS(rv, rv);
   mozStorageStatementScoper scoper(stmt);
 
-  stmt->BindInt64ByName("parent"_ns, parentId);
+  Maybe<uint64_t> parentId = XPCOMToMaybe(aParentId, (uint64_t)0);
+  if (parentId) {
+    stmt->BindInt64ByName("parent"_ns, parentId.value());
+  } else {
+    stmt->BindNullByName("parent"_ns);
+  }
   rv = stmt->Execute();
   NS_ENSURE_SUCCESS(rv, rv);
 
@@ -325,16 +340,19 @@ FolderDatabase::ResetChildOrder(uint64_t parentId) {
 }
 
 NS_IMETHODIMP
-FolderDatabase::MoveFolderTo(uint64_t newParentId, uint64_t childId) {
+FolderDatabase::MoveFolderTo(uint64_t aNewParentId, uint64_t childId) {
   NS_ENSURE_ARG(childId);
+  Maybe<uint64_t> newParentId = XPCOMToMaybe(aNewParentId, (uint64_t)0);
 
   // Sanity checks.
-  uint64_t oldParentId = MOZ_TRY(GetFolderParent(childId));
-  if (!oldParentId) {
+  Maybe<uint64_t> oldParentId = MOZ_TRY(GetFolderParent(childId));
+  // Moving the folder as a new root is probably more of a theoretical idea than
+  // a practical one, but let's just be safe.
+  if (!oldParentId || !newParentId) {
     NS_WARNING("cannot move a root folder");
     return NS_ERROR_UNEXPECTED;
   }
-  if (childId == newParentId) {
+  if (Some(childId) == newParentId) {
     NS_WARNING("child cannot be made a child of itself");
     return NS_ERROR_UNEXPECTED;
   }
@@ -343,8 +361,8 @@ FolderDatabase::MoveFolderTo(uint64_t newParentId, uint64_t childId) {
     return NS_OK;
   }
 
-  nsTArray<uint64_t> descendants = MOZ_TRY(GetFolderDescendants(childId));
-  if (descendants.Contains(newParentId)) {
+  nsTArray<uint64_t> descendants = MOZ_TRY(GetFolderDescendants(Some(childId)));
+  if (descendants.Contains(newParentId.value())) {
     NS_WARNING("child cannot be made a descendant of itself");
     return NS_ERROR_UNEXPECTED;
   }
@@ -353,8 +371,8 @@ FolderDatabase::MoveFolderTo(uint64_t newParentId, uint64_t childId) {
   // TODO: The DB can support this just fine, and there's no hard reason to
   // disallow it here. It could actually be really useful, so this
   // restriction should be imposed by the nsIMsgFolder layer instead.
-  uint64_t newParentRootId = MOZ_TRY(GetFolderRoot(newParentId));
-  uint64_t oldParentRootId = MOZ_TRY(GetFolderRoot(oldParentId));
+  uint64_t newParentRootId = MOZ_TRY(GetFolderRoot(newParentId.value()));
+  uint64_t oldParentRootId = MOZ_TRY(GetFolderRoot(oldParentId.value()));
   if (newParentRootId != oldParentRootId) {
     NS_WARNING("child cannot move to a different root");
     return NS_ERROR_UNEXPECTED;
@@ -367,7 +385,12 @@ FolderDatabase::MoveFolderTo(uint64_t newParentId, uint64_t childId) {
       getter_AddRefs(stmt));
   NS_ENSURE_SUCCESS(rv, rv);
   mozStorageStatementScoper scoper(stmt);
-  stmt->BindInt64ByName("parent"_ns, newParentId);
+
+  if (newParentId) {
+    stmt->BindInt64ByName("parent"_ns, newParentId.value());
+  } else {
+    stmt->BindNullByName("parent"_ns);
+  }
   stmt->BindInt64ByName("id"_ns, childId);
   rv = stmt->Execute();
   NS_ENSURE_SUCCESS(rv, rv);
@@ -576,10 +599,10 @@ Result<nsCString, nsresult> FolderDatabase::GetFolderPath(uint64_t folderId) {
     nsCString encodedName =
         PercentEncode(cached->name, [](char c) -> bool { return c == '/'; });
     encodedParts.AppendElement(encodedName);
-    folderId = cached->parent;
-    if (cached->parent == 0) {
+    if (cached->parent.isNothing()) {
       break;  // We've reached the root.
     }
+    folderId = cached->parent.value();
   }
   encodedParts.Reverse();
   return StringJoin("/"_ns, encodedParts);
@@ -598,23 +621,29 @@ Result<Maybe<uint64_t>, nsresult> FolderDatabase::GetFolderOrdinal(
   return cached->ordinal;
 }
 
-Result<uint64_t, nsresult> FolderDatabase::GetFolderParent(uint64_t folderId) {
+Result<Maybe<uint64_t>, nsresult> FolderDatabase::GetFolderParent(
+    uint64_t folderId) {
   MOZ_ASSERT(folderId);
   CachedFolder* cached = MOZ_TRY(EnsureFolderCached(folderId));
   return cached->parent;
 }
 
 Result<nsTArray<uint64_t>, nsresult> FolderDatabase::GetFolderChildrenUnsorted(
-    uint64_t folderId) {
-  // folderId can be 0, to return root folders.
+    Maybe<uint64_t> folderId) {
+  // folderId can be Nothing(), to return root folders.
   nsCOMPtr<mozIStorageStatement> stmt;
   MOZ_TRY(
       DatabaseCore::GetStatement("GetFolderChildren"_ns,
                                  "SELECT id "
-                                 " FROM folders WHERE parent = :parentid "_ns,
+                                 " FROM folders WHERE parent IS :parentid "_ns,
                                  getter_AddRefs(stmt)));
   mozStorageStatementScoper scoper(stmt);
-  stmt->BindInt64ByName("parentid"_ns, (int64_t)folderId);
+
+  if (folderId) {
+    stmt->BindInt64ByName("parentid"_ns, (int64_t)folderId.value());
+  } else {
+    stmt->BindNullByName("parentid"_ns);
+  }
 
   nsTArray<uint64_t> children;
   while (true) {
@@ -631,24 +660,24 @@ Result<nsTArray<uint64_t>, nsresult> FolderDatabase::GetFolderChildrenUnsorted(
 }
 
 Result<nsTArray<uint64_t>, nsresult> FolderDatabase::GetFolderChildren(
-    uint64_t folderId) {
-  // folderId can be 0, to return root folders.
+    Maybe<uint64_t> folderId) {
+  // folderId can be Nothing(), to return root folders.
   nsTArray<uint64_t> children = MOZ_TRY(GetFolderChildrenUnsorted(folderId));
 
   children.Sort(mComparator);
   return children;
 };
 
-Result<uint64_t, nsresult> FolderDatabase::GetFolderChildNamed(
-    uint64_t folderId, nsACString const& childName) {
-  // folderId can be 0, to search root folders.
+Result<Maybe<uint64_t>, nsresult> FolderDatabase::GetFolderChildNamed(
+    Maybe<uint64_t> folderId, nsACString const& childName) {
+  // folderId can be Nothing(), to search root folders.
   nsCString nfcName = MOZ_TRY(DatabaseUtils::Normalize(childName));
 
   // Have a quick rummage through the cache first.
   for (auto it = mFolderCache.iter(); !it.done(); it.next()) {
     if (it.get().value().parent == folderId &&
         it.get().value().name == nfcName) {
-      return it.get().key();
+      return Some(it.get().key());
     }
   }
 
@@ -657,43 +686,53 @@ Result<uint64_t, nsresult> FolderDatabase::GetFolderChildNamed(
   MOZ_TRY(DatabaseCore::GetStatement(
       "GetFolderChildNamed"_ns,
       "SELECT id "
-      " FROM folders WHERE parent = :parentid AND name = :name "_ns,
+      " FROM folders WHERE parent IS :parentid AND name = :name "_ns,
       getter_AddRefs(stmt)));
   mozStorageStatementScoper scoper(stmt);
-  stmt->BindInt64ByName("parentid"_ns, (int64_t)folderId);
+
+  if (folderId) {
+    stmt->BindInt64ByName("parentid"_ns, (int64_t)folderId.value());
+  } else {
+    stmt->BindNullByName("parentid"_ns);
+  }
+
   stmt->BindUTF8StringByName("name"_ns, nfcName);
   bool hasResult;
   MOZ_TRY(stmt->ExecuteStep(&hasResult));
+
+  Maybe<uint64_t> result;
   if (hasResult) {
-    return (uint64_t)stmt->AsInt64(0);
+    result = Some((uint64_t)stmt->AsInt64(0));
+  } else {
+    result = Nothing();
   }
-  return 0;  // Not found.
+  return result;  // Not found.
 }
 
 Result<uint64_t, nsresult> FolderDatabase::GetFolderRoot(uint64_t folderId) {
   MOZ_ASSERT(folderId);
   while (true) {
-    uint64_t parent = MOZ_TRY(GetFolderParent(folderId));
-    if (parent == 0) {
+    Maybe<uint64_t> parent = MOZ_TRY(GetFolderParent(folderId));
+    if (parent.isNothing()) {
       break;
     }
-    folderId = parent;
+    folderId = parent.value();
   }
   return folderId;
 }
 
 nsresult FolderDatabase::InternalAppendDescendants(
-    uint64_t folderId, nsTArray<uint64_t>& descendants) {
+    Maybe<uint64_t> folderId, nsTArray<uint64_t>& descendants) {
   nsTArray<uint64_t> children = MOZ_TRY(GetFolderChildren(folderId));
   for (uint64_t child : children) {
     descendants.AppendElement(child);
-    MOZ_TRY(InternalAppendDescendants(child, descendants));
+    MOZ_TRY(InternalAppendDescendants(Some(child), descendants));
   }
   return NS_OK;
 }
 
 Result<nsTArray<uint64_t>, nsresult> FolderDatabase::GetFolderDescendants(
-    uint64_t folderId) {
+    Maybe<uint64_t> folderId) {
   nsTArray<uint64_t> descendants;
   MOZ_TRY(InternalAppendDescendants(folderId, descendants));
   return descendants;
@@ -704,11 +743,12 @@ Result<nsTArray<uint64_t>, nsresult> FolderDatabase::GetFolderAncestors(
   MOZ_ASSERT(folderId);
   nsTArray<uint64_t> ancestors;
   // Don't include self.
-  folderId = MOZ_TRY(GetFolderParent(folderId));
-  while (folderId) {
+  Maybe<uint64_t> ancestorId = MOZ_TRY(GetFolderParent(folderId));
+  while (ancestorId) {
+    folderId = ancestorId.value();
     MOZ_ASSERT(!ancestors.Contains(folderId));  // Cycle detected!
     ancestors.AppendElement(folderId);
-    folderId = MOZ_TRY(GetFolderParent(folderId));
+    ancestorId = MOZ_TRY(GetFolderParent(folderId));
   }
   return ancestors;
 }
@@ -734,7 +774,8 @@ nsresult FolderDatabase::FetchFolderData(uint64_t folderId,
   }
 
   cached.id = (uint64_t)stmt->AsInt64(0);
-  cached.parent = (uint64_t)stmt->AsInt64(1);
+  cached.parent =
+      stmt->IsNull(1) ? Nothing() : Some((uint64_t)stmt->AsInt64(1));
   cached.ordinal =
       stmt->IsNull(2) ? Nothing() : Some((uint64_t)stmt->AsInt64(2));
   uint32_t len;
@@ -809,31 +850,38 @@ NS_IMETHODIMP FolderDatabase::GetFolderIsServer(uint64_t folderId,
   NS_ENSURE_ARG(folderId);
   NS_ENSURE_ARG_POINTER(isServer);
   // Root/Server folders are just top-level ones with no parent.
-  uint64_t parentId = MOZ_TRY(GetFolderParent(folderId));
-  *isServer = (parentId == 0);
+  Maybe<uint64_t> parentId = MOZ_TRY(GetFolderParent(folderId));
+  *isServer = parentId.isNothing();
   return NS_OK;
 }
 
 NS_IMETHODIMP FolderDatabase::GetFolderParent(uint64_t folderId,
-                                              uint64_t* parentId) {
+                                              uint64_t* aParentId) {
   NS_ENSURE_ARG(folderId);
-  NS_ENSURE_ARG_POINTER(parentId);
-  *parentId = MOZ_TRY(GetFolderParent(folderId));
+  NS_ENSURE_ARG_POINTER(aParentId);
+
+  // There isn't really a good way to represent an optional value across the
+  // XPCOM boundary, so we use 0 to represent the parent of a root folder.
+  Maybe<uint64_t> parentId = MOZ_TRY(GetFolderParent(folderId));
+  *aParentId = parentId.valueOr(0);
   return NS_OK;
 }
 
-NS_IMETHODIMP FolderDatabase::GetFolderChildren(uint64_t folderId,
+NS_IMETHODIMP FolderDatabase::GetFolderChildren(uint64_t aFolderId,
                                                 nsTArray<uint64_t>& children) {
+  Maybe<uint64_t> folderId = XPCOMToMaybe(aFolderId, (uint64_t)0);
   children = MOZ_TRY(GetFolderChildren(folderId));
   return NS_OK;
 }
 
-NS_IMETHODIMP FolderDatabase::GetFolderChildNamed(uint64_t folderId,
+NS_IMETHODIMP FolderDatabase::GetFolderChildNamed(uint64_t aFolderId,
                                                   nsACString const& childName,
-                                                  uint64_t* childId) {
+                                                  uint64_t* aChildId) {
   // folderId can be 0 to access root folders.
-  NS_ENSURE_ARG_POINTER(childId);
-  *childId = MOZ_TRY(GetFolderChildNamed(folderId, childName));
+  NS_ENSURE_ARG_POINTER(aChildId);
+  Maybe<uint64_t> folderId = XPCOMToMaybe(aFolderId, (uint64_t)0);
+  Maybe<uint64_t> childId = MOZ_TRY(GetFolderChildNamed(folderId, childName));
+  *aChildId = childId.valueOr(0);
   return NS_OK;
 }
 
@@ -846,7 +894,8 @@ NS_IMETHODIMP FolderDatabase::GetFolderRoot(uint64_t folderId,
 }
 
 NS_IMETHODIMP FolderDatabase::GetFolderDescendants(
-    uint64_t folderId, nsTArray<uint64_t>& descendants) {
+    uint64_t aFolderId, nsTArray<uint64_t>& descendants) {
+  Maybe<uint64_t> folderId = XPCOMToMaybe(aFolderId, (uint64_t)0);
   descendants = MOZ_TRY(GetFolderDescendants(folderId));
   return NS_OK;
 }

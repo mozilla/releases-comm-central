@@ -134,7 +134,7 @@ async function checkServer(expectedDescendants) {
 
   checkRow("folders", root.id, {
     id: root.id,
-    parent: 0,
+    parent: null,
     name: server.key,
     flags: 0,
   });

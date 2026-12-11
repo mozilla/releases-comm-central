@@ -282,7 +282,7 @@ add_task(function testMoveToNewParent() {
   Assert.deepEqual(folderDB.getFolderChildren(parent), []);
   Assert.deepEqual(folderDB.getFolderChildren(right), []);
   checkOrdinals([
-    [grandparent, 0, null],
+    [grandparent, null, null],
     [left, grandparent, null],
     [parent, grandparent, null],
     [right, grandparent, null],
@@ -309,7 +309,7 @@ add_task(function testMoveToNewParent() {
   ]);
   Assert.deepEqual(folderDB.getFolderChildren(parent), [a, b, c, d]);
   checkOrdinals([
-    [grandparent, 0, null],
+    [grandparent, null, null],
     [left, grandparent, null],
     [parent, grandparent, null],
     [a, parent, null],

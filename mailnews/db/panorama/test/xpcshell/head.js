@@ -31,6 +31,7 @@ function installDB(sql) {
   dbConnection.executeSimpleSQL(`
     PRAGMA journal_mode=WAL;
     PRAGMA cache_size=-200000;
+    PRAGMA foreign_keys=ON;
     CREATE TABLE folders (
       id INTEGER PRIMARY KEY,
       parent INTEGER REFERENCES folders(id),
@@ -39,6 +40,7 @@ function installDB(sql) {
       flags INTEGER DEFAULT 0,
       UNIQUE(parent, name)
     );
+    CREATE UNIQUE INDEX root_folder_name ON folders(name) WHERE parent IS NULL;
     CREATE TABLE folder_properties (
       id INTEGER REFERENCES folders(id),
       name TEXT,

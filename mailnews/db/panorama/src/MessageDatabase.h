@@ -117,8 +117,8 @@ class MessageDatabase : public nsIMessageDatabase {
   nsresult ListAllKeys(uint64_t aFolderId, nsTArray<nsMsgKey>& aKeys);
   // List the keys for all the messages with the offline flag in a given folder.
   nsresult ListOfflineKeys(uint64_t aFolderId, nsTArray<nsMsgKey>& aKeys);
-  nsresult ListThreadKeys(uint64_t folderId, uint64_t parent, uint64_t threadId,
-                          nsTArray<nsMsgKey>& keys);
+  nsresult ListThreadKeys(uint64_t folderId, Maybe<uint64_t> parent,
+                          uint64_t threadId, nsTArray<nsMsgKey>& keys);
   nsresult GetThreadMaxDate(uint64_t folderId, uint64_t threadId,
                             uint64_t* maxDate);
   nsresult CountThreadKeys(uint64_t folderId, uint64_t threadId,
@@ -154,7 +154,7 @@ class MessageDatabase : public nsIMessageDatabase {
     nsMsgKey key{nsMsgKey_None};
     uint64_t folderId{0};
     nsMsgKey threadId;
-    nsMsgKey threadParent;
+    Maybe<nsMsgKey> threadParent;
     nsAutoCString messageId;
     PRTime date{0};
     nsAutoCString sender;

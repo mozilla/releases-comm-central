@@ -381,10 +381,13 @@ nsresult nsImapMailFolder::AddSubfolderWithPath(const nsACString& name,
         mozilla::mailnews::DatabaseCore::GetInstanceForService();
     mozilla::mailnews::FolderDatabase& folderDB(dbCore->FolderDB());
 
-    uint64_t subFolderId =
-        MOZ_TRY(folderDB.GetFolderChildNamed(mFolderId, name));
-    if (subFolderId == 0) {
-      rv = folderDB.InsertFolder(mFolderId, name, &subFolderId);
+    mozilla::Maybe<uint64_t> subFolderId =
+        MOZ_TRY(folderDB.GetFolderChildNamed(mozilla::Some(mFolderId), name));
+    uint64_t subFolderFinalId;
+    if (subFolderId) {
+      subFolderFinalId = subFolderId.value();
+    } else {
+      rv = folderDB.InsertFolder(mFolderId, name, &subFolderFinalId);
       NS_ENSURE_SUCCESS(rv, rv);
     }
 
@@ -393,7 +396,7 @@ nsresult nsImapMailFolder::AddSubfolderWithPath(const nsACString& name,
         do_CreateInstance("@mozilla.org/mail/folder-factory;1?name=imap", &rv);
     NS_ENSURE_SUCCESS(rv, rv);
 
-    rv = folder->InitWithFolderId(subFolderId);
+    rv = folder->InitWithFolderId(subFolderFinalId);
     NS_ENSURE_SUCCESS(rv, rv);
 
     // FIXME: folderPath uses MUTF7 folder names, and we don't want that.

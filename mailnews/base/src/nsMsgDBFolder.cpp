@@ -2660,8 +2660,8 @@ NS_IMETHODIMP nsMsgDBFolder::InitWithFolderId(uint64_t folderId) {
       mozilla::mailnews::DatabaseCore::GetInstanceForService();
   mozilla::mailnews::FolderDatabase& folderDB(dbCore->FolderDB());
 
-  uint64_t parentId = MOZ_TRY(folderDB.GetFolderParent(folderId));
-  mIsServer = (parentId == 0);
+  Maybe<uint64_t> parentId = MOZ_TRY(folderDB.GetFolderParent(folderId));
+  mIsServer = parentId.isNothing();
   mIsServerIsValid = true;
   mName = MOZ_TRY(folderDB.GetFolderName(folderId));
   mFlags = MOZ_TRY(folderDB.GetFolderFlags(folderId));
@@ -2733,7 +2733,7 @@ NS_IMETHODIMP nsMsgDBFolder::InitWithFolderId(uint64_t folderId) {
   nsCString contractId = MOZ_TRY(GetFolderContractId(mURI));
 
   nsTArray<uint64_t> subFolderIds =
-      MOZ_TRY(folderDB.GetFolderChildren(folderId));
+      MOZ_TRY(folderDB.GetFolderChildren(Some(folderId)));
   for (auto subFolderId : subFolderIds) {
     nsCOMPtr<nsIMsgFolder> msgFolder = do_CreateInstance(contractId.get(), &rv);
     NS_ENSURE_SUCCESS(rv, rv);
@@ -3477,10 +3477,13 @@ NS_IMETHODIMP nsMsgDBFolder::AddSubfolder(const nsACString& name,
     mozilla::mailnews::FolderDatabase& folderDB(dbCore->FolderDB());
 
     // FolderDatabase might already have an entry? Unclear...
-    uint64_t subFolderId =
-        MOZ_TRY(folderDB.GetFolderChildNamed(mFolderId, actualName));
-    if (subFolderId == 0) {
-      rv = folderDB.InsertFolder(mFolderId, actualName, &subFolderId);
+    mozilla::Maybe<uint64_t> subFolderId =
+        MOZ_TRY(folderDB.GetFolderChildNamed(Some(mFolderId), actualName));
+    uint64_t subFolderFinalId;
+    if (subFolderId) {
+      subFolderFinalId = subFolderId.value();
+    } else {
+      rv = folderDB.InsertFolder(mFolderId, actualName, &subFolderFinalId);
       NS_ENSURE_SUCCESS(rv, rv);
     }
 
@@ -3488,7 +3491,7 @@ NS_IMETHODIMP nsMsgDBFolder::AddSubfolder(const nsACString& name,
     folder = do_CreateInstance(contractId.get(), &rv);
     NS_ENSURE_SUCCESS(rv, rv);
 
-    rv = folder->InitWithFolderId(subFolderId);
+    rv = folder->InitWithFolderId(subFolderFinalId);
     NS_ENSURE_SUCCESS(rv, rv);
 
     folder->SetParent(this);

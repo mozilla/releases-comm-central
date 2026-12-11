@@ -1,3 +1,6 @@
+INSERT INTO folders (id, parent, name) VALUES
+  (1, NULL, 'server1');
+
 INSERT INTO messages (messageId, date, sender, subject, flags) VALUES
   ('message1@invalid', UNIXEPOCH('2013-09-15') * 1000000, '"Otto Muller" <otto@invalid>', 'Organized 3rd generation alliance', 1),
   ('message2@invalid', UNIXEPOCH('2015-01-20') * 1000000, '"Angus Murphy" <angus@invalid>', 'Intuitive 24/7 hardware', 0),

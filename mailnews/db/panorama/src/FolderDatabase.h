@@ -26,13 +26,20 @@ class FolderDatabase : public nsIFolderDatabase {
   Result<nsCString, nsresult> GetFolderPath(uint64_t folderId);
   Result<uint32_t, nsresult> GetFolderFlags(uint64_t folderId);
 
-  Result<uint64_t, nsresult> GetFolderParent(uint64_t folderId);
-  // Returns children sorted. Can pass folderId=0 to get root folders.
-  Result<nsTArray<uint64_t>, nsresult> GetFolderChildren(uint64_t folderId);
-  Result<uint64_t, nsresult> GetFolderChildNamed(uint64_t folderId,
-                                                 nsACString const& childName);
+  Result<Maybe<uint64_t>, nsresult> GetFolderParent(uint64_t folderId);
+  // Returns children sorted. Can pass folderId=Nothing() to get root folders.
+  Result<nsTArray<uint64_t>, nsresult> GetFolderChildren(
+      Maybe<uint64_t> folderId);
+  // Looks for a child with the given name. Can pass folderId=Nothing() to
+  // search a root folder. Returns Nothing() if no matching child was found.
+  Result<Maybe<uint64_t>, nsresult> GetFolderChildNamed(
+      Maybe<uint64_t> folderId, nsACString const& childName);
   Result<uint64_t, nsresult> GetFolderRoot(uint64_t folderId);
-  Result<nsTArray<uint64_t>, nsresult> GetFolderDescendants(uint64_t folderId);
+  // Returns all descendants (children, grandchildren, etc.) of the given
+  // folder. Can pass folderId=Nothing() to include (and start with) root
+  // folders.
+  Result<nsTArray<uint64_t>, nsresult> GetFolderDescendants(
+      Maybe<uint64_t> folderId);
   Result<nsTArray<uint64_t>, nsresult> GetFolderAncestors(uint64_t folderId);
 
   Result<Maybe<uint64_t>, nsresult> GetFolderOrdinal(uint64_t folderId);
@@ -66,27 +73,27 @@ class FolderDatabase : public nsIFolderDatabase {
                                    nsTArray<uint64_t>& searchFolderIds);
 
   Result<nsTArray<uint64_t>, nsresult> GetFolderChildrenUnsorted(
-      uint64_t folderId);
+      Maybe<uint64_t> folderId);
 
  private:
   FolderComparator mComparator;
 
   nsresult InternalLoadFolders();
 
-  nsresult InternalInsertFolder(uint64_t aParent, const nsACString& aName,
-                                uint64_t* aChild);
+  nsresult InternalInsertFolder(Maybe<uint64_t> aParent,
+                                const nsACString& aName, uint64_t* aChild);
   nsresult InternalDeleteFolder(uint64_t aFolder);
 
   nsresult SaveOrdinals(nsTArray<uint64_t> const& aFolders);
 
-  nsresult InternalAppendDescendants(uint64_t folderId,
+  nsresult InternalAppendDescendants(Maybe<uint64_t> folderId,
                                      nsTArray<uint64_t>& descendants);
 
   // Folder data we want cached.
   struct CachedFolder {
     uint64_t id{0};
-    uint64_t parent{0};
-    Maybe<uint64_t> ordinal;
+    Maybe<uint64_t> parent{Nothing()};
+    Maybe<uint64_t> ordinal{Nothing()};
     nsAutoCString name;
     uint32_t flags{0};
   };

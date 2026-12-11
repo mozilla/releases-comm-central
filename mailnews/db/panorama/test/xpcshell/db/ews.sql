@@ -1,5 +1,5 @@
 INSERT INTO folders (id, parent, name, flags) VALUES
-  (1, 0, 'server1', 0),
+  (1, NULL, 'server1', 0),
   (2, 1, 'Inbox', 4100),
   (3, 1, 'Deleted Items', 260),
   (4, 1, 'Drafts', 1028),

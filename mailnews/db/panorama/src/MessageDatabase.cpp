@@ -2,6 +2,13 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+/**
+ * TODO (bug 2085822):
+ *  - port documentation over
+ *  - fix failing test(s)
+ *  - return maybes if child doesn't exist for bonus points
+ */
+
 #include "MessageDatabase.h"
 
 #include "DatabaseCore.h"
@@ -66,21 +73,21 @@ NS_IMETHODIMP MessageDatabase::AddMessage(
     nsMsgPriorityValue aPriority, nsMsgKey* aKey) {
   NS_ENSURE_ARG_POINTER(aKey);
 
+  // NOTE: THIS THREADING STUFF IS AN UNSUSTAINABLE HACK!
+  // It assumes that parent messages are already in the database.
+  // Fine for now, but we can't assume that'll be the case out in
+  // Real-Life Land (tm).
+  // For now, threadId is the key of root message, but assume
+  // that threads will one day have their own IDs!
+  Maybe<nsMsgKey> threadId = Nothing();
+  Maybe<nsMsgKey> parentId = Nothing();
+  if (aReferences.Length() > 0) {
+    threadId = Some(FindByMessageId(aReferences[0]));
+    parentId = Some(FindByMessageId(aReferences.LastElement()));
+  }
+
   CachedMsg cached;
   {
-    // NOTE: THIS THREADING STUFF IS AN UNSUSTAINABLE HACK!
-    // It assumes that parent messages are already in the database.
-    // Fine for now, but we can't assume that'll be the case out in
-    // Real-Life Land (tm).
-    // For now, threadId is the key of root message, but assume
-    // that threads will one day have their own IDs!
-    nsMsgKey threadId = 0;
-    nsMsgKey parentId = 0;
-    if (aReferences.Length() > 0) {
-      threadId = FindByMessageId(aReferences[0]);
-      parentId = FindByMessageId(aReferences.LastElement());
-    }
-
     nsCOMPtr<mozIStorageStatement> stmt;
     // Duplicate statement! Also in FolderMigrator::SetupAndRun.
     nsresult rv = DatabaseCore::GetStatement("AddMessage"_ns,
@@ -94,8 +101,16 @@ NS_IMETHODIMP MessageDatabase::AddMessage(
     mozStorageStatementScoper scoper(stmt);
 
     stmt->BindInt64ByName("folderId"_ns, aFolderId);
-    stmt->BindInt32ByName("threadId"_ns, threadId);
-    stmt->BindInt32ByName("threadParent"_ns, parentId);
+    if (threadId) {
+      stmt->BindInt32ByName("threadId"_ns, threadId.value());
+    } else {
+      stmt->BindNullByName("threadId"_ns);
+    }
+    if (parentId) {
+      stmt->BindInt32ByName("threadParent"_ns, parentId.value());
+    } else {
+      stmt->BindNullByName("threadParent"_ns);
+    }
     stmt->BindUTF8StringByName("messageId"_ns,
                                MOZ_TRY(DatabaseUtils::Normalize(aMessageId)));
     stmt->BindInt64ByName("date"_ns, aDate);
@@ -126,8 +141,10 @@ NS_IMETHODIMP MessageDatabase::AddMessage(
     uint32_t len;
     cached.key = (nsMsgKey)stmt->AsInt64(0);
     cached.folderId = stmt->AsInt64(1);
-    cached.threadId = (nsMsgKey)stmt->AsInt64(2);
-    cached.threadParent = (nsMsgKey)stmt->AsInt64(3);
+    // We set the thread ID on `cached` separately later, since we need to know
+    // the message ID/key to figure out its final value.
+    cached.threadParent =
+        stmt->IsNull(3) ? Nothing() : Some((nsMsgKey)stmt->AsInt64(3));
     cached.messageId = stmt->AsSharedUTF8String(4, &len);
     cached.date = (PRTime)stmt->AsInt64(5);
     cached.sender = stmt->AsSharedUTF8String(6, &len);
@@ -141,7 +158,10 @@ NS_IMETHODIMP MessageDatabase::AddMessage(
 
   // For root messages, we need to update the threadId to be the msgKey,
   // as we didn't have it when we did the main insert.
-  if (cached.threadId == 0) {
+  // TODO: We should do this in the same transaction as the insertion statement,
+  // so that e.g. a crash doesn't leave us in an awkward state. See
+  // https://bugzilla.mozilla.org/show_bug.cgi?id=2104508
+  if (threadId.isNothing()) {
     nsCOMPtr<mozIStorageStatement> stmt;
     nsresult rv = DatabaseCore::GetStatement(
         "SetThreadIdToId"_ns,
@@ -155,6 +175,8 @@ NS_IMETHODIMP MessageDatabase::AddMessage(
 
     // Reflect in the cached data.
     cached.threadId = cached.key;
+  } else {
+    cached.threadId = threadId.value();
   }
 
   // Add to cache.
@@ -298,7 +320,8 @@ nsresult MessageDatabase::ListOfflineKeys(uint64_t aFolderId,
   return NS_OK;
 }
 
-nsresult MessageDatabase::ListThreadKeys(uint64_t folderId, uint64_t parent,
+nsresult MessageDatabase::ListThreadKeys(uint64_t folderId,
+                                         Maybe<uint64_t> parent,
                                          uint64_t threadId,
                                          nsTArray<nsMsgKey>& keys) {
   keys.Clear();
@@ -314,7 +337,7 @@ nsresult MessageDatabase::ListThreadKeys(uint64_t folderId, uint64_t parent,
       "  SELECT"
       "    m.id, m.threadParent, p.level + 1 AS next_level, m.folderId"
       "  FROM"
-      "    messages m, parents p ON m.threadParent = p.id"
+      "    messages m, parents p ON m.threadParent IS p.id"
       "  WHERE threadId = :threadId"
       "  ORDER BY next_level DESC, m.id"
       ")"
@@ -323,12 +346,18 @@ nsresult MessageDatabase::ListThreadKeys(uint64_t folderId, uint64_t parent,
   NS_ENSURE_SUCCESS(rv, rv);
   mozStorageStatementScoper scoper(stmt);
   stmt->BindInt64ByName("folderId"_ns, folderId);
-  stmt->BindInt64ByName("parent"_ns, parent);
+  if (parent) {
+    stmt->BindInt64ByName("parent"_ns, parent.value());
+  } else {
+    stmt->BindNullByName("parent"_ns);
+  }
   stmt->BindInt64ByName("threadId"_ns, threadId);
 
   bool hasResult;
-  while (NS_SUCCEEDED(stmt->ExecuteStep(&hasResult)) && hasResult) {
+  MOZ_TRY(stmt->ExecuteStep(&hasResult));
+  while (hasResult) {
     keys.AppendElement((nsMsgKey)(stmt->AsInt64(0)));
+    MOZ_TRY(stmt->ExecuteStep(&hasResult));
   }
 
   return NS_OK;
@@ -464,8 +493,11 @@ nsresult MessageDatabase::FetchMsg(nsMsgKey key, CachedMsg& cached) {
   uint32_t len;
   cached.key = (nsMsgKey)stmt->AsInt64(0);
   cached.folderId = stmt->AsInt64(1);
+  // If the message has already been persisted, it shouldn't be possible for its
+  // thread ID to be NULL.
   cached.threadId = (nsMsgKey)stmt->AsInt64(2);
-  cached.threadParent = (nsMsgKey)stmt->AsInt64(3);
+  cached.threadParent =
+      stmt->IsNull(3) ? Nothing() : Some((nsMsgKey)stmt->AsInt64(3));
   cached.messageId = stmt->AsSharedUTF8String(4, &len);
   cached.date = (PRTime)stmt->AsInt64(5);
   cached.sender = stmt->AsSharedUTF8String(6, &len);
@@ -969,7 +1001,11 @@ nsresult MessageDatabase::GetMessageThreadId(nsMsgKey key, nsMsgKey& threadId) {
 nsresult MessageDatabase::GetMessageThreadParent(nsMsgKey key,
                                                  nsMsgKey& threadParent) {
   CachedMsg* cached = MOZ_TRY(EnsureCached(key));
-  threadParent = cached->threadParent;
+  // This method and the ones surrounding it are only called at the XPCOM
+  // boundary, so let's do the translation here (we could make this method
+  // return a `Result<Maybe<...>>` but that'd break consistency with other
+  // methods in this section).
+  threadParent = cached->threadParent.valueOr(nsMsgKey_None);
   return NS_OK;
 }
 

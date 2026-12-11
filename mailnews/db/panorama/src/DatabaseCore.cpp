@@ -176,6 +176,12 @@ nsresult DatabaseCore::EnsureConnection() {
 
   rv = sConnection->ExecuteSimpleSQL("PRAGMA cache_size=-200000;"_ns);
   NS_ENSURE_SUCCESS(rv, rv);
+
+  // Foreign key constraints need to be enabled explicitly, on a per-connection
+  // basis.
+  rv = sConnection->ExecuteSimpleSQL("PRAGMA foreign_keys=ON;"_ns);
+  NS_ENSURE_SUCCESS(rv, rv);
+
   RefPtr<TagsMatchFunction> tagsInclude = new TagsMatchFunction(true);
   sConnection->CreateFunction("tags_include"_ns, 2, tagsInclude);
   RefPtr<TagsMatchFunction> tagsExclude = new TagsMatchFunction(false);
@@ -204,6 +210,11 @@ nsresult DatabaseCore::CreateNewDatabase() {
         flags INTEGER DEFAULT 0, \
         UNIQUE(parent, name) \
       );"_ns);
+  NS_ENSURE_SUCCESS(rv, rv);
+  // With SQLite, NULLs don't conflict with each other, so we need a separate
+  // unique constraint on root folder name.
+  rv = sConnection->ExecuteSimpleSQL(
+      "CREATE UNIQUE INDEX root_folder_name ON folders(name) WHERE parent IS NULL"_ns);
   NS_ENSURE_SUCCESS(rv, rv);
   rv = sConnection->ExecuteSimpleSQL(
       "CREATE TABLE folder_properties ( \
@@ -530,7 +541,7 @@ class FolderMigrator final : public nsIRunnable, mozIStorageStatementCallback {
     nsCString storeToken;
     uint32_t messageSize;
     nsMsgKey threadId;
-    nsMsgKey threadParent;
+    Maybe<nsMsgKey> threadParent;
   };
   nsCOMPtr<nsIMsgDatabase> mDB;
   nsCOMPtr<nsIMsgEnumerator> mEnumerator;
@@ -682,11 +693,9 @@ class FolderMigrator final : public nsIRunnable, mozIStorageStatementCallback {
         // The first thread was always stored as -2.
         data.threadId = 1;
       }
-      message->GetThreadParent(&data.threadParent);
-      if (data.threadParent == 0xffffffff) {
-        // No parent.
-        data.threadParent = 0;
-      }
+      nsMsgKey threadParent;
+      message->GetThreadParent(&threadParent);
+      data.threadParent = XPCOMToMaybe(threadParent, nsMsgKey_None);
       message->GetStoreToken(data.storeToken);
       message->GetMessageSize(&data.messageSize);
       mMessageData.AppendElement(data);
@@ -770,14 +779,19 @@ class FolderMigrator final : public nsIRunnable, mozIStorageStatementCallback {
         nsCOMPtr<mozIStorageBindingParams> params;
         mParamsArray->NewBindingParams(getter_AddRefs(params));
         params->BindInt64ByName("id"_ns, mNewMessageKeys[i]);
-        int64_t newThreadId = 0;
-        int64_t newThreadParent = 0;
-        if (mMessageKeyMap.Get(mMessageData[i].threadId, &newThreadId) &&
-            (mMessageData[i].threadParent == 0 ||
-             mMessageKeyMap.Get(mMessageData[i].threadParent,
-                                &newThreadParent))) {
-          params->BindInt64ByName("threadId"_ns, newThreadId);
-          params->BindInt64ByName("threadParent"_ns, newThreadParent);
+
+        Maybe<nsMsgKey> threadParent = mMessageData[i].threadParent;
+        int64_t threadId = 0;
+        if (mMessageKeyMap.Get(mMessageData[i].threadId, &threadId) &&
+            (threadParent.isNothing() ||
+             mMessageKeyMap.Get(threadParent.value()))) {
+          if (threadParent) {
+            params->BindInt64ByName("threadParent"_ns, threadParent.value());
+          } else {
+            params->BindNullByName("threadParent"_ns);
+          }
+
+          params->BindInt64ByName("threadId"_ns, threadId);
           mParamsArray->AddParams(params);
         }
       }
@@ -911,10 +925,14 @@ NS_IMETHODIMP DatabaseCore::CreateNewDB(nsIMsgFolder* aFolder,
   uint64_t parentId;
   MOZ_TRY(msgParent->GetId(&parentId));
 
-  // I think the folder should be in the DB by now, but add it if it's not.
-  uint64_t folderId = MOZ_TRY(FolderDB().GetFolderChildNamed(parentId, name));
-  if (folderId == 0) {
-    nsresult rv = FolderDB().InsertFolder(parentId, name, &folderId);
+  // (BenC) I think the folder should be in the DB by now, but add it if it's
+  // not.
+  Maybe<uint64_t> parent = XPCOMToMaybe(parentId, (uint64_t)0);
+  Maybe<uint64_t> folderId =
+      MOZ_TRY(FolderDB().GetFolderChildNamed(parent, name));
+  if (folderId.isNothing()) {
+    uint64_t dummy;
+    nsresult rv = FolderDB().InsertFolder(parentId, name, &dummy);
     NS_ENSURE_SUCCESS(rv, rv);
   }
 
