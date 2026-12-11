@@ -71,7 +71,7 @@ add_task(async function appendSmallMessage() {
     gInbox,
     null /* msgToReplace*/,
     false /* isDraftOrTemplate */,
-    0 /* message flags */,
+    Ci.nsMsgMessageFlags.Read /* message flags, as in the file */,
     "" /* keywords */,
     copyListener,
     false
