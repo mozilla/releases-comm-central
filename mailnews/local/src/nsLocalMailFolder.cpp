@@ -66,6 +66,13 @@
 using mozilla::Preferences;
 using namespace mozilla::StaticPrefs;
 
+// Flags whose value CopyFileMessage() takes from the caller instead of the
+// file's X-Mozilla-Status header, either because the caller knows better or
+// because the file is untrusted.
+static const uint32_t kCopyFileCallerFlags =
+    nsMsgMessageFlags::New | nsMsgMessageFlags::Read |
+    nsMsgMessageFlags::Marked | nsMsgMessageFlags::FeedMsg;
+
 //////////////////////////////////////////////////////////////////////////////
 // nsLocal
 /////////////////////////////////////////////////////////////////////////////
@@ -94,6 +101,7 @@ nsLocalMailCopyState::nsLocalMailCopyState()
       m_isMove(false),
       m_isFolder(false),
       m_addXMozillaHeaders(false),
+      m_copiedBytes(0),
       m_copyingMultipleMessages(false),
       m_allowUndo(false),
       m_writeFailed(false),
@@ -1688,13 +1696,15 @@ nsMsgLocalMailFolder::CopyFileMessage(nsIFile* aFile, nsIMsgDBHdr* msgToReplace,
     //    shouldn't have one, but they are out there in the wild (e.g.
     //    previous versions of TB would include a "From " line in emails
     //    saved out to a file).
-    // 2. X-Mozilla-* headers. If they aren't present, we'll ask for them
-    //    to be added during the copy process.
+    // 2. X-Mozilla-* headers. The message store updates the first of each
+    //    in place, and a reparse takes the flags and keywords from the first
+    //    ones. The file's own are kept if that makes them the ones used,
+    //    otherwise all of ours are added in front. Either way they get the
+    //    final flags as the message is copied.
     int64_t msgStart = 0;
     if (NS_SUCCEEDED(rv) && inputStream) {
-      // X-Mozilla-* headers, if present, appear early. So 2KB should be
-      // enough.
-      mozilla::Buffer<char> buf(2048);
+      // Enough to hold the whole header block of nearly every message.
+      mozilla::Buffer<char> buf(16384);
       uint32_t n;
       rv = inputStream->Read(buf.Elements(), buf.Length(), &n);
 
@@ -1708,20 +1718,88 @@ nsMsgLocalMailFolder::CopyFileMessage(nsIFile* aFile, nsIMsgDBHdr* msgToReplace,
           data = data.From(firstLine.Length());
         }
 
-        // Are there any X-Mozilla-(Status|Status2|Keys) headers?
-        // If not, we'll ask for them to be added.
-        mCopyState->m_addXMozillaHeaders = true;
+        // The message store only looks for X-Mozilla-* headers in the first
+        // 512 bytes, which includes the "From " line it adds (about 35 bytes)
+        // and any '>' it adds to escape "From " lines.
+        constexpr uint32_t kHeaderLimit = 400;
+
+        struct XMozillaHeader {
+          uint32_t count = 0;
+          // Whether all of them are well-formed, in the expected case and
+          // early enough for the message store to find.
+          bool usable = true;
+          int64_t valueOffset = 0;
+          // The first non-empty value, which is the one a reparse uses.
+          nsAutoCString value;
+        };
+        XMozillaHeader status, status2, keys;
+        auto noteHeader = [&](XMozillaHeader& found,
+                              HeaderReader::Hdr const& hdr, const char* name,
+                              uint32_t digits) {
+          found.count++;
+          auto const raw = hdr.RawValue(data);
+          found.usable &= hdr.Name(data).Equals(name) &&
+                          hdr.pos + hdr.len <= kHeaderLimit &&
+                          (!digits || (raw.Length() == digits &&
+                                       MsgIsHex(raw.BeginReading(), digits)));
+          found.valueOffset = hdr.pos + hdr.rawValOffset;
+          if (found.value.IsEmpty()) {
+            found.value = hdr.Value(data);
+            found.value.Trim(" \t\r\n");
+          }
+        };
         HeaderReader rdr;
         rdr.Parse(data, [&](HeaderReader::Hdr const& hdr) {
           auto const name = hdr.Name(data);
-          if (name.EqualsLiteral(X_MOZILLA_STATUS) ||
-              name.EqualsLiteral(X_MOZILLA_STATUS2) ||
-              name.EqualsLiteral("X-Mozilla-Keys")) {
-            mCopyState->m_addXMozillaHeaders = false;
-            return false;  // Early out.
+          if (name.EqualsIgnoreCase(X_MOZILLA_STATUS)) {
+            noteHeader(status, hdr, X_MOZILLA_STATUS, 4);
+          } else if (name.EqualsIgnoreCase(X_MOZILLA_STATUS2)) {
+            noteHeader(status2, hdr, X_MOZILLA_STATUS2, 8);
+          } else if (name.EqualsIgnoreCase(HEADER_X_MOZILLA_KEYWORDS)) {
+            noteHeader(keys, hdr, HEADER_X_MOZILLA_KEYWORDS, 0);
           }
           return true;  // Continue scanning headers.
         });
+
+        uint32_t fileFlags = 0;
+        if (status.value.Length() == 4) {
+          fileFlags |=
+              static_cast<uint32_t>(MsgUnhex(status.value.get(), 4)) & 0xFFFF;
+        }
+        if (status2.value.Length() == 8) {
+          fileFlags |= static_cast<uint32_t>(MsgUnhex(status2.value.get(), 8)) &
+                       0xFFFF0000;
+        }
+        uint32_t storeFlags = fileFlags;
+        if (!msgToReplace) {
+          storeFlags = ((fileFlags & ~kCopyFileCallerFlags) |
+                        (newMsgFlags & kCopyFileCallerFlags)) &
+                       ~nsMsgMessageFlags::RuntimeOnly;
+        }
+
+        bool keepHeaders = rdr.IsComplete() && status.count == 1 &&
+                           status2.count == 1 && status.usable &&
+                           status2.usable &&
+                           (!keys.count || (keys.count == 1 && keys.usable));
+        mCopyState->m_addXMozillaHeaders = !keepHeaders;
+        mCopyState->m_xMozillaKeywords = keys.value;
+        if (!keepHeaders && (!msgToReplace || !status.value.IsEmpty() ||
+                             !status2.value.IsEmpty())) {
+          mCopyState->m_xMozillaStatusFlags = mozilla::Some(storeFlags);
+        }
+        if (keepHeaders && (storeFlags & 0xFFFF) != (fileFlags & 0xFFFF)) {
+          mCopyState->m_headerPatches.AppendElement(
+              nsLocalMailCopyState::HeaderPatch{
+                  status.valueOffset,
+                  nsPrintfCString("%4.4x", storeFlags & 0xFFFF)});
+        }
+        if (keepHeaders &&
+            (storeFlags & 0xFFFF0000) != (fileFlags & 0xFFFF0000)) {
+          mCopyState->m_headerPatches.AppendElement(
+              nsLocalMailCopyState::HeaderPatch{
+                  status2.valueOffset,
+                  nsPrintfCString("%8.8x", storeFlags & 0xFFFF0000)});
+        }
 
         // Seek back to beginning of message, ready for copying,
         // If we did find an initial "From ", skip to the next line.
@@ -1857,7 +1935,11 @@ nsresult nsMsgLocalMailFolder::WriteStartOfNewMessage() {
 
     // Insert an X-Mozilla-Status header.
     char statusStrBuf[50];
-    if (mCopyState->m_curCopyIndex < mCopyState->m_messages.Length()) {
+    if (mCopyState->m_xMozillaStatusFlags) {
+      PR_snprintf(statusStrBuf, sizeof(statusStrBuf),
+                  X_MOZILLA_STATUS_FORMAT MSG_LINEBREAK,
+                  *mCopyState->m_xMozillaStatusFlags & 0x0000FFFF);
+    } else if (mCopyState->m_curCopyIndex < mCopyState->m_messages.Length()) {
       uint32_t dbFlags = 0;
       mCopyState->m_messages[mCopyState->m_curCopyIndex]->GetFlags(&dbFlags);
 
@@ -1878,7 +1960,9 @@ nsresult nsMsgLocalMailFolder::WriteStartOfNewMessage() {
     }
 
     // Insert an X-Mozilla-Status2 header.
-    result = "X-Mozilla-Status2: 00000000" MSG_LINEBREAK;
+    result = nsPrintfCString(
+        X_MOZILLA_STATUS2_FORMAT MSG_LINEBREAK,
+        mCopyState->m_xMozillaStatusFlags.valueOr(0) & 0xFFFF0000);
     mCopyState->m_fileStream->Write(result.get(), result.Length(),
                                     &bytesWritten);
     if (mCopyState->m_parseMsgState) {
@@ -1886,8 +1970,10 @@ nsresult nsMsgLocalMailFolder::WriteStartOfNewMessage() {
                                                     result.Length());
     }
 
-    // Insert an X-Mozilla-Keys header.
-    result = X_MOZILLA_KEYWORDS;
+    // Insert an X-Mozilla-Keys header, with room for in-place edits.
+    result = nsPrintfCString(HEADER_X_MOZILLA_KEYWORDS ": %-*s" MSG_LINEBREAK,
+                             X_MOZILLA_KEYWORDS_BLANK_LEN,
+                             mCopyState->m_xMozillaKeywords.get());
     mCopyState->m_fileStream->Write(result.get(), result.Length(),
                                     &bytesWritten);
     if (mCopyState->m_parseMsgState) {
@@ -2018,6 +2104,25 @@ bool nsMsgLocalMailFolder::CopyLine(mozilla::Span<const char> line) {
     AlertFolderError(this, "copyMsgWriteFailed"_ns, feedback);
     mCopyState->m_writeFailed = true;
     return false;  // Stop processing!
+  }
+
+  // Put the final flags into X-Mozilla-Status headers kept from the file.
+  nsAutoCString patchedLine;
+  if (!mCopyState->m_headerPatches.IsEmpty()) {
+    int64_t lineStart = mCopyState->m_copiedBytes;
+    mCopyState->m_copiedBytes += line.Length();
+    patchedLine.Assign(line.data(), line.Length());
+    for (auto const& patch : mCopyState->m_headerPatches) {
+      int64_t pos = patch.offset - lineStart;
+      if (pos >= 0 && pos + patch.value.Length() <= line.Length()) {
+        patchedLine.Replace(pos, patch.value.Length(), patch.value);
+      }
+    }
+    mCopyState->m_headerPatches.RemoveElementsBy([&](auto const& patch) {
+      return patch.offset < mCopyState->m_copiedBytes;
+    });
+    line = mozilla::Span<const char>(patchedLine.BeginReading(),
+                                     patchedLine.Length());
   }
 
   // Feed it to the messagestore.
@@ -2291,17 +2396,10 @@ nsMsgLocalMailFolder::EndCopy(bool aCopySucceeded) {
           CopyPropertiesToMsgHdr(newHdr, mCopyState->m_message,
                                  mCopyState->m_isMove);
         } else {
-          // Flags whose value is set by the caller instead of being taken
-          // from the file's X-Mozilla-Status header, either because the
-          // caller knows better or because the file is untrusted. Other
-          // parsed flags (for example nsMsgMessageFlags::Queued or
+          // Other parsed flags (for example nsMsgMessageFlags::Queued or
           // nsMsgMessageFlags::MDNReportSent) are preserved.
-          uint32_t enforcedFlags =
-              nsMsgMessageFlags::New | nsMsgMessageFlags::Read |
-              nsMsgMessageFlags::Marked | nsMsgMessageFlags::FeedMsg;
-
-          newHdr->SetFlags((newFlags & ~enforcedFlags) |
-                           (mCopyState->m_flags & enforcedFlags));
+          newHdr->SetFlags((newFlags & ~kCopyFileCallerFlags) |
+                           (mCopyState->m_flags & kCopyFileCallerFlags));
         }
 
         // Add the new header to the database.

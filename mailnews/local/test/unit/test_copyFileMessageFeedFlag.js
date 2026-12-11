@@ -4,9 +4,14 @@
 /**
  * Tests that copyFileMessage() doesn't take the FeedMsg flag from an
  * X-Mozilla-Status header in the file, but still honours it when the caller
- * asks for it.
+ * asks for it. Also tests that the flag stays that way after the folder
+ * summary is rebuilt from the message store, including for files with
+ * crafted X-Mozilla-Status headers, and that tags survive a rebuild too.
  */
 
+const { NetUtil } = ChromeUtils.importESModule(
+  "resource://gre/modules/NetUtil.sys.mjs"
+);
 const { PromiseTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/PromiseTestUtils.sys.mjs"
 );
@@ -23,20 +28,57 @@ const MESSAGE =
   "\r\n" +
   "Hello\r\n";
 
+// Messages trying to get FeedMsg past the store update, by putting the header
+// where it is easy to miss.
+const CRAFTED_STATUS_HEADERS = [
+  // Lowercase name, and X-Mozilla-Keys so no X-Mozilla-* headers get added.
+  "X-Mozilla-Keys: \r\nx-mozilla-status: 0040\r\n",
+  // The first of duplicate headers is the one a summary rebuild uses.
+  "X-Mozilla-Status: 0040\r\nX-Mozilla-Status: 0001\r\n" +
+    "X-Mozilla-Status2: 00000000\r\n",
+  // Past the start of the header block.
+  `X-Mozilla-Keys: ${" ".repeat(600)}\r\nX-Mozilla-Status: 0040\r\n`,
+];
+
 let msgFile;
 
 add_setup(async function () {
   localAccountUtils.loadLocalMailAccount();
-  const path = PathUtils.join(PathUtils.tempDir, "feedflag.eml");
-  await IOUtils.writeUTF8(path, MESSAGE);
-  msgFile = await IOUtils.getFile(path);
-  registerCleanupFunction(() => IOUtils.remove(path));
+  msgFile = await writeMessageFile("feedflag.eml", MESSAGE);
 });
 
-async function copyFile(flags) {
+async function writeMessageFile(name, content) {
+  const path = PathUtils.join(PathUtils.tempDir, name);
+  await IOUtils.writeUTF8(path, content);
+  registerCleanupFunction(() => IOUtils.remove(path));
+  return IOUtils.getFile(path);
+}
+
+async function rebuildSummary(folder) {
+  folder.msgDatabase.forceClosed();
+  folder.msgDatabase = null;
+  await IOUtils.remove(folder.summaryFile.path);
+  const listener = new PromiseTestUtils.PromiseUrlListener();
+  folder.parseFolder(listener);
+  await listener.promise;
+}
+
+function getStoredMessage(hdr) {
+  const stream = hdr.folder.getMsgInputStream(hdr);
+  const content = NetUtil.readInputStreamToString(stream, stream.available());
+  stream.close();
+  return content;
+}
+
+// Message keys can change in a rebuild, store tokens don't.
+function getMsgHdrByToken(folder, token) {
+  return [...folder.messages].find(m => m.storeToken == token);
+}
+
+async function copyFile(flags, file = msgFile) {
   const copyListener = new PromiseTestUtils.PromiseCopyListener();
   MailServices.copy.copyFileMessage(
-    msgFile,
+    file,
     localAccountUtils.inboxFolder,
     null,
     false,
@@ -69,5 +111,100 @@ add_task(async function test_feedFlagFromCallerKept() {
   Assert.ok(
     hdr.flags & Ci.nsMsgMessageFlags.FeedMsg,
     "FeedMsg flag passed by the caller should be set"
+  );
+});
+
+// The flags in the message store should match the database, so a summary
+// rebuild doesn't bring back FeedMsg from the file.
+add_task(async function test_feedFlagNotRestoredByRebuild() {
+  const inbox = localAccountUtils.inboxFolder;
+  const notFeedToken = (await copyFile(Ci.nsMsgMessageFlags.Read)).storeToken;
+  const feedToken = (await copyFile(Ci.nsMsgMessageFlags.FeedMsg)).storeToken;
+
+  await rebuildSummary(inbox);
+
+  const notFeedHdr = getMsgHdrByToken(inbox, notFeedToken);
+  Assert.ok(
+    !(notFeedHdr.flags & Ci.nsMsgMessageFlags.FeedMsg),
+    "FeedMsg flag from the file should not be set after a rebuild"
+  );
+  Assert.ok(
+    notFeedHdr.flags & Ci.nsMsgMessageFlags.Read,
+    "Read flag passed by the caller should be set after a rebuild"
+  );
+  Assert.ok(
+    getMsgHdrByToken(inbox, feedToken).flags & Ci.nsMsgMessageFlags.FeedMsg,
+    "FeedMsg flag passed by the caller should be set after a rebuild"
+  );
+});
+
+// Crafted X-Mozilla-Status headers should not bring FeedMsg back either.
+add_task(async function test_craftedFeedFlagNotRestoredByRebuild() {
+  const inbox = localAccountUtils.inboxFolder;
+  const tokens = [];
+  for (const [i, headers] of CRAFTED_STATUS_HEADERS.entries()) {
+    const file = await writeMessageFile(
+      `crafted${i}.eml`,
+      headers + MESSAGE.replace(/^(X-Mozilla-Status2?: .*\r\n)+/, "")
+    );
+    const hdr = await copyFile(Ci.nsMsgMessageFlags.Read, file);
+    tokens.push(hdr.storeToken);
+  }
+
+  await rebuildSummary(inbox);
+
+  for (const [i, token] of tokens.entries()) {
+    const hdr = getMsgHdrByToken(inbox, token);
+    Assert.ok(
+      !(hdr.flags & Ci.nsMsgMessageFlags.FeedMsg),
+      `FeedMsg flag from crafted file ${i} should not be set after a rebuild`
+    );
+    Assert.equal(
+      hdr.subject,
+      "Not a feed",
+      `Crafted message ${i} should still be in the folder after a rebuild`
+    );
+  }
+});
+
+// The final flags should be in the message store right after the copy.
+add_task(async function test_finalFlagsInStore() {
+  let stored = getStoredMessage(await copyFile(Ci.nsMsgMessageFlags.Read));
+  Assert.deepEqual(
+    stored.match(/^X-Mozilla-Status:.*$/gim),
+    ["X-Mozilla-Status: 0001"],
+    "The file's X-Mozilla-Status header should have the final flags"
+  );
+
+  const file = await writeMessageFile(
+    "lowercase.eml",
+    MESSAGE.replace("X-Mozilla-Status:", "x-mozilla-status:")
+  );
+  stored = getStoredMessage(await copyFile(Ci.nsMsgMessageFlags.Read, file));
+  Assert.stringMatches(
+    stored,
+    /^X-Mozilla-Status: 0001\r?\n/,
+    "An added X-Mozilla-Status header should come first, with the final flags"
+  );
+});
+
+// Tags set after the copy should survive a rebuild, even when the file has an
+// X-Mozilla-Keys header the message store can't update.
+add_task(async function test_tagsSurviveRebuild() {
+  const inbox = localAccountUtils.inboxFolder;
+  const file = await writeMessageFile(
+    "keys.eml",
+    "x-mozilla-keys: $label1\r\n" + MESSAGE
+  );
+  const hdr = await copyFile(Ci.nsMsgMessageFlags.Read, file);
+  const token = hdr.storeToken;
+  inbox.addKeywordsToMessages([hdr], "$label2");
+
+  await rebuildSummary(inbox);
+
+  Assert.deepEqual(
+    getMsgHdrByToken(inbox, token).getStringProperty("keywords").split(" "),
+    ["$label1", "$label2"],
+    "Tags from the file and tags set later should be kept after a rebuild"
   );
 });

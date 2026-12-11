@@ -12,6 +12,7 @@
 #include "LineReader.h"
 #include "mozilla/Array.h"
 #include "mozilla/Attributes.h"
+#include "mozilla/Maybe.h"
 #include "nsMsgDBFolder.h" /* include the interface we are going to support */
 #include "nsICopyMessageListener.h"
 #include "nsIMsgMessageService.h"
@@ -62,6 +63,18 @@ struct nsLocalMailCopyState {
   bool m_isMove;
   bool m_isFolder;            // isFolder move/copy
   bool m_addXMozillaHeaders;  // Should prepend X-Mozilla-Status et al?
+  // CopyFileMessage() only: the flags and keywords for the prepended
+  // X-Mozilla-* headers.
+  mozilla::Maybe<uint32_t> m_xMozillaStatusFlags;
+  nsCString m_xMozillaKeywords;
+  // CopyFileMessage() only: new values for X-Mozilla-Status headers kept from
+  // the file, at offsets from the start of the copied data.
+  struct HeaderPatch {
+    int64_t offset;
+    nsCString value;
+  };
+  nsTArray<HeaderPatch> m_headerPatches;
+  int64_t m_copiedBytes;
   bool m_copyingMultipleMessages;
   bool m_allowUndo;
   bool m_writeFailed;
