@@ -7,19 +7,20 @@
 #include "MainThreadUtils.h"
 #include "ScopedNSSTypes.h"
 #include "cert.h"
+#include "mozilla/Components.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/mailnews/SMimeCertEmail.h"
 #include "nsCOMPtr.h"
 #include "nsICertPickDialogs.h"
 #include "nsIDialogParamBlock.h"
 #include "nsIInterfaceRequestor.h"
+#include "nsIStringBundle.h"
 #include "nsIX509CertValidity.h"
 #include "nsMemory.h"
 #include "nsMsgComposeSecure.h"
 #include "nsNSSCertificate.h"
 #include "nsNSSComponent.h"
 #include "nsNSSDialogHelper.h"
-#include "nsNSSCertHelper.h"
 #include "nsReadableUtils.h"
 #include "nsComponentManagerUtils.h"  // for do_CreateInstance
 #include "nsServiceManagerUtils.h"    // for do_GetService
@@ -50,8 +51,13 @@ CERTCertNicknames* getNSSCertNicknamesFromCertList(
   nsAutoString expiredString, notYetValidString;
   nsAutoString expiredStringLeadingSpace, notYetValidStringLeadingSpace;
 
-  GetPIPNSSBundleString("NicknameExpired", expiredString);
-  GetPIPNSSBundleString("NicknameNotYetValid", notYetValidString);
+  nsCOMPtr<nsIStringBundleService> sbs =
+      mozilla::components::StringBundle::Service();
+  nsCOMPtr<nsIStringBundle> bundle;
+  sbs->CreateBundle("chrome://messenger/locale/am-smime.properties",
+                    getter_AddRefs(bundle));
+  bundle->GetStringFromName("NicknameExpired", expiredString);
+  bundle->GetStringFromName("NicknameNotYetValid", notYetValidString);
 
   expiredStringLeadingSpace.Append(' ');
   expiredStringLeadingSpace.Append(expiredString);
