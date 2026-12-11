@@ -1168,7 +1168,7 @@ dependencies = [
  "mach2 0.6.0",
  "minidump-writer",
  "nix",
- "num-derive 0.4.2",
+ "num-derive",
  "num-traits",
  "rust_minidump_writer_linux",
  "windows-sys",
@@ -1187,7 +1187,7 @@ dependencies = [
  "mozannotation_server",
  "mozbuild",
  "nix",
- "num-derive 0.4.2",
+ "num-derive",
  "num-traits",
  "process_reader",
  "thiserror 2.0.12",
@@ -3665,7 +3665,7 @@ dependencies = [
  "jxl_macros",
  "jxl_simd",
  "jxl_transforms",
- "num-derive 0.4.2",
+ "num-derive",
  "num-traits",
  "thiserror 2.0.12",
 ]
@@ -4251,13 +4251,13 @@ dependencies = [
 
 [[package]]
 name = "minidump-common"
-version = "0.27.0"
+version = "0.28.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c8e6411f30cf59f8a4815820a9b5d0c38962a719f5c43f80f5afbb71e791af16"
+checksum = "5a711e07d3649e1570a5de13916c348c54f1cafa32367d99e1ed0dab2f4d192b"
 dependencies = [
  "bitflags 2.10.0",
  "debugid",
- "num-derive 0.5.999",
+ "num-derive",
  "num-traits",
  "range-map",
  "scroll",
@@ -4266,9 +4266,9 @@ dependencies = [
 
 [[package]]
 name = "minidump-writer"
-version = "0.14.0"
+version = "0.14.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ad9b7869846828f227170c73c786a7d460f3f87566bfa52327a7be1acce65104"
+checksum = "a3348d0b6932d5426d198c368a2617ecc2deb56ee47088dafdffe09a2525b196"
 dependencies = [
  "bitflags 2.10.0",
  "byteorder",
@@ -4965,13 +4965,6 @@ dependencies = [
  "proc-macro2",
  "quote",
  "syn",
-]
-
-[[package]]
-name = "num-derive"
-version = "0.5.999"
-dependencies = [
- "num-derive 0.4.2",
 ]
 
 [[package]]
@@ -6650,7 +6643,7 @@ dependencies = [
  "mozbuild",
  "new_debug_unreachable",
  "nsstring",
- "num-derive 0.4.2",
+ "num-derive",
  "num-integer",
  "num-traits",
  "num_cpus",
