@@ -562,7 +562,7 @@ class SMIMESink {
     this.send("MailMessage:SMIMEIgnoreStatusFrom", { originMimePartNumber });
   }
   signatureProcessingStarted(nestingLevel, msgNeckoURL) {
-    this.send("MailMessage.SignatureProcessingStarted", {
+    this.send("MailMessage:SignatureProcessingStarted", {
       nestingLevel,
       uri: msgNeckoURL,
     });
