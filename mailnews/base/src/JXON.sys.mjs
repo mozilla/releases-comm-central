@@ -84,11 +84,15 @@ export var JXON = new (function () {
 
     for (var nElId = nLevelStart; nElId < nLevelEnd; nElId++) {
       sProp = aCache[nElId].nodeName;
-      if (sProp == sValueProp || sProp == sAttributesProp) {
+      if (
+        sProp == sValueProp ||
+        sProp == sAttributesProp ||
+        sProp == "__proto__"
+      ) {
         sProp = sProp + sConflictSuffix;
       }
       vContent = createObjTree(aCache[nElId], nVerb, bFreeze, bNesteAttr);
-      if (!vResult.hasOwnProperty(sProp)) {
+      if (!Object.hasOwn(vResult, sProp)) {
         vResult[sProp] = vContent;
         vResult[sElementListPrefix + sProp] = [];
       }

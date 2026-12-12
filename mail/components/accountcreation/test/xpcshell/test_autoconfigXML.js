@@ -976,6 +976,53 @@ add_task(function test_skipping_unsupported_auth_methods() {
   Assert.equal(result.outgoing.auth, Ci.nsMsgAuthMethod.passwordCleartext);
 });
 
+add_task(function test_proto_element_does_not_replace_prototype() {
+  const configJXON = parseToJXON(`
+<clientConfig version="1.1">
+  <emailProvider id="example.com">
+    <domain>example.com</domain>
+    <incomingServer type="imap">
+      <hostname>imap.example.com</hostname>
+      <port>993</port>
+      <username>%EMAILADDRESS%</username>
+      <__proto__>
+        <socketType>plain</socketType>
+        <authentication>password-cleartext</authentication>
+      </__proto__>
+    </incomingServer>
+  </emailProvider>
+</clientConfig>`);
+
+  const incoming = configJXON.clientConfig.emailProvider.incomingServer;
+  Assert.ok(
+    !("socketType" in incoming),
+    "socketType from <__proto__> should not be reachable"
+  );
+  Assert.equal(
+    incoming.__proto___.socketType,
+    "plain",
+    "<__proto__> element should be stored as __proto___"
+  );
+  Assert.throws(
+    () => readFromXML(configJXON),
+    /need proper <socketType> in XML/,
+    "Config without own socketType should be rejected"
+  );
+});
+
+add_task(function test_hasOwnProperty_element() {
+  const jxon = parseToJXON(
+    "<root><hasOwnProperty>x</hasOwnProperty><a>1</a><a>2</a></root>"
+  );
+  Assert.equal(
+    jxon.root.hasOwnProperty,
+    "x",
+    "<hasOwnProperty> should be stored as a property"
+  );
+  Assert.equal(jxon.root.a, 1, "First <a> should be the property value");
+  Assert.deepEqual(jxon.root.$a, [1, 2], "All <a> should be in the list");
+});
+
 function parseToJXON(xmlString) {
   const domParser = new DOMParser();
   const xmlDocument = domParser.parseFromString(xmlString, "text/xml");
