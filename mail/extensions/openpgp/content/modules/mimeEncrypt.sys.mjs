@@ -68,7 +68,6 @@ PgpMimeEncrypt.prototype = {
   inStream: Cc["@mozilla.org/scriptableinputstream;1"].createInstance(
     Ci.nsIScriptableInputStream
   ),
-  msgCompFields: null,
   outStringStream: null,
 
   // 0: processing headers
@@ -131,7 +130,8 @@ PgpMimeEncrypt.prototype = {
     this.isDraft = isDraft;
     this.headers = headers;
 
-    this.msgCompFields = msgCompFields;
+    // Don't keep msgCompFields. It holds this object as its composeSecure, and
+    // the cycle collector can't see that reference, so the cycle would leak.
     this.outStringStream = Cc[
       "@mozilla.org/io/string-input-stream;1"
     ].createInstance(Ci.nsIStringInputStream);
@@ -141,7 +141,6 @@ PgpMimeEncrypt.prototype = {
     if (this.sendFlags & lazy.EnigmailConstants.SEND_VERBATIM) {
       this.recipientList = recipientList;
       this.msgIdentity = msgIdentity;
-      this.msgCompFields = msgCompFields;
       this.inputMode = 2;
       return;
     }
