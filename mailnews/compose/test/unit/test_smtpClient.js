@@ -55,6 +55,142 @@ add_task(async function testAbort() {
 });
 
 /**
+ * Test that a client uses the current `socketType` of the server for the next
+ * message, with an open connection and with a new one.
+ */
+add_task(async function testSocketTypeChange() {
+  for (const { label, messagesPerConnection, connections } of [
+    { label: "open connection", messagesPerConnection: 10, connections: 1 },
+    { label: "new connection", messagesPerConnection: 1, connections: 2 },
+  ]) {
+    info(`Testing with ${label}`);
+    const plainServer = setupServerDaemon();
+    plainServer.start();
+
+    const smtpServer = getBasicSmtpServer(plainServer.port);
+    smtpServer.socketType = Ci.nsMsgSocketType.plain;
+    Services.prefs.setIntPref(
+      `mail.smtpserver.${smtpServer.key}.max_messages_per_connection`,
+      messagesPerConnection
+    );
+    const identity = getSmtpIdentity("identity@foo.invalid", smtpServer);
+
+    const send = () => {
+      const listener = new PromiseTestUtils.PromiseMsgOutgoingListener();
+      smtpServer.sendMailMessage(
+        do_get_file("data/message1.eml"),
+        MailServices.headerParser.parseEncodedHeaderW("to@foo.invalid"),
+        [],
+        identity,
+        "from@foo.invalid",
+        null,
+        null,
+        false,
+        "<socket-type@foo.invalid>",
+        listener
+      );
+      return listener.promise;
+    };
+    const countCommands = name =>
+      [plainServer.playTransaction()]
+        .flat()
+        .flatMap(transaction => transaction.them)
+        .filter(command => command.startsWith(name)).length;
+
+    await send();
+    await send();
+    Assert.equal(
+      countCommands("EHLO"),
+      connections,
+      `${label}: the first two messages should use ${connections} connection(s)`
+    );
+
+    // The server doesn't support STARTTLS.
+    smtpServer.socketType = Ci.nsMsgSocketType.alwaysSTARTTLS;
+    await Assert.rejects(
+      send(),
+      err => err.message == Cr.NS_ERROR_FAILURE,
+      `${label}: sending should fail after the change to alwaysSTARTTLS`
+    );
+    Assert.equal(
+      countCommands("EHLO"),
+      connections + 1,
+      `${label}: the client should make a new connection after the change`
+    );
+    Assert.equal(
+      countCommands("MAIL"),
+      2,
+      `${label}: the client should not start to send the third message`
+    );
+
+    smtpServer.closeCachedConnections();
+    plainServer.stop();
+  }
+});
+
+/**
+ * Test that a client uses the current `authMethod` of the server for a new
+ * connection.
+ */
+add_task(async function testAuthMethodChange() {
+  const authServer = setupServerDaemon(d => {
+    const handler = new SMTP_RFC2821_handler(d);
+    handler.kUsername = "testuser";
+    handler.kPassword = "testpassword";
+    handler.kAuthRequired = true;
+    handler.kAuthSchemes = ["PLAIN", "CRAM-MD5"];
+    return handler;
+  });
+  authServer.start();
+
+  const smtpServer = getBasicSmtpServer(authServer.port);
+  smtpServer.username = "testuser";
+  smtpServer.password = "testpassword";
+  // Use a new connection for each message.
+  Services.prefs.setIntPref(
+    `mail.smtpserver.${smtpServer.key}.max_messages_per_connection`,
+    1
+  );
+  const identity = getSmtpIdentity("identity@foo.invalid", smtpServer);
+
+  for (const [authMethod, authCommand] of [
+    [
+      Ci.nsMsgAuthMethod.passwordCleartext,
+      `AUTH PLAIN ${AuthPLAIN.encodeLine("testuser", "testpassword")}`,
+    ],
+    [Ci.nsMsgAuthMethod.passwordEncrypted, "AUTH CRAM-MD5"],
+  ]) {
+    smtpServer.authMethod = authMethod;
+    const listener = new PromiseTestUtils.PromiseMsgOutgoingListener();
+    smtpServer.sendMailMessage(
+      do_get_file("data/message1.eml"),
+      MailServices.headerParser.parseEncodedHeaderW("to@foo.invalid"),
+      [],
+      identity,
+      "from@foo.invalid",
+      null,
+      null,
+      false,
+      "<auth-method@foo.invalid>",
+      listener
+    );
+    await listener.promise;
+
+    Assert.equal(
+      [authServer.playTransaction()]
+        .flat()
+        .flatMap(transaction => transaction.them)
+        .findLast(command => command.startsWith("AUTH")),
+      authCommand,
+      `the client should authenticate with authMethod ${authMethod}`
+    );
+  }
+
+  smtpServer.closeCachedConnections();
+  authServer.stop();
+});
+
+/**
  * Test client identity extension works.
  */
 add_task(async function testClientIdentityExtension() {

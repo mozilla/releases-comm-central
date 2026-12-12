@@ -123,9 +123,9 @@ async function checkPasswordPromptCancelled(authScheme, authMethod) {
     `AUTH ${authScheme} should not be sent after cancelling`
   );
 
-  // Clients keep the auth method they were created with, so don't reuse them.
-  // Only do so now, since it sends another QUIT if the client hasn't noticed
-  // the server closing the connection yet.
+  // Don't reuse the connection for the next auth method. Only close it now,
+  // since this sends another QUIT if the client hasn't noticed the server
+  // closing the connection yet.
   gSmtpServer.closeCachedConnections();
 }
 
