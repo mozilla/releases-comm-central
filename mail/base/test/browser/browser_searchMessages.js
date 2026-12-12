@@ -266,7 +266,9 @@ add_task(async function () {
         dataTransfer,
         _domDispatchOnly: true,
       },
-      headerRow,
+      // Like in a real drag operation, the event is sent to the dragged
+      // element, even if it has been removed from the document.
+      headerButtons[fromIndex],
       win
     );
     dragService.getCurrentSession().endDragSession(true);
@@ -284,6 +286,37 @@ add_task(async function () {
     "dateCol",
     "locationCol",
   ]);
+
+  // Sorting by clicking on a column header should still work after dragging.
+  // The header cells have been replaced, look them up again.
+  subjectCol = doc.getElementById("subjectCol");
+  Assert.equal(
+    doc.getElementById("dateCol").ariaSort,
+    "descending",
+    "dateCol should still be the descending sort column after dragging"
+  );
+  EventUtils.synthesizeMouseAtCenter(subjectCol, {}, win);
+  Assert.equal(
+    subjectCol.ariaSort,
+    "ascending",
+    "clicking subjectCol after dragging should sort ascending"
+  );
+  EventUtils.synthesizeMouseAtCenter(doc.getElementById("dateCol"), {}, win);
+  Assert.equal(
+    doc.getElementById("dateCol").ariaSort,
+    "ascending",
+    "clicking dateCol after dragging should sort ascending"
+  );
+  EventUtils.synthesizeMouseAtCenter(doc.getElementById("dateCol"), {}, win);
+  Assert.equal(
+    doc.getElementById("dateCol").ariaSort,
+    "descending",
+    "clicking dateCol again should sort descending"
+  );
+  // Sorting resets the tree. Wait once for the rows to be created and once
+  // for them to be filled.
+  await new Promise(resolve => win.requestAnimationFrame(resolve));
+  await new Promise(resolve => win.requestAnimationFrame(resolve));
 
   // Test the toggle button columns.
 

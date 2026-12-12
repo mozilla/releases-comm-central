@@ -336,6 +336,117 @@ add_task(async function testMessageListHeaderMenu() {
   await subtestMenu(headerButton, headerPopup, sortMenu, sortMenu.menupopup);
 });
 
+/**
+ * Tests that clicking on a column header still sorts the tree after a column
+ * has been reordered by dragging it.
+ */
+add_task(async function testColumnHeaderClickAfterDrag() {
+  await ensure_table_view(document);
+  const doc = about3Pane.document;
+
+  Assert.equal(
+    about3Pane.gViewWrapper.primarySortType,
+    Ci.nsMsgViewSortType.byDate,
+    "initial sort column should be byDate"
+  );
+  Assert.equal(
+    about3Pane.gViewWrapper.primarySortOrder,
+    Ci.nsMsgViewSortOrder.ascending,
+    "initial sort order should be ascending"
+  );
+
+  dragColumn(doc.getElementById("dateCol"), doc.getElementById("subjectCol"));
+  const visibleColumns = [
+    ...threadTree.table.header.querySelectorAll("th:not([hidden])"),
+  ].map(th => th.id);
+  Assert.less(
+    visibleColumns.indexOf("dateCol"),
+    visibleColumns.indexOf("subjectCol"),
+    "dateCol should have been moved before subjectCol"
+  );
+
+  // The header cells have been replaced, look them up again.
+  await clickHeader(doc.getElementById("subjectCol"), "bySubject", "ascending");
+  await clickHeader(doc.getElementById("dateCol"), "byDate", "ascending");
+  await clickHeader(doc.getElementById("dateCol"), "byDate", "descending");
+  await clickHeader(doc.getElementById("dateCol"), "byDate", "ascending");
+
+  about3Pane.threadPane.restoreDefaultColumns();
+}).skip(Services.env.get("MOZ_HEADLESS") && AppConstants.platform == "linux"); // No nsIDragService in headless GTK. See bug 1806870.
+
+/**
+ * Drag a column header and drop it at the position of another one. The
+ * "dragend" event is sent to the dragged header cell like a real drag
+ * operation would do, even if it has been removed from the document.
+ *
+ * @param {HTMLTableCellElement} fromCell - The header cell to drag.
+ * @param {HTMLTableCellElement} toCell - The header cell at whose position
+ *   the dragged cell should be dropped.
+ */
+function dragColumn(fromCell, toCell) {
+  const headerRow = threadTree.table.header.row;
+  const dragService = Cc["@mozilla.org/widget/dragservice;1"].getService(
+    Ci.nsIDragService
+  );
+  dragService.startDragSessionForTests(
+    about3Pane,
+    Ci.nsIDragService.DRAGDROP_ACTION_NONE
+  );
+
+  const fromButton = fromCell.querySelector("button");
+  const fromRect = fromButton.getBoundingClientRect();
+  const fromX = fromRect.x + fromRect.width / 2;
+  const fromY = fromRect.y + fromRect.height / 2;
+
+  const toRect = toCell.querySelector("button").getBoundingClientRect();
+  const toX = toRect.x + toRect.width / 2;
+  const toY = toRect.y + toRect.height / 2;
+
+  const [, dataTransfer] = EventUtils.synthesizeDragOver(
+    fromButton,
+    headerRow,
+    null,
+    null,
+    about3Pane,
+    about3Pane,
+    { clientX: fromX, clientY: fromY, _domDispatchOnly: true }
+  );
+  EventUtils.sendDragEvent(
+    {
+      type: "dragover",
+      clientX: toX,
+      clientY: toY,
+      dataTransfer,
+      _domDispatchOnly: true,
+    },
+    headerRow,
+    about3Pane
+  );
+  EventUtils.synthesizeDropAfterDragOver(
+    false,
+    dataTransfer,
+    headerRow,
+    about3Pane,
+    {
+      clientX: toX,
+      clientY: toY,
+      _domDispatchOnly: true,
+    }
+  );
+  EventUtils.sendDragEvent(
+    {
+      type: "dragend",
+      clientX: toX,
+      clientY: toY,
+      dataTransfer,
+      _domDispatchOnly: true,
+    },
+    fromButton,
+    about3Pane
+  );
+  dragService.getCurrentSession().endDragSession(true);
+}
+
 async function clickHeader(header, type, order) {
   info(`sorting ${type} ${order}`);
   const button = header.querySelector("button");

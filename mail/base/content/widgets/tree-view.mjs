@@ -2717,6 +2717,11 @@ class TreeViewTableHeader extends HTMLTableSectionElement {
         },
       })
     );
+    // If the "reorder-columns" handler rebuilt the header, `cell` is no longer
+    // in the document and the "dragend" event fired at it won't reach us.
+    if (!cell.isConnected) {
+      this.#onDragEnd();
+    }
     event.preventDefault();
   }
 
