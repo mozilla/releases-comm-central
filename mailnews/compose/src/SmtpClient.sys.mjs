@@ -61,10 +61,8 @@ export class SmtpClient {
    * @param {SmtpServer} server - The associated SmtpServer instance.
    */
   constructor(server) {
-    this.options = {
-      alwaysSTARTTLS: server.socketType == Ci.nsMsgSocketType.alwaysSTARTTLS,
-      requireTLS: server.socketType == Ci.nsMsgSocketType.SSL,
-    };
+    // Connection options, set by _updateServerSettings().
+    this.options = {};
 
     this.socket = null; // Downstream TCP socket to the SMTP server, created with TCPSocket
     this.waitDrain = false; // Keeps track if the downstream socket is currently full and a drain event should be waited for or not
@@ -72,22 +70,17 @@ export class SmtpClient {
     // Private properties
 
     this._server = server;
+    // The server's socketType when the current connection was made.
+    this._socketType = null;
     this._authenticator = new SmtpAuthenticator(server);
     this._authenticating = false;
     // A list of auth methods detected from the EHLO response.
     this._supportedAuthMethods = [];
     // A list of auth methods that worth a try.
     this._possibleAuthMethods = [];
-    // Auth method set by user preference.
-    this._preferredAuthMethods =
-      {
-        [Ci.nsMsgAuthMethod.passwordCleartext]: ["PLAIN", "LOGIN"],
-        [Ci.nsMsgAuthMethod.passwordEncrypted]: ["CRAM-MD5"],
-        [Ci.nsMsgAuthMethod.GSSAPI]: ["GSSAPI"],
-        [Ci.nsMsgAuthMethod.NTLM]: ["NTLM"],
-        [Ci.nsMsgAuthMethod.OAuth2]: ["XOAUTH2"],
-        [Ci.nsMsgAuthMethod.secure]: ["CRAM-MD5", "XOAUTH2"],
-      }[server.authMethod] || [];
+    // Auth methods allowed by the user preference, set by
+    // _updateServerSettings().
+    this._preferredAuthMethods = [];
     // The next auth method to try if the current failed.
     this._nextAuthMethod = null;
     // How far the OAuth2 recovery after failed logins has gone, see
@@ -150,17 +143,22 @@ export class SmtpClient {
     this._clearQuitCloseTimer();
 
     const isSocketOpen = this.socket?.readyState == "open";
-    if (isSocketOpen && this._reuseConnection) {
+    if (
+      isSocketOpen &&
+      this._reuseConnection &&
+      this._socketType == this._server.socketType
+    ) {
       this.logger.debug("Reusing a connection");
       this.onidle();
     } else {
-      // Socket is not open OR connection is not to be reused. If the connection
-      // is still open, probably because QUIT has not yet caused the connection
-      // to be closed, then immediately close the old connection before making
-      // the new connection. _dropSocket() also removes the handlers from a
-      // socket that is no longer open, so its late close or error event can't
+      // Socket is not open OR connection is not to be reused. The old
+      // connection may still be open because QUIT has not closed it yet, or
+      // because the server's socketType changed. Close it immediately before
+      // making the new connection. _dropSocket() also removes the handlers from
+      // a socket that is no longer open, so its late close or error event can't
       // reach this client.
       this._dropSocket();
+      this._updateServerSettings();
       const hostname = this._server.hostname.toLowerCase();
       const port = this._server.port || (this.options.requireTLS ? 465 : 587);
       this.logger.debug(`Connecting to smtp://${hostname}:${port}`);
@@ -183,6 +181,28 @@ export class SmtpClient {
     }
     this._freed = false;
     this._oAuthRecoveryStep = 0;
+  }
+
+  /**
+   * Sets the connection options and the preferred auth methods from the current
+   * server settings. SmtpServer keeps clients for later messages, and the
+   * settings can change in between.
+   */
+  _updateServerSettings() {
+    const { authMethod, socketType } = this._server;
+    this._socketType = socketType;
+    this.options.alwaysSTARTTLS =
+      socketType == Ci.nsMsgSocketType.alwaysSTARTTLS;
+    this.options.requireTLS = socketType == Ci.nsMsgSocketType.SSL;
+    this._preferredAuthMethods =
+      {
+        [Ci.nsMsgAuthMethod.passwordCleartext]: ["PLAIN", "LOGIN"],
+        [Ci.nsMsgAuthMethod.passwordEncrypted]: ["CRAM-MD5"],
+        [Ci.nsMsgAuthMethod.GSSAPI]: ["GSSAPI"],
+        [Ci.nsMsgAuthMethod.NTLM]: ["NTLM"],
+        [Ci.nsMsgAuthMethod.OAuth2]: ["XOAUTH2"],
+        [Ci.nsMsgAuthMethod.secure]: ["CRAM-MD5", "XOAUTH2"],
+      }[authMethod] || [];
   }
 
   /**
