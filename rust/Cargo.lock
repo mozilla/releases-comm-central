@@ -2671,7 +2671,6 @@ dependencies = [
  "rsdparsa_capi",
  "rure",
  "rusqlite",
- "rust_minidump_writer_linux",
  "signature_cache",
  "sitecategories",
  "static_prefs",

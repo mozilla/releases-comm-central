@@ -119,7 +119,6 @@ qwac-trust-anchors = { path = "../../../security/manager/ssl/qwac_trust_anchors"
 rsdparsa_capi = { path = "../../../dom/media/webrtc/sdp/rsdparsa_capi" }
 rure = { version = "0.2.2" }
 rusqlite = { workspace = true, features = ['modern_sqlite'] }
-rust_minidump_writer_linux = { path = "../../../toolkit/crashreporter/rust_minidump_writer_linux", optional = true }
 signature_cache = { path = "../../../security/certverifier/signature_cache" }
 sitecategories = { path = "../../../toolkit/components/sitecategories" }
 static_prefs = { path = "../../../modules/libpref/init/static_prefs" }
