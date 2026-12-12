@@ -9,7 +9,7 @@
   --in-app-notification-offset-block: var(--in-app-notification-window-padding);
 }
 
-:root:has(#spacesToolbar.spaces-toolbar[hidden]) {
+:root:has(#spacesToolbar[hidden]) {
   --spaces-toolbar-offset: 0px;
 }
 

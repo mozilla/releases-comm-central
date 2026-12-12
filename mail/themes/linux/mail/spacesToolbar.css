@@ -5,12 +5,7 @@
 @import url("chrome://messenger/skin/shared/spacesToolbar.css");
 
 @media (-moz-gtk-csd-transparency-available) {
-  :root[customtitlebar]:not([tiled]) .spaces-toolbar:not([hidden]) {
-    border-start-start-radius: env(-moz-gtk-csd-titlebar-radius);
-
-    /* stylelint-disable-next-line media-query-no-invalid */
-    @media -moz-pref("widget.gtk.rounded-bottom-corners.enabled") {
-      border-end-start-radius: env(-moz-gtk-csd-titlebar-radius);
-    }
+  :root {
+    --spaces-border-radius: env(-moz-gtk-csd-titlebar-radius);
   }
 }

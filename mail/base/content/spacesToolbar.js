@@ -162,22 +162,6 @@ var gSpacesToolbar = {
     },
   },
 
-  /**
-   * Convert an rgb() string to an hexadecimal color string.
-   *
-   * @param {string} color - The RGBA color string that needs conversion.
-   * @returns {string} - The converted hexadecimal color.
-   */
-  _rgbToHex(color) {
-    const rgb = color.split("(")[1].split(")")[0].split(",");
-
-    // For each array element convert to a base16 string and add zero if we get
-    // only one character.
-    const hash = rgb.map(x => parseInt(x).toString(16).padStart(2, "0"));
-
-    return `#${hash.join("")}`;
-  },
-
   onLoad() {
     if (this.isLoaded) {
       return;
@@ -628,11 +612,12 @@ var gSpacesToolbar = {
     // data, we fetch the current colors from the DOM elements.
     // IMPORTANT! Always clear the onchange method before setting a new value
     // since this method might be called after the popup is already opened.
+    const accentStyle = getComputedStyle(
+      document.getElementById("spacesAccentPlaceholder")
+    );
     const bgButton = document.getElementById("spacesBackgroundColor");
     bgButton.onchange = null;
-    bgButton.value =
-      this.customizeData.background ||
-      this._rgbToHex(getComputedStyle(this.element).backgroundColor);
+    bgButton.value = this.customizeData.background || accentStyle.borderColor;
     bgButton.onchange = event => {
       this.customizeData.background = event.target.value;
       this.updateCustomization();
@@ -640,26 +625,16 @@ var gSpacesToolbar = {
 
     const iconButton = document.getElementById("spacesIconsColor");
     iconButton.onchange = null;
-    iconButton.value =
-      this.customizeData.color ||
-      this._rgbToHex(
-        getComputedStyle(
-          document.querySelector(".spaces-toolbar-button:not(.current)")
-        ).color
-      );
+    iconButton.value = this.customizeData.color || accentStyle.color;
     iconButton.onchange = event => {
       this.customizeData.color = event.target.value;
       this.updateCustomization();
     };
 
-    const accentStyle = getComputedStyle(
-      document.getElementById("spacesAccentPlaceholder")
-    );
     const accentBgButton = document.getElementById("spacesAccentBgColor");
     accentBgButton.onchange = null;
     accentBgButton.value =
-      this.customizeData.accentBackground ||
-      this._rgbToHex(accentStyle.backgroundColor);
+      this.customizeData.accentBackground || accentStyle.backgroundColor;
     accentBgButton.onchange = event => {
       this.customizeData.accentBackground = event.target.value;
       this.updateCustomization();
@@ -667,8 +642,7 @@ var gSpacesToolbar = {
 
     const accentFgButton = document.getElementById("spacesAccentTextColor");
     accentFgButton.onchange = null;
-    accentFgButton.value =
-      this.customizeData.accentColor || this._rgbToHex(accentStyle.color);
+    accentFgButton.value = this.customizeData.accentColor || accentStyle.color;
     accentFgButton.onchange = event => {
       this.customizeData.accentColor = event.target.value;
       this.updateCustomization();

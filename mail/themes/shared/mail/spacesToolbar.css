@@ -5,21 +5,21 @@
 /* Colors variables */
 
 :root {
-  --spaces-bg-color: var(--color-surface-lower);
-  --spaces-bg-image: light-dark(
-    linear-gradient(90deg, transparent 0%, rgba(0, 0, 0, 0.05) 100%),
-    linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.02) 100%)
-  );
-  --spaces-button-text-color: var(--color-text-base);
-  --spaces-button-active-text-color: var(--button-primary-text-color);
-  --spaces-button-active-bg-color: var(--button-primary-background-color);
+  --spaces-bg-color: var(--selected-item-color);
+  --spaces-bg-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.5) 100%);
+  --space-box-shadow: inset 0 0 1px var(--color-text-base);
+  --spaces-button-text-color: var(--selected-item-text-color);
+  --spaces-button-active-text-color: var(--selected-item-text-color);
+  --spaces-button-active-bg-color: var(--selected-item-color);
   --spaces-button-badge-text-color: var(--color-white);
   --spaces-button-badge-bg-color: var(--color-red-70);
   --spaces-button-opacity: 1;
+  --spaces-border-radius: 6px;
 
   &:-moz-window-inactive {
+    --spaces-bg-color: color-mix(in srgb, var(--selected-item-color) 50%, transparent);
     --spaces-button-opacity: 0.7;
-    --spaces-bg-image: none;
+    --space-box-shadow: none;
   }
 
   @media (prefers-contrast) {
@@ -28,7 +28,7 @@
 
   /* Density variations */
 
-  --messenger-body-border: 1px;
+  --container-padding: 4px;
   --spaces-icon-size: 20px;
   --spaces-padding: 7px;
   --spaces-gap: 15px;
@@ -38,9 +38,10 @@
   --spaces-button-badge-padding: 1px 6px;
   --spaces-button-badge-font: 0.9rem;
   --spaces-menuitem-current-indicator-size: 3px;
-  --spaces-total-width: calc(2 * var(--spaces-padding) + var(--spaces-icon-size) + 2 * var(--spaces-button-padding) + var(--messenger-body-border));
+  --spaces-total-width: calc(2 * var(--spaces-padding) + var(--spaces-icon-size) + 2 * var(--spaces-button-padding) + 2 * var(--container-padding));
 
   &[uidensity="compact"] {
+    --container-padding: 2px;
     --spaces-icon-size: 16px;
     --spaces-padding: 6px;
     --spaces-gap: 9px;
@@ -53,6 +54,7 @@
   }
 
   &[uidensity="touch"] {
+    --container-padding: 6px;
     --spaces-icon-size: 24px;
     --spaces-padding: 9px;
     --spaces-gap: 18px;
@@ -63,12 +65,6 @@
     --spaces-button-badge-font: 1rem;
     --spaces-menuitem-current-indicator-size: 4px;
   }
-
-  /* DPI variations */
-
-  @media (min-resolution: 1.45dppx) and (max-resolution: 1.95dppx) {
-    --messenger-body-border: 0px; /* Keep the px unit. */
-  }
 }
 
 /* The spaces toolbar is using fixed positioning instead of being the left most
@@ -77,19 +73,16 @@
  * the spaces toolbar having fixed positioning, the window contents are moved to
  * the right by its width. */
 
-.spaces-toolbar:not([hidden]) {
+#spacesToolbar:not([hidden]) {
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
   gap: var(--spaces-gap);
-  background-color: var(--spaces-bg-color);
-  background-image: var(--spaces-bg-image);
-  border-inline-end: 1px solid var(--sidebar-border);
   position: fixed;
   inset-inline-start: 0;
   inset-block: 0;
-  padding: var(--spaces-padding);
   z-index: 2;
+  padding: var(--container-padding);
+  background: var(--color-surface-lower);
 
   & ~ #messengerBody,
   :root:not(.customizingUnifiedToolbar) & ~ #navigation-toolbox #titlebar {
@@ -100,6 +93,19 @@
   :root:not(.customizingUnifiedToolbar) & ~ #navigation-toolbox #unifiedToolbarContainer {
     inline-size: calc(100vw - var(--spaces-total-width));
   }
+}
+
+.spaces-toolbar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  flex: 1 1 auto;
+  gap: var(--spaces-gap);
+  background-color: var(--spaces-bg-color);
+  background-image: var(--spaces-bg-image);
+  padding: var(--spaces-padding);
+  box-shadow: var(--space-box-shadow);
+  border-radius: var(--spaces-border-radius);
 }
 
 .spaces-toolbar-container {
@@ -121,12 +127,17 @@
   opacity: var(--spaces-button-opacity);
   color: var(--spaces-button-text-color);
   outline: none;
+  border-radius: var(--spaces-border-radius);
+  /* TODO: enable this once corner-shape is enabled on release. */
+  /* corner-shape: squircle; */
 
   &:focus-visible:not(:hover) {
     outline: 2px solid var(--selected-item-color);
   }
 
   &.current {
+    box-shadow: var(--shadow-1);
+
     &:focus-visible:not(:hover) {
       outline-offset: 2px;
     }
@@ -185,8 +196,9 @@
 }
 
 #spacesAccentPlaceholder {
-  background-color: var(--spaces-button-active-bg-color);
-  color: var(--spaces-button-active-text-color);
+  background-color: var(--selected-item-color);
+  border-color: color-mix(in srgb, var(--selected-item-color) 70%, black);
+  color: var(--selected-item-text-color);
 }
 
 .spaces-popup-menuitem > .menu-icon {

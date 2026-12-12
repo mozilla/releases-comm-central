@@ -4,6 +4,12 @@
 
 @import url("chrome://messenger/skin/shared/spacesToolbar.css");
 
-:root:not([sizemode="fullscreen"]) .spaces-toolbar:not([hidden]) {
+@media (-moz-mac-tahoe-theme) {
+  :root {
+    --spaces-border-radius: 12px;
+  }
+}
+
+:root:not([sizemode="fullscreen"]) #spacesToolbar:not([hidden]) {
   margin-block-start: 0;
 }

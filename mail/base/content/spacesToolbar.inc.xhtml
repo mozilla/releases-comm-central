@@ -45,12 +45,13 @@
   </menupopup>
 </popupset>
 
-<html:div role="toolbar" id="spacesToolbar" xmlns="http://www.w3.org/1999/xhtml"
-          class="spaces-toolbar"
-          data-l10n-id="spaces-toolbar-element"
-          data-l10n-attrs="toolbarname"
-          aria-orientation="vertical"
+<html:div id="spacesToolbar" xmlns="http://www.w3.org/1999/xhtml"
           hidden="hidden">
+<div role="toolbar"
+     class="spaces-toolbar"
+     data-l10n-id="spaces-toolbar-element"
+     data-l10n-attrs="toolbarname"
+     aria-orientation="vertical">
   <!-- Hidden element used to fetch the style of an "active" button. -->
   <span id="spacesAccentPlaceholder" hidden="hidden"></span>
 
@@ -120,6 +121,7 @@
       <img src="" alt="" />
     </button>
   </div>
+</div>
 </html:div>
 
 <panel id="spacesToolbarCustomizationPanel"
