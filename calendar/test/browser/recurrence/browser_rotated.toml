@@ -2,6 +2,7 @@
 head = "head.js"
 dupe-manifest = true
 prefs = [
+  "calendar.dialogs.new.enabled=false",
   "calendar.item.promptDelete=false",
   "calendar.test.rotateViews=true",
   "calendar.timezone.local=UTC",

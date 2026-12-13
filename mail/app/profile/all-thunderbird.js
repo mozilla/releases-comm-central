@@ -1625,7 +1625,7 @@ pref("mail.qrexport.enabled", true);
 pref("mail.qrexport.loglevel", "Warn");
 
 // New calendar dialog
-pref("calendar.dialogs.new.enabled", false);
+pref("calendar.dialogs.new.enabled", true);
 
 // New dialog for event create and edit. This pref is separate from the
 // read dialog pref. Test each dialog separately.

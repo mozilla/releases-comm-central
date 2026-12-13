@@ -1,6 +1,7 @@
 [DEFAULT]
 head = "head.js"
 prefs = [
+  "calendar.dialogs.new.enabled=false",
   "calendar.item.promptDelete=false",
   "calendar.alarms.maxsoundsperminute=100",
   "calendar.alarms.showmissed=true",
