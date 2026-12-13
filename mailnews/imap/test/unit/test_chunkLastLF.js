@@ -41,9 +41,7 @@ add_task(async function verifyContentLength() {
 
   // Crank down the message chunk size to make test cases easier
   Services.prefs.setBoolPref("mail.server.default.fetch_by_chunks", true);
-  Services.prefs.setIntPref("mail.imap.chunk_size", 1000);
-  Services.prefs.setIntPref("mail.imap.min_chunk_size_threshold", 1500);
-  Services.prefs.setIntPref("mail.imap.chunk_add", 0);
+  Services.prefs.setIntPref("mail.imap.testing.chunk_size", 1000);
 
   // The server doesn't support more than one connection
   Services.prefs.setIntPref("mail.server.server1.max_cached_connections", 1);

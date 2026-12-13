@@ -30,7 +30,6 @@ var { PromiseTestUtils } = ChromeUtils.importESModule(
 
 // Chunk parameters -- small so the body spans several chunks.
 const CHUNK_SIZE = 4000;
-const CHUNK_THRESHOLD = 2000;
 
 // A body large enough to require multiple chunks. The truncation point is set
 // roughly in the middle, on a chunk boundary that is *before* the end of the
@@ -107,12 +106,7 @@ add_setup(async function () {
   // Force download-by-chunks with small chunks so the body is fetched in
   // several BODY[]<start.count> requests.
   Services.prefs.setBoolPref("mail.server.default.fetch_by_chunks", true);
-  Services.prefs.setIntPref("mail.imap.chunk_size", CHUNK_SIZE);
-  Services.prefs.setIntPref(
-    "mail.imap.min_chunk_size_threshold",
-    CHUNK_THRESHOLD
-  );
-  Services.prefs.setIntPref("mail.imap.chunk_add", 0);
+  Services.prefs.setIntPref("mail.imap.testing.chunk_size", CHUNK_SIZE);
 
   setupIMAPPump();
 

@@ -215,7 +215,7 @@ class nsImapProtocol : public nsIImapProtocol,
   // used to start fetching a message.
   void GetShouldDownloadAllHeaders(bool* aResult);
   void GetArbitraryHeadersToDownload(nsCString& aResult);
-  virtual void AdjustChunkSize();
+  void AdjustChunkSize(int32_t aBytesFetched, double aElapsedSecs);
   virtual void FetchMessage(const nsCString& messageIds,
                             nsIMAPeFetchFields whatToFetch,
                             const char* fetchModifier = nullptr,
@@ -657,9 +657,6 @@ class nsImapProtocol : public nsIImapProtocol,
   bool RetryUrl();
 
   nsresult GlobalInitialization();
-  nsresult Configure(int32_t TooFastTime, int32_t IdealTime,
-                     int32_t ChunkAddSize, int32_t ChunkSize,
-                     int32_t ChunkThreshold, bool FetchByChunks);
   // Whether a user is waiting on the running url and can answer for it.
   bool IsInteractive();
   // End Process AuthenticatedState Url helper methods
@@ -699,14 +696,8 @@ class nsImapProtocol : public nsIImapProtocol,
   bool m_isGmailServer;
   nsTArray<nsCString> mCustomDBHeaders;
   nsTArray<nsCString> mCustomHeaders;
-  bool m_trackingTime;
-  PRTime m_startTime;
-  PRTime m_endTime;
   PRTime m_lastActiveTime;
-  int32_t m_tooFastTime;
-  int32_t m_idealTime;
-  int32_t m_chunkAddSize;
-  int32_t m_chunkStartSize;
+  bool m_adaptChunkSize;
   bool m_fetchByChunks;
   bool m_sendID;
   int32_t m_curFetchSize;

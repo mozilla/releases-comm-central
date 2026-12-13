@@ -38,9 +38,7 @@ add_task(async function testSaveMessageToDisk() {
 
   // Crank down the message chunk size to make test cases easier
   Services.prefs.setBoolPref("mail.server.default.fetch_by_chunks", true);
-  Services.prefs.setIntPref("mail.imap.chunk_size", 1000);
-  Services.prefs.setIntPref("mail.imap.min_chunk_size_threshold", 1500);
-  Services.prefs.setIntPref("mail.imap.chunk_add", 0);
+  Services.prefs.setIntPref("mail.imap.testing.chunk_size", 1000);
 
   // Sync the folder list with server.
   {
@@ -117,4 +115,127 @@ add_task(async function testSaveMessageToDisk() {
   );
 
   saveFile.remove(false);
+  incomingServer.closeCachedConnections();
+  Services.prefs.clearUserPref("mail.imap.testing.chunk_size");
+});
+
+add_task(async function testAdaptiveChunkingAndHostCache() {
+  const INITIAL_CHUNK = 512 * 1024;
+  const threshold = INITIAL_CHUNK * 1.5;
+  const daemon = new ImapDaemon();
+  const server = makeServer(daemon, "");
+  registerCleanupFunction(() => server.stop());
+  const mailbox = daemon.getMailbox("INBOX");
+
+  async function addMessage(size, reportedSize = size) {
+    const uid = mailbox.uidnext++;
+    const header =
+      "From: sender@example.invalid\r\n" +
+      "To: recipient@example.invalid\r\n" +
+      `Subject: Chunk test ${uid}\r\n` +
+      `Message-ID: <chunk-${uid}@example.invalid>\r\n\r\n`;
+
+    // Split a CRLF across the first 512 KiB boundary.
+    const first = header.padEnd(INITIAL_CHUNK - 1, "A".repeat(76) + "\r\n");
+    const content =
+      (first + "\r\n").padEnd(size - 2, "B".repeat(76) + "\r\n") + "\r\n";
+    const path = await IOUtils.createUniqueFile(PathUtils.tempDir, "chunk.eml");
+    registerCleanupFunction(() => IOUtils.remove(path));
+    await IOUtils.writeUTF8(path, content);
+    const message = new ImapMessage(PathUtils.toFileURI(path), uid, []);
+    message.setSize(reportedSize);
+    mailbox.addMessage(message);
+    return { uid, content, reportedSize };
+  }
+
+  async function openInbox(host) {
+    const incoming = createLocalIMAPServer(server.port, host);
+    const account = MailServices.accounts.findAccountForServer(incoming);
+    account.addIdentity(MailServices.accounts.createIdentity());
+    incoming.maximumConnectionsNumber = 1;
+    incoming.setBoolValue("autosync_offline_stores", false);
+    registerCleanupFunction(() => incoming.closeCachedConnections());
+
+    const discovery = new PromiseTestUtils.PromiseUrlListener();
+    MailServices.imap.discoverAllFolders(incoming.rootFolder, discovery, false);
+    await discovery.promise;
+    const inbox = incoming.rootFolder
+      .getChildNamed("INBOX")
+      .QueryInterface(Ci.nsIMsgImapMailFolder);
+    const update = new PromiseTestUtils.PromiseUrlListener();
+    inbox.updateFolderWithListener(false, update);
+    await update.promise;
+    return inbox;
+  }
+
+  function connections() {
+    return [server.playTransaction()].flat();
+  }
+
+  function bodyFetches() {
+    return connections()
+      .flatMap(transaction => transaction.them)
+      .filter(line => /UID fetch .*BODY(?:\.PEEK)?\[\]/i.test(line));
+  }
+
+  async function stream(inbox, { uid, content }) {
+    const before = bodyFetches().length;
+    const uri = inbox.generateMessageURI(uid);
+    const data = new PromiseTestUtils.PromiseStreamListener();
+    const url = new PromiseTestUtils.PromiseUrlListener();
+    const service = MailServices.messageServiceFromURI(uri);
+    service.streamMessage(uri, data, url, false, "", false);
+    const [actual] = await Promise.all([data.promise, url.promise]);
+    Assert.strictEqual(actual, content, `Complete message for ${uri}`);
+    return bodyFetches()
+      .slice(before)
+      .map(line => line.match(/<\d+\.\d+>/)?.[0] ?? "whole");
+  }
+
+  const size = 2 * 1024 * 1024;
+  const large = await addMessage(size, size - 50);
+  const below = await addMessage(threshold - 1);
+  const at = await addMessage(threshold);
+  const above = await addMessage(threshold + 1);
+
+  // The second request should cover the reported remainder plus one byte.
+  // A full response means the server understated RFC822.SIZE. Keep fetching.
+  const local = await openInbox("localhost");
+  const ranges = await stream(local, large);
+  const end = large.reportedSize + 1;
+  Assert.equal(
+    ranges.length,
+    3,
+    "Initial chunk, coalesced tail and missing bytes"
+  );
+  Assert.equal(ranges[0], `<0.${INITIAL_CHUNK}>`);
+  Assert.equal(ranges[1], `<${INITIAL_CHUNK}.${end - INITIAL_CHUNK}>`);
+  Assert.ok(ranges[2].startsWith(`<${end}.`), "Fetch the unreported tail");
+
+  const before = connections().length;
+  local.server.closeCachedConnections();
+  Assert.deepEqual(
+    await stream(local, above),
+    ["whole"],
+    "Reuse the host cache"
+  );
+  Assert.greater(connections().length, before, "Used a new connection");
+
+  // A different hostname starts at 512 KiB, even on the same server.
+  const fresh = await openInbox("127.0.0.1");
+  for (const message of [below, at]) {
+    Assert.deepEqual(
+      await stream(fresh, message),
+      ["whole"],
+      `Fetch all ${message.reportedSize} bytes at once`
+    );
+  }
+  Assert.deepEqual(
+    await stream(fresh, above),
+    [
+      `<0.${INITIAL_CHUNK}>`,
+      `<${INITIAL_CHUNK}.${above.reportedSize - INITIAL_CHUNK + 1}>`,
+    ],
+    "Above threshold, fetch the tail without another round trip"
+  );
 });

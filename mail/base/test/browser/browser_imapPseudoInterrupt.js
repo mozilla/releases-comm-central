@@ -22,7 +22,6 @@ const { MessageGenerator } = ChromeUtils.importESModule(
 // Small chunks so a large body takes many fetches, widening the window in
 // which the download can be interrupted.
 const CHUNK_SIZE = 4000;
-const CHUNK_THRESHOLD = 2000;
 const BODY_LINE =
   "This is a line of the test message body, padding it out.\r\n";
 const BODY_LINES = 1200; // ~70 KB.
@@ -116,9 +115,7 @@ add_setup(async function () {
       ["mailnews.mark_message_read.auto", true],
       ["mailnews.mark_message_read.delay", false],
       ["mail.server.default.fetch_by_chunks", true],
-      ["mail.imap.chunk_size", CHUNK_SIZE],
-      ["mail.imap.min_chunk_size_threshold", CHUNK_THRESHOLD],
-      ["mail.imap.chunk_add", 0],
+      ["mail.imap.testing.chunk_size", CHUNK_SIZE],
     ],
   });
 

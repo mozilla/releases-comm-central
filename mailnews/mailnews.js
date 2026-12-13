@@ -152,11 +152,6 @@ pref("browser.cache.memory.max_entry_size", 25000);
 // 200 MB = 8*25 MB
 pref("browser.cache.memory.capacity", 200000);
 
-pref("mail.imap.chunk_size", 65536);
-pref("mail.imap.min_chunk_size_threshold", 98304);
-pref("mail.imap.chunk_fast", 2);
-pref("mail.imap.chunk_ideal", 4);
-pref("mail.imap.chunk_add", 8192);
 pref("mail.imap.hide_other_users", false);
 pref("mail.imap.hide_unused_namespaces", true);
 pref("mail.imap.use_literal_plus", true);
