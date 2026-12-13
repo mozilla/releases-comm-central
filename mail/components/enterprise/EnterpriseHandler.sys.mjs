@@ -42,14 +42,20 @@ export const EnterpriseHandler = {
       Services.prompt.BUTTON_TITLE_CANCEL * Services.prompt.BUTTON_POS_1 +
       Services.prompt.BUTTON_POS_0_DEFAULT;
 
-    const [title, message, reauthNotice, checkLabel, signoutBtnLabel] =
+    const [title, message, reauthNotice, checkLabel] =
       await lazy.localization.formatValues([
         { id: "enterprise-close-prompt-title" },
         { id: "enterprise-close-prompt-message" },
         { id: "enterprise-close-prompt-message-reauth" },
         { id: "enterprise-close-prompt-checkbox-label" },
-        { id: "enterprise-close-prompt-primary-btn-label" },
       ]);
+    // The accept label is attribute-only (.label) since bug 2099980.
+    const [signoutBtnMsg] = await lazy.localization.formatMessages([
+      { id: "enterprise-close-prompt-primary-btn-2" },
+    ]);
+    const signoutBtnLabel = signoutBtnMsg.attributes.find(
+      a => a.name == "label"
+    ).value;
 
     // buttonPressed will be 0 for Signout and 1 for Cancel
     const result = await Services.prompt.asyncConfirmEx(
