@@ -511,6 +511,7 @@ export class ImapMessage {
       length = istream.available();
     }
     str = bstream.readBytes(length);
+    istream.close();
     return str;
   }
 
