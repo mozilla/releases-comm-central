@@ -470,6 +470,13 @@ Use fail-safe cleanup for shared or persisted state:
 - Mocked services, servers, proxy mappings, and registered handlers.
 - Accounts, servers, address books, logins, OAuth objects, cert overrides, and
   telemetry state when the test mutates them.
+- Outgoing servers, including those created through helpers such as
+  `createSMTPAccount()` or `localAccountUtils.create_outgoing_server()`: call
+  `MailServices.outgoingServer.deleteServer()` for each one, after
+  `closeCachedConnections()` for SMTP. `removeAccount()` doesn't delete them.
+  The harness resets prefs after each test file, but the service keeps the
+  server objects, so a later test's new server gets the same key, and
+  `getServerByKey()` returns the leftover object instead.
 - Focus or window state when tests open additional windows.
 
 Register cleanup as soon as practical after creating state, before assertions
@@ -529,8 +536,9 @@ Guidelines:
   express that cleanup more clearly.
 - Registering a cleanup function that only waits for cleanup instead of doing
   the cleanup.
-- Leaving prefs, windows, tabs, popups, services, proxies, accounts, address
-  books, logins, OAuth objects, cert overrides, or telemetry state behind.
+- Leaving prefs, windows, tabs, popups, services, proxies, accounts, outgoing
+  servers, address books, logins, OAuth objects, cert overrides, or telemetry
+  state behind.
 - Testing localized text when the real contract is the Fluent ID or args.
 - Introducing `ok`, `is`, or `isnot` instead of `Assert` APIs.
 - Introducing too much complexity in tests. Keeping tests DRY is not a major
