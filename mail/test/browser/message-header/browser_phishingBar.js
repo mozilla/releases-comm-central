@@ -365,12 +365,11 @@ add_task(async function test_phishing_warning_for_non_local_IP() {
 add_task(async function test_phishing_warning_for_action_form() {
   await be_in_folder(folder);
   await select_click_row(-7, AccessibilityUtils);
-  assert_notification_displayed(
+  await wait_for_notification_to_show(
     get_about_message(),
     kBoxId,
-    kNotificationValue,
-    true
-  ); // shown
+    kNotificationValue
+  );
 
   Assert.report(
     false,
