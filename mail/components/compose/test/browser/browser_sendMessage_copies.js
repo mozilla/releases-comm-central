@@ -60,6 +60,7 @@ add_setup(async function () {
   registerCleanupFunction(async function () {
     imapAccount.incomingServer.closeCachedConnections();
     smtpOutgoingServer.closeCachedConnections();
+    MailServices.outgoingServer.deleteServer(smtpOutgoingServer);
 
     MailServices.accounts.removeAccount(imapAccount, false);
     MailServices.accounts.removeAccount(localAccount, false);
