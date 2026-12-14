@@ -5105,18 +5105,35 @@ async function ComposeStartup() {
   );
   // If any of the pre-loaded attachments is a cloudFile, this is most probably a
   // re-opened draft. Restore the cloudFile information.
+  const isDraftOrTemplate = [
+    Ci.nsIMsgCompType.Draft,
+    Ci.nsIMsgCompType.Template,
+    Ci.nsIMsgCompType.EditTemplate,
+  ].includes(gComposeType);
   for (const attachmentItem of addedAttachmentItems) {
     if (
+      isDraftOrTemplate &&
       attachmentItem.attachment.sendViaCloud &&
       attachmentItem.attachment.contentLocation &&
       attachmentItem.attachment.cloudFileAccountKey &&
       attachmentItem.attachment.cloudPartHeaderData
     ) {
-      const byteString = atob(attachmentItem.attachment.cloudPartHeaderData);
-      const uploadFromDraft = JSON.parse(
-        MailStringUtils.byteStringToString(byteString)
-      );
-      if (uploadFromDraft && uploadFromDraft.path && uploadFromDraft.name) {
+      let uploadFromDraft;
+      try {
+        uploadFromDraft = JSON.parse(
+          MailStringUtils.byteStringToString(
+            atob(attachmentItem.attachment.cloudPartHeaderData)
+          )
+        );
+      } catch (e) {
+        console.warn(`Invalid cloudFile data in draft: ${e.message}`);
+      }
+      // Only accept plain local paths: no UNC, Win32 file or device namespace.
+      const isLocalPath =
+        typeof uploadFromDraft?.path == "string" &&
+        !/^[\\/]{2}/.test(uploadFromDraft.path) &&
+        PathUtils.isAbsolute(uploadFromDraft.path);
+      if (isLocalPath && uploadFromDraft.name) {
         let cloudFileUpload;
         const cloudFileAccount = cloudFileAccounts.getAccount(
           attachmentItem.attachment.cloudFileAccountKey

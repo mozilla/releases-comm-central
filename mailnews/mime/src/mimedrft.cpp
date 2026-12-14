@@ -35,6 +35,8 @@
 #include "nsIMsgAttachment.h"
 #include "nsIMsgCompFields.h"
 #include "nsIMsgComposeService.h"
+#include "nsIMsgFolder.h"
+#include "nsIMsgHdr.h"
 #include "nsIMsgMessageService.h"
 #include "nsIMsgSend.h"
 #include "nsMailHeaders.h"
@@ -42,6 +44,7 @@
 #include "nsMimeTypes.h"
 #include "nsMsgAttachmentData.h"
 #include "nsMsgCompUtils.h"
+#include "nsMsgFolderFlags.h"
 #include "nsMsgI18N.h"
 #include "nsMsgUtils.h"
 #include "nsNetUtil.h"
@@ -158,6 +161,30 @@ extern "C" void mime_dump_attachments(nsMsgAttachmentData* attachData) {
 }
 #endif
 
+/**
+ * Whether the message is stored in a Drafts, Templates or Outbox folder, or in
+ * a subfolder of one, as templates are often organized in subfolders.
+ * Thunderbird only writes its draft-only headers when saving a message to such
+ * a folder, so they must not be trusted for messages stored anywhere else, like
+ * received messages or .eml files.
+ */
+static bool IsDraftOrTemplateMessage(nsIMsgDBHdr* msgHdr) {
+  if (!msgHdr) {
+    return false;
+  }
+  nsCOMPtr<nsIMsgFolder> folder;
+  msgHdr->GetFolder(getter_AddRefs(folder));
+  if (!folder) {
+    return false;
+  }
+  bool isDraftOrTemplate = false;
+  folder->IsSpecialFolder(nsMsgFolderFlags::Drafts |
+                              nsMsgFolderFlags::Templates |
+                              nsMsgFolderFlags::Queue,
+                          true, &isDraftOrTemplate);
+  return isDraftOrTemplate;
+}
+
 nsresult CreateComposeParams(nsCOMPtr<nsIMsgComposeParams>& pMsgComposeParams,
                              nsIMsgCompFields* compFields,
                              nsMsgAttachmentData* attachmentList,
@@ -171,6 +198,10 @@ nsresult CreateComposeParams(nsCOMPtr<nsIMsgComposeParams>& pMsgComposeParams,
 #endif
 
   nsresult rv;
+  bool restoreCloudUploads = (composeType == nsIMsgCompType::Draft ||
+                              composeType == nsIMsgCompType::Template ||
+                              composeType == nsIMsgCompType::EditTemplate) &&
+                             IsDraftOrTemplateMessage(origMsgHdr);
   nsMsgAttachmentData* curAttachment = attachmentList;
   if (curAttachment) {
     nsAutoCString spec;
@@ -192,23 +223,24 @@ nsresult CreateComposeParams(nsCOMPtr<nsIMsgComposeParams>& pMsgComposeParams,
           attachment->SetContentType(curAttachment->m_realType);
           attachment->SetSize(curAttachment->m_size);
           if (!curAttachment->m_cloudPartInfo.IsEmpty()) {
-            nsCString provider;
             nsCString cloudUrl;
-            nsCString cloudPartHeaderData;
-
-            provider.Adopt(
-                MimeHeaders_get_parameter(curAttachment->m_cloudPartInfo.get(),
-                                          "provider", nullptr, nullptr));
             cloudUrl.Adopt(MimeHeaders_get_parameter(
                 curAttachment->m_cloudPartInfo.get(), "url", nullptr, nullptr));
-            cloudPartHeaderData.Adopt(
-                MimeHeaders_get_parameter(curAttachment->m_cloudPartInfo.get(),
-                                          "data", nullptr, nullptr));
-
             attachment->SetSendViaCloud(true);
-            attachment->SetCloudFileAccountKey(provider);
             attachment->SetContentLocation(cloudUrl);
-            attachment->SetCloudPartHeaderData(cloudPartHeaderData);
+
+            if (restoreCloudUploads) {
+              nsCString provider;
+              nsCString cloudPartHeaderData;
+              provider.Adopt(MimeHeaders_get_parameter(
+                  curAttachment->m_cloudPartInfo.get(), "provider", nullptr,
+                  nullptr));
+              cloudPartHeaderData.Adopt(MimeHeaders_get_parameter(
+                  curAttachment->m_cloudPartInfo.get(), "data", nullptr,
+                  nullptr));
+              attachment->SetCloudFileAccountKey(provider);
+              attachment->SetCloudPartHeaderData(cloudPartHeaderData);
+            }
           }
           compFields->AddAttachment(attachment);
         }
@@ -1363,6 +1395,19 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
     mozilla::URLParams params;
     params.ParseInput(query);
 
+    MSG_ComposeType msgComposeType = 0;  // Keep compilers happy.
+    if (mdd->format_out == nsMimeOutput::nsMimeMessageEditorTemplate) {
+      if (params.Has("redirect"_ns)) {
+        msgComposeType = nsIMsgCompType::Redirect;
+      } else if (params.Has("editasnew"_ns)) {
+        msgComposeType = nsIMsgCompType::EditAsNew;
+      } else if (params.Has("edittempl"_ns)) {
+        msgComposeType = nsIMsgCompType::EditTemplate;
+      } else {
+        msgComposeType = nsIMsgCompType::Template;
+      }
+    }
+
     // nsMimeOutput::nsMimeMessageEditorTemplate is used for editing a message
     // "as new", creating a message from a template or editing a template.
     // Only in the latter case we want to preserve the ID.
@@ -1503,19 +1548,6 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
                                               composeFormat, mdd->mailcharset);
       }
 
-      MSG_ComposeType msgComposeType = 0;  // Keep compilers happy.
-      if (mdd->format_out == nsMimeOutput::nsMimeMessageEditorTemplate) {
-        if (params.Has("redirect"_ns)) {
-          msgComposeType = nsIMsgCompType::Redirect;
-        } else if (params.Has("editasnew"_ns)) {
-          msgComposeType = nsIMsgCompType::EditAsNew;
-        } else if (params.Has("edittempl"_ns)) {
-          msgComposeType = nsIMsgCompType::EditTemplate;
-        } else {
-          msgComposeType = nsIMsgCompType::Template;
-        }
-      }
-
       if (body && msgComposeType == nsIMsgCompType::EditAsNew) {
         // When editing as new, we respect the identities preferred format
         // which can be overridden.
@@ -1620,9 +1652,13 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
             "RICHIE: Time to create the EDITOR with this template - NO "
             "body!!!!\n");
 #endif
-        CreateTheComposeWindow(fields, newAttachData, nsIMsgCompType::Template,
+        if (msgComposeType == nsIMsgCompType::EditTemplate) {
+          fields->SetDraftId(nsDependentCString(mdd->url_name));
+          fields->SetTemplateId(nsDependentCString(mdd->url_name));
+        }
+        CreateTheComposeWindow(fields, newAttachData, msgComposeType,
                                nsIMsgCompFormat::Default, mdd->identity,
-                               EmptyCString(), mdd->origMsgHdr);
+                               mdd->originalMsgURI, mdd->origMsgHdr);
       } else {
 #ifdef NS_DEBUG
         printf("Time to create the composition window WITHOUT a body!!!!\n");
