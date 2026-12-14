@@ -17,12 +17,18 @@ origin:
   # Human-readable identifier for this version/release
   # Generally "version NNN", "tag SSS", "bookmark SSS"
 
-  revision: a6ba5033db457d5c97b39c32c338894bd5726132
+  revision: v2.23.0
   # Revision to pull in
-  # Must be a long or short commit SHA (long preferred)
 
   license: BSD-3-Clause
   license-file: LICENSE
+
+updatebot:
+  maintainer-bz: ebaginski@thunderbird.net
+  maintainer-phab: "#thunderbird-reviewers"
+  tasks:
+    - type: vendoring
+      enabled: true
 
 vendoring:
   # Information needed to update the library automatically.
@@ -31,9 +37,8 @@ vendoring:
   source-hosting: github
   tracking: tag
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   # Only the ES module sources reachable from lib/zip-core-custom.js are kept.
