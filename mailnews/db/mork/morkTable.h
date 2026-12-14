@@ -33,10 +33,6 @@
 #  include "morkNodeMap.h"
 #endif
 
-#ifndef _MORKPROBEMAP_
-#  include "morkProbeMap.h"
-#endif
-
 #ifndef _MORKBEAD_
 #  include "morkBead.h"
 #endif

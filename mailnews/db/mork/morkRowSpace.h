@@ -75,12 +75,8 @@ class morkRowSpace : public morkSpace {  //
  public:  // state is public because the entire Mork system is private
   nsIMdbHeap* mRowSpace_SlotHeap;
 
-#ifdef MORK_ENABLE_PROBE_MAPS
-  morkRowProbeMap mRowSpace_Rows;  // hash table of morkRow instances
-#else                              /*MORK_ENABLE_PROBE_MAPS*/
-  morkRowMap mRowSpace_Rows;  // hash table of morkRow instances
-#endif                             /*MORK_ENABLE_PROBE_MAPS*/
-  morkTableMap mRowSpace_Tables;   // all the tables in this row scope
+  morkRowMap mRowSpace_Rows;      // hash table of morkRow instances
+  morkTableMap mRowSpace_Tables;  // all the tables in this row scope
 
   mork_tid mRowSpace_NextTableId;  // for auto-assigning table IDs
   mork_rid mRowSpace_NextRowId;    // for auto-assigning row IDs

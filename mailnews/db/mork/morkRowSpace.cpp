@@ -181,7 +181,7 @@ mork_num morkRowSpace::CutAllRows(morkEnv* ev, morkPool* ioPool) {
   // else entirely.
   MORK_USED_2(ev, ioPool);
   return 0;
-#else /*MORK_ENABLE_ZONE_ARENAS*/
+#else  /*MORK_ENABLE_ZONE_ARENAS*/
   // Currently unused as morkConfig.h defines MORK_ENABLE_ZONE_ARENAS
   // unconditionally.
   mork_num outSlots = mRowSpace_Rows.MapFill();
@@ -189,11 +189,7 @@ mork_num morkRowSpace::CutAllRows(morkEnv* ev, morkPool* ioPool) {
   morkRow* r = 0;  // old key row in the map
   mork_change* c = 0;
 
-#  ifdef MORK_ENABLE_PROBE_MAPS
-  morkRowProbeMapIter i(ev, &mRowSpace_Rows);
-#  else  /*MORK_ENABLE_PROBE_MAPS*/
   morkRowMapIter i(ev, &mRowSpace_Rows);
-#  endif /*MORK_ENABLE_PROBE_MAPS*/
 
   for (c = i.FirstRow(ev, &r); c && ev->Good(); c = i.NextRow(ev, &r)) {
     if (r) {
@@ -217,15 +213,11 @@ mork_num morkRowSpace::CutAllRows(morkEnv* ev, morkPool* ioPool) {
     } else
       ev->NilPointerError();
 
-#  ifdef MORK_ENABLE_PROBE_MAPS
-    // cut nothing from the map
-#  else  /*MORK_ENABLE_PROBE_MAPS*/
     i.CutHereRow(ev, /*key*/ (morkRow**)0);
-#  endif /*MORK_ENABLE_PROBE_MAPS*/
   }
 
   return outSlots;
-#endif   /*MORK_ENABLE_ZONE_ARENAS*/
+#endif /*MORK_ENABLE_ZONE_ARENAS*/
 }
 
 morkTable* morkRowSpace::FindTableByKind(morkEnv* ev, mork_kind inTableKind) {
@@ -374,11 +366,7 @@ morkAtomRowMap* morkRowSpace::make_index(morkEnv* ev, mork_column inCol) {
     {
       if (ev->Good())  // no errors during construction?
       {
-#ifdef MORK_ENABLE_PROBE_MAPS
-        morkRowProbeMapIter i(ev, &mRowSpace_Rows);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
         morkRowMapIter i(ev, &mRowSpace_Rows);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
         mork_change* c = 0;
         morkRow* row = 0;
         mork_aid aidKey = 0;

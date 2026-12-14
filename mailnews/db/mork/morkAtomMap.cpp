@@ -62,18 +62,10 @@ morkAtomAidMap::~morkAtomAidMap()  // assert CloseAtomAidMap() executed earlier
 /*public non-poly*/
 morkAtomAidMap::morkAtomAidMap(morkEnv* ev, const morkUsage& inUsage,
                                nsIMdbHeap* ioHeap, nsIMdbHeap* ioSlotHeap)
-#ifdef MORK_ENABLE_PROBE_MAPS
-    : morkProbeMap(ev, inUsage, ioHeap,
-                   /*inKeySize*/ sizeof(morkBookAtom*), /*inValSize*/ 0,
-                   ioSlotHeap, morkAtomAidMap_kStartSlotCount,
-                   /*inZeroIsClearKey*/ morkBool_kTrue)
-#else  /*MORK_ENABLE_PROBE_MAPS*/
     : morkMap(ev, inUsage, ioHeap,
               /*inKeySize*/ sizeof(morkBookAtom*), /*inValSize*/ 0,
               morkAtomAidMap_kStartSlotCount, ioSlotHeap,
-              /*inHoldChanges*/ morkBool_kFalse)
-#endif /*MORK_ENABLE_PROBE_MAPS*/
-{
+              /*inHoldChanges*/ morkBool_kFalse) {
   if (ev->Good()) mNode_Derived = morkDerived_kAtomAidMap;
 }
 
@@ -81,11 +73,7 @@ morkAtomAidMap::morkAtomAidMap(morkEnv* ev, const morkUsage& inUsage,
     morkEnv* ev)  // called by CloseMorkNode();
 {
   if (this->IsNode()) {
-#ifdef MORK_ENABLE_PROBE_MAPS
-    this->CloseProbeMap(ev);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
     this->CloseMap(ev);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
     this->MarkShut();
   } else
     this->NonNodeError(ev);
@@ -94,42 +82,6 @@ morkAtomAidMap::morkAtomAidMap(morkEnv* ev, const morkUsage& inUsage,
 // } ===== end morkNode methods =====
 // ````` ````` ````` ````` `````
 
-#ifdef MORK_ENABLE_PROBE_MAPS
-
-/*virtual*/ mork_test  // hit(a,b) implies hash(a) == hash(b)
-morkAtomAidMap::MapTest(morkEnv* ev, const void* inMapKey,
-                        const void* inAppKey) const {
-  MORK_USED_1(ev);
-  const morkBookAtom* key = *(const morkBookAtom**)inMapKey;
-  if (key) {
-    mork_bool hit = key->EqualAid(*(const morkBookAtom**)inAppKey);
-    return (hit) ? morkTest_kHit : morkTest_kMiss;
-  } else
-    return morkTest_kVoid;
-}
-
-/*virtual*/ mork_u4  // hit(a,b) implies hash(a) == hash(b)
-morkAtomAidMap::MapHash(morkEnv* ev, const void* inAppKey) const {
-  const morkBookAtom* key = *(const morkBookAtom**)inAppKey;
-  if (key)
-    return key->HashAid();
-  else {
-    ev->NilPointerWarning();
-    return 0;
-  }
-}
-
-/*virtual*/ mork_u4 morkAtomAidMap::ProbeMapHashMapKey(
-    morkEnv* ev, const void* inMapKey) const {
-  const morkBookAtom* key = *(const morkBookAtom**)inMapKey;
-  if (key)
-    return key->HashAid();
-  else {
-    ev->NilPointerWarning();
-    return 0;
-  }
-}
-#else  /*MORK_ENABLE_PROBE_MAPS*/
 // { ===== begin morkMap poly interface =====
 /*virtual*/ mork_bool  //
 morkAtomAidMap::Equal(morkEnv* ev, const void* inKeyA,
@@ -153,17 +105,11 @@ morkAtomAidMap::Hash(morkEnv* ev, const void* inKey) const {
   return key->HashAid();
 }
 // } ===== end morkMap poly interface =====
-#endif /*MORK_ENABLE_PROBE_MAPS*/
 
 mork_bool morkAtomAidMap::AddAtom(morkEnv* ev, morkBookAtom* ioAtom) {
   if (ev->Good()) {
-#ifdef MORK_ENABLE_PROBE_MAPS
-    this->MapAtPut(ev, &ioAtom, /*val*/ (void*)0,
-                   /*key*/ (void*)0, /*val*/ (void*)0);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
     this->Put(ev, &ioAtom, /*val*/ (void*)0,
               /*key*/ (void*)0, /*val*/ (void*)0, (mork_change**)0);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
   }
   return ev->Good();
 }
@@ -171,12 +117,7 @@ mork_bool morkAtomAidMap::AddAtom(morkEnv* ev, morkBookAtom* ioAtom) {
 morkBookAtom* morkAtomAidMap::CutAtom(morkEnv* ev, const morkBookAtom* inAtom) {
   morkBookAtom* oldKey = 0;
 
-#ifdef MORK_ENABLE_PROBE_MAPS
-  MORK_USED_1(inAtom);
-  morkProbeMap::ProbeMapCutError(ev);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
   this->Cut(ev, &inAtom, &oldKey, /*val*/ (void*)0, (mork_change**)0);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
 
   return oldKey;
 }
@@ -184,11 +125,7 @@ morkBookAtom* morkAtomAidMap::CutAtom(morkEnv* ev, const morkBookAtom* inAtom) {
 morkBookAtom* morkAtomAidMap::GetAtom(morkEnv* ev, const morkBookAtom* inAtom) {
   morkBookAtom* key = 0;  // old val in the map
 
-#ifdef MORK_ENABLE_PROBE_MAPS
-  this->MapAt(ev, &inAtom, &key, /*val*/ (void*)0);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
   this->Get(ev, &inAtom, &key, /*val*/ (void*)0, (mork_change**)0);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
 
   return key;
 }
@@ -198,11 +135,7 @@ morkBookAtom* morkAtomAidMap::GetAid(morkEnv* ev, mork_aid inAid) {
   morkBookAtom* key = &weeAtom;  // we need a pointer
   morkBookAtom* oldKey = 0;      // old key in the map
 
-#ifdef MORK_ENABLE_PROBE_MAPS
-  this->MapAt(ev, &key, &oldKey, /*val*/ (void*)0);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
   this->Get(ev, &key, &oldKey, /*val*/ (void*)0, (mork_change**)0);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
 
   return oldKey;
 }
@@ -234,18 +167,10 @@ morkAtomBodyMap::~morkAtomBodyMap()  // assert CloseAtomBodyMap() executed
 /*public non-poly*/
 morkAtomBodyMap::morkAtomBodyMap(morkEnv* ev, const morkUsage& inUsage,
                                  nsIMdbHeap* ioHeap, nsIMdbHeap* ioSlotHeap)
-#ifdef MORK_ENABLE_PROBE_MAPS
-    : morkProbeMap(ev, inUsage, ioHeap,
-                   /*inKeySize*/ sizeof(morkBookAtom*), /*inValSize*/ 0,
-                   ioSlotHeap, morkAtomBodyMap_kStartSlotCount,
-                   /*inZeroIsClearKey*/ morkBool_kTrue)
-#else  /*MORK_ENABLE_PROBE_MAPS*/
     : morkMap(ev, inUsage, ioHeap,
               /*inKeySize*/ sizeof(morkBookAtom*), /*inValSize*/ 0,
               morkAtomBodyMap_kStartSlotCount, ioSlotHeap,
-              /*inHoldChanges*/ morkBool_kFalse)
-#endif /*MORK_ENABLE_PROBE_MAPS*/
-{
+              /*inHoldChanges*/ morkBool_kFalse) {
   if (ev->Good()) mNode_Derived = morkDerived_kAtomBodyMap;
 }
 
@@ -253,11 +178,7 @@ morkAtomBodyMap::morkAtomBodyMap(morkEnv* ev, const morkUsage& inUsage,
     morkEnv* ev)  // called by CloseMorkNode();
 {
   if (this->IsNode()) {
-#ifdef MORK_ENABLE_PROBE_MAPS
-    this->CloseProbeMap(ev);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
     this->CloseMap(ev);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
     this->MarkShut();
   } else
     this->NonNodeError(ev);
@@ -265,38 +186,7 @@ morkAtomBodyMap::morkAtomBodyMap(morkEnv* ev, const morkUsage& inUsage,
 
 // } ===== end morkNode methods =====
 // ````` ````` ````` ````` `````
-#ifdef MORK_ENABLE_PROBE_MAPS
 
-/*virtual*/ mork_test  // hit(a,b) implies hash(a) == hash(b)
-morkAtomBodyMap::MapTest(morkEnv* ev, const void* inMapKey,
-                         const void* inAppKey) const {
-  const morkBookAtom* key = *(const morkBookAtom**)inMapKey;
-  if (key) {
-    return (key->EqualFormAndBody(ev, *(const morkBookAtom**)inAppKey))
-               ? morkTest_kHit
-               : morkTest_kMiss;
-  } else
-    return morkTest_kVoid;
-}
-
-/*virtual*/ mork_u4  // hit(a,b) implies hash(a) == hash(b)
-morkAtomBodyMap::MapHash(morkEnv* ev, const void* inAppKey) const {
-  const morkBookAtom* key = *(const morkBookAtom**)inAppKey;
-  if (key)
-    return key->HashFormAndBody(ev);
-  else
-    return 0;
-}
-
-/*virtual*/ mork_u4 morkAtomBodyMap::ProbeMapHashMapKey(
-    morkEnv* ev, const void* inMapKey) const {
-  const morkBookAtom* key = *(const morkBookAtom**)inMapKey;
-  if (key)
-    return key->HashFormAndBody(ev);
-  else
-    return 0;
-}
-#else  /*MORK_ENABLE_PROBE_MAPS*/
 // { ===== begin morkMap poly interface =====
 /*virtual*/ mork_bool  //
 morkAtomBodyMap::Equal(morkEnv* ev, const void* inKeyA,
@@ -323,17 +213,11 @@ morkAtomBodyMap::Hash(morkEnv* ev, const void* inKey) const {
   return key->HashFormAndBody(ev);
 }
 // } ===== end morkMap poly interface =====
-#endif /*MORK_ENABLE_PROBE_MAPS*/
 
 mork_bool morkAtomBodyMap::AddAtom(morkEnv* ev, morkBookAtom* ioAtom) {
   if (ev->Good()) {
-#ifdef MORK_ENABLE_PROBE_MAPS
-    this->MapAtPut(ev, &ioAtom, /*val*/ (void*)0,
-                   /*key*/ (void*)0, /*val*/ (void*)0);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
     this->Put(ev, &ioAtom, /*val*/ (void*)0,
               /*key*/ (void*)0, /*val*/ (void*)0, (mork_change**)0);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
   }
   return ev->Good();
 }
@@ -342,12 +226,7 @@ morkBookAtom* morkAtomBodyMap::CutAtom(morkEnv* ev,
                                        const morkBookAtom* inAtom) {
   morkBookAtom* oldKey = 0;
 
-#ifdef MORK_ENABLE_PROBE_MAPS
-  MORK_USED_1(inAtom);
-  morkProbeMap::ProbeMapCutError(ev);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
   this->Cut(ev, &inAtom, &oldKey, /*val*/ (void*)0, (mork_change**)0);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
 
   return oldKey;
 }
@@ -355,11 +234,7 @@ morkBookAtom* morkAtomBodyMap::CutAtom(morkEnv* ev,
 morkBookAtom* morkAtomBodyMap::GetAtom(morkEnv* ev,
                                        const morkBookAtom* inAtom) {
   morkBookAtom* key = 0;  // old val in the map
-#ifdef MORK_ENABLE_PROBE_MAPS
-  this->MapAt(ev, &inAtom, &key, /*val*/ (void*)0);
-#else  /*MORK_ENABLE_PROBE_MAPS*/
   this->Get(ev, &inAtom, &key, /*val*/ (void*)0, (mork_change**)0);
-#endif /*MORK_ENABLE_PROBE_MAPS*/
 
   return key;
 }

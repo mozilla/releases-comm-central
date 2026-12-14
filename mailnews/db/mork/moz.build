@@ -33,7 +33,6 @@ UNIFIED_SOURCES += [
     "morkParser.cpp",
     "morkPool.cpp",
     "morkPortTableCursor.cpp",
-    "morkProbeMap.cpp",
     "morkRow.cpp",
     "morkRowCellCursor.cpp",
     "morkRowMap.cpp",

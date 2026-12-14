@@ -225,7 +225,6 @@ class morkPool;
 class morkPlace;
 class morkPort;
 class morkPortTableCursor;
-class morkProbeMap;
 class morkRow;
 class morkRowCellCursor;
 class morkRowObject;

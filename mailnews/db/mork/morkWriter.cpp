@@ -610,11 +610,7 @@ mork_bool morkWriter::DirtyAll(morkEnv* ev)
           if (space->IsRowSpace()) {
             space->SetRowSpaceDirty();
             if (ev->Good()) {
-#ifdef MORK_ENABLE_PROBE_MAPS
-              morkRowProbeMapIter* ri = &mWriter_RowSpaceRowsIter;
-#else  /*MORK_ENABLE_PROBE_MAPS*/
               morkRowMapIter* ri = &mWriter_RowSpaceRowsIter;
-#endif /*MORK_ENABLE_PROBE_MAPS*/
               ri->InitRowMapIter(ev, &space->mRowSpace_Rows);
 
               morkRow* row = 0;  // old key row in the map
@@ -973,11 +969,7 @@ void morkWriter::WriteAllStoreTables(morkEnv* ev) {
           if (ev->Good()) {
             mWriter_TableRowScope = 0;  // ensure no table context now
 
-#ifdef MORK_ENABLE_PROBE_MAPS
-            morkRowProbeMapIter* ri = &mWriter_RowSpaceRowsIter;
-#else  /*MORK_ENABLE_PROBE_MAPS*/
             morkRowMapIter* ri = &mWriter_RowSpaceRowsIter;
-#endif /*MORK_ENABLE_PROBE_MAPS*/
             ri->InitRowMapIter(ev, &space->mRowSpace_Rows);
 
             morkRow* row = 0;  // old row in the map

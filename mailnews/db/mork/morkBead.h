@@ -17,10 +17,6 @@
 #  include "morkMap.h"
 #endif
 
-#ifndef _MORKPROBEMAP_
-#  include "morkProbeMap.h"
-#endif
-
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 
 #define morkDerived_kBead /*i*/ 0x426F /* ascii 'Bo' */
@@ -153,89 +149,6 @@ class morkBeadMapIter : public morkMapIter {  // typesafe wrapper class
   morkBead* NextBead(morkEnv* ev);
   morkBead* HereBead(morkEnv* ev);
   void CutHereBead(morkEnv* ev);
-};
-
-// 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
-
-#define morkDerived_kBeadProbeMap /*i*/ 0x6D74 /* ascii 'mb' */
-
-/*| morkBeadProbeMap: maps bead -> bead (key only using mBead_Color)
-|*/
-class morkBeadProbeMap : public morkProbeMap {
-  // { ===== begin morkNode interface =====
- public:  // morkNode virtual methods
-  virtual void CloseMorkNode(
-      morkEnv* ev) override;    // CloseBeadProbeMap() only if open
-  virtual ~morkBeadProbeMap();  // assert that CloseBeadProbeMap() executed
-                                // earlier
-
- public:  // morkMap construction & destruction
-  morkBeadProbeMap(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
-                   nsIMdbHeap* ioSlotHeap);
-  void CloseBeadProbeMap(morkEnv* ev);  // called by CloseMorkNode();
-
- public:  // dynamic type identification
-  mork_bool IsBeadProbeMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kBeadProbeMap;
-  }
-  // } ===== end morkNode methods =====
-
-  // { ===== begin morkProbeMap methods =====
- public:
-  virtual mork_test  // hit(a,b) implies hash(a) == hash(b)
-  MapTest(morkEnv* ev, const void* inMapKey,
-          const void* inAppKey) const override;
-
-  virtual mork_u4  // hit(a,b) implies hash(a) == hash(b)
-  MapHash(morkEnv* ev, const void* inAppKey) const override;
-
-  virtual mork_u4 ProbeMapHashMapKey(morkEnv* ev,
-                                     const void* inMapKey) const override;
-
-  // virtual mork_bool ProbeMapIsKeyNil(morkEnv* ev, void* ioMapKey);
-
-  // virtual void ProbeMapClearKey(morkEnv* ev, // put 'nil' into all keys
-  // inside map
-  //   void* ioMapKey, mork_count inKeyCount); // array of keys inside map
-
-  // virtual void ProbeMapPushIn(morkEnv* ev, // move (key,val) into the map
-  //   const void* inAppKey, const void* inAppVal, // (key,val) outside map
-  //   void* outMapKey, void* outMapVal);      // (key,val) inside map
-
-  // virtual void ProbeMapPullOut(morkEnv* ev, // move (key,val) out from the
-  // map
-  //   const void* inMapKey, const void* inMapVal, // (key,val) inside map
-  //   void* outAppKey, void* outAppVal) const;    // (key,val) outside map
-  // } ===== end morkProbeMap methods =====
-
- public:  // other map methods
-  mork_bool AddBead(morkEnv* ev, morkBead* ioBead);
-  // the AddBead() boolean return equals ev->Good().
-
-  morkBead* GetBead(morkEnv* ev, mork_color inColor);
-  // Note the returned bead does NOT have an increase in refcount for this.
-
-  mork_num CutAllBeads(morkEnv* ev);
-  // CutAllBeads() releases all the referenced bead values.
-};
-
-class morkBeadProbeMapIter
-    : public morkProbeMapIter {  // typesafe wrapper class
-
- public:
-  morkBeadProbeMapIter(morkEnv* ev, morkBeadProbeMap* ioMap)
-      : morkProbeMapIter(ev, ioMap) {}
-
-  morkBeadProbeMapIter() : morkProbeMapIter() {}
-  void InitBeadProbeMapIter(morkEnv* ev, morkBeadProbeMap* ioMap) {
-    this->InitProbeMapIter(ev, ioMap);
-  }
-
-  morkBead* FirstBead(morkEnv* ev) { return (morkBead*)this->IterFirstKey(ev); }
-
-  morkBead* NextBead(morkEnv* ev) { return (morkBead*)this->IterNextKey(ev); }
-
-  morkBead* HereBead(morkEnv* ev) { return (morkBead*)this->IterHereKey(ev); }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
