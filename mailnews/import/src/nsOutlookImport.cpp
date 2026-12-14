@@ -42,20 +42,21 @@ class ImportOutlookMailImpl : public nsIImportMail {
 
   // nsIImportmail interface
 
-  NS_IMETHOD GetDefaultLocation(nsIFile** location);
+  NS_IMETHOD GetDefaultLocation(nsIFile** location) override;
 
-  NS_IMETHOD FindMailboxes(nsIFile* location,
-                           nsTArray<RefPtr<nsIImportMailboxDescriptor>>& boxes);
+  NS_IMETHOD FindMailboxes(
+      nsIFile* location,
+      nsTArray<RefPtr<nsIImportMailboxDescriptor>>& boxes) override;
 
   NS_IMETHOD ImportMailbox(nsIImportMailboxDescriptor* source,
                            nsIMsgFolder* dstFolder, char16_t** pErrorLog,
-                           char16_t** pSuccessLog, bool* fatalError);
+                           char16_t** pSuccessLog, bool* fatalError) override;
 
   /* unsigned long GetImportProgress (); */
-  NS_IMETHOD GetImportProgress(uint32_t* _retval);
+  NS_IMETHOD GetImportProgress(uint32_t* _retval) override;
 
   NS_IMETHOD TranslateFolderName(const nsAString& aFolderName,
-                                 nsAString& _retval);
+                                 nsAString& _retval) override;
 
  public:
   static void ReportSuccess(nsString& name, int32_t count, nsString* pStream);
@@ -81,25 +82,28 @@ class ImportOutlookAddressImpl : public nsIImportAddressBooks {
 
   // nsIImportAddressBooks interface
 
-  NS_IMETHOD GetSupportsMultiple(bool* _retval) {
+  NS_IMETHOD GetSupportsMultiple(bool* _retval) override {
     *_retval = true;
     return NS_OK;
   }
 
-  NS_IMETHOD GetAutoFind(char16_t** description, bool* _retval);
+  NS_IMETHOD GetAutoFind(char16_t** description, bool* _retval) override;
 
-  NS_IMETHOD GetDefaultLocation(nsIFile** location) { return NS_ERROR_FAILURE; }
+  NS_IMETHOD GetDefaultLocation(nsIFile** location) override {
+    return NS_ERROR_FAILURE;
+  }
 
-  NS_IMETHOD FindAddressBooks(nsIFile* location,
-                              nsTArray<RefPtr<nsIImportABDescriptor>>& books);
+  NS_IMETHOD FindAddressBooks(
+      nsIFile* location,
+      nsTArray<RefPtr<nsIImportABDescriptor>>& books) override;
 
   NS_IMETHOD ImportAddressBook(nsIImportABDescriptor* source,
                                nsIAbDirectory* destination,
                                nsISupports* aSupportService,
                                char16_t** errorLog, char16_t** successLog,
-                               bool* fatalError);
+                               bool* fatalError) override;
 
-  NS_IMETHOD GetImportProgress(uint32_t* _retval);
+  NS_IMETHOD GetImportProgress(uint32_t* _retval) override;
 
  private:
   virtual ~ImportOutlookAddressImpl();

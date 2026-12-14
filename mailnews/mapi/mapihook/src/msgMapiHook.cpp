@@ -55,21 +55,21 @@ class MAPISendListener : public nsIMsgSendListener,
   // nsISupports interface
   NS_DECL_THREADSAFE_ISUPPORTS
 
-  NS_IMETHOD OnStartSending(const char* aMsgID, uint32_t aMsgSize) {
+  NS_IMETHOD OnStartSending(const char* aMsgID, uint32_t aMsgSize) override {
     return NS_OK;
   }
 
   NS_IMETHOD OnSendProgress(const char* aMsgID, uint32_t aProgress,
-                            uint32_t aProgressMax) {
+                            uint32_t aProgressMax) override {
     return NS_OK;
   }
 
-  NS_IMETHOD OnStatus(const char* aMsgID, const char16_t* aMsg) {
+  NS_IMETHOD OnStatus(const char* aMsgID, const char16_t* aMsg) override {
     return NS_OK;
   }
 
   NS_IMETHOD OnStopSending(const char* aMsgID, nsresult aStatus,
-                           const char16_t* aMsg, nsIFile* returnFile) {
+                           const char16_t* aMsg, nsIFile* returnFile) override {
     mozilla::ReentrantMonitorAutoEnter mon(*this);
     m_done = true;
     NotifyAll();
@@ -78,16 +78,16 @@ class MAPISendListener : public nsIMsgSendListener,
 
   NS_IMETHOD OnTransportSecurityError(const char* msgID, nsresult status,
                                       nsITransportSecurityInfo* secInfo,
-                                      nsACString const& location) {
+                                      nsACString const& location) override {
     return NS_OK;
   }
 
-  NS_IMETHOD OnSendNotPerformed(const char* aMsgID, nsresult aStatus) {
+  NS_IMETHOD OnSendNotPerformed(const char* aMsgID, nsresult aStatus) override {
     return OnStopSending(aMsgID, aStatus, nullptr, nullptr);
   }
 
   NS_IMETHOD OnGetDraftFolderURI(const char* aMsgID,
-                                 const nsACString& aFolderURI) {
+                                 const nsACString& aFolderURI) override {
     return NS_OK;
   }
 
