@@ -575,6 +575,13 @@ morkTable::AddRow(     // make sure the row with inOid is a table member
       ev->NilPointerError();
       return ev->AsErr();
     }
+    // A table may only hold rows of its own store. A row from another store
+    // lives in that store's zone, which is freed wholesale when that store
+    // closes, while this table would keep walking and writing the row.
+    if (rowObj->mRowObject_Store != mTable_Store) {
+      ev->NewError("row belongs to another store");
+      return ev->AsErr();
+    }
     morkRow* row = rowObj->mRowObject_Row;
     AddRow(ev, row);
     outErr = ev->AsErr();
