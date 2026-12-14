@@ -7618,6 +7618,7 @@ dependencies = [
  "ron",
  "rustc-hash 2.1.1",
  "serde",
+ "serde_bytes",
  "smallvec",
  "svg_fmt",
  "swgl",
