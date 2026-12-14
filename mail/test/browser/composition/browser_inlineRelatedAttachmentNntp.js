@@ -129,7 +129,7 @@ add_task(async function test_forward_keeps_inline_related_attachment() {
   await be_in_folder(newsFolder);
   const msg = await select_click_row(0, AccessibilityUtils);
   await assert_selected_and_displayed(window, msg);
-  checkPreviewImage();
+  await checkPreviewImage();
 
   const cwc = await open_compose_with_forward();
   await waitForEmbeddedImage(cwc);
@@ -148,23 +148,31 @@ add_task(async function test_forward_keeps_inline_related_attachment() {
     "mail-notification-top",
     "draftMsgContent"
   );
-  checkPreviewImage();
+  await checkPreviewImage();
 
   const reopenedCwc = await open_compose_from_draft();
   await waitForEmbeddedImage(reopenedCwc);
   await close_compose_window(reopenedCwc);
 });
 
-function checkPreviewImage() {
-  const messageDoc =
-    get_about_message().document.getElementById("messagepane").contentDocument;
-  const imgElement = messageDoc.getElementById("embeddedImage");
-  Assert.ok(!!imgElement, "img element should be in preview display.");
-  Assert.greater(imgElement.naturalWidth, 0, "img element should have width.");
-  Assert.greater(
-    imgElement.naturalHeight,
-    0,
-    "img element should have height."
+async function checkPreviewImage() {
+  await SpecialPowers.spawn(
+    get_about_message().getMessagePaneBrowser(),
+    [],
+    function () {
+      const imgElement = content.document.getElementById("embeddedImage");
+      Assert.ok(!!imgElement, "img element should be in preview display.");
+      Assert.greater(
+        imgElement.naturalWidth,
+        0,
+        "img element should have width."
+      );
+      Assert.greater(
+        imgElement.naturalHeight,
+        0,
+        "img element should have height."
+      );
+    }
   );
 }
 

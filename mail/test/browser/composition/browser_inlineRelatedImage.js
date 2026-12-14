@@ -189,24 +189,28 @@ add_task(async function test_pasted_image_reconstruction() {
   );
   info(`PNG headers: ${JSON.stringify([...headers.get("2")])}`);
 
-  const preview = get_about_message()
-    .document.getElementById("messagepane")
-    .contentDocument.querySelector("img");
-  await TestUtils.waitForCondition(
-    () => preview.complete,
-    "The preview image should finish loading"
+  await SpecialPowers.spawn(
+    get_about_message().getMessagePaneBrowser(),
+    [],
+    async function () {
+      const preview = content.document.querySelector("img");
+      await ContentTaskUtils.waitForCondition(
+        () => preview.complete,
+        "The preview image should finish loading"
+      );
+      Assert.equal(
+        preview.naturalWidth,
+        6,
+        "The preview image should load its width"
+      );
+      Assert.equal(
+        preview.naturalHeight,
+        6,
+        "The preview image should load its height"
+      );
+      info(`Preview src: ${preview.src}`);
+    }
   );
-  Assert.equal(
-    preview.naturalWidth,
-    6,
-    "The preview image should load its width"
-  );
-  Assert.equal(
-    preview.naturalHeight,
-    6,
-    "The preview image should load its height"
-  );
-  info(`Preview src: ${preview.src}`);
 
   await wait_for_notification_to_show(
     get_about_message(),

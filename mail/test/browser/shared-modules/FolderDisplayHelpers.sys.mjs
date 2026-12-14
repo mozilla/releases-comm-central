@@ -1820,11 +1820,14 @@ async function _internal_assert_displayed(
     const messageService = MailServices.messageServiceFromURI(
       desiredMessage.folder.URI
     );
+    const messageURI = messagePane.currentURI.schemeIs("mail-message")
+      ? `mail-message://?folder=${encodeURIComponent(desiredMessage.folder.URI)}&key=${desiredMessage.messageKey}`
+      : messageService.getUrlForUri(
+          desiredMessage.folder.getUriForMsg(desiredMessage)
+        ).spec;
     Assert.equal(
       messagePane.currentURI.spec,
-      messageService.getUrlForUri(
-        desiredMessage.folder.getUriForMsg(desiredMessage)
-      ).spec,
+      messageURI,
       "the message pane should be displaying the right message"
     );
   } else {

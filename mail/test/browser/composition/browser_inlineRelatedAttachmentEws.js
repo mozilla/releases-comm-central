@@ -166,16 +166,24 @@ add_task(async function test_draft_keeps_inline_related_attachment() {
   );
 
   // Check image in the preview.
-  const messageDoc =
-    get_about_message().document.getElementById("messagepane").contentDocument;
-  const imgElement = messageDoc.getElementById("embeddedImage");
-  Assert.ok(!!imgElement, "img element should be in preview display.");
-  Assert.greater(
-    imgElement.naturalHeight,
-    0,
-    "img element should have height."
+  await SpecialPowers.spawn(
+    get_about_message().getMessagePaneBrowser(),
+    [],
+    function () {
+      const imgElement = content.document.getElementById("embeddedImage");
+      Assert.ok(!!imgElement, "img element should be in preview display.");
+      Assert.greater(
+        imgElement.naturalHeight,
+        0,
+        "img element should have height."
+      );
+      Assert.greater(
+        imgElement.naturalWidth,
+        0,
+        "img element should have width."
+      );
+    }
   );
-  Assert.greater(imgElement.naturalWidth, 0, "img element should have width.");
 
   const reopenedCwc = await open_compose_from_draft();
   await waitForContent(reopenedCwc);

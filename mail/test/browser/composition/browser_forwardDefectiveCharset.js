@@ -67,13 +67,10 @@ add_task(async function test_forward_from_folder() {
   const aboutMessage = get_about_message(msgc);
 
   // Copy the message to a folder.
-  const documentChild =
-    aboutMessage.document.getElementById("messagepane").contentDocument
-      .documentElement;
-  EventUtils.synthesizeMouseAtCenter(
-    documentChild,
+  await BrowserTestUtils.synthesizeMouseAtCenter(
+    "body",
     { type: "contextmenu", button: 2 },
-    documentChild.documentGlobal
+    aboutMessage.getMessagePaneBrowser()
   );
   await click_menus_in_sequence(
     aboutMessage.document.getElementById("mailContext"),

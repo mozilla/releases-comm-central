@@ -22,25 +22,33 @@ export class MailMessageParent extends JSWindowActorParent {
     }
     // Check the message is for this message. File messages are always in
     // their own about:message, so no check is necessary.
-    if (
-      message.data?.uri &&
-      // TODO: Remove this next line and make the logic still work.
-      !message.data.uri.startsWith("mail-message:") &&
-      !win.gMessageURI.startsWith("file:")
-    ) {
-      const messageService = MailServices.messageServiceFromURI(
-        win.gMessageURI
-      );
-      let messageURL = messageService.getUrlForUri(win.gMessageURI);
-      messageURL = messageURL.mutate().setUserPass("").finalize();
+    if (message.data?.uri && !win.gMessageURI.startsWith("file:")) {
       const messageDataURI = new URL(message.data.uri);
-      messageDataURI.username = "";
-      messageDataURI.password = "";
-      if (messageDataURI != messageURL.spec) {
-        console.warn(
-          `${message.name} for ${messageDataURI} but gMessageURI is ${messageURL.spec}`
+      if (message.data.uri.startsWith("mail-message:")) {
+        const params = messageDataURI.searchParams;
+        if (
+          params.get("key") != win.gMessage.messageKey ||
+          params.get("folder") != win.gFolder.URI
+        ) {
+          console.warn(
+            `${message.name} for ${messageDataURI} but gMessageURI is ${win.gMessageURI}`
+          );
+          return;
+        }
+      } else {
+        const messageService = MailServices.messageServiceFromURI(
+          win.gMessageURI
         );
-        return;
+        let messageURL = messageService.getUrlForUri(win.gMessageURI);
+        messageURL = messageURL.mutate().setUserPass("").finalize();
+        messageDataURI.username = "";
+        messageDataURI.password = "";
+        if (messageDataURI != messageURL.spec) {
+          console.warn(
+            `${message.name} for ${messageDataURI} but gMessageURI is ${messageURL.spec}`
+          );
+          return;
+        }
       }
     }
 

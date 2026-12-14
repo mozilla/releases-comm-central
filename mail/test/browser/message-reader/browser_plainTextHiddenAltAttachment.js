@@ -15,16 +15,17 @@ async function checkAttachmentVisible(expectedBodyText, missingBodyText) {
   const msgc = await open_message_from_file(file);
   const aboutMessage = get_about_message(msgc);
 
-  const messageContent =
-    aboutMessage.getMessagePaneBrowser().contentDocument.documentElement
-      .textContent;
-  Assert.ok(
-    messageContent.includes(expectedBodyText),
-    `should show ${expectedBodyText}`
-  );
-  Assert.ok(
-    !messageContent.includes(missingBodyText),
-    `should not show ${missingBodyText}`
+  await SpecialPowers.spawn(
+    get_about_message(msgc).getMessagePaneBrowser(),
+    [expectedBodyText, missingBodyText],
+    function (expected, missing) {
+      const messageContent = content.document.body.textContent;
+      Assert.ok(messageContent.includes(expected), `should show ${expected}`);
+      Assert.ok(
+        !messageContent.includes(missing),
+        `should not show ${missing}`
+      );
+    }
   );
 
   EventUtils.synthesizeMouseAtCenter(

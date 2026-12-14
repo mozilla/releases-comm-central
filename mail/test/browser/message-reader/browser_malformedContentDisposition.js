@@ -13,7 +13,7 @@
 
 "use strict";
 
-var { open_message_from_file } = ChromeUtils.importESModule(
+var { get_about_message, open_message_from_file } = ChromeUtils.importESModule(
   "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
 );
 
@@ -23,11 +23,16 @@ add_task(async function testMalformedContentDispositionRendersInline() {
   );
   const msgc = await open_message_from_file(file);
 
-  Assert.ok(
-    msgc.content.document.body.textContent.includes(
-      "malformed Content-Disposition header"
-    ),
-    "body should render inline despite malformed Content-Disposition"
+  await SpecialPowers.spawn(
+    get_about_message(msgc).getMessagePaneBrowser(),
+    [],
+    function () {
+      const textContent = content.document.body.textContent;
+      Assert.ok(
+        textContent.includes("malformed Content-Disposition header"),
+        "body should render inline despite malformed Content-Disposition"
+      );
+    }
   );
 
   await BrowserTestUtils.closeWindow(msgc);

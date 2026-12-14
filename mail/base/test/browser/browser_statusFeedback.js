@@ -91,18 +91,19 @@ add_task(async function testMessageOpen() {
 });
 
 add_task(async function testOverLink() {
-  const link = tabmail.currentAboutMessage
-    .getMessagePaneBrowser()
-    .contentDocument.body.getElementsByTagName("a")[0];
+  const browser = tabmail.currentAboutMessage.getMessagePaneBrowser();
 
   // Hover the link in the mail.
-  const hovered = BrowserTestUtils.waitForEvent(link, "mouseover");
-  EventUtils.synthesizeMouseAtCenter(
-    link,
+  await BrowserTestUtils.synthesizeMouseAtCenter(
+    "a",
     { type: "mouseover" },
-    link.documentGlobal
+    browser
   );
-  await hovered;
+  await BrowserTestUtils.waitForMutationCondition(
+    urlText,
+    { attributes: true },
+    () => !urlText.collapsed
+  );
 
   // Check that the URL part of the status bar is expanded and the link is
   // shown.
@@ -110,13 +111,16 @@ add_task(async function testOverLink() {
   Assert.equal(urlText.value, LINK);
 
   // Hover over anything else.
-  const unhovered = BrowserTestUtils.waitForEvent(threadTree, "mouseover");
-  EventUtils.synthesizeMouseAtCenter(
-    threadTree,
+  await BrowserTestUtils.synthesizeMouseAtCenter(
+    "body",
     { type: "mouseover" },
-    threadTree.documentGlobal
+    browser
   );
-  await unhovered;
+  await BrowserTestUtils.waitForMutationCondition(
+    urlText,
+    { attributes: true },
+    () => urlText.collapsed
+  );
 
   // Check that the URL part is collapsed and its value cleared.
   Assert.equal(urlText.value, "");

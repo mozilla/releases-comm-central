@@ -98,7 +98,7 @@ add_setup(async function () {
 
 add_task(async function testAllMenuItems() {
   threadTree.selectedIndex = 0;
-  await messageLoadedInBrowser(aboutMessage1.getMessagePaneBrowser());
+  await messageLoadedIn(aboutMessage1.browsingContext.embedderElement);
 
   helper.menu = await openHeaderPopup(aboutMessage1);
   await helper.checkMenuitems("actions");
@@ -106,7 +106,7 @@ add_task(async function testAllMenuItems() {
 
 add_task(async function testOpenActions() {
   threadTree.selectedIndex = 0;
-  await messageLoadedInBrowser(aboutMessage1.getMessagePaneBrowser());
+  await messageLoadedIn(aboutMessage1.browsingContext.embedderElement);
 
   const actionsPopup1 = await openHeaderPopup(aboutMessage1);
   checkHeaderPopup(actionsPopup1, true, true, true);
@@ -120,7 +120,7 @@ add_task(async function testOpenActions() {
   );
   await BrowserTestUtils.waitForPopupEvent(actionsPopup1, "hidden");
   const win = await winPromise;
-  await messageLoadedIn(win.messageBrowser);
+  await messageLoadedIn(win.messageBrowser.browsingContext.embedderElement);
   await SimpleTest.promiseFocus(win);
   const aboutMessage2 = win.messageBrowser.contentWindow;
 
@@ -140,7 +140,7 @@ add_task(async function testOpenActions() {
   );
   const { target: aboutMessage3 } = await tabPromise;
   Assert.equal(tabmail.currentTabInfo.mode.name, "mailMessageTab");
-  await messageLoadedInBrowser(aboutMessage3.getMessagePaneBrowser());
+  await messageLoadedIn(aboutMessage3.browsingContext.embedderElement);
 
   await SimpleTest.promiseFocus(aboutMessage3);
   await new Promise(resolve => aboutMessage3.requestAnimationFrame(resolve));
@@ -160,14 +160,14 @@ add_task(async function testOpenActions() {
   );
   const { target: aboutMessage4 } = await tabPromise;
   Assert.equal(tabmail.currentTabInfo.mode.name, "mail3PaneTab");
-  await messageLoadedInBrowser(aboutMessage4.getMessagePaneBrowser());
+  await messageLoadedIn(aboutMessage4.browsingContext.embedderElement);
 
   tabmail.closeOtherTabs(0);
 });
 
 add_task(async function testMarkActions() {
   threadTree.selectedIndex = 0;
-  await messageLoadedInBrowser(aboutMessage1.getMessagePaneBrowser());
+  await messageLoadedIn(aboutMessage1.browsingContext.embedderElement);
 
   Assert.ok(testMessages[0].isRead);
 
@@ -204,23 +204,6 @@ add_task(async function testMarkActions() {
   Assert.equal(starButton.ariaPressed, "false");
   Assert.ok(!testMessages[0].isFlagged);
 });
-
-/**
- * Wait for a message to be fully loaded in the given about:message.
- * See messageLoadedIn() - but the conditions from that are not fulfilled here.
- *
- * @param {browser} aboutMessageBrowser - The browser for the about:message
- *   window displaying the message.
- */
-async function messageLoadedInBrowser(aboutMessageBrowser) {
-  await TestUtils.waitForCondition(
-    () => aboutMessageBrowser.contentDocument.readyState == "complete"
-  );
-  // We need to be sure the ContextMenu actors are ready before trying to open a
-  // context menu from the message. I can't find a way to be sure, so let's wait.
-  // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
-  await new Promise(resolve => setTimeout(resolve, 500));
-}
 
 /**
  * @param {Window} aboutMessage

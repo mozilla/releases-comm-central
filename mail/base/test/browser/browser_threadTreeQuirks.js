@@ -522,13 +522,13 @@ add_task(async function testNonSelectionContextMenu() {
   // Replying should quote the clicked-on message, not the selected, even when
   // some text is selected in the message pane.
   async function subtestReply(testIndex, messageId) {
-    Assert.stringContains(
-      messagePaneBrowser.contentDocument.body.textContent,
-      "Hello Bob Bell!"
-    );
-    messagePaneBrowser.contentWindow
-      .getSelection()
-      .selectAllChildren(messagePaneBrowser.contentDocument.body);
+    await SpecialPowers.spawn(messagePaneBrowser, [], function () {
+      Assert.stringContains(
+        content.document.body.textContent,
+        "Hello Bob Bell!"
+      );
+      content.getSelection().selectAllChildren(content.document.body);
+    });
 
     const composeWindowPromise = BrowserTestUtils.domWindowOpenedAndLoaded();
     await doContextMenu(testIndex, messageId, replyItem);

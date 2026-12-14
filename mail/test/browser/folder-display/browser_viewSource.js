@@ -193,16 +193,18 @@ async function subtest(row, expectedDisplayed, expectedSource) {
   await select_click_row(row, AccessibilityUtils);
 
   const aboutMessage = get_about_message();
-  const displayContent =
-    aboutMessage.getMessagePaneBrowser().contentDocument.body.textContent;
-  Assert.stringContains(
-    displayContent,
-    expectedDisplayed,
-    "Message content must include the readable text"
-  );
-  Assert.equal(
-    aboutMessage.document.getElementById("messagepane").docShell.charset,
-    "UTF-8"
+  await SpecialPowers.spawn(
+    aboutMessage.getMessagePaneBrowser(),
+    [expectedDisplayed],
+    function (expected) {
+      const displayContent = content.document.body.textContent;
+      Assert.stringContains(
+        displayContent,
+        expected,
+        "Message content must include the readable text"
+      );
+      Assert.equal(content.docShell.charset, "UTF-8");
+    }
   );
 
   const viewSourceWin = await openViewSource();

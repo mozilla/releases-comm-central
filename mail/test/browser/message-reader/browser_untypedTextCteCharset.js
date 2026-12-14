@@ -11,7 +11,7 @@
 
 "use strict";
 
-var { open_message_from_file } = ChromeUtils.importESModule(
+var { get_about_message, open_message_from_file } = ChromeUtils.importESModule(
   "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
 );
 
@@ -23,12 +23,17 @@ add_task(async function test_untyped_text_part_cte_and_charset() {
 
   // Be sure to view message body as Original HTML.
   msgc.MsgBodyAllowHTML();
-  const textContent = msgc.content.document.documentElement.textContent;
-
-  // Verify that Quoted-Printable and ISO-8859-1 were correctly applied.
-  Assert.ok(
-    textContent.includes("Liebe Grüße aus Österreich"),
-    "Message body should be correctly decoded and converted"
+  await SpecialPowers.spawn(
+    get_about_message(msgc).getMessagePaneBrowser(),
+    [],
+    function () {
+      const textContent = content.document.body.textContent;
+      // Verify that Quoted-Printable and ISO-8859-1 were correctly applied.
+      Assert.ok(
+        textContent.includes("Liebe Grüße aus Österreich"),
+        "Message body should be correctly decoded and converted"
+      );
+    }
   );
 
   await BrowserTestUtils.closeWindow(msgc);
