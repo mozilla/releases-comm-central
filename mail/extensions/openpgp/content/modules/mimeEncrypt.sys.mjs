@@ -332,7 +332,14 @@ PgpMimeEncrypt.prototype = {
     this.appendToMessage("\r\n--" + this.outerBoundary + "--\r\n");
   },
 
-  finishCryptoEncapsulation() {
+  /**
+   * @param {boolean} abort - True if the send operation was aborted.
+   * @param {nsIMsgSendReport} _sendReport - Report feedback to the user.
+   */
+  finishCryptoEncapsulation(abort, _sendReport) {
+    if (abort) {
+      return;
+    }
     if ((this.sendFlags & lazy.EnigmailConstants.SEND_VERBATIM) !== 0) {
       this.flushOutput();
       return;

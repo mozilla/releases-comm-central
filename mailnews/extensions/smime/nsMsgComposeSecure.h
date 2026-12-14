@@ -52,6 +52,9 @@ class nsMsgComposeSecure : public nsIMsgComposeSecure {
   nsresult MimeInitEncryption(bool aSign, nsIMsgSendReport* sendReport);
   nsresult MimeFinishMultipartSigned(bool aOuter, nsIMsgSendReport* sendReport);
   nsresult MimeFinishEncryption(bool aSign, nsIMsgSendReport* sendReport);
+  // Drops the state of the current message, so that a later encapsulation
+  // doesn't write leftovers of an aborted or failed one into its own stream.
+  void ResetEncapsulationState();
   nsresult MimeCryptoHackCerts(const nsACString& aRecipients,
                                nsIMsgSendReport* sendReport, bool aEncrypt,
                                bool aSign, nsIMsgIdentity* aIdentity);
@@ -70,7 +73,6 @@ class nsMsgComposeSecure : public nsIMsgComposeSecure {
   nsCOMPtr<nsIOutputStream> mStream;
   int16_t mHashType;
   nsCOMPtr<nsICryptoHash> mDataHash;
-  mozilla::UniquePtr<MimeEncoder> mSigEncoder;
   char* mMultipartSignedBoundary;
   nsString mSigningCertName;
   nsAutoCString mSigningCertDBKey;
@@ -89,6 +91,9 @@ class nsMsgComposeSecure : public nsIMsgComposeSecure {
 
   mozilla::UniquePtr<MimeEncoder> mCryptoEncoder;
   bool mIsDraft;
+  // True from a successful BeginCryptoEncapsulation until the matching
+  // FinishCryptoEncapsulation has returned.
+  bool mEncapsulationInProgress;
 
   enum { eBufferSize = 8192 };
   char* mBuffer;

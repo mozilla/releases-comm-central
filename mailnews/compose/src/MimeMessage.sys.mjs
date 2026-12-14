@@ -64,9 +64,12 @@ export class MimeMessage {
    */
   async createMessageFile() {
     const topPart = this._initMimePart();
-    const file = Services.dirsvc.get("TmpD", Ci.nsIFile);
-    file.append("nsemail.eml");
-    file.createUnique(Ci.nsIFile.NORMAL_FILE_TYPE, 0o600);
+    const path = await IOUtils.createUniqueFile(
+      PathUtils.tempDir,
+      "nsemail.eml",
+      0o600
+    );
+    const file = await IOUtils.getFile(path);
 
     const fstream = Cc[
       "@mozilla.org/network/file-output-stream;1"
@@ -77,17 +80,31 @@ export class MimeMessage {
     fstream.init(file, -1, -1, 0);
     this._fstream.init(fstream, 16 * 1024);
 
-    this._composeSecure = this._getComposeSecure();
-    if (this._composeSecure) {
+    let isWritten = false;
+    try {
+      this._composeSecure = this._getComposeSecure();
       await this._writePart(topPart);
-      this._composeSecure.finishCryptoEncapsulation(false, this._sendReport);
-    } else {
-      await this._writePart(topPart);
+      if (this._composeSecure) {
+        // Finishing ends the encapsulation even if it fails, so don't abort.
+        this._cryptoEncapsulationStarted = false;
+        this._composeSecure.finishCryptoEncapsulation(false, this._sendReport);
+      }
+      isWritten = true;
+    } catch (e) {
+      if (this._cryptoEncapsulationStarted) {
+        this._composeSecure.finishCryptoEncapsulation(true, this._sendReport);
+      }
+      throw e;
+    } finally {
+      try {
+        this._fstream.close();
+        fstream.close();
+      } finally {
+        if (!isWritten) {
+          await IOUtils.remove(path).catch(console.error);
+        }
+      }
     }
-
-    this._fstream.close();
-    fstream.close();
-
     return file;
   }
 

@@ -9,6 +9,7 @@
 #include "keyhi.h"
 #include "mozilla/RefPtr.h"
 #include "mozilla/Components.h"
+#include "mozilla/ScopeExit.h"
 #include "mozilla/mailnews/MimeEncoder.h"
 #include "mozilla/mailnews/MimeHeaderParser.h"
 #include "mozilla/mailnews/SMimeCertEmail.h"
@@ -100,6 +101,7 @@ nsMsgComposeSecure::nsMsgComposeSecure()
       mHashType(0),
       mMultipartSignedBoundary(nullptr),
       mIsDraft(false),
+      mEncapsulationInProgress(false),
       mBuffer(nullptr),
       mBufferedBytes(0),
       mErrorAlreadyReported(false) {}
@@ -338,8 +340,19 @@ NS_IMETHODIMP nsMsgComposeSecure::BeginCryptoEncapsulation(
     nsIMsgCompFields* aCompFields,
     const nsACString& aOptionalPrepreparedHeaders, nsIMsgIdentity* aIdentity,
     nsIMsgSendReport* sendReport, bool aIsDraft) {
+  // A nested event loop, e.g. for a token password prompt while signing, can
+  // start another send from the same compose window before this one is done.
+  if (mEncapsulationInProgress) {
+    return NS_ERROR_IN_PROGRESS;
+  }
+
   mErrorAlreadyReported = false;
   nsresult rv = NS_OK;
+  mEncapsulationInProgress = true;
+  auto clearInProgressOnFailure = mozilla::MakeScopeExit([&] {
+    ResetEncapsulationState();
+    mEncapsulationInProgress = false;
+  });
 
   // CryptoEncapsulation should be synchronous, therefore it must
   // avoid cert verification or looking up certs, which often involves
@@ -412,12 +425,21 @@ NS_IMETHODIMP nsMsgComposeSecure::BeginCryptoEncapsulation(
   }
 
 FAIL:
+  if (NS_SUCCEEDED(rv)) {
+    clearInProgressOnFailure.release();
+  }
   return rv;
 }
 
-/* void finishCryptoEncapsulation (in boolean aAbort); */
+/* void finishCryptoEncapsulation (in boolean aAbort, in nsIMsgSendReport
+ * sendReport); */
 NS_IMETHODIMP nsMsgComposeSecure::FinishCryptoEncapsulation(
     bool aAbort, nsIMsgSendReport* sendReport) {
+  NS_ENSURE_TRUE(mEncapsulationInProgress, NS_ERROR_NOT_INITIALIZED);
+  auto clearInProgress = mozilla::MakeScopeExit([&] {
+    ResetEncapsulationState();
+    mEncapsulationInProgress = false;
+  });
   nsresult rv = NS_OK;
 
   if (!aAbort) {
@@ -442,6 +464,18 @@ NS_IMETHODIMP nsMsgComposeSecure::FinishCryptoEncapsulation(
     }
   }
   return rv;
+}
+
+void nsMsgComposeSecure::ResetEncapsulationState() {
+  // Release the CMS encoder before the base64 encoder it writes to, as
+  // cancelling it can still produce output for the ending message.
+  mEncryptionContext = nullptr;
+  mEncryptionCinfo = nullptr;
+  mCryptoEncoder.reset();
+  mDataHash = nullptr;
+  mBufferedBytes = 0;
+  PR_FREEIF(mMultipartSignedBoundary);
+  mStream = nullptr;
 }
 
 nsresult nsMsgComposeSecure::MimeInitMultipartSigned(
@@ -547,14 +581,9 @@ nsresult nsMsgComposeSecure::MimeInitEncryption(bool aSign,
     if (mCerts.IsEmpty()) return NS_ERROR_FAILURE;
   }
 
-  // If a previous call to MimeInitEncryption (this function) failed,
-  // the mEncryptionContext already exists and references our
-  // mCryptoEncoder. Destroy mEncryptionContext to release the
-  // reference prior to resetting mCryptoEncoder.
-  if (mEncryptionContext) {
-    mEncryptionContext->Finish();
-    mEncryptionContext = nullptr;
-  }
+  MOZ_ASSERT(!mEncryptionContext,
+             "Ending an encapsulation should release its CMS encoder");
+  mEncryptionContext = nullptr;
 
   // Initialize the base64 encoder
   mCryptoEncoder.reset(MimeEncoder::GetBase64Encoder(
@@ -690,15 +719,14 @@ nsresult nsMsgComposeSecure::MimeFinishMultipartSigned(
   }
 
   // Initialize the base64 encoder for the signature data.
-  MOZ_ASSERT(!mSigEncoder, "Shouldn't already have a mSigEncoder");
-  mSigEncoder.reset(MimeEncoder::GetBase64Encoder(
+  mozilla::UniquePtr<MimeEncoder> sigEncoder(MimeEncoder::GetBase64Encoder(
       (aOuter ? mime_encoder_output_fn : mime_nested_encoder_output_fn),
       MimeClosure(MimeClosure::isMsgComposeSecure, this)));
 
   /* Write out the signature.
    */
   PR_SetError(0, 0);
-  rv = encoder->Start(cinfo, mime_crypto_write_base64, mSigEncoder.get());
+  rv = encoder->Start(cinfo, mime_crypto_write_base64, sigEncoder.get());
   if (NS_FAILED(rv)) {
     SetError(sendReport, u"ErrorCanNotSignMail");
     return rv;
@@ -712,8 +740,7 @@ nsresult nsMsgComposeSecure::MimeFinishMultipartSigned(
   }
 
   // Shut down the sig's base64 encoder.
-  rv = mSigEncoder->Flush();
-  mSigEncoder.reset();
+  rv = sigEncoder->Flush();
   NS_ENSURE_SUCCESS(rv, rv);
 
   /* Now write out the terminating boundary.

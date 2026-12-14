@@ -888,9 +888,11 @@ export class MessageSend {
     if (!this._compFields.bcc) {
       return this._messageFile;
     }
-    const deliveryFile = Services.dirsvc.get("TmpD", Ci.nsIFile);
-    deliveryFile.append("nsemail.tmp");
-    deliveryFile.createUnique(Ci.nsIFile.NORMAL_FILE_TYPE, 0o600);
+    const deliveryPath = await IOUtils.createUniqueFile(
+      PathUtils.tempDir,
+      "nsemail.tmp",
+      0o600
+    );
     const content = await IOUtils.read(this._messageFile.path);
     const bodyIndex = content.findIndex(
       (el, index) =>
@@ -917,8 +919,8 @@ export class MessageSend {
     const combinedContent = new Uint8Array(encodedHeader.length + body.length);
     combinedContent.set(encodedHeader);
     combinedContent.set(body, encodedHeader.length);
-    await IOUtils.write(deliveryFile.path, combinedContent);
-    return deliveryFile;
+    await IOUtils.write(deliveryPath, combinedContent);
+    return IOUtils.getFile(deliveryPath);
   }
 
   /**
@@ -946,27 +948,25 @@ export class MessageSend {
     }
 
     // Create a separate copy file when there are extra headers.
-    const copyFile = Services.dirsvc.get("TmpD", Ci.nsIFile);
-    copyFile.append("nscopy.tmp");
-    let created = false;
+    const copyPath = await IOUtils.createUniqueFile(
+      PathUtils.tempDir,
+      "nscopy.tmp",
+      0o600
+    );
     try {
-      copyFile.createUnique(Ci.nsIFile.NORMAL_FILE_TYPE, 0o600);
-      created = true;
-      await IOUtils.writeUTF8(copyFile.path, contentToWrite);
+      await IOUtils.writeUTF8(copyPath, contentToWrite);
       await IOUtils.write(
-        copyFile.path,
+        copyPath,
         await IOUtils.read(this._messageFile.path),
         {
           mode: "append",
         }
       );
-      return copyFile;
+      return await IOUtils.getFile(copyPath);
     } catch (e) {
-      if (created) {
-        await IOUtils.remove(copyFile.path, { ignoreAbsent: true }).catch(
-          removalError => lazy.log.error(removalError)
-        );
-      }
+      await IOUtils.remove(copyPath, { ignoreAbsent: true }).catch(
+        removalError => lazy.log.error(removalError)
+      );
       throw e;
     }
   }
