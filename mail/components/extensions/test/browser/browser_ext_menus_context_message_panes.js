@@ -90,14 +90,14 @@ async function subtest_message_panes(manifest) {
 
   info("Test the message pane in the 3-pane tab.");
 
-  let messagePane =
-    about3Pane.messageBrowser.contentWindow.getMessagePaneBrowser();
+  let aboutMessage = about3Pane.messageBrowser.contentWindow;
+  let messagePane = aboutMessage.getMessagePaneBrowser();
 
   await subtest_content(
     extension,
     manifest?.permissions?.includes("messagesRead"),
     messagePane,
-    /^mailbox\:/,
+    aboutMessage.remoteReaderEnabled ? /^mail-message\:/ : /^mailbox\:/,
     {
       active: true,
       index: 0,
@@ -110,14 +110,15 @@ async function subtest_message_panes(manifest) {
 
   info("Test the message pane in a tab.");
 
-  await openMessageInTab(gMessage);
+  const tab = await openMessageInTab(gMessage);
+  aboutMessage = tab.chromeBrowser.contentWindow;
   messagePane = tabmail.currentAboutMessage.getMessagePaneBrowser();
 
   await subtest_content(
     extension,
     manifest?.permissions?.includes("messagesRead"),
     messagePane,
-    /^mailbox\:/,
+    aboutMessage.remoteReaderEnabled ? /^mail-message\:/ : /^mailbox\:/,
     {
       active: true,
       index: 1,
@@ -132,15 +133,14 @@ async function subtest_message_panes(manifest) {
   const displayWindow = await openMessageInWindow(gMessage);
   const displayDocument = displayWindow.document;
   menu = displayDocument.getElementById("mailContext");
-  messagePane = displayDocument
-    .getElementById("messageBrowser")
-    .contentWindow.getMessagePaneBrowser();
+  aboutMessage = displayWindow.messageBrowser.contentWindow;
+  messagePane = aboutMessage.getMessagePaneBrowser();
 
   await subtest_content(
     extension,
     manifest?.permissions?.includes("messagesRead"),
     messagePane,
-    /^mailbox\:/,
+    aboutMessage.remoteReaderEnabled ? /^mail-message\:/ : /^mailbox\:/,
     {
       active: true,
       index: 0,

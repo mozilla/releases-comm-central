@@ -151,7 +151,7 @@ async function checkShownEvent(extension, expectedInfo, expectedTab) {
     if (typeof expectedInfo.pageUrl == "string") {
       Assert.equal(info.pageUrl, expectedInfo.pageUrl);
     } else {
-      Assert.ok(info.pageUrl.match(expectedInfo.pageUrl));
+      Assert.stringMatches(info.pageUrl, expectedInfo.pageUrl);
     }
   }
 
@@ -205,7 +205,7 @@ async function checkClickedEvent(extension, expectedInfo, expectedTab) {
       if (typeof expectedInfo[infoKey] == "string") {
         Assert.equal(info[infoKey], expectedInfo[infoKey]);
       } else {
-        Assert.ok(info[infoKey].match(expectedInfo[infoKey]));
+        Assert.stringMatches(info[infoKey], expectedInfo[infoKey]);
       }
     }
   }

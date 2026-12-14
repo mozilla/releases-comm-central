@@ -297,9 +297,10 @@ async function subtest_message_panes(
 add_task(async function test_message_panes() {
   gMessage = [...gFolder.messages][0];
   gDefaultAbout3Pane.threadTree.selectedIndex = 0;
-  const messagePane =
-    gDefaultAbout3Pane.messageBrowser.contentWindow.getMessagePaneBrowser();
-  await promiseMessageLoaded(messagePane, gMessage);
+  await promiseMessageLoaded(
+    gDefaultAbout3Pane.messageBrowser.contentWindow,
+    gMessage
+  );
 
   // Change this preference back to trigger a rebuild of the header view so
   // that "mailnews.headers.showMessageId" takes effect.

@@ -111,7 +111,7 @@ add_task(async function testNextPreviousMessageInAbout3Pane() {
   }
 
   threadTree.addEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   goDoCommand("cmd_nextMsg");
   assertSelectedMessage(
     folderAMessages[4],
@@ -123,7 +123,7 @@ add_task(async function testNextPreviousMessageInAbout3Pane() {
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
   threadTree.removeEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 
   for (let i = 3; i >= 0; i--) {
     goDoCommand("cmd_previousMsg");
@@ -132,7 +132,7 @@ add_task(async function testNextPreviousMessageInAbout3Pane() {
   }
 
   threadTree.addEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   goDoCommand("cmd_previousMsg");
   assertSelectedMessage(
     folderAMessages[0],
@@ -144,7 +144,7 @@ add_task(async function testNextPreviousMessageInAbout3Pane() {
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
   threadTree.removeEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 
   threadTree.selectedIndex = -1;
   await assertNoDisplayedMessage(aboutMessage);
@@ -160,28 +160,28 @@ async function subtestNextPreviousMessage(win, aboutMessage) {
     await assertDisplayedMessage(aboutMessage, folderAMessages[i]);
   }
 
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   win.goDoCommand("cmd_nextMsg");
   await assertDisplayedMessage(aboutMessage, folderAMessages[4]);
 
   // Wait to prove bad things didn't happen.
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 
   for (let i = 3; i >= 0; i--) {
     win.goDoCommand("cmd_previousMsg");
     await assertDisplayedMessage(aboutMessage, folderAMessages[i]);
   }
 
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   win.goDoCommand("cmd_previousMsg");
   await assertDisplayedMessage(aboutMessage, folderAMessages[0]);
 
   // Wait to prove bad things didn't happen.
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 }
 
 /** Tests the next message/previous message commands in a message tab. */
@@ -317,7 +317,7 @@ add_task(async function testNextUnreadMessageInAbout3Pane() {
   // No more unread messages, prompt to move to the next folder.
   // Cancel the prompt.
   threadTree.addEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   dialogPromise = BrowserTestUtils.promiseAlertDialog("cancel");
   goDoCommand("cmd_nextUnreadMsg");
   await dialogPromise;
@@ -334,7 +334,7 @@ add_task(async function testNextUnreadMessageInAbout3Pane() {
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
   threadTree.removeEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 
   threadTree.selectedIndex = -1;
   await assertNoDisplayedMessage(aboutMessage);
@@ -390,7 +390,7 @@ async function subtestNextUnreadMessage(win, aboutMessage) {
   folderC.markAllMessagesRead();
   // No more unread messages, prompt to move to the next folder.
   // Cancel the prompt.
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   dialogPromise = BrowserTestUtils.promiseAlertDialog("cancel");
   win.goDoCommand("cmd_nextUnreadMsg");
   await dialogPromise;
@@ -402,7 +402,7 @@ async function subtestNextUnreadMessage(win, aboutMessage) {
   // Wait to prove bad things didn't happen.
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 }
 
 /** Tests the next unread message command in a message tab. */
@@ -452,7 +452,7 @@ add_task(async function testPreviousUnreadMessageInAbout3Pane() {
   await assertDisplayedMessage(aboutMessage, folderCMessages[500]);
 
   threadTree.addEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   goDoCommand("cmd_previousUnreadMsg");
   assertSelectedMessage(folderCMessages[500]);
   await assertDisplayedMessage(aboutMessage, folderCMessages[500]);
@@ -461,7 +461,7 @@ add_task(async function testPreviousUnreadMessageInAbout3Pane() {
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
   threadTree.removeEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 
   about3Pane.displayFolder(folderD.URI);
   goDoCommand("cmd_collapseAllThreads");
@@ -489,7 +489,7 @@ add_task(async function testPreviousUnreadMessageInAbout3Pane() {
   await assertDisplayedMessage(aboutMessage, folderDMessages[0]);
 
   threadTree.addEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   goDoCommand("cmd_previousUnreadMsg");
   assertSelectedMessage(folderDMessages[0]);
   await assertDisplayedMessage(aboutMessage, folderDMessages[0]);
@@ -498,7 +498,7 @@ add_task(async function testPreviousUnreadMessageInAbout3Pane() {
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
   threadTree.removeEventListener("select", reportBadSelectEvent);
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 
   folderD.markAllMessagesRead();
   threadTree.selectedIndex = -1;
@@ -522,14 +522,14 @@ async function subtestPreviousUnreadMessage(win, aboutMessage) {
   win.goDoCommand("cmd_previousUnreadMsg");
   await assertDisplayedMessage(aboutMessage, folderCMessages[500]);
 
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   win.goDoCommand("cmd_previousUnreadMsg");
   await assertDisplayedMessage(aboutMessage, folderCMessages[500]);
 
   // Wait to prove bad things didn't happen.
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 }
 
 /** Tests the previous unread message command in a message tab. */
@@ -724,7 +724,7 @@ add_task(async function testHiddenMessagePaneInAbout3Pane() {
   assertSelectedMessage(folderAMessages[0]);
   await assertNoDisplayedMessage(aboutMessage);
 
-  messagePaneBrowser.addEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.addEventListener("MsgLoaded", reportBadLoad, true);
   goDoCommand("cmd_nextMsg");
   assertSelectedMessage(folderAMessages[1]);
   await assertNoDisplayedMessage(aboutMessage);
@@ -736,7 +736,7 @@ add_task(async function testHiddenMessagePaneInAbout3Pane() {
   // Wait to prove bad things didn't happen.
   // eslint-disable-next-line mozilla/no-arbitrary-setTimeout
   await new Promise(resolve => setTimeout(resolve, 500));
-  messagePaneBrowser.removeEventListener("load", reportBadLoad, true);
+  messagePaneBrowser.removeEventListener("MsgLoaded", reportBadLoad, true);
 
   threadTree.selectedIndex = -1;
   about3Pane.paneLayout.messagePaneVisible = true;
@@ -1007,16 +1007,13 @@ function assertSelectedMessage(expected, comment) {
 }
 
 async function assertDisplayedMessage(aboutMessage, expected) {
+  await messageLoadedIn(aboutMessage.browsingContext.embedderElement);
+
   const messagePaneBrowser = aboutMessage.getMessagePaneBrowser();
   const mailboxURL = expected.folder.getUriForMsg(expected);
-  const messageURI = mailboxService.getUrlForUri(mailboxURL);
-  if (messagePaneBrowser.currentURI.spec != messageURI.spec) {
-    await BrowserTestUtils.browserLoaded(
-      messagePaneBrowser,
-      undefined,
-      messageURI.spec
-    );
-  }
+  const messageURI = aboutMessage.remoteReaderEnabled
+    ? `mail-message://?folder=${encodeURIComponent(expected.folder.URI)}&key=${expected.messageKey}`
+    : mailboxService.getUrlForUri(mailboxURL).spec;
 
   Assert.equal(
     aboutMessage.gMessage.messageId,
@@ -1025,7 +1022,7 @@ async function assertDisplayedMessage(aboutMessage, expected) {
   );
   Assert.equal(
     messagePaneBrowser.currentURI.spec,
-    messageURI.spec,
+    messageURI,
     "correct message displayed"
   );
 }

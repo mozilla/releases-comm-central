@@ -38,17 +38,21 @@ add_task(async function test_attachment_in_multipart_alternative() {
     .getItemAtIndex(0);
   Assert.equal(attachmentElem.attachment.name, "attachment.txt");
 
-  const bodyText =
-    aboutMessage.getMessagePaneBrowser().contentDocument.documentElement
-      .textContent;
-  Assert.stringContains(
-    bodyText,
-    "This is the plain text body.",
-    "plain text body should be displayed"
-  );
-  Assert.ok(
-    !bodyText.includes("Attachment in multipart/alternative."),
-    "attachment content must not leak into message body"
+  await SpecialPowers.spawn(
+    aboutMessage.getMessagePaneBrowser(),
+    [],
+    function () {
+      const bodyText = content.document.documentElement.textContent;
+      Assert.stringContains(
+        bodyText,
+        "This is the plain text body.",
+        "plain text body should be displayed"
+      );
+      Assert.ok(
+        !bodyText.includes("Attachment in multipart/alternative."),
+        "attachment content must not leak into message body"
+      );
+    }
   );
 
   await BrowserTestUtils.closeWindow(msgc);

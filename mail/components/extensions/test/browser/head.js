@@ -580,14 +580,22 @@ async function openMessageInWindow(msgHdr) {
   return messageWindow;
 }
 
-async function promiseMessageLoaded(browser, msgHdr) {
-  let messageURI = msgHdr.folder.getUriForMsg(msgHdr);
-  messageURI = MailServices.messageServiceFromURI(messageURI).getUrlForUri(
-    messageURI,
-    false
-  );
+async function promiseMessageLoaded(aboutMessage, msgHdr) {
+  let messageURI;
+  if (aboutMessage.remoteReaderEnabled) {
+    messageURI = `mail-message://?folder=${encodeURIComponent(msgHdr.folder.URI)}&key=${msgHdr.messageKey}`;
+  } else {
+    messageURI = msgHdr.folder.getUriForMsg(msgHdr);
+    messageURI = MailServices.messageServiceFromURI(messageURI).getUrlForUri(
+      messageURI,
+      false
+    ).spec;
+  }
 
-  await awaitBrowserLoaded(browser, uri => uri == messageURI.spec);
+  await awaitBrowserLoaded(
+    aboutMessage.getMessagePaneBrowser(),
+    uri => uri == messageURI
+  );
 }
 
 /**
