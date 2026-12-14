@@ -53,9 +53,6 @@ UNIFIED_SOURCES += [
     "orkinHeap.cpp",
 ]
 
-if CONFIG["OS_ARCH"] == "WINNT":
-    UNIFIED_SOURCES += ["morkSearchRowCursor.cpp"]
-
 Library("mork")
 FINAL_LIBRARY = "mail"
 # clang-cl complains about this.
