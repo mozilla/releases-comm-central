@@ -2,7 +2,6 @@
 prefs = [
   "calendar.loglevel=Debug",
   "carddav.setup.loglevel=Debug",
-  "chat.otr.enable=false",
   "experimental.mail.ews.overrideOAuth.enabled=true",
   "mail.account.account1.server=",
   "mail.account.account2.identities=",

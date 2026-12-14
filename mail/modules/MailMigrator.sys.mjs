@@ -529,7 +529,7 @@ export var MailMigrator = {
       }
 
       if (currentUIVersion < 67) {
-        this._migrateOTREnabled();
+        // preference chat.otr.enable is no longer relevant
       }
 
       if (currentUIVersion < 68) {
@@ -645,28 +645,6 @@ export var MailMigrator = {
       for (const oldPrincipal of oldPrincipals) {
         Services.perms.removeFromPrincipal(oldPrincipal, "image");
       }
-    }
-  },
-
-  /**
-   * OTR is disabled by default. Keep it enabled for profiles that have
-   * known OTR fingerprints of chat partners, unless the user has already
-   * set the pref.
-   */
-  _migrateOTREnabled() {
-    // The old default was true, so a user value can only be false (OTR
-    // disabled by the user). It still counts as a user value here although
-    // it equals the new default: values loaded from prefs.js are kept as
-    // user values for this session, and are only dropped when prefs.js is
-    // written. An explicit true was never stored, so those profiles are
-    // decided by the fingerprints check below.
-    if (Services.prefs.prefHasUserValue("chat.otr.enable")) {
-      return;
-    }
-    const fingerprints = Services.dirsvc.get("ProfD", Ci.nsIFile);
-    fingerprints.append("otr.fingerprints");
-    if (fingerprints.exists() && fingerprints.fileSize > 0) {
-      Services.prefs.setBoolPref("chat.otr.enable", true);
     }
   },
 

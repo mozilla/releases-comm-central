@@ -87,23 +87,9 @@ var account = {
       document.getElementById("imTabEncryption").hidden = true;
     } else {
       document.getElementById("imTabEncryption").hidden = false;
-      document.querySelector(".otr-settings").hidden = !OTRUI.enabled;
+      document.querySelector(".otr-settings").hidden = true;
       document.getElementById("server.otrAllowMsgLog").value =
         this.account.otrAllowMsgLog;
-      if (OTRUI.enabled) {
-        document.getElementById("server.otrVerifyNudge").value =
-          this.account.otrVerifyNudge;
-        document.getElementById("server.otrRequireEncryption").value =
-          this.account.otrRequireEncryption;
-
-        const fpa = this.account.normalizedName;
-        const fpp = this.account.protocol.normalizedName;
-        let fp = OTR.privateKeyFingerprint(fpa, fpp);
-        if (!fp) {
-          fp = await document.l10n.formatValue("otr-not-yet-available");
-        }
-        document.getElementById("otrFingerprint").value = fp;
-      }
       document.querySelector(".chat-encryption-settings").hidden =
         !this.account.protocol.canEncrypt;
       if (this.account.protocol.canEncrypt) {

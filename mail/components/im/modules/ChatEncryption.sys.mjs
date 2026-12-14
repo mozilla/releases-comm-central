@@ -30,10 +30,7 @@ export const ChatEncryption = {
    * @type {boolean}
    */
   get otrEnabled() {
-    if (!this.hasOwnProperty("_otrEnabled")) {
-      this._otrEnabled = Services.prefs.getBoolPref("chat.otr.enable");
-    }
-    return this._otrEnabled;
+    return false;
   },
   /**
    * Check if the given protocol has encryption settings for accounts.
@@ -42,9 +39,6 @@ export const ChatEncryption = {
    * @returns {boolean} If encryption can be configured.
    */
   canConfigureEncryption(protocol) {
-    if (this.otrEnabled && lazy.OTRUI.enabled) {
-      return true;
-    }
     return protocol.canEncrypt;
   },
   /**
@@ -54,9 +48,6 @@ export const ChatEncryption = {
    * @returns {boolean}
    */
   hasEncryptionActions(conversation) {
-    if (!conversation.isChat && this.otrEnabled && lazy.OTRUI.enabled) {
-      return true;
-    }
     return (
       conversation.encryptionState !==
       Ci.prplIConversation.ENCRYPTION_NOT_SUPPORTED
@@ -102,12 +93,6 @@ export const ChatEncryption = {
         _str("state-" + trustStringLevel + "-label")
       );
       otrButton.className = "encryption-button encryption-" + trustStringLevel;
-    } else if (!conversation.isChat && lazy.OTRUI.enabled) {
-      document.querySelector(".otr-start").hidden = false;
-      document.querySelector(".otr-end").hidden = false;
-      document.querySelector(".otr-auth").hidden = false;
-      lazy.OTRUI.updateOTRButton(conversation);
-      document.querySelector(".protocol-encrypt").hidden = true;
     } else {
       this.hideEncryptionButton(document);
     }
