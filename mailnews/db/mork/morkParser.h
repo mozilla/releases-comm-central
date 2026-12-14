@@ -17,10 +17,6 @@
 #  include "morkSink.h"
 #endif
 
-#ifndef _MORKYARN_
-#  include "morkYarn.h"
-#endif
-
 #ifndef _MORKCELL_
 #  include "morkCell.h"
 #endif
@@ -283,9 +279,6 @@ class morkParser /*d*/ : public morkNode {
   morkSpool mParser_ValueSpool;   // writes to mParser_ValueCoil
   morkSpool mParser_ColumnSpool;  // writes to mParser_ColumnCoil
   morkSpool mParser_StringSpool;  // writes to mParser_StringCoil
-
-  // yarns allocated in mParser_Heap
-  morkYarn mParser_MidYarn;  // place to receive from MidToYarn()
 
   // span showing current ongoing file position status:
   morkSpan mParser_PortSpan;  // span of current db port file

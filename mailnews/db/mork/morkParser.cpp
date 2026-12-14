@@ -123,10 +123,7 @@ morkParser::morkParser(morkEnv* ev, const morkUsage& inUsage,
       mParser_ScopeSpool(ev, &mParser_ScopeCoil),
       mParser_ValueSpool(ev, &mParser_ValueCoil),
       mParser_ColumnSpool(ev, &mParser_ColumnCoil),
-      mParser_StringSpool(ev, &mParser_StringCoil)
-
-      ,
-      mParser_MidYarn(ev, morkUsage(morkUsage_kMember), ioSlotHeap) {
+      mParser_StringSpool(ev, &mParser_StringCoil) {
   if (inBytesPerParseSegment < morkParser_kMinGranularity)
     inBytesPerParseSegment = morkParser_kMinGranularity;
   else if (inBytesPerParseSegment > morkParser_kMaxGranularity)

@@ -44,7 +44,6 @@ UNIFIED_SOURCES += [
     "morkTableRowCursor.cpp",
     "morkThumb.cpp",
     "morkWriter.cpp",
-    "morkYarn.cpp",
     "morkZone.cpp",
     "nsMorkFactory.cpp",
     "orkinHeap.cpp",
