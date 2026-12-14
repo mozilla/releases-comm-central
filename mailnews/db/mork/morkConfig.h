@@ -106,14 +106,13 @@ void mork_fileflush(FILE* file);
 #endif     /* MORK_MAC */
 
 // { %%%%% begin assertion macro %%%%%
-extern void mork_assertion_signal(const char* inMessage);
+inline void mork_assertion_signal(const char* inMessage) {
+  NS_ERROR(inMessage);
+}
 #define MORK_ASSERTION_SIGNAL(Y) mork_assertion_signal(Y)
 #define MORK_ASSERT(X) \
   if (!(X)) MORK_ASSERTION_SIGNAL(#X)
 // } %%%%% end assertion macro %%%%%
-
-#define MORK_LIB(return) return      /*API return declaration*/
-#define MORK_LIB_IMPL(return) return /*implementation return declaration*/
 
 // { %%%%% begin standard c utility methods %%%%%
 
@@ -139,26 +138,6 @@ extern void mork_assertion_signal(const char* inMessage);
 #    define MORK_STRLEN(string) strlen(string)
 #  endif /*MORK_WIN*/
 #endif   /*MORK_USE_C_STDLIB*/
-
-#ifdef MORK_PROVIDE_STDLIB
-MORK_LIB(mork_i4) mork_memcmp(const void* a, const void* b, mork_size inSize);
-MORK_LIB(void) mork_memcpy(void* dst, const void* src, mork_size inSize);
-MORK_LIB(void) mork_memmove(void* dst, const void* src, mork_size inSize);
-MORK_LIB(void) mork_memset(void* dst, int inByte, mork_size inSize);
-MORK_LIB(void) mork_strcpy(void* dst, const void* src);
-MORK_LIB(mork_i4) mork_strcmp(const void* a, const void* b);
-MORK_LIB(mork_i4) mork_strncmp(const void* a, const void* b, mork_size inSize);
-MORK_LIB(mork_size) mork_strlen(const void* inString);
-
-#  define MORK_MEMCMP(src1, src2, size) mork_memcmp(src1, src2, size)
-#  define MORK_MEMCPY(dest, src, size) mork_memcpy(dest, src, size)
-#  define MORK_MEMMOVE(dest, src, size) mork_memmove(dest, src, size)
-#  define MORK_MEMSET(dest, byte, size) mork_memset(dest, byte, size)
-#  define MORK_STRCPY(dest, src) mork_strcpy(dest, src)
-#  define MORK_STRCMP(one, two) mork_strcmp(one, two)
-#  define MORK_STRNCMP(one, two, length) mork_strncmp(one, two, length)
-#  define MORK_STRLEN(string) mork_strlen(string)
-#endif /*MORK_PROVIDE_STDLIB*/
 
 // } %%%%% end standard c utility methods %%%%%
 

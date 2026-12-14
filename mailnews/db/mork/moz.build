@@ -18,7 +18,6 @@ UNIFIED_SOURCES += [
     "morkCell.cpp",
     "morkCellObject.cpp",
     "morkCh.cpp",
-    "morkConfig.cpp",
     "morkCursor.cpp",
     "morkDeque.cpp",
     "morkEnv.cpp",
