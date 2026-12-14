@@ -136,17 +136,6 @@ class morkStream /*d*/ : public morkFile { /* from Mithril's AgStream class */
 
   // ````` ````` ````` `````   ````` ````` ````` `````
  public:  // virtual morkFile methods
-  NS_IMETHOD Steal(nsIMdbEnv* ev, nsIMdbFile* ioThief) override;
-  // Steal: tell this file to close any associated i/o stream in the file
-  // system, because the file ioThief intends to reopen the file in order
-  // to provide the MDB implementation with more exotic file access than is
-  // offered by the nsIMdbFile alone.  Presumably the thief knows enough
-  // from Path() in order to know which file to reopen.  If Steal() is
-  // successful, this file should probably delegate all future calls to
-  // the nsIMdbFile interface down to the thief files, so that even after
-  // the file has been stolen, it can still be read, written, or forcibly
-  // closed (by a call to CloseMdbObject()).
-
   NS_IMETHOD BecomeTrunk(nsIMdbEnv* ev) override;
   // If this file is a file version branch created by calling AcquireBud(),
   // BecomeTrunk() causes this file's content to replace the original
@@ -170,7 +159,7 @@ class morkStream /*d*/ : public morkFile { /* from Mithril's AgStream class */
   // Note that AcquireBud() is an illegal operation on readonly files.
 
   virtual mork_pos Length(morkEnv* ev) const override;  // eof
-  NS_IMETHOD Tell(nsIMdbEnv* ev, mork_pos* aOutPos) const override;
+  nsresult Tell(nsIMdbEnv* ev, mork_pos* aOutPos) const;
   NS_IMETHOD Read(nsIMdbEnv* ev, void* outBuf, mork_size inSize,
                   mork_size* aOutCount) override;
   NS_IMETHOD Seek(nsIMdbEnv* ev, mork_pos inPos, mork_pos* aOutPos) override;

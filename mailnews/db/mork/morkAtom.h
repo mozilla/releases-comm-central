@@ -41,8 +41,6 @@ class morkAtom {  //
   mork_bool IsWeeBook() const { return mAtom_Kind == morkAtom_kKindWeeBook; }
   mork_bool IsBigBook() const { return mAtom_Kind == morkAtom_kKindBigBook; }
   mork_bool IsFarBook() const { return mAtom_Kind == morkAtom_kKindFarBook; }
-  mork_bool IsRowOid() const { return mAtom_Kind == morkAtom_kKindRowOid; }
-  mork_bool IsTableOid() const { return mAtom_Kind == morkAtom_kKindTableOid; }
 
   mork_bool IsBook() const { return this->IsWeeBook() || this->IsBigBook(); }
 

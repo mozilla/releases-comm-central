@@ -85,7 +85,7 @@ morkPortTableCursor::morkPortTableCursor(morkEnv* ev, const morkUsage& inUsage,
   }
 }
 
-NS_IMPL_ISUPPORTS_INHERITED(morkPortTableCursor, morkCursor,
+NS_IMPL_ISUPPORTS_INHERITED(morkPortTableCursor, morkObject,
                             nsIMdbPortTableCursor)
 
 morkEnv* morkPortTableCursor::CanUsePortTableCursor(nsIMdbEnv* mev,
@@ -273,90 +273,6 @@ morkTable* morkPortTableCursor::NextTable(morkEnv* ev) {
 // { ----- begin table iteration methods -----
 
 // { ===== begin nsIMdbPortTableCursor methods =====
-
-// { ----- begin attribute methods -----
-NS_IMETHODIMP
-morkPortTableCursor::SetPort(nsIMdbEnv* mev, nsIMdbPort* ioPort) {
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkPortTableCursor::GetPort(nsIMdbEnv* mev, nsIMdbPort** acqPort) {
-  nsresult outErr = NS_OK;
-  nsIMdbPort* outPort = 0;
-  morkEnv* ev =
-      this->CanUsePortTableCursor(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    if (mPortTableCursor_Store)
-      outPort = mPortTableCursor_Store->AcquireStoreHandle(ev);
-    outErr = ev->AsErr();
-  }
-  if (acqPort) *acqPort = outPort;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkPortTableCursor::SetRowScope(nsIMdbEnv* mev,  // sets pos to -1
-                                 mdb_scope inRowScope) {
-  nsresult outErr = NS_OK;
-  morkEnv* ev =
-      this->CanUsePortTableCursor(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    mCursor_Pos = -1;
-
-    SetRowScope(ev, inRowScope);
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkPortTableCursor::GetRowScope(nsIMdbEnv* mev, mdb_scope* outRowScope) {
-  nsresult outErr = NS_OK;
-  mdb_scope rowScope = 0;
-  morkEnv* ev =
-      this->CanUsePortTableCursor(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    rowScope = mPortTableCursor_RowScope;
-    outErr = ev->AsErr();
-  }
-  *outRowScope = rowScope;
-  return outErr;
-}
-// setting row scope to zero iterates over all row scopes in port
-
-NS_IMETHODIMP
-morkPortTableCursor::SetTableKind(nsIMdbEnv* mev,  // sets pos to -1
-                                  mdb_kind inTableKind) {
-  nsresult outErr = NS_OK;
-  morkEnv* ev =
-      this->CanUsePortTableCursor(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    mCursor_Pos = -1;
-
-    SetTableKind(ev, inTableKind);
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkPortTableCursor::GetTableKind(nsIMdbEnv* mev, mdb_kind* outTableKind)
-// setting table kind to zero iterates over all table kinds in row scope
-{
-  nsresult outErr = NS_OK;
-  mdb_kind tableKind = 0;
-  morkEnv* ev =
-      this->CanUsePortTableCursor(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    tableKind = mPortTableCursor_TableKind;
-    outErr = ev->AsErr();
-  }
-  *outTableKind = tableKind;
-  return outErr;
-}
-// } ----- end attribute methods -----
 
 // { ----- begin table iteration methods -----
 NS_IMETHODIMP

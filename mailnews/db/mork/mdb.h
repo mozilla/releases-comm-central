@@ -49,7 +49,6 @@ typedef unsigned short mdb_u2;  // make sure this is two bytes
 typedef short mdb_i2;           // make sure this is two bytes
 typedef uint32_t mdb_u4;        // make sure this is four bytes
 typedef int32_t mdb_i4;         // make sure this is four bytes
-typedef PRWord mdb_ip;          // make sure sizeof(mdb_ip) == sizeof(void*)
 
 typedef mdb_u1 mdb_bool;  // unsigned byte with zero=false, nonzero=true
 
@@ -58,14 +57,11 @@ typedef mdb_u1 mdb_bool;  // unsigned byte with zero=false, nonzero=true
 #define mdbBool_kFalse ((mdb_bool)0) /* only zero means false */
 
 typedef mdb_u4 mdb_id;         // unsigned object identity in a scope
-typedef mdb_id mdb_rid;        // unsigned row identity inside scope
-typedef mdb_id mdb_tid;        // unsigned table identity inside scope
 typedef mdb_u4 mdb_token;      // unsigned token for atomized string
 typedef mdb_token mdb_scope;   // token used to id scope for rows
 typedef mdb_token mdb_kind;    // token used to id kind for tables
 typedef mdb_token mdb_column;  // token used to id columns for rows
 typedef mdb_token mdb_cscode;  // token used to id charset names
-typedef mdb_u4 mdb_seed;       // unsigned collection change counter
 typedef mdb_u4 mdb_count;      // unsigned collection member count
 typedef mdb_u4 mdb_size;       // unsigned physical media size
 typedef mdb_u4 mdb_fill;       // unsigned logical content size
@@ -77,8 +73,6 @@ typedef mdb_u2 mork_refs;  // 2-byte actual reference count
 #define mdbId_kNone ((mdb_id) - 1) /* never a valid Mork object ID */
 
 typedef mdb_u4 mdb_percent;  // 0..100, with values >100 same as 100
-
-typedef mdb_u1 mdb_priority;  // 0..9, for a total of ten different values
 
 // sequence position is signed; negative is useful to mean "before first":
 typedef mdb_i4 mdb_pos;  // signed zero-based ordinal collection position
@@ -137,40 +131,6 @@ struct mdbOpenPolicy {  // policies affecting db usage for ports and stores
 };
 #endif /*mdbOpenPolicy_struct*/
 
-#ifndef mdbTokenSet_typedef
-typedef struct mdbTokenSet mdbTokenSet;
-#  define mdbTokenSet_typedef 1
-#endif
-
-#ifndef mdbTokenSet_struct
-#  define mdbTokenSet_struct 1
-struct mdbTokenSet {  // array for a set of tokens, and actual slots used
-  mdb_count mTokenSet_Count;    // number of token slots in the array
-  mdb_fill mTokenSet_Fill;      // the subset of count slots actually used
-  mdb_more mTokenSet_More;      // more tokens available for bigger array
-  mdb_token* mTokenSet_Tokens;  // array of count mdb_token instances
-};
-#endif /*mdbTokenSet_struct*/
-
-#ifndef mdbUsagePolicy_typedef
-typedef struct mdbUsagePolicy mdbUsagePolicy;
-#  define mdbUsagePolicy_typedef 1
-#endif
-
-/*| mdbUsagePolicy: another version of mdbOpenPolicy which uses tokens instead
-**| of scope strings, because usage policies can be constructed for use with a
-**| db that is already open, while an open policy must be constructed before a
-**| db has yet been opened.
-|*/
-#ifndef mdbUsagePolicy_struct
-#  define mdbUsagePolicy_struct 1
-struct mdbUsagePolicy {  // policies affecting db usage for ports and stores
-  mdbTokenSet mUsagePolicy_ScopePlan;  // current scope usage plan
-  mdb_bool mUsagePolicy_MaxLazy;       // nonzero: do least work
-  mdb_bool mUsagePolicy_MinMemory;     // nonzero: use least memory
-};
-#endif /*mdbUsagePolicy_struct*/
-
 #ifndef mdbOid_typedef
 typedef struct mdbOid mdbOid;
 #  define mdbOid_typedef 1
@@ -184,42 +144,10 @@ struct mdbOid {          // identity of some row or table inside a database
 };
 #endif /*mdbOid_struct*/
 
-#ifndef mdbRange_typedef
-typedef struct mdbRange mdbRange;
-#  define mdbRange_typedef 1
-#endif
-
-#ifndef mdbRange_struct
-#  define mdbRange_struct 1
-struct mdbRange {           // range of row positions in a table
-  mdb_pos mRange_FirstPos;  // position of first row
-  mdb_pos mRange_LastPos;   // position of last row
-};
-#endif /*mdbRange_struct*/
-
-#ifndef mdbColumnSet_typedef
-typedef struct mdbColumnSet mdbColumnSet;
-#  define mdbColumnSet_typedef 1
-#endif
-
-#ifndef mdbColumnSet_struct
-#  define mdbColumnSet_struct 1
-struct mdbColumnSet {  // array of column tokens (just the same as mdbTokenSet)
-  mdb_count mColumnSet_Count;      // number of columns
-  mdb_column* mColumnSet_Columns;  // count mdb_column instances
-};
-#endif /*mdbColumnSet_struct*/
-
 #ifndef mdbYarn_typedef
 typedef struct mdbYarn mdbYarn;
 #  define mdbYarn_typedef 1
 #endif
-
-#ifdef MDB_BEGIN_C_LINKAGE_define
-#  define MDB_BEGIN_C_LINKAGE_define 1
-#  define MDB_BEGIN_C_LINKAGE extern "C" {
-#  define MDB_END_C_LINKAGE }
-#endif /*MDB_BEGIN_C_LINKAGE_define*/
 
 /*| mdbYarn_mGrow: an abstract API for growing the size of a mdbYarn
 **| instance.  With respect to a specific API that requires a caller
@@ -329,13 +257,11 @@ struct mdbYarn {             // buffer with caller space allocation semantics
 // { %%%%% begin class forward defines %%%%%
 class nsIMdbEnv;
 class nsIMdbObject;
-class nsIMdbErrorHook;
 class nsIMdbThumb;
 class nsIMdbFactory;
 class nsIMdbFile;
 class nsIMdbPort;
 class nsIMdbStore;
-class nsIMdbCursor;
 class nsIMdbPortTableCursor;
 class nsIMdbCollection;
 class nsIMdbTable;
@@ -344,24 +270,9 @@ class nsIMdbRow;
 class nsIMdbRowCellCursor;
 class nsIMdbBlob;
 class nsIMdbCell;
-class nsIMdbSorting;
 // } %%%%% end class forward defines %%%%%
 
 // { %%%%% begin C++ abstract class interfaces %%%%%
-
-/*| nsIMdbObject: base class for all message db class interfaces
-**|
-**|| factory: all nsIMdbObjects from the same code suite have the same factory
-**|
-**|| refcounting: both strong and weak references, to ensure strong refs are
-**| acyclic, while weak refs can cause cycles.  CloseMdbObject() is
-**| called when (strong) use counts hit zero, but clients can call this close
-**| method early for some reason, if absolutely necessary even though it will
-**| thwart the other uses of the same object.  Note that implementations must
-**| cope with close methods being called arbitrary numbers of times.  The COM
-**| calls to AddRef() and release ref map directly to strong use ref calls,
-**| but the total ref count for COM objects is the sum of weak & strong refs.
-|*/
 
 #define NS_IMDBOBJECT_IID_STR "5533ea4b-14c3-4bef-ac60-22f9e9a49084"
 
@@ -373,63 +284,14 @@ class nsIMdbObject : public nsISupports {  // msg db base class
   NS_INLINE_DECL_STATIC_IID(NS_IMDBOBJECT_IID)
   // { ===== begin nsIMdbObject methods =====
 
-  // { ----- begin attribute methods -----
-  NS_IMETHOD IsFrozenMdbObject(nsIMdbEnv* ev, mdb_bool* outIsReadonly) = 0;
-  // same as nsIMdbPort::GetIsPortReadonly() when this object is inside a port.
-  // } ----- end attribute methods -----
-
-  // { ----- begin factory methods -----
-  NS_IMETHOD GetMdbFactory(nsIMdbEnv* ev, nsIMdbFactory** acqFactory) = 0;
-  // } ----- end factory methods -----
-
   // { ----- begin ref counting for well-behaved cyclic graphs -----
-  NS_IMETHOD GetWeakRefCount(nsIMdbEnv* ev,  // weak refs
-                             mdb_count* outCount) = 0;
-  NS_IMETHOD GetStrongRefCount(nsIMdbEnv* ev,  // strong refs
-                               mdb_count* outCount) = 0;
-
-  NS_IMETHOD AddWeakRef(nsIMdbEnv* ev) = 0;
   NS_IMETHOD_(mork_uses) AddStrongRef(nsIMdbEnv* ev) = 0;
 
   NS_IMETHOD CutWeakRef(nsIMdbEnv* ev) = 0;
   NS_IMETHOD CutStrongRef(nsIMdbEnv* ev) = 0;
-
-  NS_IMETHOD CloseMdbObject(nsIMdbEnv* ev) = 0;  // called at strong refs zero
-  NS_IMETHOD IsOpenMdbObject(nsIMdbEnv* ev, mdb_bool* outOpen) = 0;
   // } ----- end ref counting -----
 
   // } ===== end nsIMdbObject methods =====
-};
-
-/*| nsIMdbErrorHook: a base class for clients of this API to subclass, in order
-**| to provide a callback installable in nsIMdbEnv for error notifications. If
-**| apps that subclass nsIMdbErrorHook wish to maintain a reference to the env
-**| that contains the hook, then this should be a weak ref to avoid cycles.
-**|
-**|| OnError: when nsIMdbEnv has an error condition that causes the total count
-**| of errors to increase, then nsIMdbEnv should call OnError() to report the
-**| error in some fashion when an instance of nsIMdbErrorHook is installed.  The
-**| variety of string flavors is currently due to the uncertainty here in the
-**| nsIMdbBlob and nsIMdbCell interfaces.  (Note that overloading by using the
-**| same method name is not necessary here, and potentially less clear.)
-|*/
-class nsIMdbErrorHook
-    : public nsISupports {  // env callback handler to report errors
- public:
-  // { ===== begin error methods =====
-  NS_IMETHOD OnErrorString(nsIMdbEnv* ev, const char* inAscii) = 0;
-  NS_IMETHOD OnErrorYarn(nsIMdbEnv* ev, const mdbYarn* inYarn) = 0;
-  // } ===== end error methods =====
-
-  // { ===== begin warning methods =====
-  NS_IMETHOD OnWarningString(nsIMdbEnv* ev, const char* inAscii) = 0;
-  NS_IMETHOD OnWarningYarn(nsIMdbEnv* ev, const mdbYarn* inYarn) = 0;
-  // } ===== end warning methods =====
-
-  // { ===== begin abort hint methods =====
-  NS_IMETHOD OnAbortHintString(nsIMdbEnv* ev, const char* inAscii) = 0;
-  NS_IMETHOD OnAbortHintYarn(nsIMdbEnv* ev, const mdbYarn* inYarn) = 0;
-  // } ===== end abort hint methods =====
 };
 
 /*| nsIMdbHeap: abstract memory allocation interface.
@@ -460,24 +322,6 @@ class nsIMdbHeap {  // caller-supplied memory management interface
   // } ===== end nsIMdbHeap methods =====
 };
 
-/*| nsIMdbCPlusHeap: Alloc() with global ::new(), Free() with global ::delete().
-**| Resize() is done by ::new() followed by ::delete().
-|*/
-class nsIMdbCPlusHeap {  // caller-supplied memory management interface
- public:
-  // { ===== begin nsIMdbHeap methods =====
-  NS_IMETHOD Alloc(nsIMdbEnv* ev,     // allocate a piece of memory
-                   mdb_size inSize,   // requested size of new memory block
-                   void** outBlock);  // memory block of inSize bytes, or nil
-
-  NS_IMETHOD Free(nsIMdbEnv* ev,  // free block allocated earlier by Alloc()
-                  void* inBlock);
-
-  NS_IMETHOD HeapAddStrongRef(nsIMdbEnv* ev);
-  NS_IMETHOD HeapCutStrongRef(nsIMdbEnv* ev);
-  // } ===== end nsIMdbHeap methods =====
-};
-
 /*| nsIMdbThumb:
 |*/
 
@@ -492,14 +336,6 @@ class nsIMdbThumb
   NS_INLINE_DECL_STATIC_IID(NS_IMDBTHUMB_IID)
 
   // { ===== begin nsIMdbThumb methods =====
-  NS_IMETHOD GetProgress(
-      nsIMdbEnv* ev,
-      mdb_count* outTotal,    // total somethings to do in operation
-      mdb_count* outCurrent,  // subportion of total completed so far
-      mdb_bool* outDone,      // is operation finished?
-      mdb_bool* outBroken     // is operation irreparably dead and broken?
-      ) = 0;
-
   NS_IMETHOD DoMore(
       nsIMdbEnv* ev,
       mdb_count* outTotal,    // total somethings to do in operation
@@ -507,9 +343,6 @@ class nsIMdbThumb
       mdb_bool* outDone,      // is operation finished?
       mdb_bool* outBroken     // is operation irreparably dead and broken?
       ) = 0;
-
-  NS_IMETHOD CancelAndBreakThumb(  // cancel pending operation
-      nsIMdbEnv* ev) = 0;
   // } ===== end nsIMdbThumb methods =====
 };
 
@@ -556,29 +389,12 @@ class nsIMdbEnv : public nsISupports {  // db specific context parameter
   // { ===== begin nsIMdbEnv methods =====
 
   // { ----- begin attribute methods -----
-  NS_IMETHOD GetErrorCount(mdb_count* outCount, mdb_bool* outShouldAbort) = 0;
-  NS_IMETHOD GetWarningCount(mdb_count* outCount, mdb_bool* outShouldAbort) = 0;
-
-  NS_IMETHOD GetEnvBeVerbose(mdb_bool* outBeVerbose) = 0;
-  NS_IMETHOD SetEnvBeVerbose(mdb_bool inBeVerbose) = 0;
-
-  NS_IMETHOD GetDoTrace(mdb_bool* outDoTrace) = 0;
-  NS_IMETHOD SetDoTrace(mdb_bool inDoTrace) = 0;
-
-  NS_IMETHOD GetAutoClear(mdb_bool* outAutoClear) = 0;
   NS_IMETHOD SetAutoClear(mdb_bool inAutoClear) = 0;
 
-  NS_IMETHOD GetErrorHook(nsIMdbErrorHook** acqErrorHook) = 0;
-  NS_IMETHOD SetErrorHook(nsIMdbErrorHook* ioErrorHook) =
-      0;  // becomes referenced
-
   NS_IMETHOD GetHeap(nsIMdbHeap** acqHeap) = 0;
-  NS_IMETHOD SetHeap(nsIMdbHeap* ioHeap) = 0;  // becomes referenced
   // } ----- end attribute methods -----
 
-  NS_IMETHOD ClearErrors() = 0;    // clear errors beore re-entering db API
-  NS_IMETHOD ClearWarnings() = 0;  // clear warnings
-  NS_IMETHOD ClearErrorsAndWarnings() = 0;  // clear both errors & warnings
+  NS_IMETHOD ClearErrors() = 0;  // clear errors beore re-entering db API
   // } ===== end nsIMdbEnv methods =====
 };
 
@@ -670,17 +486,6 @@ class nsIMdbFactory : public nsISupports {  // suite entry points
   // ioHeap can be nil, causing a MakeHeap() style heap instance to be used
   // } ----- end env methods -----
 
-  // { ----- begin heap methods -----
-  NS_IMETHOD MakeHeap(nsIMdbEnv* ev,
-                      nsIMdbHeap** acqHeap) = 0;  // acquire new heap
-  // } ----- end heap methods -----
-
-  // { ----- begin row methods -----
-  NS_IMETHOD MakeRow(nsIMdbEnv* ev, nsIMdbHeap* ioHeap,
-                     nsIMdbRow** acqRow) = 0;  // new row
-  // ioHeap can be nil, causing the heap associated with ev to be used
-  // } ----- end row methods -----
-
   // { ----- begin port methods -----
   NS_IMETHOD CanOpenFilePort(
       nsIMdbEnv* ev,  // context
@@ -689,34 +494,9 @@ class nsIMdbFactory : public nsISupports {  // suite entry points
       nsIMdbFile* ioFile,              // db abstract file interface
       mdb_bool* outCanOpen,            // whether OpenFilePort() might succeed
       mdbYarn* outFormatVersion) = 0;  // informal file format description
-
-  NS_IMETHOD OpenFilePort(
-      nsIMdbEnv* ev,       // context
-      nsIMdbHeap* ioHeap,  // can be nil to cause ev's heap attribute to be used
-      // const char* inFilePath, // the file to open for readonly import
-      nsIMdbFile* ioFile,                 // db abstract file interface
-      const mdbOpenPolicy* inOpenPolicy,  // runtime policies for using db
-      nsIMdbThumb** acqThumb) = 0;  // acquire thumb for incremental port open
-  // Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-  // then call nsIMdbFactory::ThumbToOpenPort() to get the port instance.
-
-  NS_IMETHOD
-  ThumbToOpenPort(           // redeeming a completed thumb from OpenFilePort()
-      nsIMdbEnv* ev,         // context
-      nsIMdbThumb* ioThumb,  // thumb from OpenFilePort() with done status
-      nsIMdbPort** acqPort) = 0;  // acquire new port object
   // } ----- end port methods -----
 
   // { ----- begin store methods -----
-  NS_IMETHOD CanOpenFileStore(
-      nsIMdbEnv* ev,  // context
-      // const char* inFilePath, // the file to investigate
-      // const mdbYarn* inFirst512Bytes,
-      nsIMdbFile* ioFile,              // db abstract file interface
-      mdb_bool* outCanOpenAsStore,     // whether OpenFileStore() might succeed
-      mdb_bool* outCanOpenAsPort,      // whether OpenFilePort() might succeed
-      mdbYarn* outFormatVersion) = 0;  // informal file format description
-
   NS_IMETHOD OpenFileStore(  // open an existing database
       nsIMdbEnv* ev,         // context
       nsIMdbHeap* ioHeap,  // can be nil to cause ev's heap attribute to be used
@@ -803,7 +583,6 @@ class nsIMdbFile : public nsISupports {  // minimal file interface
   // { ===== begin nsIMdbFile methods =====
 
   // { ----- begin pos methods -----
-  NS_IMETHOD Tell(nsIMdbEnv* ev, mdb_pos* outPos) const = 0;
   NS_IMETHOD Seek(nsIMdbEnv* ev, mdb_pos inPos, mdb_pos* outPos) = 0;
   NS_IMETHOD Eof(nsIMdbEnv* ev, mdb_pos* outPos) = 0;
   // } ----- end pos methods -----
@@ -822,15 +601,6 @@ class nsIMdbFile : public nsISupports {  // minimal file interface
                  mdb_pos inPos, mdb_size* outActualSize) = 0;
   NS_IMETHOD Flush(nsIMdbEnv* ev) = 0;
   // } ----- end attribute methods -----
-
-  // { ----- begin path methods -----
-  NS_IMETHOD Path(nsIMdbEnv* ev, mdbYarn* outFilePath) = 0;
-  // } ----- end path methods -----
-
-  // { ----- begin replacement methods -----
-  NS_IMETHOD Steal(nsIMdbEnv* ev, nsIMdbFile* ioThief) = 0;
-  NS_IMETHOD Thief(nsIMdbEnv* ev, nsIMdbFile** acqThief) = 0;
-  // } ----- end replacement methods -----
 
   // { ----- begin versioning methods -----
   NS_IMETHOD BecomeTrunk(nsIMdbEnv* ev) = 0;
@@ -926,85 +696,6 @@ class nsIMdbPort : public nsISupports {
  public:
   // { ===== begin nsIMdbPort methods =====
 
-  // { ----- begin attribute methods -----
-  NS_IMETHOD GetIsPortReadonly(nsIMdbEnv* ev, mdb_bool* outBool) = 0;
-  NS_IMETHOD GetIsStore(nsIMdbEnv* ev, mdb_bool* outBool) = 0;
-  NS_IMETHOD GetIsStoreAndDirty(nsIMdbEnv* ev, mdb_bool* outBool) = 0;
-
-  NS_IMETHOD GetUsagePolicy(nsIMdbEnv* ev, mdbUsagePolicy* ioUsagePolicy) = 0;
-
-  NS_IMETHOD SetUsagePolicy(nsIMdbEnv* ev,
-                            const mdbUsagePolicy* inUsagePolicy) = 0;
-  // } ----- end attribute methods -----
-
-  // { ----- begin memory policy methods -----
-  NS_IMETHOD IdleMemoryPurge(  // do memory management already scheduled
-      nsIMdbEnv* ev,           // context
-      mdb_size* outEstimatedBytesFreed) =
-      0;  // approximate bytes actually freed
-
-  NS_IMETHOD SessionMemoryPurge(     // request specific footprint decrease
-      nsIMdbEnv* ev,                 // context
-      mdb_size inDesiredBytesFreed,  // approximate number of bytes wanted
-      mdb_size* outEstimatedBytesFreed) =
-      0;  // approximate bytes actually freed
-
-  NS_IMETHOD PanicMemoryPurge(  // desperately free all possible memory
-      nsIMdbEnv* ev,            // context
-      mdb_size* outEstimatedBytesFreed) =
-      0;  // approximate bytes actually freed
-  // } ----- end memory policy methods -----
-
-  // { ----- begin filepath methods -----
-  NS_IMETHOD GetPortFilePath(
-      nsIMdbEnv* ev,                   // context
-      mdbYarn* outFilePath,            // name of file holding port content
-      mdbYarn* outFormatVersion) = 0;  // file format description
-
-  NS_IMETHOD GetPortFile(nsIMdbEnv* ev,  // context
-                         nsIMdbFile** acqFile) =
-      0;  // acquire file used by port or store
-  // } ----- end filepath methods -----
-
-  // { ----- begin export methods -----
-  NS_IMETHOD BestExportFormat(         // determine preferred export format
-      nsIMdbEnv* ev,                   // context
-      mdbYarn* outFormatVersion) = 0;  // file format description
-
-  // some tentative suggested import/export formats
-  // "ns:msg:db:port:format:ldif:ns4.0:passthrough" // necessary
-  // "ns:msg:db:port:format:ldif:ns4.5:utf8"        // necessary
-  // "ns:msg:db:port:format:ldif:ns4.5:tabbed"
-  // "ns:msg:db:port:format:ldif:ns4.5:binary"      // necessary
-  // "ns:msg:db:port:format:html:ns3.0:addressbook" // necessary
-  // "ns:msg:db:port:format:html:display:verbose"
-  // "ns:msg:db:port:format:html:display:concise"
-  // "ns:msg:db:port:format:mork:zany:verbose"      // necessary
-  // "ns:msg:db:port:format:mork:zany:atomized"     // necessary
-  // "ns:msg:db:port:format:rdf:xml"
-  // "ns:msg:db:port:format:xml:mork"
-  // "ns:msg:db:port:format:xml:display:verbose"
-  // "ns:msg:db:port:format:xml:display:concise"
-  // "ns:msg:db:port:format:xml:print:verbose"      // recommended
-  // "ns:msg:db:port:format:xml:print:concise"
-
-  NS_IMETHOD
-  CanExportToFormat(  // can export content in given specific format?
-      nsIMdbEnv* ev,  // context
-      const char* inFormatVersion,  // file format description
-      mdb_bool* outCanExport) = 0;  // whether ExportSource() might succeed
-
-  NS_IMETHOD ExportToFormat(  // export content in given specific format
-      nsIMdbEnv* ev,          // context
-      // const char* inFilePath, // the file to receive exported content
-      nsIMdbFile* ioFile,           // destination abstract file interface
-      const char* inFormatVersion,  // file format description
-      nsIMdbThumb** acqThumb) = 0;  // acquire thumb for incremental export
-  // Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-  // then the export will be finished.
-
-  // } ----- end export methods -----
-
   // { ----- begin token methods -----
   NS_IMETHOD TokenToString(        // return a string name for an integer token
       nsIMdbEnv* ev,               // context
@@ -1020,29 +711,9 @@ class nsIMdbPort : public nsISupports {
   // is a mutable store, then StringToToken() to create a new
   // association of inTokenName with a new integer token if possible.
   // But a readonly port will return zero for an unknown scope name.
-
-  NS_IMETHOD QueryToken(         // like StringToToken(), but without adding
-      nsIMdbEnv* ev,             // context
-      const char* inTokenName,   // Latin1 string to tokenize if possible
-      mdb_token* outToken) = 0;  // token for inTokenName inside this port
-
-  // QueryToken() will return a string token if one already exists,
-  // but unlike StringToToken(), will not assign a new token if not
-  // already in use.
-
   // } ----- end token methods -----
 
   // { ----- begin row methods -----
-  NS_IMETHOD HasRow(             // contains a row with the specified oid?
-      nsIMdbEnv* ev,             // context
-      const mdbOid* inOid,       // hypothetical row oid
-      mdb_bool* outHasRow) = 0;  // whether GetRow() might succeed
-
-  NS_IMETHOD GetRowRefCount(        // get number of tables that contain a row
-      nsIMdbEnv* ev,                // context
-      const mdbOid* inOid,          // hypothetical row oid
-      mdb_count* outRefCount) = 0;  // number of tables containing inRowKey
-
   NS_IMETHOD GetRow(            // access one row with specific oid
       nsIMdbEnv* ev,            // context
       const mdbOid* inOid,      // hypothetical row oid
@@ -1096,22 +767,10 @@ class nsIMdbPort : public nsISupports {
   // } ----- end row methods -----
 
   // { ----- begin table methods -----
-  NS_IMETHOD HasTable(             // supports a table with the specified oid?
-      nsIMdbEnv* ev,               // context
-      const mdbOid* inOid,         // hypothetical table oid
-      mdb_bool* outHasTable) = 0;  // whether GetTable() might succeed
-
   NS_IMETHOD GetTable(              // access one table with specific oid
       nsIMdbEnv* ev,                // context
       const mdbOid* inOid,          // hypothetical table oid
       nsIMdbTable** acqTable) = 0;  // acquire specific table (or null)
-
-  NS_IMETHOD HasTableKind(       // supports a table of the specified type?
-      nsIMdbEnv* ev,             // context
-      mdb_scope inRowScope,      // rid scope for row ids
-      mdb_kind inTableKind,      // the type of table to access
-      mdb_count* outTableCount,  // current number of such tables
-      mdb_bool* outSupportsTable) = 0;  // whether GetTableKind() might succeed
 
   // row scopes to be supported include the following suggestions:
   // "ns:msg:db:row:scope:address:cards:all"
@@ -1301,29 +960,6 @@ class nsIMdbStore : public nsIMdbPort {
       nsIMdbTable** acqTable) = 0;         // acquire scoped collection of rows
   // } ----- end table methods -----
 
-  // { ----- begin row scope methods -----
-  NS_IMETHOD RowScopeHasAssignedIds(
-      nsIMdbEnv* ev,
-      mdb_scope inRowScope,         // row scope for row ids
-      mdb_bool* outCallerAssigned,  // nonzero if caller assigned specified
-      mdb_bool* outStoreAssigned) =
-      0;  // nonzero if store db assigned specified
-
-  NS_IMETHOD SetCallerAssignedIds(
-      nsIMdbEnv* ev,
-      mdb_scope inRowScope,         // row scope for row ids
-      mdb_bool* outCallerAssigned,  // nonzero if caller assigned specified
-      mdb_bool* outStoreAssigned) =
-      0;  // nonzero if store db assigned specified
-
-  NS_IMETHOD SetStoreAssignedIds(
-      nsIMdbEnv* ev,
-      mdb_scope inRowScope,         // row scope for row ids
-      mdb_bool* outCallerAssigned,  // nonzero if caller assigned specified
-      mdb_bool* outStoreAssigned) =
-      0;  // nonzero if store db assigned specified
-  // } ----- end row scope methods -----
-
   // { ----- begin row methods -----
   NS_IMETHOD NewRowWithOid(nsIMdbEnv* ev,  // new row w/ caller assigned oid
                            const mdbOid* inOid,      // caller assigned oid
@@ -1336,37 +972,6 @@ class nsIMdbStore : public nsIMdbPort {
   // store is closed in order to make this row persist across sessions.
 
   // } ----- end row methods -----
-
-  // { ----- begin import/export methods -----
-  NS_IMETHOD ImportContent(         // import content from port
-      nsIMdbEnv* ev,                // context
-      mdb_scope inRowScope,         // scope for rows (or zero for all?)
-      nsIMdbPort* ioPort,           // the port with content to add to store
-      nsIMdbThumb** acqThumb) = 0;  // acquire thumb for incremental import
-  // Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-  // then the import will be finished.
-
-  NS_IMETHOD ImportFile(            // import content from port
-      nsIMdbEnv* ev,                // context
-      nsIMdbFile* ioFile,           // the file with content to add to store
-      nsIMdbThumb** acqThumb) = 0;  // acquire thumb for incremental import
-  // Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-  // then the import will be finished.
-  // } ----- end import/export methods -----
-
-  // { ----- begin hinting methods -----
-  NS_IMETHOD
-  ShareAtomColumnsHint(       // advise re shared column content atomizing
-      nsIMdbEnv* ev,          // context
-      mdb_scope inScopeHint,  // zero, or suggested shared namespace
-      const mdbColumnSet* inColumnSet) = 0;  // cols desired tokenized together
-
-  NS_IMETHOD
-  AvoidAtomColumnsHint(  // advise column with poor atomizing prospects
-      nsIMdbEnv* ev,     // context
-      const mdbColumnSet* inColumnSet) =
-      0;  // cols with poor atomizing prospects
-  // } ----- end hinting methods -----
 
   // { ----- begin commit methods -----
   NS_IMETHOD LargeCommit(           // save important changes if at all possible
@@ -1399,53 +1004,6 @@ class nsIMdbStore : public nsIMdbPort {
   // } ===== end nsIMdbStore methods =====
 };
 
-/*| nsIMdbCursor: base cursor class for iterating row cells and table rows
-**|
-**|| count: the number of elements in the collection (table or row)
-**|
-**|| seed: the change count in the underlying collection, which is synced
-**| with the collection when the iteration position is set, and henceforth
-**| acts to show whether the iter has lost collection synchronization, in
-**| case it matters to clients whether any change happens during iteration.
-**|
-**|| pos: the position of the current element in the collection.  Negative
-**| means a position logically before the first element.  A positive value
-**| equal to count (or larger) implies a position after the last element.
-**| To iterate over all elements, set the position to negative, so subsequent
-**| calls to any 'next' method will access the first collection element.
-**|
-**|| doFailOnSeedOutOfSync: whether a cursor should return an error if the
-**| cursor's snapshot of a table's seed becomes stale with respect the table's
-**| current seed value (which implies the iteration is less than total) in
-**| between to cursor calls that actually access collection content.  By
-**| default, a cursor should assume this attribute is false until specified,
-**| so that iterations quietly try to re-sync when they lose coherence.
-|*/
-
-#define NS_IMDBCURSOR_IID_STR "a0c37337-6ebc-474c-90db-e65ea0b850aa"
-
-#define NS_IMDBCURSOR_IID \
-  {0xa0c37337, 0x6ebc, 0x474c, {0x90, 0xdb, 0xe6, 0x5e, 0xa0, 0xb8, 0x50, 0xaa}}
-
-class nsIMdbCursor : public nsISupports {  // collection iterator
- public:
-  NS_INLINE_DECL_STATIC_IID(NS_IMDBCURSOR_IID)
-  // { ===== begin nsIMdbCursor methods =====
-
-  // { ----- begin attribute methods -----
-  NS_IMETHOD GetCount(nsIMdbEnv* ev, mdb_count* outCount) = 0;  // readonly
-  NS_IMETHOD GetSeed(nsIMdbEnv* ev, mdb_seed* outSeed) = 0;     // readonly
-
-  NS_IMETHOD SetPos(nsIMdbEnv* ev, mdb_pos inPos) = 0;  // mutable
-  NS_IMETHOD GetPos(nsIMdbEnv* ev, mdb_pos* outPos) = 0;
-
-  NS_IMETHOD SetDoFailOnSeedOutOfSync(nsIMdbEnv* ev, mdb_bool inFail) = 0;
-  NS_IMETHOD GetDoFailOnSeedOutOfSync(nsIMdbEnv* ev, mdb_bool* outFail) = 0;
-  // } ----- end attribute methods -----
-
-  // } ===== end nsIMdbCursor methods =====
-};
-
 #define NS_IMDBPORTTABLECURSOR_IID_STR = "f181a41e-933d-49b3-af93-20d3634b8b78"
 
 #define NS_IMDBPORTTABLECURSOR_IID \
@@ -1462,21 +1020,6 @@ class nsIMdbPortTableCursor : public nsISupports {  // table collection iterator
  public:
   NS_INLINE_DECL_STATIC_IID(NS_IMDBPORTTABLECURSOR_IID)
   // { ===== begin nsIMdbPortTableCursor methods =====
-
-  // { ----- begin attribute methods -----
-  NS_IMETHOD SetPort(nsIMdbEnv* ev, nsIMdbPort* ioPort) = 0;  // sets pos to -1
-  NS_IMETHOD GetPort(nsIMdbEnv* ev, nsIMdbPort** acqPort) = 0;
-
-  NS_IMETHOD SetRowScope(nsIMdbEnv* ev,  // sets pos to -1
-                         mdb_scope inRowScope) = 0;
-  NS_IMETHOD GetRowScope(nsIMdbEnv* ev, mdb_scope* outRowScope) = 0;
-  // setting row scope to zero iterates over all row scopes in port
-
-  NS_IMETHOD SetTableKind(nsIMdbEnv* ev,  // sets pos to -1
-                          mdb_kind inTableKind) = 0;
-  NS_IMETHOD GetTableKind(nsIMdbEnv* ev, mdb_kind* outTableKind) = 0;
-  // setting table kind to zero iterates over all table kinds in row scope
-  // } ----- end attribute methods -----
 
   // { ----- begin table iteration methods -----
   NS_IMETHOD NextTable(             // get table at next position in the db
@@ -1568,33 +1111,14 @@ class nsIMdbCollection : public nsISupports {  // sequence of objects
   // { ===== begin nsIMdbCollection methods =====
 
   // { ----- begin attribute methods -----
-  NS_IMETHOD GetSeed(nsIMdbEnv* ev,
-                     mdb_seed* outSeed) = 0;  // member change count
   NS_IMETHOD GetCount(nsIMdbEnv* ev,
                       mdb_count* outCount) = 0;  // member count
-
-  NS_IMETHOD GetPort(nsIMdbEnv* ev,
-                     nsIMdbPort** acqPort) = 0;  // collection container
   // } ----- end attribute methods -----
-
-  // { ----- begin cursor methods -----
-  NS_IMETHOD GetCursor(     // make a cursor starting iter at inMemberPos
-      nsIMdbEnv* ev,        // context
-      mdb_pos inMemberPos,  // zero-based ordinal pos of member in collection
-      nsIMdbCursor** acqCursor) = 0;  // acquire new cursor instance
-  // } ----- end cursor methods -----
 
   // { ----- begin ID methods -----
   NS_IMETHOD GetOid(nsIMdbEnv* ev,
                     mdbOid* outOid) = 0;  // read object identity
-  NS_IMETHOD BecomeContent(nsIMdbEnv* ev,
-                           const mdbOid* inOid) = 0;  // exchange content
   // } ----- end ID methods -----
-
-  // { ----- begin activity dropping methods -----
-  NS_IMETHOD DropActivity(  // tell collection usage no longer expected
-      nsIMdbEnv* ev) = 0;
-  // } ----- end activity dropping methods -----
 
   // } ===== end nsIMdbCollection methods =====
 };
@@ -1688,16 +1212,7 @@ class nsIMdbTable : public nsIMdbCollection {  // a collection of rows
   // { ===== begin nsIMdbTable methods =====
 
   // { ----- begin meta attribute methods -----
-  NS_IMETHOD SetTablePriority(nsIMdbEnv* ev, mdb_priority inPrio) = 0;
-  NS_IMETHOD GetTablePriority(nsIMdbEnv* ev, mdb_priority* outPrio) = 0;
-
-  NS_IMETHOD GetTableBeVerbose(nsIMdbEnv* ev, mdb_bool* outBeVerbose) = 0;
-  NS_IMETHOD SetTableBeVerbose(nsIMdbEnv* ev, mdb_bool inBeVerbose) = 0;
-
-  NS_IMETHOD GetTableIsUnique(nsIMdbEnv* ev, mdb_bool* outIsUnique) = 0;
-
   NS_IMETHOD GetTableKind(nsIMdbEnv* ev, mdb_kind* outTableKind) = 0;
-  NS_IMETHOD GetRowScope(nsIMdbEnv* ev, mdb_scope* outRowScope) = 0;
 
   NS_IMETHOD GetMetaRow(
       nsIMdbEnv* ev,                       // context
@@ -1742,27 +1257,13 @@ class nsIMdbTable : public nsIMdbCollection {  // a collection of rows
       mdb_pos inRowPos,     // zero-based ordinal position of row in table
       mdbOid* outOid) = 0;  // row oid at the specified position
 
-  NS_IMETHOD OidToPos(       // test for the table position of a row member
-      nsIMdbEnv* ev,         // context
-      const mdbOid* inOid,   // row to find in table
-      mdb_pos* outPos) = 0;  // zero-based ordinal position of row in table
-
   NS_IMETHOD PosToRow(          // test for the table position of a row member
       nsIMdbEnv* ev,            // context
       mdb_pos inRowPos,         // zero-based ordinal position of row in table
       nsIMdbRow** acqRow) = 0;  // acquire row at table position inRowPos
-
-  NS_IMETHOD RowToPos(       // test for the table position of a row member
-      nsIMdbEnv* ev,         // context
-      nsIMdbRow* ioRow,      // row to find in table
-      mdb_pos* outPos) = 0;  // zero-based ordinal position of row in table
   // } ----- end row position methods -----
 
   // { ----- begin oid set methods -----
-  NS_IMETHOD AddOid(  // make sure the row with inOid is a table member
-      nsIMdbEnv* ev,  // context
-      const mdbOid* inOid) = 0;  // row to ensure membership in table
-
   NS_IMETHOD HasOid(             // test for the table position of a row member
       nsIMdbEnv* ev,             // context
       const mdbOid* inOid,       // row to find in table
@@ -1774,20 +1275,9 @@ class nsIMdbTable : public nsIMdbCollection {  // a collection of rows
   // } ----- end oid set methods -----
 
   // { ----- begin row set methods -----
-  NS_IMETHOD NewRow(  // create a new row instance in table
-      nsIMdbEnv* ev,  // context
-      mdbOid*
-          ioOid,  // please use minus one (unbound) rowId for db-assigned IDs
-      nsIMdbRow** acqRow) = 0;  // create new row
-
   NS_IMETHOD AddRow(          // make sure the row with inOid is a table member
       nsIMdbEnv* ev,          // context
       nsIMdbRow* ioRow) = 0;  // row to ensure membership in table
-
-  NS_IMETHOD HasRow(             // test for the table position of a row member
-      nsIMdbEnv* ev,             // context
-      nsIMdbRow* ioRow,          // row to find in table
-      mdb_bool* outHasRow) = 0;  // whether row is a table member
 
   NS_IMETHOD CutRow(          // make sure the row with inOid is not a member
       nsIMdbEnv* ev,          // context
@@ -1797,113 +1287,8 @@ class nsIMdbTable : public nsIMdbCollection {  // a collection of rows
       nsIMdbEnv* ev) = 0;  // context
   // } ----- end row set methods -----
 
-  // { ----- begin hinting methods -----
-  NS_IMETHOD SearchColumnsHint(  // advise re future expected search cols
-      nsIMdbEnv* ev,             // context
-      const mdbColumnSet* inColumnSet) = 0;  // columns likely to be searched
-
-  NS_IMETHOD SortColumnsHint(  // advise re future expected sort columns
-      nsIMdbEnv* ev,           // context
-      const mdbColumnSet* inColumnSet) = 0;  // columns for likely sort requests
-
-  NS_IMETHOD StartBatchChangeHint(  // advise before many adds and cuts
-      nsIMdbEnv* ev,                // context
-      const void* inLabel) = 0;     // intend unique address to match end call
-  // If batch starts nest by virtue of nesting calls in the stack, then
-  // the address of a local variable makes a good batch start label that
-  // can be used at batch end time, and such addresses remain unique.
-
-  NS_IMETHOD EndBatchChangeHint(  // advise before many adds and cuts
-      nsIMdbEnv* ev,              // context
-      const void* inLabel) = 0;   // label matching start label
-  // Suppose a table is maintaining one or many sort orders for a table,
-  // so that every row added to the table must be inserted in each sort,
-  // and every row cut must be removed from each sort.  If a db client
-  // intends to make many such changes before needing any information
-  // about the order or positions of rows inside a table, then a client
-  // might tell the table to start batch changes in order to disable
-  // sorting of rows for the interim.  Presumably a table will then do
-  // a full sort of all rows at need when the batch changes end, or when
-  // a surprise request occurs for row position during batch changes.
-  // } ----- end hinting methods -----
-
-  // { ----- begin searching methods -----
-  NS_IMETHOD FindRowMatches(  // search variable number of sorted cols
-      nsIMdbEnv* ev,          // context
-      const mdbYarn*
-          inPrefix,  // content to find as prefix in row's column cell
-      nsIMdbTableRowCursor** acqCursor) = 0;  // set of matching rows
-
-  NS_IMETHOD GetSearchColumns(       // query columns used by FindRowMatches()
-      nsIMdbEnv* ev,                 // context
-      mdb_count* outCount,           // context
-      mdbColumnSet* outColSet) = 0;  // caller supplied space to put columns
-  // GetSearchColumns() returns the columns actually searched when the
-  // FindRowMatches() method is called.  No more than mColumnSet_Count
-  // slots of mColumnSet_Columns will be written, since mColumnSet_Count
-  // indicates how many slots are present in the column array.  The
-  // actual number of search column used by the table is returned in
-  // the outCount parameter; if this number exceeds mColumnSet_Count,
-  // then a caller needs a bigger array to read the entire column set.
-  // The minimum of mColumnSet_Count and outCount is the number slots
-  // in mColumnSet_Columns that were actually written by this method.
-  //
-  // Callers are expected to change this set of columns by calls to
-  // nsIMdbTable::SearchColumnsHint() or SetSearchSorting(), or both.
-  // } ----- end searching methods -----
-
-  // { ----- begin sorting methods -----
-  // sorting: note all rows are assumed sorted by row ID as a secondary
-  // sort following the primary column sort, when table rows are sorted.
-
-  NS_IMETHOD
-  CanSortColumn(            // query which column is currently used for sorting
-      nsIMdbEnv* ev,        // context
-      mdb_column inColumn,  // column to query sorting potential
-      mdb_bool* outCanSort) = 0;  // whether the column can be sorted
-
-  NS_IMETHOD GetSorting(    // view same table in particular sorting
-      nsIMdbEnv* ev,        // context
-      mdb_column inColumn,  // requested new column for sorting table
-      nsIMdbSorting** acqSorting) = 0;  // acquire sorting for column
-
-  NS_IMETHOD SetSearchSorting(  // use this sorting in FindRowMatches()
-      nsIMdbEnv* ev,            // context
-      mdb_column inColumn,      // often same as nsIMdbSorting::GetSortColumn()
-      nsIMdbSorting* ioSorting) = 0;  // requested sorting for some column
-  // SetSearchSorting() attempts to inform the table that ioSorting
-  // should be used during calls to FindRowMatches() for searching
-  // the column which is actually sorted by ioSorting.  This method
-  // is most useful in conjunction with nsIMdbSorting::SetCompare(),
-  // because otherwise a caller would not be able to override the
-  // comparison ordering method used during searches.  Note that some
-  // database implementations might be unable to use an arbitrarily
-  // specified sort order, either due to schema or runtime interface
-  // constraints, in which case ioSorting might not actually be used.
-  // Presumably ioSorting is an instance that was returned from some
-  // earlier call to nsIMdbTable::GetSorting().  A caller can also
-  // use nsIMdbTable::SearchColumnsHint() to specify desired change
-  // in which columns are sorted and searched by FindRowMatches().
-  //
-  // A caller can pass a nil pointer for ioSorting to request that
-  // column inColumn no longer be used at all by FindRowMatches().
-  // But when ioSorting is non-nil, then inColumn should match the
-  // column actually sorted by ioSorting; when these do not agree,
-  // implementations are instructed to give precedence to the column
-  // specified by ioSorting (so this means callers might just pass
-  // zero for inColumn when ioSorting is also provided, since then
-  // inColumn is both redundant and ignored).
-  // } ----- end sorting methods -----
-
   // { ----- begin moving methods -----
   // moving a row does nothing unless a table is currently unsorted
-
-  NS_IMETHOD MoveOid(              // change position of row in unsorted table
-      nsIMdbEnv* ev,               // context
-      const mdbOid* inOid,         // row oid to find in table
-      mdb_pos inHintFromPos,       // suggested hint regarding start position
-      mdb_pos inToPos,             // desired new position for row inRowId
-      mdb_pos* outActualPos) = 0;  // actual new position of row in table
 
   NS_IMETHOD MoveRow(              // change position of row in unsorted table
       nsIMdbEnv* ev,               // context
@@ -1913,111 +1298,7 @@ class nsIMdbTable : public nsIMdbCollection {  // a collection of rows
       mdb_pos* outActualPos) = 0;  // actual new position of row in table
   // } ----- end moving methods -----
 
-  // { ----- begin index methods -----
-  NS_IMETHOD AddIndex(      // create a sorting index for column if possible
-      nsIMdbEnv* ev,        // context
-      mdb_column inColumn,  // the column to sort by index
-      nsIMdbThumb** acqThumb) =
-      0;  // acquire thumb for incremental index building
-  // Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-  // then the index addition will be finished.
-
-  NS_IMETHOD CutIndex(      // stop supporting a specific column index
-      nsIMdbEnv* ev,        // context
-      mdb_column inColumn,  // the column with index to be removed
-      nsIMdbThumb** acqThumb) =
-      0;  // acquire thumb for incremental index destroy
-  // Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-  // then the index removal will be finished.
-
-  NS_IMETHOD HasIndex(      // query for current presence of a column index
-      nsIMdbEnv* ev,        // context
-      mdb_column inColumn,  // the column to investigate
-      mdb_bool* outHasIndex) = 0;  // whether column has index for this column
-
-  NS_IMETHOD EnableIndexOnSort(  // create an index for col on first sort
-      nsIMdbEnv* ev,             // context
-      mdb_column inColumn) = 0;  // the column to index if ever sorted
-
-  NS_IMETHOD QueryIndexOnSort(  // check whether index on sort is enabled
-      nsIMdbEnv* ev,            // context
-      mdb_column inColumn,      // the column to investigate
-      mdb_bool* outIndexOnSort) =
-      0;  // whether column has index-on-sort enabled
-
-  NS_IMETHOD DisableIndexOnSort(  // prevent future index creation on sort
-      nsIMdbEnv* ev,              // context
-      mdb_column inColumn) = 0;   // the column to index if ever sorted
-  // } ----- end index methods -----
-
   // } ===== end nsIMdbTable methods =====
-};
-
-/*| nsIMdbSorting: a view of a table in some particular sort order.  This
-**| row order closely resembles a readonly array of rows with the same row
-**| membership as the underlying table, but in a different order than the
-**| table's explicit row order.  But the sorting's row membership changes
-**| whenever the table's membership changes (without any notification, so
-**| keep this in mind when modifying the table).
-**|
-**|| table: every sorting is associated with a particular table.  You
-**| cannot change which table is used by a sorting (just ask some new
-**| table for a suitable sorting instance instead).
-**|
-**|| compare: the ordering method used by a sorting, wrapped up in a
-**| abstract plug-in interface.  When this was never installed by an
-**| explicit call to SetNewCompare(), a compare object is still returned,
-**| and it might match the compare instance returned by the factory method
-**| nsIMdbFactory::MakeCompare(), which represents a default sort order
-**| (which we fervently hope is consistently ASCII byte ordering).
-**|
-**|| cursor: in case callers are more comfortable with a cursor style
-**| of accessing row members, each sorting will happily return a cursor
-**| instance with behavior very similar to a cursor returned from a call
-**| to nsIMdbTable::GetTableRowCursor(), but with different row order.
-**| A cursor should show exactly the same information as the pos methods.
-**|
-**|| pos: the PosToOid() and PosToRow() methods are just like the table
-**| methods of the same name, except they show rows in the sort order of
-**| the sorting, rather than that of the table.  These methods are like
-**| readonly array position accessor's, or like a C++ operator[].
-|*/
-class nsIMdbSorting : public nsIMdbObject {  // sorting of some table
- public:
-  // { ===== begin nsIMdbSorting methods =====
-
-  // { ----- begin attribute methods -----
-  // sorting: note all rows are assumed sorted by row ID as a secondary
-  // sort following the primary column sort, when table rows are sorted.
-
-  NS_IMETHOD GetTable(nsIMdbEnv* ev, nsIMdbTable** acqTable) = 0;
-  NS_IMETHOD GetSortColumn(        // query which col is currently sorted
-      nsIMdbEnv* ev,               // context
-      mdb_column* outColumn) = 0;  // col the table uses for sorting (or zero)
-
-  // } ----- end attribute methods -----
-
-  // { ----- begin cursor methods -----
-  NS_IMETHOD GetSortingRowCursor(  // make a cursor, starting at inRowPos
-      nsIMdbEnv* ev,               // context
-      mdb_pos inRowPos,  // zero-based ordinal position of row in table
-      nsIMdbTableRowCursor** acqCursor) = 0;  // acquire new cursor instance
-  // A cursor interface turning same info as PosToOid() or PosToRow().
-  // } ----- end row position methods -----
-
-  // { ----- begin row position methods -----
-  NS_IMETHOD PosToOid(      // get row member for a table position
-      nsIMdbEnv* ev,        // context
-      mdb_pos inRowPos,     // zero-based ordinal position of row in table
-      mdbOid* outOid) = 0;  // row oid at the specified position
-
-  NS_IMETHOD PosToRow(          // test for the table position of a row member
-      nsIMdbEnv* ev,            // context
-      mdb_pos inRowPos,         // zero-based ordinal position of row in table
-      nsIMdbRow** acqRow) = 0;  // acquire row at table position inRowPos
-  // } ----- end row position methods -----
-
-  // } ===== end nsIMdbSorting methods =====
 };
 
 /*| nsIMdbTableRowCursor: cursor class for iterating table rows
@@ -2056,44 +1337,6 @@ class nsIMdbTableRowCursor : public nsISupports {  // table row iterator
 
   // { ===== begin nsIMdbTableRowCursor methods =====
 
-  // { ----- begin attribute methods -----
-  // NS_IMETHOD SetTable(nsIMdbEnv* ev, nsIMdbTable* ioTable) = 0; // sets pos
-  // to -1 Method SetTable() cut and made obsolete in keeping with new sorting
-  // methods.
-
-  NS_IMETHOD GetTable(nsIMdbEnv* ev, nsIMdbTable** acqTable) = 0;
-  // } ----- end attribute methods -----
-
-  // { ----- begin duplicate row removal methods -----
-  NS_IMETHOD CanHaveDupRowMembers(nsIMdbEnv* ev,  // cursor might hold dups?
-                                  mdb_bool* outCanHaveDups) = 0;
-
-  NS_IMETHOD MakeUniqueCursor(  // clone cursor, removing duplicate rows
-      nsIMdbEnv* ev,            // context
-      nsIMdbTableRowCursor** acqCursor) = 0;  // acquire clone with no dups
-  // Note that MakeUniqueCursor() is never necessary for a cursor which was
-  // created by table method nsIMdbTable::GetTableRowCursor(), because a table
-  // never contains the same row as a member more than once.  However, a cursor
-  // created by table method nsIMdbTable::FindRowMatches() might contain the
-  // same row more than once, because the same row can generate a hit by more
-  // than one column with a matching string prefix.  Note this method can
-  // return the very same cursor instance with just an incremented refcount,
-  // when the original cursor could not contain any duplicate rows (calling
-  // CanHaveDupRowMembers() shows this case on a false return).  Otherwise
-  // this method returns a different cursor instance.  Callers should not use
-  // this MakeUniqueCursor() method lightly, because it tends to defeat the
-  // purpose of lazy programming techniques, since it can force creation of
-  // an explicit row collection in a new cursor's representation, in order to
-  // inspect the row membership and remove any duplicates; this can have big
-  // impact if a collection holds tens of thousands of rows or more, when
-  // the original cursor with dups simply referenced rows indirectly by row
-  // position ranges, without using an explicit row set representation.
-  // Callers are encouraged to use nsIMdbCursor::GetCount() to determine
-  // whether the row collection is very large (tens of thousands), and to
-  // delay calling MakeUniqueCursor() when possible, until a user interface
-  // element actually demands the creation of an explicit set representation.
-  // } ----- end duplicate row removal methods -----
-
   // { ----- begin oid iteration methods -----
   NS_IMETHOD NextRowOid(        // get row id of next row in the table
       nsIMdbEnv* ev,            // context
@@ -2107,34 +1350,12 @@ class nsIMdbTableRowCursor : public nsISupports {  // table row iterator
       nsIMdbRow** acqRow,  // acquire next row in table
       mdb_pos* outRowPos) = 0;  // zero-based position of the row in table
 
-  NS_IMETHOD PrevRowOid(        // get row id of previous row in the table
-      nsIMdbEnv* ev,            // context
-      mdbOid* outOid,           // out row oid
-      mdb_pos* outRowPos) = 0;  // zero-based position of the row in table
-  // } ----- end oid iteration methods -----
-
-  // { ----- begin row iteration methods -----
   NS_IMETHOD PrevRow(      // get row cells from table for cells already in row
       nsIMdbEnv* ev,       // context
       nsIMdbRow** acqRow,  // acquire previous row in table
       mdb_pos* outRowPos) = 0;  // zero-based position of the row in table
 
   // } ----- end row iteration methods -----
-
-  // { ----- begin copy iteration methods -----
-  // NS_IMETHOD NextRowCopy( // put row cells into sink only when already in
-  // sink
-  //   nsIMdbEnv* ev, // context
-  //   nsIMdbRow* ioSinkRow, // sink for row cells read from next row
-  //   mdbOid* outOid, // out row oid
-  //   mdb_pos* outRowPos) = 0;    // zero-based position of the row in table
-  //
-  // NS_IMETHOD NextRowCopyAll( // put all row cells into sink, adding to sink
-  //   nsIMdbEnv* ev, // context
-  //   nsIMdbRow* ioSinkRow, // sink for row cells read from next row
-  //   mdbOid* outOid, // out row oid
-  //   mdb_pos* outRowPos) = 0;    // zero-based position of the row in table
-  // } ----- end copy iteration methods -----
 
   // } ===== end nsIMdbTableRowCursor methods =====
 };
@@ -2175,22 +1396,10 @@ class nsIMdbRow : public nsIMdbCollection {  // cell tuple
   // } ----- end column methods -----
 
   // { ----- begin cell methods -----
-  NS_IMETHOD NewCell(       // get cell for specified column, or add new one
-      nsIMdbEnv* ev,        // context
-      mdb_column inColumn,  // column to add
-      nsIMdbCell** acqCell) = 0;  // cell column and value
-
-  NS_IMETHOD AddCell(  // copy a cell from another row to this row
-      nsIMdbEnv* ev,   // context
-      const nsIMdbCell* inCell) = 0;  // cell column and value
-
   NS_IMETHOD GetCell(             // find a cell in this row
       nsIMdbEnv* ev,              // context
       mdb_column inColumn,        // column to find
       nsIMdbCell** acqCell) = 0;  // cell for specified column, or null
-
-  NS_IMETHOD EmptyAllCells(  // make all cells in row empty of content
-      nsIMdbEnv* ev) = 0;    // context
   // } ----- end cell methods -----
 
   // { ----- begin row methods -----
@@ -2204,16 +1413,6 @@ class nsIMdbRow : public nsIMdbCollection {  // cell tuple
   // } ----- end row methods -----
 
   // { ----- begin blob methods -----
-  NS_IMETHOD SetCellYarn(nsIMdbEnv* ev,               // synonym for AddColumn()
-                         mdb_column inColumn,         // column to write
-                         const mdbYarn* inYarn) = 0;  // reads from yarn slots
-  // make this text object contain content from the yarn's buffer
-
-  NS_IMETHOD GetCellYarn(nsIMdbEnv* ev,
-                         mdb_column inColumn,    // column to read
-                         mdbYarn* outYarn) = 0;  // writes some yarn slots
-  // copy content into the yarn buffer, and update mYarn_Fill and mYarn_Form
-
   NS_IMETHOD AliasCellYarn(nsIMdbEnv* ev,
                            mdb_column inColumn,    // column to alias
                            mdbYarn* outYarn) = 0;  // writes ALL yarn slots
@@ -2269,35 +1468,12 @@ class nsIMdbRowCellCursor : public nsISupports {  // cell collection iterator
   NS_INLINE_DECL_STATIC_IID(NS_IMDBROWCELLCURSOR_IID)
   // { ===== begin nsIMdbRowCellCursor methods =====
 
-  // { ----- begin attribute methods -----
-  NS_IMETHOD SetRow(nsIMdbEnv* ev, nsIMdbRow* ioRow) = 0;  // sets pos to -1
-  NS_IMETHOD GetRow(nsIMdbEnv* ev, nsIMdbRow** acqRow) = 0;
-  // } ----- end attribute methods -----
-
-  // { ----- begin cell seeking methods -----
-  NS_IMETHOD SeekCell(nsIMdbEnv* ev,  // context
-                      mdb_pos inPos,  // position of cell in row sequence
-                      mdb_column* outColumn,  // column for this particular cell
-                      nsIMdbCell** acqCell) = 0;  // the cell at inPos
-  // } ----- end cell seeking methods -----
-
   // { ----- begin cell iteration methods -----
   NS_IMETHOD NextCell(        // get next cell in the row
       nsIMdbEnv* ev,          // context
       nsIMdbCell** acqCell,   // changes to the next cell in the iteration
       mdb_column* outColumn,  // column for this particular cell
       mdb_pos* outPos) = 0;   // position of cell in row sequence
-
-  NS_IMETHOD PickNextCell(  // get next cell in row within filter set
-      nsIMdbEnv* ev,        // context
-      nsIMdbCell* ioCell,   // changes to the next cell in the iteration
-      const mdbColumnSet* inFilterSet,  // col set of actual caller interest
-      mdb_column* outColumn,            // column for this particular cell
-      mdb_pos* outPos) = 0;             // position of cell in row sequence
-
-  // Note that inFilterSet should not have too many (many more than 10?)
-  // cols, since this might imply a potential excessive consumption of time
-  // over many cursor calls when looking for column and filter intersection.
   // } ----- end cell iteration methods -----
 
   // } ===== end nsIMdbRowCellCursor methods =====
@@ -2312,27 +1488,6 @@ class nsIMdbBlob : public nsISupports {  // a string with associated charset
   // { ===== begin nsIMdbBlob methods =====
 
   // { ----- begin attribute methods -----
-  NS_IMETHOD SetBlob(nsIMdbEnv* ev,
-                     nsIMdbBlob* ioBlob) = 0;  // reads inBlob slots
-  // when inBlob is in the same suite, this might be fastest cell-to-cell
-
-  NS_IMETHOD ClearBlob(  // make empty (so content has zero length)
-      nsIMdbEnv* ev) = 0;
-  // clearing a yarn is like SetYarn() with empty yarn instance content
-
-  NS_IMETHOD GetBlobFill(nsIMdbEnv* ev,
-                         mdb_fill* outFill) = 0;  // size of blob
-  // Same value that would be put into mYarn_Fill, if one called GetYarn()
-  // with a yarn instance that had mYarn_Buf==nil and mYarn_Size==0.
-
-  NS_IMETHOD SetYarn(nsIMdbEnv* ev,
-                     const mdbYarn* inYarn) = 0;  // reads from yarn slots
-  // make this text object contain content from the yarn's buffer
-
-  NS_IMETHOD GetYarn(nsIMdbEnv* ev,
-                     mdbYarn* outYarn) = 0;  // writes some yarn slots
-  // copy content into the yarn buffer, and update mYarn_Fill and mYarn_Form
-
   NS_IMETHOD AliasYarn(nsIMdbEnv* ev,
                        mdbYarn* outYarn) = 0;  // writes ALL yarn slots
   // AliasYarn() reveals sensitive internal text buffer state to the caller
@@ -2409,59 +1564,6 @@ class nsIMdbCell
     : public nsIMdbBlob {  // text attribute in row with column scope
  public:
   NS_INLINE_DECL_STATIC_IID(NS_IMDBTABLEROWCURSOR_IID)
-  // { ===== begin nsIMdbCell methods =====
-
-  // { ----- begin attribute methods -----
-  NS_IMETHOD SetColumn(nsIMdbEnv* ev, mdb_column inColumn) = 0;
-  NS_IMETHOD GetColumn(nsIMdbEnv* ev, mdb_column* outColumn) = 0;
-
-  NS_IMETHOD GetCellInfo(  // all cell metainfo except actual content
-      nsIMdbEnv* ev,
-      mdb_column* outColumn,         // the column in the containing row
-      mdb_fill* outBlobFill,         // the size of text content in bytes
-      mdbOid* outChildOid,           // oid of possible row or table child
-      mdb_bool* outIsRowChild) = 0;  // nonzero if child, and a row child
-
-  // Checking all cell metainfo is a good way to avoid forcing a large cell
-  // in to memory when you don't actually want to use the content.
-
-  NS_IMETHOD GetRow(nsIMdbEnv* ev,  // parent row for this cell
-                    nsIMdbRow** acqRow) = 0;
-  NS_IMETHOD GetPort(nsIMdbEnv* ev,  // port containing cell
-                     nsIMdbPort** acqPort) = 0;
-  // } ----- end attribute methods -----
-
-  // { ----- begin children methods -----
-  NS_IMETHOD HasAnyChild(  // does cell have a child instead of text?
-      nsIMdbEnv* ev,
-      mdbOid* outOid,  // out id of row or table (or unbound if no child)
-      mdb_bool* outIsRow) =
-      0;  // nonzero if child is a row (rather than a table)
-
-  NS_IMETHOD GetAnyChild(           // access table of specific attribute
-      nsIMdbEnv* ev,                // context
-      nsIMdbRow** acqRow,           // child row (or null)
-      nsIMdbTable** acqTable) = 0;  // child table (or null)
-
-  NS_IMETHOD SetChildRow(     // access table of specific attribute
-      nsIMdbEnv* ev,          // context
-      nsIMdbRow* ioRow) = 0;  // inRow must be bound inside this same db port
-
-  NS_IMETHOD GetChildRow(       // access row of specific attribute
-      nsIMdbEnv* ev,            // context
-      nsIMdbRow** acqRow) = 0;  // acquire child row (or nil if no child)
-
-  NS_IMETHOD SetChildTable(  // access table of specific attribute
-      nsIMdbEnv* ev,         // context
-      nsIMdbTable* inTable) =
-      0;  // table must be bound inside this same db port
-
-  NS_IMETHOD GetChildTable(         // access table of specific attribute
-      nsIMdbEnv* ev,                // context
-      nsIMdbTable** acqTable) = 0;  // acquire child table (or nil if no child)
-  // } ----- end children methods -----
-
-  // } ===== end nsIMdbCell methods =====
 };
 
 // } %%%%% end C++ abstract class interfaces %%%%%

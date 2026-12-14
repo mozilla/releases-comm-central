@@ -87,17 +87,6 @@ class morkFactory : public morkObject, public nsIMdbFactory {  // nsIMdbObject
   // ioHeap can be nil, causing a MakeHeap() style heap instance to be used
   // } ----- end env methods -----
 
-  // { ----- begin heap methods -----
-  NS_IMETHOD MakeHeap(nsIMdbEnv* ev,
-                      nsIMdbHeap** acqHeap) override;  // new heap
-  // } ----- end heap methods -----
-
-  // { ----- begin row methods -----
-  NS_IMETHOD MakeRow(nsIMdbEnv* ev, nsIMdbHeap* ioHeap,
-                     nsIMdbRow** acqRow) override;  // new row
-  // ioHeap can be nil, causing the heap associated with ev to be used
-  // } ----- end row methods -----
-
   // { ----- begin port methods -----
   NS_IMETHOD CanOpenFilePort(
       nsIMdbEnv* ev,  // context
@@ -106,35 +95,9 @@ class morkFactory : public morkObject, public nsIMdbFactory {  // nsIMdbObject
       nsIMdbFile* ioFile,    // db abstract file interface
       mdb_bool* outCanOpen,  // whether OpenFilePort() might succeed
       mdbYarn* outFormatVersion) override;  // informal file format description
-
-  NS_IMETHOD OpenFilePort(
-      nsIMdbEnv* ev,       // context
-      nsIMdbHeap* ioHeap,  // can be nil to cause ev's heap attribute to be used
-      // const char* inFilePath, // the file to open for readonly import
-      nsIMdbFile* ioFile,                 // db abstract file interface
-      const mdbOpenPolicy* inOpenPolicy,  // runtime policies for using db
-      nsIMdbThumb** acqThumb)
-      override;  // acquire thumb for incremental port open
-  // Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-  // then call nsIMdbFactory::ThumbToOpenPort() to get the port instance.
-
-  NS_IMETHOD
-  ThumbToOpenPort(           // redeeming a completed thumb from OpenFilePort()
-      nsIMdbEnv* ev,         // context
-      nsIMdbThumb* ioThumb,  // thumb from OpenFilePort() with done status
-      nsIMdbPort** acqPort) override;  // acquire new port object
   // } ----- end port methods -----
 
   // { ----- begin store methods -----
-  NS_IMETHOD CanOpenFileStore(
-      nsIMdbEnv* ev,  // context
-      // const char* inFilePath, // the file to investigate
-      // const mdbYarn* inFirst512Bytes,
-      nsIMdbFile* ioFile,           // db abstract file interface
-      mdb_bool* outCanOpenAsStore,  // whether OpenFileStore() might succeed
-      mdb_bool* outCanOpenAsPort,   // whether OpenFilePort() might succeed
-      mdbYarn* outFormatVersion) override;  // informal file format description
-
   NS_IMETHOD OpenFileStore(  // open an existing database
       nsIMdbEnv* ev,         // context
       nsIMdbHeap* ioHeap,  // can be nil to cause ev's heap attribute to be used

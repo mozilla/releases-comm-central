@@ -95,8 +95,6 @@ class morkFile /*d*/ : public morkObject,
   PathChar* mFile_Name;        // can be nil if SetFileName() is never called
   // mFile_Name convention: managed with morkEnv::CopyString()/FreeString()
 
-  nsIMdbFile* mFile_Thief;  // from a call to orkinFile::Steal()
-
   // { ===== begin morkNode interface =====
  public:  // morkNode virtual methods
   NS_DECL_ISUPPORTS_INHERITED
@@ -158,10 +156,6 @@ class morkFile /*d*/ : public morkObject,
   }
   // call IsOpenAndActiveFile() before using a file
 
-  nsIMdbFile* GetThief() const { return mFile_Thief; }
-  void SetThief(morkEnv* ev, nsIMdbFile* ioThief);  // ioThief can be nil
-
-  const PathChar* GetFileNameString() const { return mFile_Name; }
   void SetFileName(morkEnv* ev, const PathChar* inName);  // inName can be nil
   static void NilSlotHeapError(morkEnv* ev);
   static void NilFileNameError(morkEnv* ev);
@@ -191,7 +185,6 @@ class morkFile /*d*/ : public morkObject,
  public:
   virtual mork_pos Length(morkEnv* ev) const = 0;  // eof
   // nsIMdbFile methods
-  NS_IMETHOD Tell(nsIMdbEnv* ev, mdb_pos* outPos) const override = 0;
   NS_IMETHOD Seek(nsIMdbEnv* ev, mdb_pos inPos, mdb_pos* outPos) override = 0;
   NS_IMETHOD Eof(nsIMdbEnv* ev, mdb_pos* outPos) override;
   // } ----- end pos methods -----
@@ -210,15 +203,6 @@ class morkFile /*d*/ : public morkObject,
                  mdb_pos inPos, mdb_size* outActualSize) override;
   NS_IMETHOD Flush(nsIMdbEnv* ev) override = 0;
   // } ----- end attribute methods -----
-
-  // { ----- begin path methods -----
-  NS_IMETHOD Path(nsIMdbEnv* ev, mdbYarn* outFilePath) override;
-  // } ----- end path methods -----
-
-  // { ----- begin replacement methods -----
-  NS_IMETHOD Steal(nsIMdbEnv* ev, nsIMdbFile* ioThief) override = 0;
-  NS_IMETHOD Thief(nsIMdbEnv* ev, nsIMdbFile** acqThief) override;
-  // } ----- end replacement methods -----
 
   // { ----- begin versioning methods -----
   NS_IMETHOD BecomeTrunk(nsIMdbEnv* ev) override = 0;
@@ -279,7 +263,6 @@ class morkStdioFile /*d*/ : public morkFile { /* `` copied from IronDoc `` */
 
   virtual mork_pos Length(morkEnv* ev) const override;  // eof
 
-  NS_IMETHOD Tell(nsIMdbEnv* ev, mdb_pos* outPos) const override;
   NS_IMETHOD Seek(nsIMdbEnv* ev, mdb_pos inPos, mdb_pos* outPos) override;
   //  NS_IMETHOD Eof(nsIMdbEnv* ev, mdb_pos* outPos);
   // } ----- end pos methods -----
@@ -295,8 +278,6 @@ class morkStdioFile /*d*/ : public morkFile { /* `` copied from IronDoc `` */
   //    mdb_pos inPos, mdb_size* outActualSize);
   NS_IMETHOD Flush(nsIMdbEnv* ev) override;
   // } ----- end attribute methods -----
-
-  NS_IMETHOD Steal(nsIMdbEnv* ev, nsIMdbFile* ioThief) override;
 
   // { ----- begin versioning methods -----
   NS_IMETHOD BecomeTrunk(nsIMdbEnv* ev) override;

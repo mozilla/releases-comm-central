@@ -88,7 +88,7 @@ morkRowCellCursor::morkRowCellCursor(morkEnv* ev, const morkUsage& inUsage,
   }
 }
 
-NS_IMPL_ISUPPORTS_INHERITED(morkRowCellCursor, morkCursor, nsIMdbRowCellCursor)
+NS_IMPL_ISUPPORTS_INHERITED(morkRowCellCursor, morkObject, nsIMdbRowCellCursor)
 
 /*public non-poly*/ void morkRowCellCursor::CloseRowCellCursor(morkEnv* ev) {
   if (this->IsNode()) {
@@ -114,60 +114,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkRowCellCursor, morkCursor, nsIMdbRowCellCursor)
 }
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
-// { ----- begin attribute methods -----
-NS_IMETHODIMP
-morkRowCellCursor::SetRow(nsIMdbEnv* mev, nsIMdbRow* ioRow) {
-  nsresult outErr = NS_OK;
-  morkRow* row = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    row = (morkRow*)ioRow;
-    morkStore* store = row->GetRowSpaceStore(ev);
-    if (store) {
-      morkRowObject* rowObj = row->AcquireRowObject(ev, store);
-      if (rowObj) {
-        morkRowObject::SlotStrongRowObject((morkRowObject*)0, ev,
-                                           &mRowCellCursor_RowObject);
-
-        mRowCellCursor_RowObject = rowObj;  // take this strong ref
-        mCursor_Seed = row->mRow_Seed;
-
-        row->GetCell(ev, mRowCellCursor_Col, &mCursor_Pos);
-      }
-    }
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkRowCellCursor::GetRow(nsIMdbEnv* mev, nsIMdbRow** acqRow) {
-  nsresult outErr = NS_OK;
-  nsIMdbRow* outRow = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    morkRowObject* rowObj = mRowCellCursor_RowObject;
-    if (rowObj) outRow = rowObj->AcquireRowHandle(ev);
-
-    outErr = ev->AsErr();
-  }
-  if (acqRow) *acqRow = outRow;
-  return outErr;
-}
-// } ----- end attribute methods -----
-
-// { ----- begin cell seeking methods -----
-NS_IMETHODIMP
-morkRowCellCursor::SeekCell(
-    nsIMdbEnv* mev,         // context
-    mdb_pos inPos,          // position of cell in row sequence
-    mdb_column* outColumn,  // column for this particular cell
-    nsIMdbCell** acqCell) {
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-// } ----- end cell seeking methods -----
-
 // { ----- begin cell iteration methods -----
 NS_IMETHODIMP
 morkRowCellCursor::NextCell(  // get next cell in the row
@@ -198,22 +144,6 @@ morkRowCellCursor::NextCell(  // get next cell in the row
   mRowCellCursor_Col = pos;
   return NS_OK;
 }
-
-NS_IMETHODIMP
-morkRowCellCursor::PickNextCell(  // get next cell in row within filter set
-    nsIMdbEnv* mev,               // context
-    nsIMdbCell* ioCell,           // changes to the next cell in the iteration
-    const mdbColumnSet* inFilterSet,  // col set of actual caller interest
-    mdb_column* outColumn,            // column for this particular cell
-    mdb_pos* outPos)
-// Note that inFilterSet should not have too many (many more than 10?)
-// cols, since this might imply a potential excessive consumption of time
-// over many cursor calls when looking for column and filter intersection.
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
 // } ----- end cell iteration methods -----
 
 // } ===== end nsIMdbRowCellCursor methods =====

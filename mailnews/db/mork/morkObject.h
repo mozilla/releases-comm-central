@@ -68,22 +68,7 @@ class morkObject : public morkBead, public nsIMdbObject {
 
   NS_DECL_ISUPPORTS
 
-  // { ----- begin attribute methods -----
-  NS_IMETHOD IsFrozenMdbObject(nsIMdbEnv* ev, mdb_bool* outIsReadonly) override;
-  // same as nsIMdbPort::GetIsPortReadonly() when this object is inside a port.
-  // } ----- end attribute methods -----
-
-  // { ----- begin factory methods -----
-  NS_IMETHOD GetMdbFactory(nsIMdbEnv* ev, nsIMdbFactory** acqFactory) override;
-  // } ----- end factory methods -----
-
   // { ----- begin ref counting for well-behaved cyclic graphs -----
-  NS_IMETHOD GetWeakRefCount(nsIMdbEnv* ev,  // weak refs
-                             mdb_count* outCount) override;
-  NS_IMETHOD GetStrongRefCount(nsIMdbEnv* ev,  // strong refs
-                               mdb_count* outCount) override;
-
-  NS_IMETHOD AddWeakRef(nsIMdbEnv* ev) override;
 #ifndef _MSC_VER
   // The first declaration of AddStrongRef is to suppress
   // -Werror,-Woverloaded-virtual.
@@ -98,10 +83,6 @@ class morkObject : public morkBead, public nsIMdbObject {
   NS_IMETHOD_(mork_uses) CutStrongRef(morkEnv* ev) override;
 #endif
   NS_IMETHOD CutStrongRef(nsIMdbEnv* ev) override;
-
-  NS_IMETHOD CloseMdbObject(
-      nsIMdbEnv* ev) override;  // called at strong refs zero
-  NS_IMETHOD IsOpenMdbObject(nsIMdbEnv* ev, mdb_bool* outOpen) override;
   // } ----- end ref counting -----
 
  protected:  // special case construction of first env without preceding env

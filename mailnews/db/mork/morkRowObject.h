@@ -39,33 +39,14 @@ class morkRowObject : public morkObject, public nsIMdbRow {  //
   // { ===== begin nsIMdbCollection methods =====
 
   // { ----- begin attribute methods -----
-  NS_IMETHOD GetSeed(nsIMdbEnv* ev,
-                     mdb_seed* outSeed) override;  // member change count
   NS_IMETHOD GetCount(nsIMdbEnv* ev,
                       mdb_count* outCount) override;  // member count
-
-  NS_IMETHOD GetPort(nsIMdbEnv* ev,
-                     nsIMdbPort** acqPort) override;  // collection container
   // } ----- end attribute methods -----
-
-  // { ----- begin cursor methods -----
-  NS_IMETHOD GetCursor(     // make a cursor starting iter at inMemberPos
-      nsIMdbEnv* ev,        // context
-      mdb_pos inMemberPos,  // zero-based ordinal pos of member in collection
-      nsIMdbCursor** acqCursor) override;  // acquire new cursor instance
-  // } ----- end cursor methods -----
 
   // { ----- begin ID methods -----
   NS_IMETHOD GetOid(nsIMdbEnv* ev,
                     mdbOid* outOid) override;  // read object identity
-  NS_IMETHOD BecomeContent(nsIMdbEnv* ev,
-                           const mdbOid* inOid) override;  // exchange content
   // } ----- end ID methods -----
-
-  // { ----- begin activity dropping methods -----
-  NS_IMETHOD DropActivity(  // tell collection usage no longer expected
-      nsIMdbEnv* ev) override;
-  // } ----- end activity dropping methods -----
 
   // } ===== end nsIMdbCollection methods =====
   // { ===== begin nsIMdbRow methods =====
@@ -92,22 +73,10 @@ class morkRowObject : public morkObject, public nsIMdbRow {  //
   // } ----- end column methods -----
 
   // { ----- begin cell methods -----
-  NS_IMETHOD NewCell(       // get cell for specified column, or add new one
-      nsIMdbEnv* ev,        // context
-      mdb_column inColumn,  // column to add
-      nsIMdbCell** acqCell) override;  // cell column and value
-
-  NS_IMETHOD AddCell(  // copy a cell from another row to this row
-      nsIMdbEnv* ev,   // context
-      const nsIMdbCell* inCell) override;  // cell column and value
-
   NS_IMETHOD GetCell(                  // find a cell in this row
       nsIMdbEnv* ev,                   // context
       mdb_column inColumn,             // column to find
       nsIMdbCell** acqCell) override;  // cell for specified column, or null
-
-  NS_IMETHOD EmptyAllCells(     // make all cells in row empty of content
-      nsIMdbEnv* ev) override;  // context
   // } ----- end cell methods -----
 
   // { ----- begin row methods -----
@@ -121,17 +90,6 @@ class morkRowObject : public morkObject, public nsIMdbRow {  //
   // } ----- end row methods -----
 
   // { ----- begin blob methods -----
-  NS_IMETHOD SetCellYarn(
-      nsIMdbEnv* ev,                    // synonym for AddColumn()
-      mdb_column inColumn,              // column to write
-      const mdbYarn* inYarn) override;  // reads from yarn slots
-  // make this text object contain content from the yarn's buffer
-
-  NS_IMETHOD GetCellYarn(nsIMdbEnv* ev,
-                         mdb_column inColumn,         // column to read
-                         mdbYarn* outYarn) override;  // writes some yarn slots
-  // copy content into the yarn buffer, and update mYarn_Fill and mYarn_Form
-
   NS_IMETHOD AliasCellYarn(nsIMdbEnv* ev,
                            mdb_column inColumn,         // column to alias
                            mdbYarn* outYarn) override;  // writes ALL yarn slots
@@ -182,9 +140,6 @@ class morkRowObject : public morkObject, public nsIMdbRow {  //
   static void NilRowError(morkEnv* ev);
   static void NilStoreError(morkEnv* ev);
   static void RowObjectRowNotSelfError(morkEnv* ev);
-
- public:                                     // other row node methods
-  nsIMdbRow* AcquireRowHandle(morkEnv* ev);  // mObject_Handle
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
   static void SlotWeakRowObject(morkRowObject* me, morkEnv* ev,

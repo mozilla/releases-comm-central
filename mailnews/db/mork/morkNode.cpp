@@ -150,27 +150,6 @@ morkUsage::morkUsage(mork_usage code) : mUsage_Code(code) {
     this->MarkShut();
   }
 }
-NS_IMETHODIMP
-morkNode::CloseMdbObject(nsIMdbEnv* mev) {
-  return morkNode::CloseMdbObject((morkEnv*)mev);
-}
-
-nsresult morkNode::CloseMdbObject(morkEnv* ev) {
-  // if only one ref, Handle_CutStrongRef will clean up better.
-  if (mNode_Uses == 1)
-    // XXX Casting mork_uses to nsresult
-    return static_cast<nsresult>(CutStrongRef(ev));
-
-  nsresult outErr = NS_OK;
-
-  if (IsNode() && IsOpenNode()) {
-    if (ev) {
-      CloseMorkNode(ev);
-      outErr = ev->AsErr();
-    }
-  }
-  return outErr;
-}
 
 /*public virtual*/
 morkNode::~morkNode()  // assert that CloseNode() executed earlier

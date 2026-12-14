@@ -129,7 +129,6 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
   void SetMutable() { mNode_Mutable = morkAble_kEnabled; }
   void SetAsleep() { mNode_Mutable = morkAble_kAsleep; }
 
-  mork_bool IsFrozen() const { return mNode_Mutable == morkAble_kDisabled; }
   mork_bool IsMutable() const { return mNode_Mutable == morkAble_kEnabled; }
   mork_bool IsAsleep() const { return mNode_Mutable == morkAble_kAsleep; }
 
@@ -176,8 +175,6 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
  public:  // morkNode construction
   morkNode(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap);
   void CloseNode(morkEnv* ev);  // called by CloseMorkNode();
-  nsresult CloseMdbObject(morkEnv* ev);
-  NS_IMETHOD CloseMdbObject(nsIMdbEnv* ev);
 
  private:  // copying is not allowed
   morkNode(const morkNode& other);
@@ -207,11 +204,6 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
  public:  // other morkNode methods
   mork_bool GoodRefs() const { return mNode_Refs >= mNode_Uses; }
   mork_bool BadRefs() const { return mNode_Refs < mNode_Uses; }
-
-  mork_uses StrongRefsOnly() const { return mNode_Uses; }
-  mork_refs WeakRefsOnly() const {
-    return (mork_refs)(mNode_Refs - mNode_Uses);
-  }
 
   // (this refcounting derives from public domain IronDoc node refcounts)
   virtual mork_uses AddStrongRef(morkEnv* ev);

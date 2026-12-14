@@ -73,14 +73,12 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   nsIMdbHeap* mEnv_Heap;      // NON-refcounted heap
 
   nsIMdbEnv* mEnv_SelfAsMdbEnv;
-  nsIMdbErrorHook* mEnv_ErrorHook;
 
   mork_u2 mEnv_ErrorCount;
   mork_u2 mEnv_WarningCount;
 
   nsresult mEnv_ErrorCode;
 
-  mork_bool mEnv_DoTrace;
   mork_able mEnv_AutoClear;
   mork_bool mEnv_ShouldAbort;
   mork_bool mEnv_BeVerbose;
@@ -92,32 +90,15 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   virtual ~morkEnv();  // assert that CloseEnv() executed earlier
 
   // { ----- begin attribute methods -----
-  NS_IMETHOD GetErrorCount(mdb_count* outCount,
-                           mdb_bool* outShouldAbort) override;
-  NS_IMETHOD GetWarningCount(mdb_count* outCount,
-                             mdb_bool* outShouldAbort) override;
-
-  NS_IMETHOD GetEnvBeVerbose(mdb_bool* outBeVerbose) override;
-  NS_IMETHOD SetEnvBeVerbose(mdb_bool inBeVerbose) override;
-
-  NS_IMETHOD GetDoTrace(mdb_bool* outDoTrace) override;
-  NS_IMETHOD SetDoTrace(mdb_bool inDoTrace) override;
-
-  NS_IMETHOD GetAutoClear(mdb_bool* outAutoClear) override;
   NS_IMETHOD SetAutoClear(mdb_bool inAutoClear) override;
 
-  NS_IMETHOD GetErrorHook(nsIMdbErrorHook** acqErrorHook) override;
-  NS_IMETHOD SetErrorHook(
-      nsIMdbErrorHook* ioErrorHook) override;  // becomes referenced
-
   NS_IMETHOD GetHeap(nsIMdbHeap** acqHeap) override;
-  NS_IMETHOD SetHeap(nsIMdbHeap* ioHeap) override;  // becomes referenced
   // } ----- end attribute methods -----
 
-  NS_IMETHOD ClearErrors() override;    // clear errors beore re-entering db API
-  NS_IMETHOD ClearWarnings() override;  // clear warnings
-  NS_IMETHOD ClearErrorsAndWarnings() override;  // clear both errors & warnings
+  NS_IMETHOD ClearErrors() override;  // clear errors beore re-entering db API
+
   // } ===== end nsIMdbEnv methods =====
+
  public:  // morkEnv construction & destruction
   morkEnv(const morkUsage& inUsage, nsIMdbHeap* ioHeap, morkFactory* ioFactory,
           nsIMdbHeap* ioSlotHeap);
@@ -147,7 +128,6 @@ class morkEnv : public morkObject, public nsIMdbEnv {
 
   PathChar* CopyString(nsIMdbHeap* ioHeap, const PathChar* inString);
   void FreeString(nsIMdbHeap* ioHeap, PathChar* ioString);
-  void StringToYarn(const PathChar* inString, mdbYarn* outYarn);
 
  public:  // other env methods
   void EnableAutoClear() { mEnv_AutoClear = morkAble_kEnabled; }

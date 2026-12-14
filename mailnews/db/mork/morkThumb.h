@@ -19,19 +19,9 @@
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 
-#define morkThumb_kMagic_OpenFilePort 1              /* factory method */
-#define morkThumb_kMagic_OpenFileStore 2             /* factory method */
-#define morkThumb_kMagic_ExportToFormat 3            /* port method */
-#define morkThumb_kMagic_ImportContent 4             /* store method */
-#define morkThumb_kMagic_LargeCommit 5               /* store method */
-#define morkThumb_kMagic_SessionCommit 6             /* store method */
-#define morkThumb_kMagic_CompressCommit 7            /* store method */
-#define morkThumb_kMagic_SearchManyColumns 8         /* table method */
-#define morkThumb_kMagic_NewSortColumn 9             /* table metho) */
-#define morkThumb_kMagic_NewSortColumnWithCompare 10 /* table method */
-#define morkThumb_kMagic_CloneSortColumn 11          /* table method */
-#define morkThumb_kMagic_AddIndex 12                 /* table method */
-#define morkThumb_kMagic_CutIndex 13                 /* table method */
+#define morkThumb_kMagic_OpenFileStore 2  /* factory method */
+#define morkThumb_kMagic_LargeCommit 5    /* store method */
+#define morkThumb_kMagic_CompressCommit 7 /* store method */
 
 #define morkDerived_kThumb /*i*/ 0x5468 /* ascii 'Th' */
 
@@ -59,14 +49,8 @@ class morkThumb : public morkObject, public nsIMdbThumb {
   NS_DECL_ISUPPORTS_INHERITED
 
   // { ===== begin nsIMdbThumb methods =====
-  NS_IMETHOD GetProgress(nsIMdbEnv* ev, mdb_count* outTotal,
-                         mdb_count* outCurrent, mdb_bool* outDone,
-                         mdb_bool* outBroken) override;
-
   NS_IMETHOD DoMore(nsIMdbEnv* ev, mdb_count* outTotal, mdb_count* outCurrent,
                     mdb_bool* outDone, mdb_bool* outBroken) override;
-
-  NS_IMETHOD CancelAndBreakThumb(nsIMdbEnv* ev) override;
   // } ===== end nsIMdbThumb methods =====
 
   // might as well include all the return values here:
@@ -83,7 +67,6 @@ class morkThumb : public morkObject, public nsIMdbThumb {
   nsIMdbFile* mThumb_File;      // strong ref to file (store, import, export)
   morkWriter* mThumb_Writer;    // strong ref to writer (for commit)
   morkBuilder* mThumb_Builder;  // strong ref to builder (for store open)
-  morkPort* mThumb_SourcePort;  // strong ref to port for import
 
   mork_bool mThumb_DoCollect;  // influence whether a collect happens
   mork_bool mThumb_Pad[3];     // padding for u4 alignment
@@ -117,23 +100,12 @@ class morkThumb : public morkObject, public nsIMdbThumb {
   static void NilThumbFileError(morkEnv* ev);
   static void NilThumbWriterError(morkEnv* ev);
   static void NilThumbBuilderError(morkEnv* ev);
-  static void NilThumbSourcePortError(morkEnv* ev);
 
  public:  // 'do more' methods
-  void DoMore_OpenFilePort(morkEnv* ev);
   void DoMore_OpenFileStore(morkEnv* ev);
-  void DoMore_ExportToFormat(morkEnv* ev);
-  void DoMore_ImportContent(morkEnv* ev);
   void DoMore_LargeCommit(morkEnv* ev);
-  void DoMore_SessionCommit(morkEnv* ev);
   void DoMore_CompressCommit(morkEnv* ev);
   void DoMore_Commit(morkEnv* ev);
-  void DoMore_SearchManyColumns(morkEnv* ev);
-  void DoMore_NewSortColumn(morkEnv* ev);
-  void DoMore_NewSortColumnWithCompare(morkEnv* ev);
-  void DoMore_CloneSortColumn(morkEnv* ev);
-  void DoMore_AddIndex(morkEnv* ev);
-  void DoMore_CutIndex(morkEnv* ev);
 
  public:  // other thumb methods
   morkStore* ThumbToOpenStore(morkEnv* ev);
@@ -151,13 +123,8 @@ class morkThumb : public morkObject, public nsIMdbThumb {
                                      morkStore* ioStore);
 
   // { ===== begin non-poly methods imitating nsIMdbThumb =====
-  void GetProgress(morkEnv* ev, mdb_count* outTotal, mdb_count* outCurrent,
-                   mdb_bool* outDone, mdb_bool* outBroken);
-
   void DoMore(morkEnv* ev, mdb_count* outTotal, mdb_count* outCurrent,
               mdb_bool* outDone, mdb_bool* outBroken);
-
-  void CancelAndBreakThumb(morkEnv* ev);
   // } ===== end non-poly methods imitating nsIMdbThumb =====
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods

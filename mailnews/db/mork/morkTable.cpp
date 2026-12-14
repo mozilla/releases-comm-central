@@ -161,19 +161,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkTable, morkObject, nsIMdbTable)
 
 // { ----- begin attribute methods -----
 NS_IMETHODIMP
-morkTable::GetSeed(nsIMdbEnv* mev,
-                   mdb_seed* outSeed)  // member change count
-{
-  nsresult outErr = NS_OK;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    *outSeed = mTable_RowArray.mArray_Seed;
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
 morkTable::GetCount(nsIMdbEnv* mev,
                     mdb_count* outCount)  // member count
 {
@@ -181,29 +168,7 @@ morkTable::GetCount(nsIMdbEnv* mev,
   *outCount = mTable_RowArray.mArray_Fill;
   return NS_OK;
 }
-
-NS_IMETHODIMP
-morkTable::GetPort(nsIMdbEnv* mev,
-                   nsIMdbPort** acqPort)  // collection container
-{
-  (void)morkEnv::FromMdbEnv(mev);
-  NS_ENSURE_ARG_POINTER(acqPort);
-  *acqPort = mTable_Store;
-  return NS_OK;
-}
 // } ----- end attribute methods -----
-
-// { ----- begin cursor methods -----
-NS_IMETHODIMP
-morkTable::GetCursor(          // make a cursor starting iter at inMemberPos
-    nsIMdbEnv* mev,            // context
-    mdb_pos inMemberPos,       // zero-based ordinal pos of member in collection
-    nsIMdbCursor** acqCursor)  // acquire new cursor instance
-{
-  return this->GetTableRowCursor(mev, inMemberPos,
-                                 (nsIMdbTableRowCursor**)acqCursor);
-}
-// } ----- end cursor methods -----
 
 // { ----- begin ID methods -----
 NS_IMETHODIMP
@@ -214,27 +179,7 @@ morkTable::GetOid(nsIMdbEnv* mev,
   GetTableOid(ev, outOid);
   return NS_OK;
 }
-
-NS_IMETHODIMP
-morkTable::BecomeContent(nsIMdbEnv* mev,
-                         const mdbOid* inOid)  // exchange content
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-  // remember table->MaybeDirtySpaceStoreAndTable();
-}
-
 // } ----- end ID methods -----
-
-// { ----- begin activity dropping methods -----
-NS_IMETHODIMP
-morkTable::DropActivity(  // tell collection usage no longer expected
-    nsIMdbEnv* mev) {
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-// } ----- end activity dropping methods -----
 
 // } ===== end nsIMdbCollection methods =====
 
@@ -243,86 +188,10 @@ morkTable::DropActivity(  // tell collection usage no longer expected
 // { ----- begin attribute methods -----
 
 NS_IMETHODIMP
-morkTable::SetTablePriority(nsIMdbEnv* mev, mdb_priority inPrio) {
-  nsresult outErr = NS_OK;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (inPrio > morkPriority_kMax) inPrio = morkPriority_kMax;
-
-    mTable_Priority = inPrio;
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkTable::GetTablePriority(nsIMdbEnv* mev, mdb_priority* outPrio) {
-  nsresult outErr = NS_OK;
-  mork_priority prio = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    prio = mTable_Priority;
-    if (prio > morkPriority_kMax) {
-      prio = morkPriority_kMax;
-      mTable_Priority = prio;
-    }
-    outErr = ev->AsErr();
-  }
-  if (outPrio) *outPrio = prio;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkTable::GetTableBeVerbose(nsIMdbEnv* mev, mdb_bool* outBeVerbose) {
-  NS_ENSURE_ARG_POINTER(outBeVerbose);
-  *outBeVerbose = IsTableVerbose();
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkTable::SetTableBeVerbose(nsIMdbEnv* mev, mdb_bool inBeVerbose) {
-  nsresult outErr = NS_OK;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (inBeVerbose)
-      SetTableVerbose();
-    else
-      ClearTableVerbose();
-
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkTable::GetTableIsUnique(nsIMdbEnv* mev, mdb_bool* outIsUnique) {
-  NS_ENSURE_ARG_POINTER(outIsUnique);
-  *outIsUnique = IsTableUnique();
-  return NS_OK;
-}
-
-NS_IMETHODIMP
 morkTable::GetTableKind(nsIMdbEnv* mev, mdb_kind* outTableKind) {
   NS_ENSURE_ARG_POINTER(outTableKind);
   *outTableKind = mTable_Kind;
   return NS_OK;
-}
-
-NS_IMETHODIMP
-morkTable::GetRowScope(nsIMdbEnv* mev, mdb_scope* outRowScope) {
-  nsresult outErr = NS_OK;
-  mdb_scope rowScope = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (mTable_RowSpace)
-      rowScope = mTable_RowSpace->SpaceScope();
-    else
-      NilRowSpaceError(ev);
-
-    outErr = ev->AsErr();
-  }
-  if (outRowScope) *outRowScope = rowScope;
-  return outErr;
 }
 
 NS_IMETHODIMP
@@ -428,22 +297,6 @@ morkTable::PosToOid(   // get row member for a table position
 }
 
 NS_IMETHODIMP
-morkTable::OidToPos(      // test for the table position of a row member
-    nsIMdbEnv* mev,       // context
-    const mdbOid* inOid,  // row to find in table
-    mdb_pos* outPos)      // zero-based ordinal position of row in table
-{
-  nsresult outErr = NS_OK;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    mork_pos pos = ArrayHasOid(ev, inOid);
-    if (outPos) *outPos = pos;
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
 morkTable::PosToRow(     // get row member for a table position
     nsIMdbEnv* mev,      // context
     mdb_pos inRowPos,    // zero-based ordinal position of row in table
@@ -461,38 +314,9 @@ morkTable::PosToRow(     // get row member for a table position
   if (acqRow) *acqRow = outRow;
   return outErr;
 }
-
-NS_IMETHODIMP
-morkTable::RowToPos(   // test for the table position of a row member
-    nsIMdbEnv* mev,    // context
-    nsIMdbRow* ioRow,  // row to find in table
-    mdb_pos* outPos)   // zero-based ordinal position of row in table
-{
-  nsresult outErr = NS_OK;
-  mork_pos pos = -1;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    morkRowObject* row = (morkRowObject*)ioRow;
-    pos = ArrayHasOid(ev, &row->mRowObject_Row->mRow_Oid);
-    outErr = ev->AsErr();
-  }
-  if (outPos) *outPos = pos;
-  return outErr;
-}
-
-// Note that HasRow() performs the inverse oid->pos mapping
 // } ----- end row position methods -----
 
 // { ----- begin oid set methods -----
-NS_IMETHODIMP
-morkTable::AddOid(        // make sure the row with inOid is a table member
-    nsIMdbEnv* mev,       // context
-    const mdbOid* inOid)  // row to ensure membership in table
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
 NS_IMETHODIMP
 morkTable::HasOid(        // test for the table position of a row member
     nsIMdbEnv* mev,       // context
@@ -530,34 +354,6 @@ morkTable::CutOid(        // make sure the row with inOid is not a member
 
 // { ----- begin row set methods -----
 NS_IMETHODIMP
-morkTable::NewRow(       // create a new row instance in table
-    nsIMdbEnv* mev,      // context
-    mdbOid* ioOid,       // please use zero (unbound) rowId for db-assigned IDs
-    nsIMdbRow** acqRow)  // create new row
-{
-  nsresult outErr = NS_OK;
-  nsIMdbRow* outRow = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (ioOid && mTable_Store) {
-      morkRow* row = 0;
-      if (ioOid->mOid_Id == morkRow_kMinusOneRid)
-        row = mTable_Store->NewRow(ev, ioOid->mOid_Scope);
-      else
-        row = mTable_Store->NewRowWithOid(ev, ioOid);
-
-      if (row && AddRow(ev, row))
-        outRow = row->AcquireRowHandle(ev, mTable_Store);
-    } else
-      ev->NilPointerError();
-
-    outErr = ev->AsErr();
-  }
-  if (acqRow) *acqRow = outRow;
-  return outErr;
-}
-
-NS_IMETHODIMP
 morkTable::AddRow(     // make sure the row with inOid is a table member
     nsIMdbEnv* mev,    // context
     nsIMdbRow* ioRow)  // row to ensure membership in table
@@ -584,23 +380,6 @@ morkTable::AddRow(     // make sure the row with inOid is a table member
     }
     morkRow* row = rowObj->mRowObject_Row;
     AddRow(ev, row);
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkTable::HasRow(      // test for the table position of a row member
-    nsIMdbEnv* mev,     // context
-    nsIMdbRow* ioRow,   // row to find in table
-    mdb_bool* outBool)  // zero-based ordinal position of row in table
-{
-  nsresult outErr = NS_OK;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    morkRowObject* rowObj = (morkRowObject*)ioRow;
-    morkRow* row = rowObj->mRowObject_Row;
-    if (outBool) *outBool = MapHasOid(ev, &row->mRow_Oid);
     outErr = ev->AsErr();
   }
   return outErr;
@@ -636,174 +415,8 @@ morkTable::CutAllRows(  // remove all rows from the table
 }
 // } ----- end row set methods -----
 
-// { ----- begin searching methods -----
-NS_IMETHODIMP
-morkTable::FindRowMatches(    // search variable number of sorted cols
-    nsIMdbEnv* mev,           // context
-    const mdbYarn* inPrefix,  // content to find as prefix in row's column cell
-    nsIMdbTableRowCursor** acqCursor)  // set of matching rows
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::GetSearchColumns(  // query columns used by FindRowMatches()
-    nsIMdbEnv* mev,           // context
-    mdb_count* outCount,      // context
-    mdbColumnSet* outColSet)  // caller supplied space to put columns
-// GetSearchColumns() returns the columns actually searched when the
-// FindRowMatches() method is called.  No more than mColumnSet_Count
-// slots of mColumnSet_Columns will be written, since mColumnSet_Count
-// indicates how many slots are present in the column array.  The
-// actual number of search column used by the table is returned in
-// the outCount parameter; if this number exceeds mColumnSet_Count,
-// then a caller needs a bigger array to read the entire column set.
-// The minimum of mColumnSet_Count and outCount is the number slots
-// in mColumnSet_Columns that were actually written by this method.
-//
-// Callers are expected to change this set of columns by calls to
-// nsIMdbTable::SearchColumnsHint() or SetSearchSorting(), or both.
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-// } ----- end searching methods -----
-
-// { ----- begin hinting methods -----
-NS_IMETHODIMP
-morkTable::SearchColumnsHint(         // advise re future expected search cols
-    nsIMdbEnv* mev,                   // context
-    const mdbColumnSet* inColumnSet)  // columns likely to be searched
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::SortColumnsHint(           // advise re future expected sort columns
-    nsIMdbEnv* mev,                   // context
-    const mdbColumnSet* inColumnSet)  // columns for likely sort requests
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::StartBatchChangeHint(  // advise before many adds and cuts
-    nsIMdbEnv* mev,               // context
-    const void* inLabel)          // intend unique address to match end call
-// If batch starts nest by virtue of nesting calls in the stack, then
-// the address of a local variable makes a good batch start label that
-// can be used at batch end time, and such addresses remain unique.
-{
-  // we don't do anything here.
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkTable::EndBatchChangeHint(  // advise before many adds and cuts
-    nsIMdbEnv* mev,             // context
-    const void* inLabel)        // label matching start label
-// Suppose a table is maintaining one or many sort orders for a table,
-// so that every row added to the table must be inserted in each sort,
-// and every row cut must be removed from each sort.  If a db client
-// intends to make many such changes before needing any information
-// about the order or positions of rows inside a table, then a client
-// might tell the table to start batch changes in order to disable
-// sorting of rows for the interim.  Presumably a table will then do
-// a full sort of all rows at need when the batch changes end, or when
-// a surprise request occurs for row position during batch changes.
-{
-  // we don't do anything here.
-  return NS_OK;
-}
-// } ----- end hinting methods -----
-
-// { ----- begin sorting methods -----
-// sorting: note all rows are assumed sorted by row ID as a secondary
-// sort following the primary column sort, when table rows are sorted.
-
-NS_IMETHODIMP
-morkTable::CanSortColumn(  // query which column is currently used for sorting
-    nsIMdbEnv* mev,        // context
-    mdb_column inColumn,   // column to query sorting potential
-    mdb_bool* outCanSort)  // whether the column can be sorted
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::GetSorting(           // view same table in particular sorting
-    nsIMdbEnv* mev,              // context
-    mdb_column inColumn,         // requested new column for sorting table
-    nsIMdbSorting** acqSorting)  // acquire sorting for column
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::SetSearchSorting(   // use this sorting in FindRowMatches()
-    nsIMdbEnv* mev,            // context
-    mdb_column inColumn,       // often same as nsIMdbSorting::GetSortColumn()
-    nsIMdbSorting* ioSorting)  // requested sorting for some column
-// SetSearchSorting() attempts to inform the table that ioSorting
-// should be used during calls to FindRowMatches() for searching
-// the column which is actually sorted by ioSorting.  This method
-// is most useful in conjunction with nsIMdbSorting::SetCompare(),
-// because otherwise a caller would not be able to override the
-// comparison ordering method used during searches.  Note that some
-// database implementations might be unable to use an arbitrarily
-// specified sort order, either due to schema or runtime interface
-// constraints, in which case ioSorting might not actually be used.
-// Presumably ioSorting is an instance that was returned from some
-// earlier call to nsIMdbTable::GetSorting().  A caller can also
-// use nsIMdbTable::SearchColumnsHint() to specify desired change
-// in which columns are sorted and searched by FindRowMatches().
-//
-// A caller can pass a nil pointer for ioSorting to request that
-// column inColumn no longer be used at all by FindRowMatches().
-// But when ioSorting is non-nil, then inColumn should match the
-// column actually sorted by ioSorting; when these do not agree,
-// implementations are instructed to give precedence to the column
-// specified by ioSorting (so this means callers might just pass
-// zero for inColumn when ioSorting is also provided, since then
-// inColumn is both redundant and ignored).
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-// } ----- end sorting methods -----
-
 // { ----- begin moving methods -----
 // moving a row does nothing unless a table is currently unsorted
-
-NS_IMETHODIMP
-morkTable::MoveOid(         // change position of row in unsorted table
-    nsIMdbEnv* mev,         // context
-    const mdbOid* inOid,    // row oid to find in table
-    mdb_pos inHintFromPos,  // suggested hint regarding start position
-    mdb_pos inToPos,        // desired new position for row inOid
-    mdb_pos* outActualPos)  // actual new position of row in table
-{
-  nsresult outErr = NS_OK;
-  mdb_pos actualPos = -1;  // meaning it was never found in table
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (inOid && mTable_Store) {
-      morkRow* row = mTable_Store->GetRow(ev, inOid);
-      if (row) actualPos = MoveRow(ev, row, inHintFromPos, inToPos);
-    } else
-      ev->NilPointerError();
-
-    outErr = ev->AsErr();
-  }
-  if (outActualPos) *outActualPos = actualPos;
-  return outErr;
-}
 
 NS_IMETHODIMP
 morkTable::MoveRow(         // change position of row in unsorted table
@@ -826,70 +439,6 @@ morkTable::MoveRow(         // change position of row in unsorted table
   return outErr;
 }
 // } ----- end moving methods -----
-
-// { ----- begin index methods -----
-NS_IMETHODIMP
-morkTable::AddIndex(         // create a sorting index for column if possible
-    nsIMdbEnv* mev,          // context
-    mdb_column inColumn,     // the column to sort by index
-    nsIMdbThumb** acqThumb)  // acquire thumb for incremental index building
-// Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-// then the index addition will be finished.
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::CutIndex(         // stop supporting a specific column index
-    nsIMdbEnv* mev,          // context
-    mdb_column inColumn,     // the column with index to be removed
-    nsIMdbThumb** acqThumb)  // acquire thumb for incremental index destroy
-// Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-// then the index removal will be finished.
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::HasIndex(        // query for current presence of a column index
-    nsIMdbEnv* mev,         // context
-    mdb_column inColumn,    // the column to investigate
-    mdb_bool* outHasIndex)  // whether column has index for this column
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::EnableIndexOnSort(  // create an index for col on first sort
-    nsIMdbEnv* mev,            // context
-    mdb_column inColumn)       // the column to index if ever sorted
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::QueryIndexOnSort(   // check whether index on sort is enabled
-    nsIMdbEnv* mev,            // context
-    mdb_column inColumn,       // the column to investigate
-    mdb_bool* outIndexOnSort)  // whether column has index-on-sort enabled
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkTable::DisableIndexOnSort(  // prevent future index creation on sort
-    nsIMdbEnv* mev,             // context
-    mdb_column inColumn)        // the column to index if ever sorted
-{
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-// } ----- end index methods -----
 
 // } ===== end nsIMdbTable methods =====
 

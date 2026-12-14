@@ -65,36 +65,8 @@ class morkTableRowCursor : public morkCursor,
  public:
   NS_DECL_ISUPPORTS_INHERITED
 
-  // { ----- begin attribute methods -----
-  NS_IMETHOD GetCount(nsIMdbEnv* ev, mdb_count* outCount) override;  // readonly
-  NS_IMETHOD GetSeed(nsIMdbEnv* ev, mdb_seed* outSeed) override;     // readonly
-
-  NS_IMETHOD SetPos(nsIMdbEnv* ev, mdb_pos inPos) override;  // mutable
-  NS_IMETHOD GetPos(nsIMdbEnv* ev, mdb_pos* outPos) override;
-
-  NS_IMETHOD SetDoFailOnSeedOutOfSync(nsIMdbEnv* ev, mdb_bool inFail) override;
-  NS_IMETHOD GetDoFailOnSeedOutOfSync(nsIMdbEnv* ev,
-                                      mdb_bool* outFail) override;
-
-  // } ----- end attribute methods -----
-  NS_IMETHOD GetTable(nsIMdbEnv* ev, nsIMdbTable** acqTable) override;
-  // } ----- end attribute methods -----
-
-  // { ----- begin duplicate row removal methods -----
-  NS_IMETHOD CanHaveDupRowMembers(nsIMdbEnv* ev,  // cursor might hold dups?
-                                  mdb_bool* outCanHaveDups) override;
-
-  NS_IMETHOD MakeUniqueCursor(  // clone cursor, removing duplicate rows
-      nsIMdbEnv* ev,            // context
-      nsIMdbTableRowCursor** acqCursor) override;  // acquire clone with no dups
-  // } ----- end duplicate row removal methods -----
-
   // { ----- begin oid iteration methods -----
   NS_IMETHOD NextRowOid(             // get row id of next row in the table
-      nsIMdbEnv* ev,                 // context
-      mdbOid* outOid,                // out row oid
-      mdb_pos* outRowPos) override;  // zero-based position of the row in table
-  NS_IMETHOD PrevRowOid(             // get row id of previous row in the table
       nsIMdbEnv* ev,                 // context
       mdbOid* outOid,                // out row oid
       mdb_pos* outRowPos) override;  // zero-based position of the row in table
@@ -123,12 +95,8 @@ class morkTableRowCursor : public morkCursor,
 
  public:  // oid only iteration
   mdb_pos NextRowOid(morkEnv* ev, mdbOid* outOid);
-  mdb_pos PrevRowOid(morkEnv* ev, mdbOid* outOid);
 
  public:  // other table row cursor methods
-  virtual mork_bool CanHaveDupRowMembers(morkEnv* ev);
-  virtual mork_count GetMemberCount(morkEnv* ev);
-
   virtual morkRow* NextRow(morkEnv* ev, mdbOid* outOid, mdb_pos* outPos);
   virtual morkRow* PrevRow(morkEnv* ev, mdbOid* outOid, mdb_pos* outPos);
 

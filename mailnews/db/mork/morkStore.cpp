@@ -312,8 +312,6 @@ void morkStore::RenumberAllCollectableContent(morkEnv* ev) {
   // do nothing currently
 }
 
-nsIMdbStore* morkStore::AcquireStoreHandle(morkEnv* ev) { return this; }
-
 morkFarBookAtom* morkStore::StageAliasAsFarBookAtom(morkEnv* ev,
                                                     const morkMid* inMid,
                                                     morkAtomSpace* ioSpace,
@@ -940,47 +938,6 @@ mork_token morkStore::StringToToken(morkEnv* ev, const char* inTokenName) {
   return outToken;
 }
 
-mork_token morkStore::QueryToken(morkEnv* ev, const char* inTokenName) {
-  mork_token outToken = 0;
-  if (ev->Good()) {
-    const mork_u1* s = (const mork_u1*)inTokenName;
-    mork_bool nonAscii = (*s > 0x7F);
-    if (nonAscii || (*s && s[1]))  // more than one byte?
-    {
-      mork_cscode form = 0;  // default charset
-      morkAtomSpace* groundSpace = this->LazyGetGroundColumnSpace(ev);
-      if (groundSpace) {
-        morkFarBookAtom* keyAtom =
-            this->StageStringAsFarBookAtom(ev, inTokenName, form, groundSpace);
-        if (keyAtom) {
-          morkAtomBodyMap* map = &groundSpace->mAtomSpace_AtomBodies;
-          morkBookAtom* bookAtom = map->GetAtom(ev, keyAtom);
-          if (bookAtom) {
-            outToken = bookAtom->mBookAtom_Id;
-            bookAtom->MakeCellUseForever(ev);
-          }
-        }
-      }
-    } else  // only a single byte in inTokenName string:
-      outToken = *s;
-  }
-
-  return outToken;
-}
-
-mork_bool morkStore::HasTableKind(morkEnv* ev, mdb_scope inRowScope,
-                                  mdb_kind inTableKind,
-                                  mdb_count* outTableCount) {
-  MORK_USED_2(inRowScope, inTableKind);
-  mork_bool outBool = morkBool_kFalse;
-  mdb_count tableCount = 0;
-
-  ev->StubMethodOnlyError();
-
-  if (outTableCount) *outTableCount = tableCount;
-  return outBool;
-}
-
 morkTable* morkStore::GetTableKind(morkEnv* ev, mdb_scope inRowScope,
                                    mdb_kind inTableKind,
                                    mdb_count* outTableCount,
@@ -1116,25 +1073,6 @@ morkTable* morkStore::OidToTable(
 // { ===== begin nsIMdbObject methods =====
 
 // { ----- begin ref counting for well-behaved cyclic graphs -----
-NS_IMETHODIMP
-morkStore::GetWeakRefCount(nsIMdbEnv* mev,  // weak refs
-                           mdb_count* outCount) {
-  *outCount = WeakRefsOnly();
-  return NS_OK;
-}
-NS_IMETHODIMP
-morkStore::GetStrongRefCount(nsIMdbEnv* mev,  // strong refs
-                             mdb_count* outCount) {
-  *outCount = StrongRefsOnly();
-  return NS_OK;
-}
-// ### TODO - clean up this cast, if required
-NS_IMETHODIMP
-morkStore::AddWeakRef(nsIMdbEnv* mev) {
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  // XXX Casting mork_refs to nsresult
-  return static_cast<nsresult>(morkNode::AddWeakRef(ev));
-}
 #ifndef _MSC_VER
 NS_IMETHODIMP_(mork_uses)
 morkStore::AddStrongRef(morkEnv* mev) { return AddRef(); }
@@ -1156,39 +1094,9 @@ morkStore::CutStrongRef(nsIMdbEnv* mev) {
   // XXX Casting nsrefcnt to nsresult
   return static_cast<nsresult>(Release());
 }
-
-NS_IMETHODIMP
-morkStore::CloseMdbObject(nsIMdbEnv* mev) {
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  CloseMorkNode(ev);
-  Release();
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkStore::IsOpenMdbObject(nsIMdbEnv* mev, mdb_bool* outOpen) {
-  *outOpen = IsOpenNode();
-  return NS_OK;
-}
 // } ----- end ref counting -----
 
 // } ===== end nsIMdbObject methods =====
-
-// { ===== begin nsIMdbPort methods =====
-
-// { ----- begin attribute methods -----
-NS_IMETHODIMP
-morkStore::GetIsPortReadonly(nsIMdbEnv* mev, mdb_bool* outBool) {
-  nsresult outErr = NS_OK;
-  mdb_bool isReadOnly = morkBool_kFalse;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    ev->StubMethodOnlyError();
-    outErr = ev->AsErr();
-  }
-  if (outBool) *outBool = isReadOnly;
-  return outErr;
-}
 
 morkEnv* morkStore::CanUseStore(nsIMdbEnv* mev, mork_bool inMutable,
                                 nsresult* outErr) const {
@@ -1205,209 +1113,7 @@ morkEnv* morkStore::CanUseStore(nsIMdbEnv* mev, mork_bool inMutable,
   return outEnv;
 }
 
-NS_IMETHODIMP
-morkStore::GetIsStore(nsIMdbEnv* mev, mdb_bool* outBool) {
-  MORK_USED_1(mev);
-  if (outBool) *outBool = morkBool_kTrue;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkStore::GetIsStoreAndDirty(nsIMdbEnv* mev, mdb_bool* outBool) {
-  nsresult outErr = NS_OK;
-  mdb_bool isStoreAndDirty = morkBool_kFalse;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    ev->StubMethodOnlyError();
-    outErr = ev->AsErr();
-  }
-  if (outBool) *outBool = isStoreAndDirty;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::GetUsagePolicy(nsIMdbEnv* mev, mdbUsagePolicy* ioUsagePolicy) {
-  MORK_USED_1(ioUsagePolicy);
-  nsresult outErr = NS_OK;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    ev->StubMethodOnlyError();
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::SetUsagePolicy(nsIMdbEnv* mev, const mdbUsagePolicy* inUsagePolicy) {
-  MORK_USED_1(inUsagePolicy);
-  nsresult outErr = NS_OK;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    // ev->StubMethodOnlyError(); // okay to do nothing?
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-// } ----- end attribute methods -----
-
-// { ----- begin memory policy methods -----
-NS_IMETHODIMP
-morkStore::IdleMemoryPurge(            // do memory management already scheduled
-    nsIMdbEnv* mev,                    // context
-    mdb_size* outEstimatedBytesFreed)  // approximate bytes actually freed
-{
-  nsresult outErr = NS_OK;
-  mdb_size estimatedBytesFreed = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    // ev->StubMethodOnlyError(); // okay to do nothing?
-    outErr = ev->AsErr();
-  }
-  if (outEstimatedBytesFreed) *outEstimatedBytesFreed = estimatedBytesFreed;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::SessionMemoryPurge(         // request specific footprint decrease
-    nsIMdbEnv* mev,                    // context
-    mdb_size inDesiredBytesFreed,      // approximate number of bytes wanted
-    mdb_size* outEstimatedBytesFreed)  // approximate bytes actually freed
-{
-  MORK_USED_1(inDesiredBytesFreed);
-  nsresult outErr = NS_OK;
-  mdb_size estimate = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    // ev->StubMethodOnlyError(); // okay to do nothing?
-    outErr = ev->AsErr();
-  }
-  if (outEstimatedBytesFreed) *outEstimatedBytesFreed = estimate;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::PanicMemoryPurge(           // desperately free all possible memory
-    nsIMdbEnv* mev,                    // context
-    mdb_size* outEstimatedBytesFreed)  // approximate bytes actually freed
-{
-  nsresult outErr = NS_OK;
-  mdb_size estimate = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    // ev->StubMethodOnlyError(); // okay to do nothing?
-    outErr = ev->AsErr();
-  }
-  if (outEstimatedBytesFreed) *outEstimatedBytesFreed = estimate;
-  return outErr;
-}
-// } ----- end memory policy methods -----
-
-// { ----- begin filepath methods -----
-NS_IMETHODIMP
-morkStore::GetPortFilePath(
-    nsIMdbEnv* mev,             // context
-    mdbYarn* outFilePath,       // name of file holding port content
-    mdbYarn* outFormatVersion)  // file format description
-{
-  nsresult outErr = NS_OK;
-  if (outFormatVersion) outFormatVersion->mYarn_Fill = 0;
-  if (outFilePath) outFilePath->mYarn_Fill = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    if (mStore_File)
-      mStore_File->Path(mev, outFilePath);
-    else
-      NilStoreFileError(ev);
-
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::GetPortFile(
-    nsIMdbEnv* mev,        // context
-    nsIMdbFile** acqFile)  // acquire file used by port or store
-{
-  nsresult outErr = NS_OK;
-  if (acqFile) *acqFile = 0;
-
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    if (mStore_File) {
-      if (acqFile) {
-        mStore_File->AddRef();
-        if (ev->Good()) *acqFile = mStore_File;
-      }
-    } else
-      NilStoreFileError(ev);
-
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-// } ----- end filepath methods -----
-
-// { ----- begin export methods -----
-NS_IMETHODIMP
-morkStore::BestExportFormat(    // determine preferred export format
-    nsIMdbEnv* mev,             // context
-    mdbYarn* outFormatVersion)  // file format description
-{
-  nsresult outErr = NS_OK;
-  if (outFormatVersion) outFormatVersion->mYarn_Fill = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    ev->StubMethodOnlyError();
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::CanExportToFormat(  // can export content in given specific format?
-    nsIMdbEnv* mev,            // context
-    const char* inFormatVersion,  // file format description
-    mdb_bool* outCanExport)       // whether ExportSource() might succeed
-{
-  MORK_USED_1(inFormatVersion);
-  mdb_bool canExport = morkBool_kFalse;
-  nsresult outErr = NS_OK;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    ev->StubMethodOnlyError();
-    outErr = ev->AsErr();
-  }
-  if (outCanExport) *outCanExport = canExport;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::ExportToFormat(  // export content in given specific format
-    nsIMdbEnv* mev,         // context
-    // const char* inFilePath, // the file to receive exported content
-    nsIMdbFile* ioFile,           // destination abstract file interface
-    const char* inFormatVersion,  // file format description
-    nsIMdbThumb** acqThumb)       // acquire thumb for incremental export
-// Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-// then the export will be finished.
-{
-  nsresult outErr = NS_OK;
-  nsIMdbThumb* outThumb = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    if (ioFile && inFormatVersion && acqThumb) {
-      ev->StubMethodOnlyError();
-    } else
-      ev->NilPointerError();
-
-    outErr = ev->AsErr();
-  }
-  if (acqThumb) *acqThumb = outThumb;
-  return outErr;
-}
-
-// } ----- end export methods -----
+// { ===== begin nsIMdbPort methods =====
 
 // { ----- begin token methods -----
 NS_IMETHODIMP
@@ -1446,48 +1152,9 @@ morkStore::StringToToken(     // return an integer token for scope name
   return outErr;
 }
 
-NS_IMETHODIMP
-morkStore::QueryToken(        // like StringToToken(), but without adding
-    nsIMdbEnv* mev,           // context
-    const char* inTokenName,  // Latin1 string to tokenize if possible
-    mdb_token* outToken)      // token for inTokenName inside this port
-// QueryToken() will return a string token if one already exists,
-// but unlike StringToToken(), will not assign a new token if not
-// already in use.
-{
-  nsresult outErr = NS_OK;
-  mdb_token token = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    token = QueryToken(ev, inTokenName);
-    outErr = ev->AsErr();
-  }
-  if (outToken) *outToken = token;
-  return outErr;
-}
-
 // } ----- end token methods -----
 
 // { ----- begin row methods -----
-NS_IMETHODIMP
-morkStore::HasRow(        // contains a row with the specified oid?
-    nsIMdbEnv* mev,       // context
-    const mdbOid* inOid,  // hypothetical row oid
-    mdb_bool* outHasRow)  // whether GetRow() might succeed
-{
-  nsresult outErr = NS_OK;
-  mdb_bool hasRow = morkBool_kFalse;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    morkRow* row = GetRow(ev, inOid);
-    if (row) hasRow = morkBool_kTrue;
-
-    outErr = ev->AsErr();
-  }
-  if (outHasRow) *outHasRow = hasRow;
-  return outErr;
-}
-
 NS_IMETHODIMP
 morkStore::GetRow(        // access one row with specific oid
     nsIMdbEnv* mev,       // context
@@ -1504,25 +1171,6 @@ morkStore::GetRow(        // access one row with specific oid
     outErr = ev->AsErr();
   }
   if (acqRow) *acqRow = outRow;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::GetRowRefCount(   // get number of tables that contain a row
-    nsIMdbEnv* mev,          // context
-    const mdbOid* inOid,     // hypothetical row oid
-    mdb_count* outRefCount)  // number of tables containing inRowKey
-{
-  nsresult outErr = NS_OK;
-  mdb_count count = 0;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    morkRow* row = GetRow(ev, inOid);
-    if (row && ev->Good()) count = row->mRow_GcUses;
-
-    outErr = ev->AsErr();
-  }
-  if (outRefCount) *outRefCount = count;
   return outErr;
 }
 
@@ -1591,25 +1239,6 @@ morkStore::FindRow(
 
 // { ----- begin table methods -----
 NS_IMETHODIMP
-morkStore::HasTable(        // supports a table with the specified oid?
-    nsIMdbEnv* mev,         // context
-    const mdbOid* inOid,    // hypothetical table oid
-    mdb_bool* outHasTable)  // whether GetTable() might succeed
-{
-  nsresult outErr = NS_OK;
-  mork_bool hasTable = morkBool_kFalse;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    morkTable* table = GetTable(ev, inOid);
-    if (table) hasTable = morkBool_kTrue;
-
-    outErr = ev->AsErr();
-  }
-  if (outHasTable) *outHasTable = hasTable;
-  return outErr;
-}
-
-NS_IMETHODIMP
 morkStore::GetTable(         // access one table with specific oid
     nsIMdbEnv* mev,          // context
     const mdbOid* inOid,     // hypothetical table oid
@@ -1624,24 +1253,6 @@ morkStore::GetTable(         // access one table with specific oid
     outErr = ev->AsErr();
   }
   if (acqTable) *acqTable = outTable;
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::HasTableKind(         // supports a table of the specified type?
-    nsIMdbEnv* mev,              // context
-    mdb_scope inRowScope,        // rid scope for row ids
-    mdb_kind inTableKind,        // the type of table to access
-    mdb_count* outTableCount,    // current number of such tables
-    mdb_bool* outSupportsTable)  // whether GetTableKind() might succeed
-{
-  nsresult outErr = NS_OK;
-  morkEnv* ev = this->CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    *outSupportsTable =
-        HasTableKind(ev, inRowScope, inTableKind, outTableCount);
-    outErr = ev->AsErr();
-  }
   return outErr;
 }
 
@@ -1763,41 +1374,6 @@ morkStore::NewTableWithOid(   // make one new table of specific type
 }
 // } ----- end table methods -----
 
-// { ----- begin row scope methods -----
-NS_IMETHODIMP
-morkStore::RowScopeHasAssignedIds(
-    nsIMdbEnv* mev,
-    mdb_scope inRowScope,         // row scope for row ids
-    mdb_bool* outCallerAssigned,  // nonzero if caller assigned specified
-    mdb_bool* outStoreAssigned)   // nonzero if store db assigned specified
-{
-  NS_ASSERTION(false, " not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkStore::SetCallerAssignedIds(
-    nsIMdbEnv* mev,
-    mdb_scope inRowScope,         // row scope for row ids
-    mdb_bool* outCallerAssigned,  // nonzero if caller assigned specified
-    mdb_bool* outStoreAssigned)   // nonzero if store db assigned specified
-{
-  NS_ASSERTION(false, " not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkStore::SetStoreAssignedIds(
-    nsIMdbEnv* mev,
-    mdb_scope inRowScope,         // row scope for row ids
-    mdb_bool* outCallerAssigned,  // nonzero if caller assigned specified
-    mdb_bool* outStoreAssigned)   // nonzero if store db assigned specified
-{
-  NS_ASSERTION(false, " not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-// } ----- end row scope methods -----
-
 // { ----- begin row methods -----
 NS_IMETHODIMP
 morkStore::NewRowWithOid(nsIMdbEnv* mev,       // new row w/ caller assigned oid
@@ -1837,66 +1413,6 @@ morkStore::NewRow(nsIMdbEnv* mev,        // new row with db assigned oid
   return outErr;
 }
 // } ----- end row methods -----
-
-// { ----- begin import/export methods -----
-NS_IMETHODIMP
-morkStore::ImportContent(    // import content from port
-    nsIMdbEnv* mev,          // context
-    mdb_scope inRowScope,    // scope for rows (or zero for all?)
-    nsIMdbPort* ioPort,      // the port with content to add to store
-    nsIMdbThumb** acqThumb)  // acquire thumb for incremental import
-// Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-// then the import will be finished.
-{
-  NS_ASSERTION(false, " not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-
-NS_IMETHODIMP
-morkStore::ImportFile(       // import content from port
-    nsIMdbEnv* mev,          // context
-    nsIMdbFile* ioFile,      // the file with content to add to store
-    nsIMdbThumb** acqThumb)  // acquire thumb for incremental import
-// Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-// then the import will be finished.
-{
-  NS_ASSERTION(false, " not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-// } ----- end import/export methods -----
-
-// { ----- begin hinting methods -----
-NS_IMETHODIMP
-morkStore::ShareAtomColumnsHint(      // advise re shared col content atomizing
-    nsIMdbEnv* mev,                   // context
-    mdb_scope inScopeHint,            // zero, or suggested shared namespace
-    const mdbColumnSet* inColumnSet)  // cols desired tokenized together
-{
-  MORK_USED_2(inColumnSet, inScopeHint);
-  nsresult outErr = NS_OK;
-  morkEnv* ev = CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    // ev->StubMethodOnlyError(); // okay to do nothing for a hint method
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkStore::AvoidAtomColumnsHint(      // advise col w/ poor atomizing prospects
-    nsIMdbEnv* mev,                   // context
-    const mdbColumnSet* inColumnSet)  // cols with poor atomizing prospects
-{
-  MORK_USED_1(inColumnSet);
-  nsresult outErr = NS_OK;
-  morkEnv* ev = CanUseStore(mev, /*inMutable*/ morkBool_kFalse, &outErr);
-  if (ev) {
-    // ev->StubMethodOnlyError(); // okay to do nothing for a hint method
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-// } ----- end hinting methods -----
 
 // { ----- begin commit methods -----
 NS_IMETHODIMP

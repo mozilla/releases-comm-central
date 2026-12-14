@@ -22,8 +22,6 @@
 #  include "morkObject.h"
 #endif
 
-#include "nsCOMPtr.h"
-
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 
 NS_IMPL_ISUPPORTS(morkObject, nsIMdbObject)
@@ -79,40 +77,7 @@ morkObject::morkObject(morkEnv* ev, const morkUsage& inUsage,
 // } ===== end morkNode methods =====
 // ````` ````` ````` ````` `````
 
-// { ----- begin factory methods -----
-NS_IMETHODIMP
-morkObject::GetMdbFactory(nsIMdbEnv* mev, nsIMdbFactory** acqFactory) {
-  nsresult rv;
-  nsCOMPtr<nsIMdbObject> obj = do_QueryInterface(mev);
-  if (obj)
-    rv = obj->GetMdbFactory(mev, acqFactory);
-  else
-    return NS_ERROR_NO_INTERFACE;
-
-  return rv;
-}
-// } ----- end factory methods -----
-
 // { ----- begin ref counting for well-behaved cyclic graphs -----
-NS_IMETHODIMP
-morkObject::GetWeakRefCount(nsIMdbEnv* mev,  // weak refs
-                            mdb_count* outCount) {
-  *outCount = WeakRefsOnly();
-  return NS_OK;
-}
-NS_IMETHODIMP
-morkObject::GetStrongRefCount(nsIMdbEnv* mev,  // strong refs
-                              mdb_count* outCount) {
-  *outCount = StrongRefsOnly();
-  return NS_OK;
-}
-// ### TODO - clean up this cast, if required
-NS_IMETHODIMP
-morkObject::AddWeakRef(nsIMdbEnv* mev) {
-  // XXX Casting mork_refs to nsresult
-  return static_cast<nsresult>(morkNode::AddWeakRef((morkEnv*)mev));
-}
-
 #ifndef _MSC_VER
 NS_IMETHODIMP_(mork_uses)
 morkObject::AddStrongRef(morkEnv* mev) { return morkNode::AddStrongRef(mev); }
@@ -138,22 +103,6 @@ NS_IMETHODIMP
 morkObject::CutStrongRef(nsIMdbEnv* mev) {
   // XXX Casting mork_refs to nsresult
   return static_cast<nsresult>(morkNode::CutStrongRef((morkEnv*)mev));
-}
-
-NS_IMETHODIMP
-morkObject::CloseMdbObject(nsIMdbEnv* mev) {
-  return morkNode::CloseMdbObject((morkEnv*)mev);
-}
-
-NS_IMETHODIMP
-morkObject::IsOpenMdbObject(nsIMdbEnv* mev, mdb_bool* outOpen) {
-  *outOpen = IsOpenNode();
-  return NS_OK;
-}
-NS_IMETHODIMP
-morkObject::IsFrozenMdbObject(nsIMdbEnv* mev, mdb_bool* outIsReadonly) {
-  *outIsReadonly = IsFrozen();
-  return NS_OK;
 }
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

@@ -67,7 +67,6 @@ morkEnv::~morkEnv() /*i*/  // assert CloseEnv() executed earlier
     }
   }
   //  MORK_ASSERT(mEnv_SelfAsMdbEnv==0);
-  MORK_ASSERT(mEnv_ErrorHook == 0);
 }
 
 /* choose morkBool_kTrue or morkBool_kFalse for kBeVerbose: */
@@ -81,8 +80,7 @@ morkEnv::morkEnv(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
       mEnv_Heap(ioSlotHeap)
 
       ,
-      mEnv_SelfAsMdbEnv(0),
-      mEnv_ErrorHook(0)
+      mEnv_SelfAsMdbEnv(0)
 
       ,
       mEnv_ErrorCount(0),
@@ -92,7 +90,6 @@ morkEnv::morkEnv(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
       mEnv_ErrorCode(NS_OK)
 
       ,
-      mEnv_DoTrace(morkBool_kFalse),
       mEnv_AutoClear(morkAble_kDisabled),
       mEnv_ShouldAbort(morkBool_kFalse),
       mEnv_BeVerbose(morkEnv_kBeVerbose),
@@ -119,8 +116,7 @@ morkEnv::morkEnv(morkEnv* ev, /*i*/
       mEnv_Heap(ioSlotHeap)
 
       ,
-      mEnv_SelfAsMdbEnv(inSelfAsMdbEnv),
-      mEnv_ErrorHook(0)
+      mEnv_SelfAsMdbEnv(inSelfAsMdbEnv)
 
       ,
       mEnv_ErrorCount(0),
@@ -130,7 +126,6 @@ morkEnv::morkEnv(morkEnv* ev, /*i*/
       mEnv_ErrorCode(NS_OK)
 
       ,
-      mEnv_DoTrace(morkBool_kFalse),
       mEnv_AutoClear(morkAble_kDisabled),
       mEnv_ShouldAbort(morkBool_kFalse),
       mEnv_BeVerbose(morkEnv_kBeVerbose),
@@ -155,10 +150,8 @@ NS_IMPL_ISUPPORTS_INHERITED(morkEnv, morkObject, nsIMdbEnv)
 {
   if (this->IsNode()) {
     // $$$ release mEnv_SelfAsMdbEnv??
-    // $$$ release mEnv_ErrorHook??
 
     mEnv_SelfAsMdbEnv = 0;
-    mEnv_ErrorHook = 0;
 
     // mEnv_Factory is NOT refcounted
 
@@ -249,36 +242,6 @@ mork_size morkEnv::TokenAsHex(void* outBuf, mork_token inToken) {
   }
 }
 
-void morkEnv::StringToYarn(const PathChar* inString, mdbYarn* outYarn) {
-  if (outYarn) {
-    mdb_fill fill =
-        (inString) ? (mdb_fill)MORK_STRLEN(inString) * sizeof(PathChar) : 0;
-
-    if (fill)  // have nonempty content?
-    {
-      mdb_size size = outYarn->mYarn_Size;  // max dest size
-      if (fill > size)                      // too much string content?
-      {
-        outYarn->mYarn_More = fill - size;  // extra string bytes omitted
-        fill = size;  // copy no more bytes than size of yarn buffer
-      }
-      void* dest = outYarn->mYarn_Buf;  // where bytes are going
-      if (!dest)                        // nil destination address buffer?
-        fill = 0;                       // we can't write any content at all
-
-      if (fill)                             // anything to copy?
-        MORK_MEMCPY(dest, inString, fill);  // copy fill bytes to yarn
-
-      outYarn->mYarn_Fill = fill;  // tell yarn size of copied content
-    } else                         // no content to put into the yarn
-    {
-      outYarn->mYarn_Fill = 0;  // tell yarn that string has no bytes
-    }
-    outYarn->mYarn_Form = 0;  // always update the form slot
-  } else
-    this->NilPointerError();
-}
-
 morkEnv::PathChar* morkEnv::CopyString(nsIMdbHeap* ioHeap,
                                        const PathChar* inString) {
   PathChar* outString = nullptr;
@@ -303,16 +266,12 @@ void morkEnv::NewError(const char* inString) {
 
   ++mEnv_ErrorCount;
   mEnv_ErrorCode = NS_ERROR_FAILURE;
-
-  if (mEnv_ErrorHook) mEnv_ErrorHook->OnErrorString(this->AsMdbEnv(), inString);
 }
 
 void morkEnv::NewWarning(const char* inString) {
   MORK_ASSERT(morkBool_kFalse);  // get developer's attention
 
   ++mEnv_WarningCount;
-  if (mEnv_ErrorHook)
-    mEnv_ErrorHook->OnWarningString(this->AsMdbEnv(), inString);
 }
 
 void morkEnv::StubMethodOnlyError() { this->NewError("method is stub only"); }
@@ -380,73 +339,11 @@ void morkEnv::AutoClearMorkErrorsAndWarnings() {
 }
 
 NS_IMETHODIMP
-morkEnv::GetErrorCount(mdb_count* outCount, mdb_bool* outShouldAbort) {
-  if (outCount) *outCount = mEnv_ErrorCount;
-  if (outShouldAbort) *outShouldAbort = mEnv_ShouldAbort;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::GetWarningCount(mdb_count* outCount, mdb_bool* outShouldAbort) {
-  if (outCount) *outCount = mEnv_WarningCount;
-  if (outShouldAbort) *outShouldAbort = mEnv_ShouldAbort;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::GetEnvBeVerbose(mdb_bool* outBeVerbose) {
-  NS_ENSURE_ARG_POINTER(outBeVerbose);
-  *outBeVerbose = mEnv_BeVerbose;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::SetEnvBeVerbose(mdb_bool inBeVerbose) {
-  mEnv_BeVerbose = inBeVerbose;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::GetDoTrace(mdb_bool* outDoTrace) {
-  NS_ENSURE_ARG_POINTER(outDoTrace);
-  *outDoTrace = mEnv_DoTrace;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::SetDoTrace(mdb_bool inDoTrace) {
-  mEnv_DoTrace = inDoTrace;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::GetAutoClear(mdb_bool* outAutoClear) {
-  NS_ENSURE_ARG_POINTER(outAutoClear);
-  *outAutoClear = DoAutoClear();
-  return NS_OK;
-}
-
-NS_IMETHODIMP
 morkEnv::SetAutoClear(mdb_bool inAutoClear) {
   if (inAutoClear)
     EnableAutoClear();
   else
     DisableAutoClear();
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::GetErrorHook(nsIMdbErrorHook** acqErrorHook) {
-  NS_ENSURE_ARG_POINTER(acqErrorHook);
-  *acqErrorHook = mEnv_ErrorHook;
-  NS_IF_ADDREF(mEnv_ErrorHook);
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::SetErrorHook(nsIMdbErrorHook* ioErrorHook)  // becomes referenced
-{
-  mEnv_ErrorHook = ioErrorHook;
   return NS_OK;
 }
 
@@ -458,13 +355,6 @@ morkEnv::GetHeap(nsIMdbHeap** acqHeap) {
   if (acqHeap) *acqHeap = outHeap;
   return NS_OK;
 }
-
-NS_IMETHODIMP
-morkEnv::SetHeap(nsIMdbHeap* ioHeap)  // becomes referenced
-{
-  nsIMdbHeap_SlotStrongHeap(ioHeap, this, &mEnv_Heap);
-  return NS_OK;
-}
 // } ----- end attribute methods -----
 
 NS_IMETHODIMP
@@ -474,20 +364,6 @@ morkEnv::ClearErrors()  // clear errors beore re-entering db API
   mEnv_ErrorCode = NS_OK;
   mEnv_ShouldAbort = morkBool_kFalse;
 
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::ClearWarnings()  // clear warning
-{
-  mEnv_WarningCount = 0;
-  return NS_OK;
-}
-
-NS_IMETHODIMP
-morkEnv::ClearErrorsAndWarnings()  // clear both errors & warnings
-{
-  ClearMorkErrorsAndWarnings();
   return NS_OK;
 }
 // } ===== end nsIMdbEnv methods =====

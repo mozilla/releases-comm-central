@@ -53,19 +53,6 @@ class morkRowCellCursor : public morkCursor,
                     morkRowObject* ioRowObject);
   void CloseRowCellCursor(morkEnv* ev);  // called by CloseMorkNode();
 
-  // { ----- begin attribute methods -----
-  NS_IMETHOD SetRow(nsIMdbEnv* ev,
-                    nsIMdbRow* ioRow) override;  // sets pos to -1
-  NS_IMETHOD GetRow(nsIMdbEnv* ev, nsIMdbRow** acqRow) override;
-  // } ----- end attribute methods -----
-
-  // { ----- begin cell seeking methods -----
-  NS_IMETHOD SeekCell(nsIMdbEnv* ev,  // context
-                      mdb_pos inPos,  // position of cell in row sequence
-                      mdb_column* outColumn,  // column for this particular cell
-                      nsIMdbCell** acqCell) override;  // the cell at inPos
-  // } ----- end cell seeking methods -----
-
   // { ----- begin cell iteration methods -----
   NS_IMETHOD NextCell(            // get next cell in the row
       nsIMdbEnv* ev,              // context
@@ -73,16 +60,6 @@ class morkRowCellCursor : public morkCursor,
       mdb_column* outColumn,      // column for this particular cell
       mdb_pos* outPos) override;  // position of cell in row sequence
 
-  NS_IMETHOD PickNextCell(  // get next cell in row within filter set
-      nsIMdbEnv* ev,        // context
-      nsIMdbCell* ioCell,   // changes to the next cell in the iteration
-      const mdbColumnSet* inFilterSet,  // col set of actual caller interest
-      mdb_column* outColumn,            // column for this particular cell
-      mdb_pos* outPos) override;        // position of cell in row sequence
-
-  // Note that inFilterSet should not have too many (many more than 10?)
-  // cols, since this might imply a potential excessive consumption of time
-  // over many cursor calls when looking for column and filter intersection.
   // } ----- end cell iteration methods -----
 
  private:  // copying is not allowed

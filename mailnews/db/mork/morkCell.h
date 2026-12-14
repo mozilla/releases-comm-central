@@ -79,8 +79,6 @@ class morkCell {  // minimal cell format
   // Note that if ioAtom was just created, it typically has a zero use count
   // before calling SetAtom().  But use count is one higher after SetAtom().
 
-  void SetYarn(morkEnv* ev, const mdbYarn* inYarn, morkStore* ioStore);
-
   void AliasYarn(morkEnv* ev, mdbYarn* outYarn) const;
   void GetYarn(morkEnv* ev, mdbYarn* outYarn) const;
 };

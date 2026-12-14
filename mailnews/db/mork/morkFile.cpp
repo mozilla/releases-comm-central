@@ -64,8 +64,7 @@ morkFile::morkFile(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
 
       ,
       mFile_SlotHeap(0),
-      mFile_Name(0),
-      mFile_Thief(0) {
+      mFile_Name(0) {
   if (ev->Good()) {
     if (ioSlotHeap) {
       nsIMdbHeap_SlotStrongHeap(ioSlotHeap, ev, &mFile_SlotHeap);
@@ -88,7 +87,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkFile, morkObject, nsIMdbFile)
     if (mFile_Name) this->SetFileName(ev, nullptr);
 
     nsIMdbHeap_SlotStrongHeap((nsIMdbHeap*)0, ev, &mFile_SlotHeap);
-    nsIMdbFile_SlotStrongFile((nsIMdbFile*)0, ev, &mFile_Thief);
 
     this->MarkShut();
   } else
@@ -137,10 +135,6 @@ void morkFile::NewMissingIoError(morkEnv* ev) const {
 
 /*static*/ void morkFile::NilFileNameError(morkEnv* ev) {
   ev->NewError("nil mFile_Name");
-}
-
-void morkFile::SetThief(morkEnv* ev, nsIMdbFile* ioThief) {
-  nsIMdbFile_SlotStrongFile(ioThief, ev, &mFile_Thief);
 }
 
 void morkFile::SetFileName(morkEnv* ev,
@@ -267,39 +261,6 @@ morkFile::Put(nsIMdbEnv* mev, const void* inBuf, mdb_size inSize, mdb_pos inPos,
   }
   return outErr;
 }
-
-// { ----- begin path methods -----
-NS_IMETHODIMP
-morkFile::Path(nsIMdbEnv* mev, mdbYarn* outFilePath) {
-  nsresult outErr = NS_OK;
-  if (outFilePath) outFilePath->mYarn_Fill = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    ev->StringToYarn(GetFileNameString(), outFilePath);
-    outErr = ev->AsErr();
-  }
-  return outErr;
-}
-
-// } ----- end path methods -----
-
-// { ----- begin replacement methods -----
-
-NS_IMETHODIMP
-morkFile::Thief(nsIMdbEnv* mev, nsIMdbFile** acqThief) {
-  nsresult outErr = NS_OK;
-  nsIMdbFile* outThief = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    outThief = GetThief();
-    NS_IF_ADDREF(outThief);
-    outErr = ev->AsErr();
-  }
-  if (acqThief) *acqThief = outThief;
-  return outErr;
-}
-
-// } ----- end replacement methods -----
 
 // { ----- begin versioning methods -----
 
@@ -459,8 +420,6 @@ morkStdioFile::AcquireBud(nsIMdbEnv* mdbev, nsIMdbHeap* ioHeap,
         outFile = this;
         AddRef();
       }
-    } else if (mFile_Thief) {
-      rv = mFile_Thief->AcquireBud(ev->AsMdbEnv(), ioHeap, acquiredFile);
     } else
       this->NewMissingIoError(ev);
   } else
@@ -489,35 +448,10 @@ mork_pos morkStdioFile::Length(morkEnv* ev) const {
     } else {
       this->new_stdio_file_fault(ev);
     }
-  } else if (mFile_Thief)
-    mFile_Thief->Eof(ev->AsMdbEnv(), &outPos);
-  else {
+  } else {
     this->NewMissingIoError(ev);
   }
   return outPos;
-}
-
-NS_IMETHODIMP
-morkStdioFile::Tell(nsIMdbEnv* ev, mork_pos* outPos) const {
-  nsresult rv = NS_OK;
-  NS_ENSURE_ARG(outPos);
-  morkEnv* mev = morkEnv::FromMdbEnv(ev);
-  if (this->IsOpenAndActiveFile()) {
-    FILE* file = (FILE*)mStdioFile_File;
-    if (file) {
-      long where = MORK_FILETELL(file);
-      if (where >= 0)
-        *outPos = where;
-      else
-        this->new_stdio_file_fault(mev);
-    } else if (mFile_Thief)
-      mFile_Thief->Tell(ev, outPos);
-    else
-      this->NewMissingIoError(mev);
-  } else
-    this->NewFileDownError(mev);
-
-  return rv;
 }
 
 NS_IMETHODIMP
@@ -533,9 +467,7 @@ morkStdioFile::Read(nsIMdbEnv* ev, void* outBuf, mork_size inSize,
         *outCount = (mork_num)count;
       } else
         this->new_stdio_file_fault(mev);
-    } else if (mFile_Thief)
-      mFile_Thief->Read(ev, outBuf, inSize, outCount);
-    else
+    } else
       this->NewMissingIoError(mev);
   } else
     this->NewFileDownError(mev);
@@ -557,9 +489,7 @@ morkStdioFile::Seek(nsIMdbEnv* mdbev, mork_pos inPos, mork_pos* aOutPos) {
         outPos = inPos;
       else
         this->new_stdio_file_fault(ev);
-    } else if (mFile_Thief)
-      mFile_Thief->Seek(mdbev, inPos, aOutPos);
-    else
+    } else
       this->NewMissingIoError(ev);
   } else
     this->NewFileDownError(ev);
@@ -584,12 +514,6 @@ morkStdioFile::Write(nsIMdbEnv* mdbev, const void* inBuf, mork_size inSize,
         NS_WARNING("fwrite failed");
         this->new_stdio_file_fault(ev);
       }
-    } else if (mFile_Thief) {
-      nsresult rc = mFile_Thief->Write(mdbev, inBuf, inSize, &outCount);
-      // This error is not caught?
-      if (NS_FAILED(rc)) {
-        NS_WARNING("Write failed");
-      }
     } else
       this->NewMissingIoError(ev);
   } else
@@ -607,9 +531,7 @@ morkStdioFile::Flush(nsIMdbEnv* mdbev) {
     if (file) {
       MORK_FILEFLUSH(file);
 
-    } else if (mFile_Thief)
-      mFile_Thief->Flush(mdbev);
-    else
+    } else
       this->NewMissingIoError(ev);
   } else
     this->NewFileDownError(ev);
@@ -745,29 +667,6 @@ void morkStdioFile::CloseStdio(morkEnv* ev)
     this->SetFileActive(morkBool_kFalse);
     this->SetFileIoOpen(morkBool_kFalse);
   }
-}
-
-NS_IMETHODIMP
-morkStdioFile::Steal(nsIMdbEnv* ev, nsIMdbFile* ioThief)
-// If this file is a file version branch created by calling AcquireBud(),
-// BecomeTrunk() causes this file's content to replace the original
-// file's content, typically by assuming the original file's identity.
-{
-  morkEnv* mev = morkEnv::FromMdbEnv(ev);
-  if (mStdioFile_File && FileActive() && FileIoOpen()) {
-    FILE* file = (FILE*)mStdioFile_File;
-
-    if (MORK_FILECLOSE(file) < 0) {
-      NS_WARNING("MORK_FILECLOSE(file) failed");
-      new_stdio_file_fault(mev);
-    }
-
-    mStdioFile_File = 0;
-    this->SetFileActive(morkBool_kFalse);
-    this->SetFileIoOpen(morkBool_kFalse);
-  }
-  SetThief(mev, ioThief);
-  return NS_OK;
 }
 
 #if defined(MORK_WIN)

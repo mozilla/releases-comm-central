@@ -83,8 +83,6 @@ class morkRow {  // row of cells
     return (mRow_Flags & morkRow_kRewriteBit) != 0;
   }
 
-  mork_bool IsRowClean() const { return (mRow_Flags & morkRow_kDirtyBit) == 0; }
-
   mork_bool IsRowDirty() const { return (mRow_Flags & morkRow_kDirtyBit) != 0; }
 
   mork_bool IsRowUsed() const { return mRow_GcUses != 0; }

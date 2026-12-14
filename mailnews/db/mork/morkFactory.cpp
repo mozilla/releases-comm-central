@@ -45,7 +45,6 @@
 #ifndef _MORKWRITER_
 #  include "morkWriter.h"
 #endif
-#include "prmem.h"
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 
@@ -231,34 +230,6 @@ morkFactory::MakeEnv(nsIMdbHeap* ioHeap, nsIMdbEnv** acqEnv)
 }
 // } ----- end env methods -----
 
-// { ----- begin heap methods -----
-NS_IMETHODIMP
-morkFactory::MakeHeap(nsIMdbEnv* mev, nsIMdbHeap** acqHeap) {
-  nsresult outErr = NS_OK;
-  nsIMdbHeap* outHeap = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    outHeap = new orkinHeap();
-    if (!outHeap) ev->OutOfMemoryError();
-  }
-  MORK_ASSERT(acqHeap);
-  if (acqHeap)
-    *acqHeap = outHeap;
-  else
-    PR_Free(outHeap);
-  return outErr;
-}
-// } ----- end heap methods -----
-
-// { ----- begin row methods -----
-NS_IMETHODIMP
-morkFactory::MakeRow(nsIMdbEnv* mev, nsIMdbHeap* ioHeap, nsIMdbRow** acqRow) {
-  NS_ASSERTION(false, "not implemented");
-  return NS_ERROR_NOT_IMPLEMENTED;
-}
-// ioHeap can be nil, causing the heap associated with ev to be used
-// } ----- end row methods -----
-
 // { ----- begin port methods -----
 NS_IMETHODIMP
 morkFactory::CanOpenFilePort(
@@ -285,62 +256,6 @@ morkFactory::CanOpenFilePort(
 
   if (outCanOpen) *outCanOpen = canOpenAsPort;
 
-  return outErr;
-}
-
-NS_IMETHODIMP
-morkFactory::OpenFilePort(
-    nsIMdbEnv* mev,      // context
-    nsIMdbHeap* ioHeap,  // can be nil to cause ev's heap attribute to be used
-    // const char* inFilePath, // the file to open for readonly import
-    nsIMdbFile* ioFile,                 // db abstract file interface
-    const mdbOpenPolicy* inOpenPolicy,  // runtime policies for using db
-    nsIMdbThumb** acqThumb) {
-  NS_ASSERTION(false, "this doesn't look implemented");
-  MORK_USED_1(ioHeap);
-  nsresult outErr = NS_OK;
-  nsIMdbThumb* outThumb = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (ioFile && inOpenPolicy && acqThumb) {
-    } else
-      ev->NilPointerError();
-
-    outErr = ev->AsErr();
-  }
-  if (acqThumb) *acqThumb = outThumb;
-  return outErr;
-}
-// Call nsIMdbThumb::DoMore() until done, or until the thumb is broken, and
-// then call nsIMdbFactory::ThumbToOpenPort() to get the port instance.
-
-NS_IMETHODIMP
-morkFactory::ThumbToOpenPort(  // redeeming a completed thumb from
-                               // OpenFilePort()
-    nsIMdbEnv* mev,            // context
-    nsIMdbThumb* ioThumb,      // thumb from OpenFilePort() with done status
-    nsIMdbPort** acqPort) {
-  nsresult outErr = NS_OK;
-  nsIMdbPort* outPort = 0;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (ioThumb && acqPort) {
-      morkThumb* thumb = (morkThumb*)ioThumb;
-      morkStore* store = thumb->ThumbToOpenStore(ev);
-      if (store) {
-        store->mStore_CanAutoAssignAtomIdentity = morkBool_kTrue;
-        store->mStore_CanDirty = morkBool_kTrue;
-        store->SetStoreAndAllSpacesCanDirty(ev, morkBool_kTrue);
-
-        NS_ADDREF(store);
-        outPort = store;
-      }
-    } else
-      ev->NilPointerError();
-
-    outErr = ev->AsErr();
-  }
-  if (acqPort) *acqPort = outPort;
   return outErr;
 }
 // } ----- end port methods -----
@@ -379,39 +294,6 @@ mork_bool morkFactory::CanOpenMorkTextFile(morkEnv* ev,
 }
 
 // { ----- begin store methods -----
-NS_IMETHODIMP
-morkFactory::CanOpenFileStore(
-    nsIMdbEnv* mev,  // context
-    // const char* inFilePath, // the file to investigate
-    // const mdbYarn* inFirst512Bytes,
-    nsIMdbFile* ioFile,           // db abstract file interface
-    mdb_bool* outCanOpenAsStore,  // whether OpenFileStore() might succeed
-    mdb_bool* outCanOpenAsPort,   // whether OpenFilePort() might succeed
-    mdbYarn* outFormatVersion) {
-  mdb_bool canOpenAsStore = morkBool_kFalse;
-  mdb_bool canOpenAsPort = morkBool_kFalse;
-  if (outFormatVersion) {
-    outFormatVersion->mYarn_Fill = 0;
-  }
-  nsresult outErr = NS_OK;
-  morkEnv* ev = morkEnv::FromMdbEnv(mev);
-  if (ev) {
-    if (ioFile && outCanOpenAsStore) {
-      // right now always say true; later we should look for magic patterns
-      canOpenAsStore = this->CanOpenMorkTextFile(ev, ioFile);
-      canOpenAsPort = canOpenAsStore;
-    } else
-      ev->NilPointerError();
-
-    outErr = ev->AsErr();
-  }
-  if (outCanOpenAsStore) *outCanOpenAsStore = canOpenAsStore;
-
-  if (outCanOpenAsPort) *outCanOpenAsPort = canOpenAsPort;
-
-  return outErr;
-}
-
 NS_IMETHODIMP
 morkFactory::OpenFileStore(  // open an existing database
     nsIMdbEnv* mev,          // context
