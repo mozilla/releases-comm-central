@@ -129,34 +129,16 @@ morkWriter::morkWriter(morkEnv* ev, const morkUsage& inUsage,
 
       ,
       mWriter_RowForm(0),
-      mWriter_RowAtomScope(0),
-      mWriter_RowScope(0)
-
-      ,
       mWriter_DictForm(0),
-      mWriter_DictAtomScope('v')
-
-      ,
+      mWriter_DictAtomScope('v'),
       mWriter_NeedDirtyAll(morkBool_kFalse),
-      mWriter_Incremental(morkBool_kTrue)  // opposite of mWriter_NeedDirtyAll
-      ,
+      mWriter_Incremental(morkBool_kTrue),  // opposite of mWriter_NeedDirtyAll
       mWriter_DidStartDict(morkBool_kFalse),
-      mWriter_DidEndDict(morkBool_kTrue)
-
-      ,
       mWriter_SuppressDirtyRowNewline(morkBool_kFalse),
       mWriter_DidStartGroup(morkBool_kFalse),
-      mWriter_DidEndGroup(morkBool_kTrue),
-      mWriter_Phase(morkWriter_kPhaseNothingDone)
-
-      ,
-      mWriter_BeVerbose(ev->mEnv_BeVerbose)
-
-      ,
-      mWriter_TableRowArrayPos(0)
-
+      mWriter_Phase(morkWriter_kPhaseNothingDone),
+      mWriter_BeVerbose(ev->mEnv_BeVerbose),
       // empty constructors for map iterators:
-      ,
       mWriter_StoreAtomSpacesIter(),
       mWriter_AtomSpaceAtomAidsIter()
 
@@ -166,8 +148,6 @@ morkWriter::morkWriter(morkEnv* ev, const morkUsage& inUsage,
       mWriter_RowSpaceRowsIter() {
   mWriter_GroupBuf[0] = 0;
 
-  mWriter_SafeNameBuf[0] = 0;
-  mWriter_SafeNameBuf[morkWriter_kMaxColumnNameSize * 2] = 0;
   mWriter_ColNameBuf[0] = 0;
   mWriter_ColNameBuf[morkWriter_kMaxColumnNameSize] = 0;
 
@@ -178,14 +158,6 @@ morkWriter::morkWriter(morkEnv* ev, const morkUsage& inUsage,
   y->mYarn_More = 0;                              // set later by writer
   y->mYarn_Form = 0;                              // set later by writer
   y->mYarn_Grow = 0;                              // do not allow buffer growth
-
-  y = &mWriter_SafeYarn;
-  y->mYarn_Buf = mWriter_SafeNameBuf;                 // where to put col bytes
-  y->mYarn_Fill = 0;                                  // set later by writer
-  y->mYarn_Size = morkWriter_kMaxColumnNameSize * 2;  // our buf size
-  y->mYarn_More = 0;                                  // set later by writer
-  y->mYarn_Form = 0;                                  // set later by writer
-  y->mYarn_Grow = 0;  // do not allow buffer growth
 
   if (ev->Good()) {
     if (ioSlotHeap && ioFile && ioStore) {
@@ -665,7 +637,6 @@ mork_bool morkWriter::StartGroup(morkEnv* ev) {
   nsIMdbEnv* mdbev = ev->AsMdbEnv();
   morkStream* stream = mWriter_Stream;
   mWriter_DidStartGroup = morkBool_kTrue;
-  mWriter_DidEndGroup = morkBool_kFalse;
 
   char buf[4 + morkWriter_kGroupBufSize + 2];  // "@$${" + groupid + "{@"
   char* p = buf;
@@ -736,7 +707,6 @@ mork_bool morkWriter::CommitGroup(morkEnv* ev) {
   }
 
   mWriter_DidStartGroup = morkBool_kFalse;
-  mWriter_DidEndGroup = morkBool_kTrue;
 
   return ev->Good();
 }
@@ -750,7 +720,6 @@ mork_bool morkWriter::AbortGroup(morkEnv* ev) {
   }
 
   mWriter_DidStartGroup = morkBool_kFalse;
-  mWriter_DidEndGroup = morkBool_kTrue;
 
   return ev->Good();
 }
@@ -1179,8 +1148,6 @@ mork_bool morkWriter::PutTableDict(morkEnv* ev, morkTable* ioTable) {
   mWriter_TableKind = ioTable->mTable_Kind;
 
   mWriter_RowForm = mWriter_TableForm;
-  mWriter_RowAtomScope = mWriter_TableAtomScope;
-  mWriter_RowScope = mWriter_TableRowScope;
 
   mWriter_DictForm = mWriter_TableForm;
   mWriter_DictAtomScope = mWriter_TableAtomScope;
@@ -1415,7 +1382,6 @@ void morkWriter::StartDict(morkEnv* ev) {
     ++mWriter_LineSize;
   }
   mWriter_DidStartDict = morkBool_kTrue;
-  mWriter_DidEndDict = morkBool_kFalse;
 
   if (mWriter_LineSize) stream->PutLineBreak(ev);
   mWriter_LineSize = 0;
@@ -1451,7 +1417,6 @@ void morkWriter::EndDict(morkEnv* ev) {
     ++mWriter_LineSize;
   }
   mWriter_DidStartDict = morkBool_kFalse;
-  mWriter_DidEndDict = morkBool_kTrue;
 }
 
 void morkWriter::StartTable(morkEnv* ev, morkTable* ioTable) {

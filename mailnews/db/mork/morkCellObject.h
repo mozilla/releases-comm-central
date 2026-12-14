@@ -46,7 +46,6 @@ class morkCellObject : public morkObject,
   morkCell* mCellObject_Cell;            // cell in row if rowseed matches
   mork_column mCellObject_Col;           // col of cell last living in pos
   mork_u2 mCellObject_RowSeed;           // copy of row's seed
-  mork_u2 mCellObject_Pos;               // position of cell in row
 
   // { ===== begin morkNode interface =====
  public:  // morkNode virtual methods

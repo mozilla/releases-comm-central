@@ -73,7 +73,6 @@ morkPortTableCursor::morkPortTableCursor(morkEnv* ev, const morkUsage& inUsage,
   if (ev->Good()) {
     if (ioStore && ioSlotHeap) {
       mCursor_Pos = -1;
-      mCursor_Seed = 0;  // let the iterator do its own seed handling
       morkStore::SlotWeakStore(ioStore, ev, &mPortTableCursor_Store);
 
       if (this->SetRowScope(ev, inRowScope))
@@ -108,7 +107,6 @@ morkEnv* morkPortTableCursor::CanUsePortTableCursor(nsIMdbEnv* mev,
     morkEnv* ev) {
   if (this->IsNode()) {
     mCursor_Pos = -1;
-    mCursor_Seed = 0;
     mPortTableCursor_LastTable = 0;
     morkStore::SlotWeakStore((morkStore*)0, ev, &mPortTableCursor_Store);
     morkRowSpace::SlotStrongRowSpace((morkRowSpace*)0, ev,

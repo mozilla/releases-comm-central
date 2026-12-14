@@ -86,10 +86,9 @@ class morkFile /*d*/ : public morkObject,
  protected:  // protected morkFile members (similar to public domain IronDoc)
   virtual ~morkFile();  // assert that CloseFile() executed earlier
 
-  mork_u1 mFile_Frozen;   // 'F' => file allows only read access
-  mork_u1 mFile_DoTrace;  // 'T' trace if ev->DoTrace()
-  mork_u1 mFile_IoOpen;   // 'O' => io stream is open (& needs a close)
-  mork_u1 mFile_Active;   // 'A' => file is active and usable
+  mork_u1 mFile_Frozen;  // 'F' => file allows only read access
+  mork_u1 mFile_IoOpen;  // 'O' => io stream is open (& needs a close)
+  mork_u1 mFile_Active;  // 'A' => file is active and usable
 
   nsIMdbHeap* mFile_SlotHeap;  // heap for Name and other allocated slots
   PathChar* mFile_Name;        // can be nil if SetFileName() is never called

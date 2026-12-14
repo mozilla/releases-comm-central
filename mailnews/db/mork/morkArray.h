@@ -35,7 +35,6 @@ class morkArray : public morkNode {  // row iterator
   nsIMdbHeap* mArray_Heap;  // required heap for allocating mArray_Slots
   mork_fill mArray_Fill;    // logical count of used slots in mArray_Slots
   mork_size mArray_Size;    // physical count of mArray_Slots ( >= Fill)
-  mork_seed mArray_Seed;    // change counter for syncing with iterators
 
   // { ===== begin morkNode interface =====
  public:                                             // morkNode virtual methods

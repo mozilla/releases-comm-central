@@ -65,7 +65,6 @@
 morkAtomSpace::~morkAtomSpace()  // assert CloseAtomSpace() executed earlier
 {
   MORK_ASSERT(mAtomSpace_HighUnderId == 0);
-  MORK_ASSERT(mAtomSpace_HighOverId == 0);
   MORK_ASSERT(this->IsShutNode());
   MORK_ASSERT(mAtomSpace_AtomAids.IsShutNode());
   MORK_ASSERT(mAtomSpace_AtomBodies.IsShutNode());
@@ -77,7 +76,6 @@ morkAtomSpace::morkAtomSpace(morkEnv* ev, const morkUsage& inUsage,
                              nsIMdbHeap* ioHeap, nsIMdbHeap* ioSlotHeap)
     : morkSpace(ev, inUsage, inScope, ioStore, ioHeap, ioSlotHeap),
       mAtomSpace_HighUnderId(morkAtomSpace_kMinUnderId),
-      mAtomSpace_HighOverId(morkAtomSpace_kMinOverId),
       mAtomSpace_AtomAids(ev, morkUsage::kMember, (nsIMdbHeap*)0, ioSlotHeap),
       mAtomSpace_AtomBodies(ev, morkUsage::kMember, (nsIMdbHeap*)0,
                             ioSlotHeap) {
@@ -96,7 +94,6 @@ morkAtomSpace::morkAtomSpace(morkEnv* ev, const morkUsage& inUsage,
     mAtomSpace_AtomAids.CloseMorkNode(ev);
     this->CloseSpace(ev);
     mAtomSpace_HighUnderId = 0;
-    mAtomSpace_HighOverId = 0;
     this->MarkShut();
   } else
     this->NonNodeError(ev);

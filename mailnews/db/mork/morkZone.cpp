@@ -45,23 +45,8 @@ morkZone::morkZone(morkEnv* ev, const morkUsage& inUsage,
                    nsIMdbHeap* ioNodeHeap, nsIMdbHeap* ioZoneHeap)
     : morkNode(ev, inUsage, ioNodeHeap),
       mZone_Heap(0),
-      mZone_HeapVolume(0),
-      mZone_BlockVolume(0),
-      mZone_RunVolume(0),
-      mZone_ChipVolume(0)
-
-      ,
-      mZone_FreeOldRunVolume(0)
-
-      ,
-      mZone_HunkCount(0),
-      mZone_FreeOldRunCount(0)
-
-      ,
       mZone_HunkList(0),
-      mZone_FreeOldRunList(0)
-
-      ,
+      mZone_FreeOldRunList(0),
       mZone_At(0),
       mZone_AtSize(0)
 
@@ -195,13 +180,10 @@ morkHunk* morkZone::zone_new_hunk(morkEnv* ev, mdb_size inSize)  // alloc
   void* outBlock = 0;  // we are going straight to the heap:
   mZone_Heap->Alloc(ev->AsMdbEnv(), hunkSize, &outBlock);
   if (outBlock) {
-    mZone_HeapVolume += hunkSize;  // track all heap allocations
-
     morkHunk* hunk = (morkHunk*)outBlock;
 
     hunk->HunkSetNext(mZone_HunkList);
     mZone_HunkList = hunk;
-    ++mZone_HunkCount;
 
     morkRun* run = hunk->HunkRun();
     run->RunSetSize(inSize);
@@ -215,8 +197,6 @@ morkHunk* morkZone::zone_new_hunk(morkEnv* ev, mdb_size inSize)  // alloc
 
 void* morkZone::zone_new_chip(morkEnv* ev, mdb_size inSize)  // alloc
 {
-  mZone_BlockVolume += inSize;  // sum sizes of both chips and runs
-
   mork_u1* at = mZone_At;
   mork_size atSize = mZone_AtSize;  // available bytes in current hunk
   if (atSize >= inSize)             // current hunk can satisfy request?
@@ -266,8 +246,6 @@ void* morkZone::ZoneNewChip(morkEnv* ev, mdb_size inSize)  // alloc
   inSize &= ~((mork_ip)3);  // force to multiple of 4 bytes
 #endif                      /*morkZone_CONFIG_ALIGN_8*/
 
-  mZone_ChipVolume += inSize;  // sum sizes of chips only
-
   return this->zone_new_chip(ev, inSize);
 }
 
@@ -294,7 +272,6 @@ void* morkZone::ZoneNewRun(morkEnv* ev, mdb_size inSize)  // alloc
     }
   }
   mdb_size blockSize = inSize + sizeof(morkRun);  // plus run overhead
-  mZone_RunVolume += blockSize;                   // sum sizes of runs only
   morkRun* run = (morkRun*)this->zone_new_chip(ev, blockSize);
   if (run) {
     run->RunSetSize(inSize);
@@ -311,7 +288,6 @@ void morkZone::ZoneZapRun(morkEnv* ev, void* ioRunBlock)  // free
 {
   morkRun* run = morkRun::BlockAsRun(ioRunBlock);
   mdb_size runSize = run->RunSize();
-  mZone_BlockVolume -= runSize;  // tracking sizes of both chips and runs
 
 #ifdef morkZone_CONFIG_DEBUG
   if (!this->IsZone())
@@ -333,8 +309,6 @@ void morkZone::ZoneZapRun(morkEnv* ev, void* ioRunBlock)  // free
   {
     run->RunSetNext(mZone_FreeOldRunList);  // push onto free old run list
     mZone_FreeOldRunList = run;
-    ++mZone_FreeOldRunCount;
-    mZone_FreeOldRunVolume += runSize;
 
     morkOldRun* oldRun = (morkOldRun*)run;  // to access extra size slot
     oldRun->OldSetSize(runSize);            // so we know how big this is later

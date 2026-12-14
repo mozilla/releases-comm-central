@@ -74,8 +74,8 @@ morkCellObject::morkCellObject(morkEnv* ev, const morkUsage& inUsage,
       mCellObject_Row(0),
       mCellObject_Cell(0),
       mCellObject_Col(inCol),
-      mCellObject_RowSeed(0),
-      mCellObject_Pos((mork_u2)inPos) {
+      mCellObject_RowSeed(0) {
+  MORK_USED_1(inPos);
   if (ev->Good()) {
     if (ioRow && ioCell) {
       if (ioRow->IsRow()) {
@@ -125,7 +125,6 @@ mork_bool morkCellObject::ResyncWithRow(morkEnv* ev) {
   mork_pos pos = 0;
   morkCell* cell = row->GetCell(ev, mCellObject_Col, &pos);
   if (cell) {
-    mCellObject_Pos = (mork_u2)pos;
     mCellObject_Cell = cell;
     mCellObject_RowSeed = row->mRow_Seed;
   } else {

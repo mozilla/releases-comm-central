@@ -187,16 +187,10 @@ class morkParser /*d*/ : public morkNode {
 
   // ````` ````` ````` `````   ````` ````` ````` `````
  protected:                    // protected morkParser members
-  nsIMdbHeap* mParser_Heap;    // refcounted heap used for allocation
   morkStream* mParser_Stream;  // refcounted input stream
 
-  mork_u4 mParser_Tag;                 // must equal morkParser_kTag
-  mork_count mParser_MoreGranularity;  // constructor inBytesPerParseSegment
-
+  mork_u4 mParser_Tag;    // must equal morkParser_kTag
   mork_u4 mParser_State;  // state where parser should resume
-
-  // after finding ends of group transactions, we can re-seek the start:
-  mork_pos mParser_GroupContentStartPos;  // start of this group
 
   morkMid mParser_TableMid;  // table mid if inside a table
   morkMid mParser_RowMid;    // row mid if inside a row
@@ -213,29 +207,17 @@ class morkParser /*d*/ : public morkNode {
   mork_bool mParser_InTable;    // called OnNewMeta but not OnMetaEnd?
   mork_bool mParser_InGroup;    // called OnNewGroup but not OnGroupEnd?
 
-  mork_change mParser_AtomChange;   // driven by mParser_Change
-  mork_change mParser_CellChange;   // driven by mParser_Change
-  mork_change mParser_RowChange;    // driven by mParser_Change
-  mork_change mParser_TableChange;  // driven by mParser_Change
-
-  mork_change mParser_Change;  // driven by modifier in text
   mork_bool mParser_IsBroken;  // has the parse become broken?
   mork_bool mParser_IsDone;    // has the parse finished?
-  mork_bool mParser_DoMore;    // mParser_MoreGranularity not exhausted?
 
   morkMid mParser_Mid;  // current alias being parsed
-  // note that mParser_Mid.mMid_Buf points at mParser_ScopeCoil below:
 
-  // blob coils allocated in mParser_Heap
-  morkCoil mParser_ScopeCoil;   // place to accumulate ID scope blobs
+  // blob coils allocated in heap
   morkCoil mParser_ValueCoil;   // place to accumulate value blobs
   morkCoil mParser_ColumnCoil;  // place to accumulate column blobs
-  morkCoil mParser_StringCoil;  // place to accumulate string blobs
 
-  morkSpool mParser_ScopeSpool;   // writes to mParser_ScopeCoil
   morkSpool mParser_ValueSpool;   // writes to mParser_ValueCoil
   morkSpool mParser_ColumnSpool;  // writes to mParser_ColumnCoil
-  morkSpool mParser_StringSpool;  // writes to mParser_StringCoil
 
   // span showing current ongoing file position status:
   morkSpan mParser_PortSpan;  // span of current db port file
@@ -248,7 +230,6 @@ class morkParser /*d*/ : public morkNode {
   morkSpan mParser_TableSpan;
   morkSpan mParser_RowSpan;
   morkSpan mParser_CellSpan;
-  morkSpan mParser_ColumnSpan;
   morkSpan mParser_SlotSpan;
 
  private:  // convenience inlines

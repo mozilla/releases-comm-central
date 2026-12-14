@@ -135,9 +135,7 @@ class morkWriter : public morkNode {  // row iterator
   mork_scope mWriter_TableRowScope;   // current row scope
   mork_kind mWriter_TableKind;        // current table kind
 
-  mork_cscode mWriter_RowForm;      // current charset metainfo
-  mork_scope mWriter_RowAtomScope;  // current atom scope
-  mork_scope mWriter_RowScope;      // current row scope
+  mork_cscode mWriter_RowForm;  // current charset metainfo
 
   mork_cscode mWriter_DictForm;      // current charset metainfo
   mork_scope mWriter_DictAtomScope;  // current atom scope
@@ -145,22 +143,13 @@ class morkWriter : public morkNode {  // row iterator
   mork_bool mWriter_NeedDirtyAll;  // need to call DirtyAll()
   mork_bool mWriter_Incremental;   // opposite of mWriter_NeedDirtyAll
   mork_bool mWriter_DidStartDict;  // true when a dict has been started
-  mork_bool mWriter_DidEndDict;    // true when a dict has been ended
 
   mork_bool mWriter_SuppressDirtyRowNewline;  // for table meta rows
   mork_bool mWriter_DidStartGroup;  // true when a group has been started
-  mork_bool mWriter_DidEndGroup;    // true when a group has been ended
   mork_u1 mWriter_Phase;            // status of writing process
 
   mork_bool mWriter_BeVerbose;  // driven by env and table verbose settings:
   // mWriter_BeVerbose equals ( ev->mEnv_BeVerbose || table->IsTableVerbose() )
-
-  mork_u1 mWriter_Pad[3];  // for u4 alignment
-
-  mork_pos mWriter_TableRowArrayPos;  // index into mTable_RowArray
-
-  char mWriter_SafeNameBuf[(morkWriter_kMaxColumnNameSize * 2) + 4];
-  // Note: extra four bytes in ColNameBuf means we can always append to yarn
 
   char mWriter_ColNameBuf[morkWriter_kMaxColumnNameSize + 4];
   // Note: extra four bytes in ColNameBuf means we can always append to yarn
@@ -168,9 +157,6 @@ class morkWriter : public morkNode {  // row iterator
   mdbYarn mWriter_ColYarn;  // a yarn to describe space in ColNameBuf:
   // mYarn_Buf == mWriter_ColNameBuf, mYarn_Size ==
   // morkWriter_kMaxColumnNameSize
-
-  mdbYarn mWriter_SafeYarn;  // a yarn to describe space in ColNameBuf:
-  // mYarn_Buf == mWriter_SafeNameBuf, mYarn_Size == (kMaxColumnNameSize * 2)
 
   morkAtomSpaceMapIter mWriter_StoreAtomSpacesIter;  // for mStore_AtomSpaces
   morkAtomAidMapIter mWriter_AtomSpaceAtomAidsIter;  // for AtomSpace_AtomAids

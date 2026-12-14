@@ -69,8 +69,7 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   // mork_color   mBead_Color;   // ID for this bead
 
  public:  // state is public because the entire Mork system is private
-  morkFactory* mEnv_Factory;  // NON-refcounted factory
-  nsIMdbHeap* mEnv_Heap;      // NON-refcounted heap
+  nsIMdbHeap* mEnv_Heap;  // NON-refcounted heap
 
   nsIMdbEnv* mEnv_SelfAsMdbEnv;
 
@@ -80,7 +79,6 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   nsresult mEnv_ErrorCode;
 
   mork_able mEnv_AutoClear;
-  mork_bool mEnv_ShouldAbort;
   mork_bool mEnv_BeVerbose;
   mork_bool mEnv_OwnsHeap;
 

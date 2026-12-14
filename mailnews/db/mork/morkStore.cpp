@@ -128,9 +128,7 @@ morkStore::~morkStore()  // assert CloseStore() executed earlier
   MORK_ASSERT(this->IsShutNode());
   MORK_ASSERT(mStore_File == 0);
   MORK_ASSERT(mStore_InStream == 0);
-  MORK_ASSERT(mStore_OutStream == 0);
   MORK_ASSERT(mStore_Builder == 0);
-  MORK_ASSERT(mStore_OidAtomSpace == 0);
   MORK_ASSERT(mStore_GroundAtomSpace == 0);
   MORK_ASSERT(mStore_GroundColumnSpace == 0);
   MORK_ASSERT(mStore_RowSpaces.IsShutNode());
@@ -146,20 +144,13 @@ morkStore::morkStore(
     nsIMdbHeap* ioPortHeap   // the heap to hold all content in the port
     )
     : morkObject(ev, inUsage, ioNodeHeap, morkColor_kNone),
-      mPort_Env(ev),
       mPort_Factory(0),
       mPort_Heap(0),
-      mStore_OidAtomSpace(0),
       mStore_GroundAtomSpace(0),
-      mStore_GroundColumnSpace(0)
-
-      ,
+      mStore_GroundColumnSpace(0),
       mStore_File(0),
       mStore_InStream(0),
       mStore_Builder(0),
-      mStore_OutStream(0)
-
-      ,
       mStore_RowSpaces(ev, morkUsage::kMember, (nsIMdbHeap*)0, ioPortHeap),
       mStore_AtomSpaces(ev, morkUsage::kMember, (nsIMdbHeap*)0, ioPortHeap),
       mStore_Zone(ev, morkUsage::kMember, (nsIMdbHeap*)0, ioPortHeap),
@@ -204,8 +195,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkStore, morkObject, nsIMdbStore)
     morkFactory::SlotWeakFactory((morkFactory*)0, ev, &mPort_Factory);
     nsIMdbHeap_SlotStrongHeap((nsIMdbHeap*)0, ev, &mPort_Heap);
     morkAtomSpace::SlotStrongAtomSpace((morkAtomSpace*)0, ev,
-                                       &mStore_OidAtomSpace);
-    morkAtomSpace::SlotStrongAtomSpace((morkAtomSpace*)0, ev,
                                        &mStore_GroundAtomSpace);
     morkAtomSpace::SlotStrongAtomSpace((morkAtomSpace*)0, ev,
                                        &mStore_GroundColumnSpace);
@@ -218,7 +207,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkStore, morkObject, nsIMdbStore)
     file->Release();
 
     morkStream::SlotStrongStream((morkStream*)0, ev, &mStore_InStream);
-    morkStream::SlotStrongStream((morkStream*)0, ev, &mStore_OutStream);
 
     mStore_Pool.CloseMorkNode(ev);
     mStore_Zone.CloseMorkNode(ev);

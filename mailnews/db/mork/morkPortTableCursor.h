@@ -68,7 +68,6 @@ class morkPortTableCursor : public morkCursor,
 
   mork_bool mPortTableCursor_TablesDidEnd;  // no more tables?
   mork_bool mPortTableCursor_SpacesDidEnd;  // no more spaces?
-  mork_u1 mPortTableCursor_Pad[2];          // for u4 alignment
 
   // { ===== begin morkNode interface =====
  public:                                             // morkNode virtual methods

@@ -79,7 +79,6 @@ class morkAtomSpace : public morkSpace {  //
 
  public:  // state is public because the entire Mork system is private
   mork_aid mAtomSpace_HighUnderId;  // high ID in 'under' range
-  mork_aid mAtomSpace_HighOverId;   // high ID in 'over' range
 
   morkAtomAidMap mAtomSpace_AtomAids;     // all atoms in space by ID
   morkAtomBodyMap mAtomSpace_AtomBodies;  // all atoms in space by body

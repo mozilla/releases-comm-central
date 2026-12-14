@@ -52,10 +52,7 @@ class morkSpace : public morkBead {  //
  public:  // state is public because the entire Mork system is private
   morkStore* mSpace_Store;  // weak ref to containing store
 
-  mork_bool mSpace_DoAutoIDs;        // whether db should assign member IDs
-  mork_bool mSpace_HaveDoneAutoIDs;  // whether actually auto assigned IDs
-  mork_bool mSpace_CanDirty;         // changes imply the store becomes dirty?
-  mork_u1 mSpace_Pad;                // pad to u4 alignment
+  mork_bool mSpace_CanDirty;  // changes imply the store becomes dirty?
 
  public:  // more specific dirty methods for space:
   void SetSpaceDirty() { this->SetNodeDirty(); }

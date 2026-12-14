@@ -117,36 +117,3 @@ void morkList::PushTail(morkNext* ioLink)  // add to tail of list
     mList_Head = mList_Tail =
         ioLink;  // tail is also head for first member added
 }
-
-/*=============================================================================
- * morkLink: linked list node embedded in objs to allow insertion in morkDeques
- */
-
-morkLink::morkLink() : mLink_Next(0), mLink_Prev(0) {}
-
-/*static*/ void* morkLink::MakeNewLink(size_t inSize, nsIMdbHeap& ioHeap,
-                                       morkEnv* ev) {
-  void* alink = 0;
-  ioHeap.Alloc(ev->AsMdbEnv(), inSize, (void**)&alink);
-  if (!alink) ev->OutOfMemoryError();
-
-  return alink;
-}
-
-/*=============================================================================
- * morkDeque: doubly linked list modeled after VAX queue instructions
- */
-
-morkDeque::morkDeque() { mDeque_Head.SelfRefer(); }
-
-/*| RemoveFirst:
-|*/
-morkLink* morkDeque::RemoveFirst() /*i*/
-{
-  morkLink* alink = mDeque_Head.mLink_Next;
-  if (alink != &mDeque_Head) {
-    (mDeque_Head.mLink_Next = alink->mLink_Next)->mLink_Prev = &mDeque_Head;
-    return alink;
-  }
-  return (morkLink*)0;
-}

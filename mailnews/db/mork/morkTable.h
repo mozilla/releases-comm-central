@@ -69,9 +69,7 @@ class nsIMdbTable;
 #define morkTable_kRewriteBit ((mork_u1)(1 << 3)) /* must rewrite all rows */
 #define morkTable_kNewMetaBit ((mork_u1)(1 << 4)) /* new table meta row */
 
-class morkTable : public morkObject, public morkLink, public nsIMdbTable {
-  // NOTE the morkLink base is for morkRowSpace::mRowSpace_TablesByPriority
-
+class morkTable : public morkObject, public nsIMdbTable {
   // public: // slots inherited from morkObject (meant to inform only)
   // nsIMdbHeap*    mNode_Heap;
 
@@ -229,7 +227,6 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
   mork_u1 mTable_Flags;           // bit flags
   mork_priority mTable_Priority;  // 0..9, any other value equals 9
   mork_u1 mTable_GcUses;          // persistent references from cells
-  mork_u1 mTable_Pad;             // for u4 alignment
 
  public:  // flags bit twiddling
   void SetTableUnique() { mTable_Flags |= morkTable_kUniqueBit; }
@@ -318,8 +315,6 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
   morkRow* GetMetaRow(morkEnv* ev, const mdbOid* inOptionalMetaRowOid);
 
   // void DirtyAllTableContent(morkEnv* ev);
-
-  mork_seed TableSeed() const { return mTable_RowArray.mArray_Seed; }
 
   morkRow* SafeRowAt(morkEnv* ev, mork_pos inPos) {
     return (morkRow*)mTable_RowArray.SafeAt(ev, inPos);

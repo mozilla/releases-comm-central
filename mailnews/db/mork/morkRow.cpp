@@ -151,7 +151,6 @@ void morkRow::InitRow(morkEnv* ev, const mdbOid* inOid, morkRowSpace* ioSpace,
         mRow_Seed = (mork_u2)(mork_ip)this;  // "random" assignment
 
         mRow_GcUses = 0;
-        mRow_Pad = 0;
         mRow_Flags = 0;
         mRow_Tag = morkRow_kTag;
 

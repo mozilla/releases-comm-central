@@ -43,11 +43,6 @@ class morkPool : public morkNode {
   // mork_uses      mNode_Uses;     // refcount for strong refs
   // mork_refs      mNode_Refs;     // refcount for strong refs + weak refs
 
- public:  // state is public because the entire Mork system is private
-  nsIMdbHeap* mPool_Heap;  // NON-refcounted heap instance
-
-  morkDeque mPool_Blocks;  // linked list of large blocks from heap
-
   // { ===== begin morkNode interface =====
  public:                                    // morkNode virtual methods
   virtual void CloseMorkNode(morkEnv* ev);  // ClosePool() only if open

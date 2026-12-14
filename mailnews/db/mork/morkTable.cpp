@@ -105,13 +105,8 @@ morkTable::morkTable(
 
       ,
       mTable_Flags(0),
-      mTable_Priority(morkPriority_kLo)  // NOT high priority
-      ,
-      mTable_GcUses(0),
-      mTable_Pad(0) {
-  this->mLink_Next = 0;
-  this->mLink_Prev = 0;
-
+      mTable_Priority(morkPriority_kLo),  // NOT high priority
+      mTable_GcUses(0) {
   if (ev->Good()) {
     if (ioStore && ioSlotHeap && ioRowSpace) {
       if (inKind) {
@@ -734,8 +729,6 @@ mork_pos morkTable::MoveRow(
       if (outPos != inToPos)     // actually need to move this row?
       {
         morkRow** toSlot = rows + inToPos;  // slot where row must go
-
-        ++mTable_RowArray.mArray_Seed;  // we modify the array now:
 
         if (fromSlot < toSlot)  // row is moving upwards?
         {

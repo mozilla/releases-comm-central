@@ -68,7 +68,6 @@ class morkStore : public morkObject, public nsIMdbStore {
  public:  // state is public because the entire Mork system is private
   NS_DECL_ISUPPORTS_INHERITED
 
-  morkEnv* mPort_Env;          // non-refcounted env which created port
   morkFactory* mPort_Factory;  // weak ref to suite factory
   nsIMdbHeap* mPort_Heap;      // heap in which this port allocs objects
 
@@ -332,16 +331,12 @@ class morkStore : public morkObject, public nsIMdbStore {
   // nsIMdbHeap*     mPort_Heap;     // heap in which this port allocs objects
 
  public:  // state is public because the entire Mork system is private
-  // mStore_OidAtomSpace might be unnecessary; I don't remember why I wanted it.
-  morkAtomSpace* mStore_OidAtomSpace;       // ground atom space for oids
   morkAtomSpace* mStore_GroundAtomSpace;    // ground atom space for scopes
   morkAtomSpace* mStore_GroundColumnSpace;  // ground column space for scopes
 
   nsIMdbFile* mStore_File;      // the file containing Mork text
   morkStream* mStore_InStream;  // stream using file used by the builder
   morkBuilder* mStore_Builder;  // to parse Mork text and build structures
-
-  morkStream* mStore_OutStream;  // stream using file used by the writer
 
   morkRowSpaceMap mStore_RowSpaces;    // maps mork_scope -> morkSpace
   morkAtomSpaceMap mStore_AtomSpaces;  // maps mork_scope -> morkSpace
@@ -381,7 +376,6 @@ class morkStore : public morkObject, public nsIMdbStore {
   mork_bool mStore_CanAutoAssignAtomIdentity;
   mork_bool mStore_CanDirty;           // changes imply the store becomes dirty?
   mork_u1 mStore_CanWriteIncremental;  // compress not required?
-  mork_u1 mStore_Pad;                  // for u4 alignment
 
   // mStore_CanDirty should be FALSE when parsing a file while building the
   // content going into the store, because such data structure modifications

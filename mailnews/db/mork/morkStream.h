@@ -107,7 +107,6 @@ class morkStream /*d*/ : public morkFile { /* from Mithril's AgStream class */
   mork_size mStream_BufSize;  // requested buf size (fixed by min and max)
   mork_pos mStream_BufPos;    // logical position of byte at mStream_Buf
   mork_bool mStream_Dirty;    // does the buffer need to be flushed?
-  mork_bool mStream_HitEof;   // has eof been reached? (only frozen streams)
 
   // { ===== begin morkNode interface =====
  public:  // morkNode virtual methods

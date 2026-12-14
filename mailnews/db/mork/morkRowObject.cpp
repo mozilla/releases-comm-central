@@ -140,7 +140,6 @@ morkRowObject::GetRowCellCursor(  // make a cursor starting iteration at
     morkRowCellCursor* cursor = mRowObject_Row->NewRowCellCursor(ev, inPos);
     if (cursor) {
       if (ev->Good()) {
-        cursor->mCursor_Seed = (mork_seed)inPos;
         outCursor = cursor;
         NS_ADDREF(cursor);
       }

@@ -61,15 +61,11 @@ class morkThumb : public morkObject, public nsIMdbThumb {
 
   mork_bool mThumb_Done;
   mork_bool mThumb_Broken;
-  mork_u2 mThumb_Seed;  // optional seed for u4 alignment padding
 
   morkStore* mThumb_Store;      // weak ref to created store
   nsIMdbFile* mThumb_File;      // strong ref to file (store, import, export)
   morkWriter* mThumb_Writer;    // strong ref to writer (for commit)
   morkBuilder* mThumb_Builder;  // strong ref to builder (for store open)
-
-  mork_bool mThumb_DoCollect;  // influence whether a collect happens
-  mork_bool mThumb_Pad[3];     // padding for u4 alignment
 
   // { ===== begin morkNode interface =====
  public:  // morkNode virtual methods

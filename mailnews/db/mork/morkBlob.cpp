@@ -75,7 +75,6 @@ morkCoil::morkCoil(morkEnv* ev, nsIMdbHeap* ioHeap) {
   mBuf_Body = 0;
   mBuf_Fill = 0;
   mBlob_Size = 0;
-  mText_Form = 0;
   mCoil_Heap = ioHeap;
   if (!ioHeap) ev->NilPointerError();
 }

@@ -69,7 +69,6 @@ morkTableRowCursor::morkTableRowCursor(morkEnv* ev, const morkUsage& inUsage,
   if (ev->Good()) {
     if (ioTable) {
       mCursor_Pos = inRowPos;
-      mCursor_Seed = ioTable->TableSeed();
       morkTable::SlotWeakTable(ioTable, ev, &mTableRowCursor_Table);
       if (ev->Good()) mNode_Derived = morkDerived_kTableRowCursor;
     } else
@@ -82,7 +81,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkTableRowCursor, morkObject,
 /*public non-poly*/ void morkTableRowCursor::CloseTableRowCursor(morkEnv* ev) {
   if (this->IsNode()) {
     mCursor_Pos = -1;
-    mCursor_Seed = 0;
     morkTable::SlotWeakTable((morkTable*)0, ev, &mTableRowCursor_Table);
     this->CloseCursor(ev);
     this->MarkShut();

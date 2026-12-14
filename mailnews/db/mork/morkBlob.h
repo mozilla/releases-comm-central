@@ -76,8 +76,6 @@ class morkText : public morkBlob {  // greater subset of nsIMdbYarn slots
   // mdb_size      mBlob_Size;  // physical size of Buf in bytes
 
  public:
-  mork_cscode mText_Form;  // charset format encoding
-
   morkText() {}
 
  private:  // copying is not allowed

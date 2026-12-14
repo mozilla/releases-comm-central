@@ -171,16 +171,6 @@ class morkZone : public morkNode, public nsIMdbHeap {
  public:  // state is public because the entire Mork system is private
   nsIMdbHeap* mZone_Heap;  // strong ref to heap allocating all space
 
-  mork_size mZone_HeapVolume;   // total bytes allocated from heap
-  mork_size mZone_BlockVolume;  // total bytes in all zone blocks
-  mork_size mZone_RunVolume;    // total bytes in all zone runs
-  mork_size mZone_ChipVolume;   // total bytes in all zone chips
-
-  mork_size mZone_FreeOldRunVolume;  // total bytes in all used hunks
-
-  mork_count mZone_HunkCount;        // total number of used hunks
-  mork_count mZone_FreeOldRunCount;  // total free old runs
-
   morkHunk* mZone_HunkList;       // linked list of all used hunks
   morkRun* mZone_FreeOldRunList;  // linked list of free old runs
 

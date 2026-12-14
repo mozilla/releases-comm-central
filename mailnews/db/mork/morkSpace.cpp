@@ -73,8 +73,6 @@ morkSpace::morkSpace(morkEnv* ev, const morkUsage& inUsage, mork_scope inScope,
                      nsIMdbHeap* ioSlotHeap)
     : morkBead(ev, inUsage, ioHeap, inScope),
       mSpace_Store(0),
-      mSpace_DoAutoIDs(morkBool_kFalse),
-      mSpace_HaveDoneAutoIDs(morkBool_kFalse),
       mSpace_CanDirty(morkBool_kFalse)  // only when store can be dirtied
 {
   if (ev->Good()) {

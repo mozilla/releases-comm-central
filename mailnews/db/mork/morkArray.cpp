@@ -53,10 +53,7 @@ morkArray::morkArray(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
       mArray_Slots(0),
       mArray_Heap(0),
       mArray_Fill(0),
-      mArray_Size(0),
-      mArray_Seed(
-          (mork_u4)NS_PTR_TO_INT32(this))  // "random" integer assignment
-{
+      mArray_Size(0) {
   if (ev->Good()) {
     if (ioSlotHeap) {
       nsIMdbHeap_SlotStrongHeap(ioSlotHeap, ev, &mArray_Heap);
@@ -87,7 +84,6 @@ morkArray::morkArray(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
     mArray_Slots = 0;
     mArray_Size = 0;
     mArray_Fill = 0;
-    ++mArray_Seed;
     nsIMdbHeap_SlotStrongHeap((nsIMdbHeap*)0, ev, &mArray_Heap);
     this->MarkShut();
   } else
@@ -145,7 +141,6 @@ mork_bool morkArray::Grow(morkEnv* ev, mork_size inNewSize)
     } else
       this->FillBeyondSizeError(ev);
   }
-  ++mArray_Seed;  // always modify seed, since caller intends to add slots
   return (ev->Good() && mArray_Size >= inNewSize);
 }
 
@@ -169,7 +164,6 @@ mork_pos morkArray::AppendSlot(morkEnv* ev, void* ioSlot) {
       outPos = (mork_pos)fill;
       mArray_Slots[fill] = ioSlot;
       mArray_Fill = fill + 1;
-      // note Grow() increments mArray_Seed
     }
   } else
     this->NilSlotsAddressError(ev);
@@ -194,7 +188,6 @@ void morkArray::CutSlot(morkEnv* ev, mork_pos inPos) {
 
     // note inPos<fill implies fill>0, so fill-1 must be nonnegative:
     mArray_Fill = fill - 1;
-    ++mArray_Seed;
   }
 }
 
@@ -208,7 +201,6 @@ void morkArray::CutAllSlots(morkEnv* ev) {
   } else
     this->NilSlotsAddressError(ev);
 
-  ++mArray_Seed;
   mArray_Fill = 0;
 }
 

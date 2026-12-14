@@ -33,7 +33,6 @@ class morkCursor : public morkObject {  // collection iterator
   // mork_color   mBead_Color;   // ID for this bead
 
  public:  // state is public because the entire Mork system is private
-  mork_seed mCursor_Seed;
   mork_pos mCursor_Pos;
 
   // { ===== begin morkNode interface =====

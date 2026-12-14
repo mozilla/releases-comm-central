@@ -77,16 +77,10 @@ morkThumb::morkThumb(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
       ,
       mThumb_Done(morkBool_kFalse),
       mThumb_Broken(morkBool_kFalse),
-      mThumb_Seed(0)
-
-      ,
       mThumb_Store(0),
       mThumb_File(0),
       mThumb_Writer(0),
-      mThumb_Builder(0)
-
-      ,
-      mThumb_DoCollect(morkBool_kFalse) {
+      mThumb_Builder(0) {
   if (ev->Good()) {
     if (ioSlotHeap) {
       mThumb_Magic = inMagic;
@@ -192,7 +186,6 @@ morkThumb::DoMore(nsIMdbEnv* mev, mdb_count* outTotal, mdb_count* outCurrent,
           writer->mWriter_CommitGroupIdentity =
               ++ioStore->mStore_CommitGroupIdentity;
           writer->mWriter_NeedDirtyAll = morkBool_kFalse;
-          outThumb->mThumb_DoCollect = morkBool_kFalse;
           morkStore::SlotStrongStore(ioStore, ev, &outThumb->mThumb_Store);
 
           nsIMdbFile_SlotStrongFile(file, ev, &outThumb->mThumb_File);
@@ -212,6 +205,7 @@ morkThumb::DoMore(nsIMdbEnv* mev, mdb_count* outTotal, mdb_count* outCurrent,
                                                      nsIMdbHeap* ioHeap,
                                                      morkStore* ioStore,
                                                      mork_bool inDoCollect) {
+  MORK_USED_1(inDoCollect);
   morkThumb* outThumb = 0;
   if (ioHeap && ioStore) {
     nsIMdbFile* file = ioStore->mStore_File;
@@ -225,7 +219,6 @@ morkThumb::DoMore(nsIMdbEnv* mev, mdb_count* outTotal, mdb_count* outCurrent,
             morkWriter(ev, morkUsage::kHeap, ioHeap, ioStore, file, ioHeap);
         if (writer) {
           writer->mWriter_NeedDirtyAll = morkBool_kTrue;
-          outThumb->mThumb_DoCollect = inDoCollect;
           morkStore::SlotStrongStore(ioStore, ev, &outThumb->mThumb_Store);
           nsIMdbFile_SlotStrongFile(file, ev, &outThumb->mThumb_File);
           outThumb->mThumb_Writer = writer;  // pass writer ownership to thumb

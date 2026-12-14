@@ -84,8 +84,6 @@ morkBuilder::~morkBuilder()  // assert CloseBuilder() executed earlier
   MORK_ASSERT(mBuilder_Row == 0);
   MORK_ASSERT(mBuilder_Table == 0);
   MORK_ASSERT(mBuilder_Cell == 0);
-  MORK_ASSERT(mBuilder_RowSpace == 0);
-  MORK_ASSERT(mBuilder_AtomSpace == 0);
 }
 
 /*public non-poly*/
@@ -106,14 +104,6 @@ morkBuilder::morkBuilder(morkEnv* ev, const morkUsage& inUsage,
       mBuilder_Cell(0)
 
       ,
-      mBuilder_RowSpace(0),
-      mBuilder_AtomSpace(0)
-
-      ,
-      mBuilder_OidAtomSpace(0),
-      mBuilder_ScopeAtomSpace(0)
-
-      ,
       mBuilder_PortForm(0),
       mBuilder_PortRowScope((mork_scope)'r'),
       mBuilder_PortAtomScope((mork_scope)'v')
@@ -127,8 +117,7 @@ morkBuilder::morkBuilder(morkEnv* ev, const morkUsage& inUsage,
       ,
       mBuilder_TablePriority(morkPriority_kLo),
       mBuilder_TableIsUnique(morkBool_kFalse),
-      mBuilder_TableIsVerbose(morkBool_kFalse),
-      mBuilder_TablePadByte(0)
+      mBuilder_TableIsVerbose(morkBool_kFalse)
 
       ,
       mBuilder_RowForm(0),
@@ -170,16 +159,6 @@ morkBuilder::morkBuilder(morkEnv* ev, const morkUsage& inUsage,
     morkTable::SlotStrongTable((morkTable*)0, ev, &mBuilder_Table);
     morkStore::SlotWeakStore((morkStore*)0, ev, &mBuilder_Store);
 
-    morkRowSpace::SlotStrongRowSpace((morkRowSpace*)0, ev, &mBuilder_RowSpace);
-
-    morkAtomSpace::SlotStrongAtomSpace((morkAtomSpace*)0, ev,
-                                       &mBuilder_AtomSpace);
-
-    morkAtomSpace::SlotStrongAtomSpace((morkAtomSpace*)0, ev,
-                                       &mBuilder_OidAtomSpace);
-
-    morkAtomSpace::SlotStrongAtomSpace((morkAtomSpace*)0, ev,
-                                       &mBuilder_ScopeAtomSpace);
     this->CloseParser(ev);
     this->MarkShut();
   } else

@@ -48,7 +48,6 @@
 morkFile::~morkFile()  // assert CloseFile() executed earlier
 {
   MORK_ASSERT(mFile_Frozen == 0);
-  MORK_ASSERT(mFile_DoTrace == 0);
   MORK_ASSERT(mFile_IoOpen == 0);
   MORK_ASSERT(mFile_Active == 0);
 }
@@ -58,7 +57,6 @@ morkFile::morkFile(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                    nsIMdbHeap* ioSlotHeap)
     : morkObject(ev, inUsage, ioHeap, morkColor_kNone),
       mFile_Frozen(0),
-      mFile_DoTrace(0),
       mFile_IoOpen(0),
       mFile_Active(0)
 
@@ -80,7 +78,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkFile, morkObject, nsIMdbFile)
 {
   if (this->IsNode()) {
     mFile_Frozen = 0;
-    mFile_DoTrace = 0;
     mFile_IoOpen = 0;
     mFile_Active = 0;
 

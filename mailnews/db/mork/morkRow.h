@@ -43,7 +43,6 @@ class morkRow {  // row of cells
   mork_u2 mRow_Seed;    // count changes in mRow_Cells structure
 
   mork_u1 mRow_GcUses;  // persistent references from tables
-  mork_u1 mRow_Pad;     // for u1 alignment
   mork_u1 mRow_Flags;   // one-byte flags slot
   mork_u1 mRow_Tag;     // one-byte tag (need u4 alignment pad)
 

@@ -64,8 +64,7 @@ morkStream::morkStream(morkEnv* ev, const morkUsage& inUsage,
       mStream_Buf(0),
       mStream_BufSize(inBufSize),
       mStream_BufPos(0),
-      mStream_Dirty(morkBool_kFalse),
-      mStream_HitEof(morkBool_kFalse) {
+      mStream_Dirty(morkBool_kFalse) {
   if (ev->Good()) {
     if (inBufSize < morkStream_kMinBufSize)
       mStream_BufSize = inBufSize = morkStream_kMinBufSize;
@@ -403,7 +402,6 @@ morkStream::Read(nsIMdbEnv* mdbev, void* outBuf, mork_size inSize,
 
               sink += quantum;    // in case we need to copy more
               inSize -= quantum;  // filled this much of request
-              mStream_HitEof = morkBool_kFalse;
             }
 
             if (inSize)  // we still need to read more content?
@@ -431,9 +429,7 @@ morkStream::Read(nsIMdbEnv* mdbev, void* outBuf, mork_size inSize,
                 if (actual) {
                   *aOutSize += actual;
                   mStream_BufPos += actual;
-                  mStream_HitEof = morkBool_kFalse;
-                } else if (!*aOutSize)
-                  mStream_HitEof = morkBool_kTrue;
+                }
               }
             }
           } else
@@ -505,8 +501,6 @@ morkStream::Seek(nsIMdbEnv* mdbev, mork_pos inPos, mork_pos* aOutPos) {
             *aOutPos = inPos;
             mStream_BufPos = inPos;              // new stream position
             mStream_At = mStream_ReadEnd = buf;  // empty buffer
-            if (inPos == eof)                    // notice eof reached?
-              mStream_HitEof = morkBool_kTrue;
           } else
             this->NewPosBeyondEofError(ev);
         }
@@ -667,9 +661,7 @@ int morkStream::fill_getc(morkEnv* ev) {
         if (actual)  // any bytes actually read?
         {
           c = *mStream_At++;  // return first byte from buffer
-          mStream_HitEof = morkBool_kFalse;
-        } else
-          mStream_HitEof = morkBool_kTrue;
+        }
       }
     }
   } else

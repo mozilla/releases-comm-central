@@ -70,8 +70,7 @@ morkPool::~morkPool()  // assert ClosePool() executed earlier
 /*public non-poly*/
 morkPool::morkPool(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                    nsIMdbHeap* ioSlotHeap)
-    : morkNode(inUsage, ioHeap), mPool_Heap(ioSlotHeap) {
-  // mPool_Heap is NOT refcounted
+    : morkNode(inUsage, ioHeap) {
   MORK_ASSERT(ioSlotHeap);
   if (ioSlotHeap) mNode_Derived = morkDerived_kPool;
 }
@@ -79,10 +78,8 @@ morkPool::morkPool(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
 /*public non-poly*/
 morkPool::morkPool(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                    nsIMdbHeap* ioSlotHeap)
-    : morkNode(ev, inUsage, ioHeap), mPool_Heap(ioSlotHeap) {
+    : morkNode(ev, inUsage, ioHeap) {
   if (ioSlotHeap) {
-    // mPool_Heap is NOT refcounted:
-    // nsIMdbHeap_SlotStrongHeap(ioSlotHeap, ev, &mPool_Heap);
     if (ev->Good()) mNode_Derived = morkDerived_kPool;
   } else
     ev->NilPointerError();

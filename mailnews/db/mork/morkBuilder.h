@@ -102,16 +102,6 @@ class morkBuilder /*d*/ : public morkParser {
   morkRow* mBuilder_Row;      // current row being built (or nil)
   morkCell* mBuilder_Cell;    // current cell within CellsVec (or nil)
 
-  morkRowSpace* mBuilder_RowSpace;    // space for mBuilder_CellRowScope
-  morkAtomSpace* mBuilder_AtomSpace;  // space for mBuilder_CellAtomScope
-
-  morkAtomSpace* mBuilder_OidAtomSpace;    // ground atom space for oids
-  morkAtomSpace* mBuilder_ScopeAtomSpace;  // ground atom space for scopes
-
-  // scoped object ids for current objects under construction:
-  mdbOid mBuilder_TableOid;  // full oid for current table
-  mdbOid mBuilder_RowOid;    // full oid for current row
-
   // tokens that become set as the result of meta cells in port rows:
   mork_cscode mBuilder_PortForm;      // default port charset format
   mork_scope mBuilder_PortRowScope;   // port row scope
@@ -128,7 +118,6 @@ class morkBuilder /*d*/ : public morkParser {
   mork_priority mBuilder_TablePriority;  // table priority
   mork_bool mBuilder_TableIsUnique;      // table uniqueness
   mork_bool mBuilder_TableIsVerbose;     // table verboseness
-  mork_u1 mBuilder_TablePadByte;         // for u4 alignment
 
   // tokens that become set as the result of meta cells in meta rows:
   mork_cscode mBuilder_RowForm;      // default row charset format
@@ -151,8 +140,6 @@ class morkBuilder /*d*/ : public morkParser {
   // CutCell implies the current column should be cut from the row.
   mork_bool mBuilder_DoCutRow;   // row with kCut change
   mork_bool mBuilder_DoCutCell;  // cell with kCut change
-  mork_u1 mBuilder_row_pad;      // pad to u4 alignment
-  mork_u1 mBuilder_cell_pad;     // pad to u4 alignment
 
   morkCell mBuilder_CellsVec[morkBuilder_kCellsVecSize + 1];
   mork_fill mBuilder_CellsVecFill;  // count used in CellsVec

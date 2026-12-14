@@ -67,7 +67,6 @@ class morkHashArrays {
   morkAssoc* mHashArrays_Assocs;     // copy of mMap_Assocs
   mork_change* mHashArrays_Changes;  // copy of mMap_Changes
   morkAssoc** mHashArrays_Buckets;   // copy of mMap_Buckets
-  morkAssoc* mHashArrays_FreeList;   // copy of mMap_FreeList
 
  public:
   void finalize(morkEnv* ev);

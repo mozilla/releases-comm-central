@@ -86,8 +86,6 @@ class morkRowSpace : public morkSpace {  //
   // every nonzero slot in IndexCache is a strong ref to a morkAtomRowMap:
   morkAtomRowMap* mRowSpace_IndexCache[morkRowSpace_kPrimeCacheSize];
 
-  morkDeque mRowSpace_TablesByPriority[morkPriority_kCount];
-
  public:  // more specific dirty methods for row space:
   void SetRowSpaceDirty() { this->SetNodeDirty(); }
   void SetRowSpaceClean() { this->SetNodeClean(); }

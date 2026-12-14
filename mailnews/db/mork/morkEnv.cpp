@@ -67,7 +67,6 @@ morkEnv::~morkEnv() /*i*/  // assert CloseEnv() executed earlier
 morkEnv::morkEnv(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                  morkFactory* ioFactory, nsIMdbHeap* ioSlotHeap)
     : morkObject(inUsage, ioHeap, morkColor_kNone),
-      mEnv_Factory(ioFactory),
       mEnv_Heap(ioSlotHeap)
 
       ,
@@ -82,7 +81,6 @@ morkEnv::morkEnv(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
 
       ,
       mEnv_AutoClear(morkAble_kDisabled),
-      mEnv_ShouldAbort(morkBool_kFalse),
       mEnv_BeVerbose(morkEnv_kBeVerbose),
       mEnv_OwnsHeap(morkBool_kFalse) {
   MORK_ASSERT(ioSlotHeap && ioFactory);
@@ -103,7 +101,6 @@ morkEnv::morkEnv(morkEnv* ev, /*i*/
                  nsIMdbEnv* inSelfAsMdbEnv, morkFactory* ioFactory,
                  nsIMdbHeap* ioSlotHeap)
     : morkObject(ev, inUsage, ioHeap, morkColor_kNone),
-      mEnv_Factory(ioFactory),
       mEnv_Heap(ioSlotHeap)
 
       ,
@@ -118,7 +115,6 @@ morkEnv::morkEnv(morkEnv* ev, /*i*/
 
       ,
       mEnv_AutoClear(morkAble_kDisabled),
-      mEnv_ShouldAbort(morkBool_kFalse),
       mEnv_BeVerbose(morkEnv_kBeVerbose),
       mEnv_OwnsHeap(morkBool_kFalse) {
   // $$$ do we need to refcount the inSelfAsMdbEnv nsIMdbEnv??
@@ -279,7 +275,6 @@ void morkEnv::ClearMorkErrorsAndWarnings() {
   mEnv_ErrorCount = 0;
   mEnv_WarningCount = 0;
   mEnv_ErrorCode = NS_OK;
-  mEnv_ShouldAbort = morkBool_kFalse;
 }
 
 /*static*/ morkEnv* morkEnv::FromMdbEnv(
@@ -329,7 +324,6 @@ morkEnv::ClearErrors()  // clear errors beore re-entering db API
 {
   mEnv_ErrorCount = 0;
   mEnv_ErrorCode = NS_OK;
-  mEnv_ShouldAbort = morkBool_kFalse;
 
   return NS_OK;
 }

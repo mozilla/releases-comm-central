@@ -48,9 +48,7 @@ morkCursor::~morkCursor()  // assert CloseCursor() executed earlier
 /*public non-poly*/
 morkCursor::morkCursor(morkEnv* ev, const morkUsage& inUsage,
                        nsIMdbHeap* ioHeap)
-    : morkObject(ev, inUsage, ioHeap, morkColor_kNone),
-      mCursor_Seed(0),
-      mCursor_Pos(-1) {
+    : morkObject(ev, inUsage, ioHeap, morkColor_kNone), mCursor_Pos(-1) {
   if (ev->Good()) mNode_Derived = morkDerived_kCursor;
 }
 
@@ -58,7 +56,6 @@ morkCursor::morkCursor(morkEnv* ev, const morkUsage& inUsage,
     morkEnv* ev)  // called by CloseMorkNode();
 {
   if (this->IsNode()) {
-    mCursor_Seed = 0;
     mCursor_Pos = -1;
     this->MarkShut();
   } else
