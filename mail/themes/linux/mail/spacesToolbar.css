@@ -8,4 +8,11 @@
   :root {
     --spaces-border-radius: env(-moz-gtk-csd-titlebar-radius);
   }
+  :root[customtitlebar]:not([tiled]) #spacesToolbar:not([hidden]) {
+    border-start-start-radius: var(--spaces-border-radius);
+
+    @media -moz-pref("widget.gtk.rounded-bottom-corners.enabled") {
+      border-end-start-radius: var(--spaces-border-radius);
+    }
+  }
 }
