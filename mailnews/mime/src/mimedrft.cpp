@@ -162,14 +162,24 @@ extern "C" void mime_dump_attachments(nsMsgAttachmentData* attachData) {
 #endif
 
 /**
- * Whether the message is stored in a Drafts, Templates or Outbox folder, or in
- * a subfolder of one, as templates are often organized in subfolders.
+ * Whether the message can be a draft or template saved by Thunderbird: stored
+ * in a Drafts, Templates or Outbox folder, or in a subfolder of one, as
+ * templates are often organized in subfolders, and not delivered as mail.
  * Thunderbird only writes its draft-only headers when saving a message to such
  * a folder, so they must not be trusted for messages stored anywhere else, like
- * received messages or .eml files.
+ * received messages or .eml files, nor for delivered messages that were moved
+ * into such a folder, which a Received header gives away.
+ *
+ * @param msgHdr - The header of the message in its folder.
+ * @param headers - The parsed headers of the message.
  */
-static bool IsDraftOrTemplateMessage(nsIMsgDBHdr* msgHdr) {
-  if (!msgHdr) {
+static bool IsOwnDraftOrTemplate(nsIMsgDBHdr* msgHdr, MimeHeaders* headers) {
+  if (!msgHdr || !headers) {
+    return false;
+  }
+  char* received = MimeHeaders_get(headers, HEADER_RECEIVED, false, false);
+  if (received) {
+    PR_Free(received);
     return false;
   }
   nsCOMPtr<nsIMsgFolder> folder;
@@ -192,7 +202,7 @@ nsresult CreateComposeParams(nsCOMPtr<nsIMsgComposeParams>& pMsgComposeParams,
                              MSG_ComposeFormat composeFormat,
                              nsIMsgIdentity* identity,
                              const nsACString& originalMsgURI,
-                             nsIMsgDBHdr* origMsgHdr) {
+                             nsIMsgDBHdr* origMsgHdr, bool isOwnDraft) {
 #ifdef NS_DEBUG
   mime_dump_attachments(attachmentList);
 #endif
@@ -201,7 +211,7 @@ nsresult CreateComposeParams(nsCOMPtr<nsIMsgComposeParams>& pMsgComposeParams,
   bool restoreCloudUploads = (composeType == nsIMsgCompType::Draft ||
                               composeType == nsIMsgCompType::Template ||
                               composeType == nsIMsgCompType::EditTemplate) &&
-                             IsDraftOrTemplateMessage(origMsgHdr);
+                             isOwnDraft;
   nsMsgAttachmentData* curAttachment = attachmentList;
   if (curAttachment) {
     nsAutoCString spec;
@@ -281,11 +291,11 @@ MOZ_CAN_RUN_SCRIPT_BOUNDARY nsresult CreateTheComposeWindow(
     nsIMsgCompFields* compFields, nsMsgAttachmentData* attachmentList,
     MSG_ComposeType composeType, MSG_ComposeFormat composeFormat,
     nsIMsgIdentity* identity, const nsACString& originalMsgURI,
-    nsIMsgDBHdr* origMsgHdr) {
+    nsIMsgDBHdr* origMsgHdr, bool isOwnDraft = false) {
   nsCOMPtr<nsIMsgComposeParams> pMsgComposeParams;
-  nsresult rv = CreateComposeParams(pMsgComposeParams, compFields,
-                                    attachmentList, composeType, composeFormat,
-                                    identity, originalMsgURI, origMsgHdr);
+  nsresult rv = CreateComposeParams(
+      pMsgComposeParams, compFields, attachmentList, composeType, composeFormat,
+      identity, originalMsgURI, origMsgHdr, isOwnDraft);
   NS_ENSURE_SUCCESS(rv, rv);
 
   nsCOMPtr<nsIMsgComposeService> msgComposeService =
@@ -305,7 +315,7 @@ nsresult ForwardMsgInline(nsIMsgCompFields* compFields,
   nsresult rv =
       CreateComposeParams(pMsgComposeParams, compFields, attachmentList,
                           nsIMsgCompType::ForwardInline, composeFormat,
-                          identity, originalMsgURI, origMsgHdr);
+                          identity, originalMsgURI, origMsgHdr, false);
   NS_ENSURE_SUCCESS(rv, rv);
 
   // create the nsIMsgCompose object to send the object
@@ -1374,8 +1384,8 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
       fields->SetContentLanguage(contentLanguage);
     }
 
-    bool isDraftOrTemplate = IsDraftOrTemplateMessage(mdd->origMsgHdr);
-    if (isDraftOrTemplate) {
+    bool isOwnDraft = IsOwnDraftOrTemplate(mdd->origMsgHdr, mdd->headers);
+    if (isOwnDraft) {
       draftInfo = MimeHeaders_get(mdd->headers, HEADER_X_MOZILLA_DRAFT_INFO,
                                   false, false);
     }
@@ -1468,7 +1478,7 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
 
     // identity to prefer when opening the message in the compose window?
     nsAutoCString identityKey;
-    if (isDraftOrTemplate) {
+    if (isOwnDraft) {
       identityKey.Adopt(MimeHeaders_get(
           mdd->headers, HEADER_X_MOZILLA_IDENTITY_KEY, false, false));
     }
@@ -1619,9 +1629,9 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
 
         if (convertToPlainText) fields->ConvertBodyToPlainText();
 
-        CreateTheComposeWindow(fields, newAttachData, msgComposeType,
-                               composeFormat, mdd->identity,
-                               mdd->originalMsgURI, mdd->origMsgHdr);
+        CreateTheComposeWindow(
+            fields, newAttachData, msgComposeType, composeFormat, mdd->identity,
+            mdd->originalMsgURI, mdd->origMsgHdr, isOwnDraft);
       } else {
         if (mdd->forwardInline) {
           if (convertToPlainText) fields->ConvertBodyToPlainText();
@@ -1640,9 +1650,9 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
         } else {
           if (convertToPlainText) fields->ConvertBodyToPlainText();
           fields->SetDraftId(nsDependentCString(mdd->url_name));
-          CreateTheComposeWindow(fields, newAttachData, nsIMsgCompType::Draft,
-                                 composeFormat, mdd->identity,
-                                 mdd->originalMsgURI, mdd->origMsgHdr);
+          CreateTheComposeWindow(
+              fields, newAttachData, nsIMsgCompType::Draft, composeFormat,
+              mdd->identity, mdd->originalMsgURI, mdd->origMsgHdr, isOwnDraft);
         }
       }
     } else {
@@ -1661,9 +1671,9 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
           fields->SetDraftId(nsDependentCString(mdd->url_name));
           fields->SetTemplateId(nsDependentCString(mdd->url_name));
         }
-        CreateTheComposeWindow(fields, newAttachData, msgComposeType,
-                               nsIMsgCompFormat::Default, mdd->identity,
-                               mdd->originalMsgURI, mdd->origMsgHdr);
+        CreateTheComposeWindow(
+            fields, newAttachData, msgComposeType, nsIMsgCompFormat::Default,
+            mdd->identity, mdd->originalMsgURI, mdd->origMsgHdr, isOwnDraft);
       } else {
 #ifdef NS_DEBUG
         printf("Time to create the composition window WITHOUT a body!!!!\n");
@@ -1680,7 +1690,7 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
           fields->SetDraftId(nsDependentCString(mdd->url_name));
           CreateTheComposeWindow(fields, newAttachData, nsIMsgCompType::Draft,
                                  nsIMsgCompFormat::Default, mdd->identity,
-                                 EmptyCString(), mdd->origMsgHdr);
+                                 EmptyCString(), mdd->origMsgHdr, isOwnDraft);
         }
       }
     }

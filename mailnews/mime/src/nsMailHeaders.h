@@ -41,6 +41,7 @@
 #define HEADER_MIME_VERSION "MIME-Version"
 #define HEADER_NEWSGROUPS "Newsgroups"
 #define HEADER_ORGANIZATION "Organization"
+#define HEADER_RECEIVED "Received"
 #define HEADER_REFERENCES "References"
 #define HEADER_REPLY_TO "Reply-To"
 #define HEADER_RESENT_COMMENTS "Resent-Comments"
