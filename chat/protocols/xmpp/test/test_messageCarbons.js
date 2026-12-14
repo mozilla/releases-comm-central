@@ -97,12 +97,67 @@ add_task(function test_sent_carbon_from_own_bare_jid() {
   Assert.deepEqual(warnings, [], "a valid carbon should not cause warnings");
 });
 
-add_task(function test_forged_carbon_from_other_jid() {
+add_task(function test_forged_received_carbon_from_other_jid() {
   const { stanza, isSent, warnings } = carbonMessage({
     isSent: false,
     from: "tybalt@capulet.example",
   });
   Assert.equal(stanza, null, "forged carbon should be dropped");
+  Assert.equal(isSent, false, "dropped carbon should not be marked as sent");
+  Assert.equal(warnings.length, 1, "forged carbon should emit a warning");
+  Assert.ok(
+    warnings[0].includes("tybalt@capulet.example"),
+    "warning should include the forged sender"
+  );
+});
+
+add_task(function test_forged_sent_carbon_from_other_jid() {
+  const { stanza, isSent, warnings } = carbonMessage({
+    isSent: true,
+    from: "tybalt@capulet.example",
+  });
+  Assert.equal(stanza, null, "forged carbon should be dropped");
+  Assert.equal(isSent, false, "dropped carbon should not be marked as sent");
+  Assert.equal(warnings.length, 1, "forged carbon should emit a warning");
+  Assert.ok(
+    warnings[0].includes("tybalt@capulet.example"),
+    "warning should include the forged sender"
+  );
+});
+
+/**
+ * Ensure that the <received> element's from isn't used as fallback.
+ */
+add_task(function test_forged_received_carbon_from_other_jid_2() {
+  const { account, warnings } = makeAccount();
+  const stanza = Stanza.node(
+    "message",
+    null,
+    { from: "tybalt@capulet.example", to: "romeo@montague.example/home" },
+    [
+      Stanza.node(
+        "received",
+        Stanza.NS.carbons,
+        { from: "romeo@montague.example/home" },
+        [
+          Stanza.node("forwarded", "urn:xmpp:forward:0", null, [
+            Stanza.node(
+              "message",
+              null,
+              {
+                from: "juliet@capulet.example/balcony",
+                to: "romeo@montague.example/garden",
+                type: "chat",
+              },
+              [Stanza.node("body", null, null, "What man art thou?")]
+            ),
+          ]),
+        ]
+      ),
+    ]
+  );
+  const [result, isSent] = account._maybeUnpackCarbonStanza(stanza);
+  Assert.equal(result, null, "forged carbon should be dropped");
   Assert.equal(isSent, false, "dropped carbon should not be marked as sent");
   Assert.equal(warnings.length, 1, "forged carbon should emit a warning");
   Assert.ok(
