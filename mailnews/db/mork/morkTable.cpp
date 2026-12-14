@@ -967,12 +967,7 @@ morkTableMap::~morkTableMap() {}
 
 morkTableMap::morkTableMap(morkEnv* ev, const morkUsage& inUsage,
                            nsIMdbHeap* ioHeap, nsIMdbHeap* ioSlotHeap)
-#ifdef MORK_BEAD_OVER_NODE_MAPS
-    : morkBeadMap(ev, inUsage, ioHeap, ioSlotHeap)
-#else  /*MORK_BEAD_OVER_NODE_MAPS*/
-    : morkNodeMap(ev, inUsage, ioHeap, ioSlotHeap)
-#endif /*MORK_BEAD_OVER_NODE_MAPS*/
-{
+    : morkBeadMap(ev, inUsage, ioHeap, ioSlotHeap) {
   if (ev->Good()) mNode_Derived = morkDerived_kTableMap;
 }
 

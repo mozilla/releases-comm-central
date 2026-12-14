@@ -57,14 +57,6 @@ class morkObject : public morkBead, public nsIMdbObject {
  public:
   virtual void CloseMorkNode(
       morkEnv* ev) override;  // CloseObject() only if open
-#ifdef MORK_DEBUG_HEAP_STATS
-  void operator delete(void* ioAddress, size_t size) {
-    mork_u4* array = (mork_u4*)ioAddress;
-    array -= 3;
-    orkinHeap* heap = (orkinHeap*)*array;
-    if (heap) heap->Free(nullptr, ioAddress);
-  }
-#endif
 
   NS_DECL_ISUPPORTS
 

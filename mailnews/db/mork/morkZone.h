@@ -25,18 +25,6 @@
 #  define morkZone_CONFIG_DEBUG 1 /* debug paranoid if defined */
 #endif                            /*MORK_DEBUG*/
 
-/*| CONFIG_STATS: keep volume and usage statistics.
-|*/
-#define morkZone_CONFIG_VOL_STATS 1 /* count space used by zone instance */
-
-/*| CONFIG_ARENA: if this is defined, then the morkZone class will alloc big
-**| blocks from the zone's heap, and suballocate from these.  If undefined,
-**| then morkZone will just pass all calls through to the zone's heap.
-|*/
-#ifdef MORK_ENABLE_ZONE_ARENAS
-#  define morkZone_CONFIG_ARENA 1 /* be arena, if defined; otherwise no-op */
-#endif                            /*MORK_ENABLE_ZONE_ARENAS*/
-
 /*| CONFIG_ALIGN_8: if this is defined, then the morkZone class will give
 **| blocks 8 byte alignment instead of only 4 byte alignment.
 |*/
@@ -44,33 +32,12 @@
 #  define morkZone_CONFIG_ALIGN_8 1 /* ifdef: align to 8 bytes, otherwise 4 */
 #endif                              /*MORK_CONFIG_ALIGN_8*/
 
-/*| CONFIG_PTR_SIZE_4: if this is defined, then the morkZone class will
-**| assume sizeof(void*) == 4, so a tag slot for padding is needed.
-|*/
-#ifdef MORK_CONFIG_PTR_SIZE_4
-#  define morkZone_CONFIG_PTR_SIZE_4 1 /* ifdef: sizeof(void*) == 4 */
-#endif                                 /*MORK_CONFIG_PTR_SIZE_4*/
-
-/*| morkZone_USE_TAG_SLOT: if this is defined, then define slot mRun_Tag
-**| in order to achieve eight byte alignment after the mRun_Next slot.
-|*/
-#if defined(morkZone_CONFIG_ALIGN_8) && defined(morkZone_CONFIG_PTR_SIZE_4)
-#  define morkRun_USE_TAG_SLOT 1  /* need mRun_Tag slot inside morkRun */
-#  define morkHunk_USE_TAG_SLOT 1 /* need mHunk_Tag slot inside morkHunk */
-#endif
-
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
-
-#define morkRun_kTag ((mork_u4)0x6D52754E) /* ascii 'mRuN' */
 
 /*| morkRun: structure used by morkZone for sized blocks
 |*/
 class morkRun {
  protected:  // member variable slots
-#ifdef morkRun_USE_TAG_SLOT
-  mork_u4 mRun_Tag;  // force 8 byte alignment after mRun_Next
-#endif               /* morkRun_USE_TAG_SLOT */
-
   morkRun* mRun_Next;
 
  public:  // pointer interpretation of mRun_Next (when inside a list):
@@ -81,12 +48,6 @@ class morkRun {
   mork_size RunSize() const { return (mork_size)((mork_ip)mRun_Next); }
   void RunSetSize(mork_size inSize) { mRun_Next = (morkRun*)((mork_ip)inSize); }
 
- public:  // maintenance and testing of optional tag magic signature slot:
-#ifdef morkRun_USE_TAG_SLOT
-  void RunInitTag() { mRun_Tag = morkRun_kTag; }
-  mork_bool RunGoodTag() { return (mRun_Tag == morkRun_kTag); }
-#endif /* morkRun_USE_TAG_SLOT */
-
  public:  // conversion back and forth to inline block following run instance:
   void* RunAsBlock() { return (((mork_u1*)this) + sizeof(morkRun)); }
 
@@ -95,7 +56,6 @@ class morkRun {
   }
 
  public:  // typing & errors
-  static void BadRunTagError(morkEnv* ev);
   static void RunSizeAlignError(morkEnv* ev);
 };
 
@@ -114,16 +74,10 @@ class morkOldRun : public morkRun {
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 
-#define morkHunk_kTag ((mork_u4)0x68556E4B) /* ascii 'hUnK' */
-
 /*| morkHunk: structure used by morkZone for heap allocations.
 |*/
 class morkHunk {
  protected:  // member variable slots
-#ifdef morkHunk_USE_TAG_SLOT
-  mork_u4 mHunk_Tag;  // force 8 byte alignment after mHunk_Next
-#endif                /* morkHunk_USE_TAG_SLOT */
-
   morkHunk* mHunk_Next;
 
   morkRun mHunk_Run;
@@ -135,15 +89,6 @@ class morkHunk {
   morkHunk* HunkNext() const { return mHunk_Next; }
 
   morkRun* HunkRun() { return &mHunk_Run; }
-
- public:  // maintenance and testing of optional tag magic signature slot:
-#ifdef morkHunk_USE_TAG_SLOT
-  void HunkInitTag() { mHunk_Tag = morkHunk_kTag; }
-  mork_bool HunkGoodTag() { return (mHunk_Tag == morkHunk_kTag); }
-#endif /* morkHunk_USE_TAG_SLOT */
-
- public:  // typing & errors
-  static void BadHunkTagWarning(morkEnv* ev);
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

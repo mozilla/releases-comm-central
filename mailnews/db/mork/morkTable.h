@@ -430,19 +430,13 @@ class morkTableChange : public morkNext {
 
 /*| morkTableMap: maps mork_token -> morkTable
 |*/
-#ifdef MORK_BEAD_OVER_NODE_MAPS
 class morkTableMap : public morkBeadMap {
-#else  /*MORK_BEAD_OVER_NODE_MAPS*/
-class morkTableMap : public morkNodeMap {  // for mapping tokens to tables
-#endif /*MORK_BEAD_OVER_NODE_MAPS*/
-
  public:
   virtual ~morkTableMap();
   morkTableMap(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                nsIMdbHeap* ioSlotHeap);
 
  public:  // other map methods
-#ifdef MORK_BEAD_OVER_NODE_MAPS
   mork_bool AddTable(morkEnv* ev, morkTable* ioTable) {
     return this->AddBead(ev, ioTable);
   }
@@ -460,36 +454,10 @@ class morkTableMap : public morkNodeMap {  // for mapping tokens to tables
 
   mork_num CutAllTables(morkEnv* ev) { return this->CutAllBeads(ev); }
   // CutAllTables() releases all the referenced table values.
-
-#else  /*MORK_BEAD_OVER_NODE_MAPS*/
-  mork_bool AddTable(morkEnv* ev, morkTable* ioTable) {
-    return this->AddNode(ev, ioTable->TableId(), ioTable);
-  }
-  // the AddTable() boolean return equals ev->Good().
-
-  mork_bool CutTable(morkEnv* ev, mork_tid inTid) {
-    return this->CutNode(ev, inTid);
-  }
-  // The CutTable() boolean return indicates whether removal happened.
-
-  morkTable* GetTable(morkEnv* ev, mork_tid inTid) {
-    return (morkTable*)this->GetNode(ev, inTid);
-  }
-  // Note the returned table does NOT have an increase in refcount for this.
-
-  mork_num CutAllTables(morkEnv* ev) { return this->CutAllNodes(ev); }
-  // CutAllTables() releases all the referenced table values.
-#endif /*MORK_BEAD_OVER_NODE_MAPS*/
 };
 
-#ifdef MORK_BEAD_OVER_NODE_MAPS
 class morkTableMapIter : public morkBeadMapIter {
-#else  /*MORK_BEAD_OVER_NODE_MAPS*/
-class morkTableMapIter : public morkMapIter {  // typesafe wrapper class
-#endif /*MORK_BEAD_OVER_NODE_MAPS*/
-
  public:
-#ifdef MORK_BEAD_OVER_NODE_MAPS
   morkTableMapIter(morkEnv* ev, morkTableMap* ioMap)
       : morkBeadMapIter(ev, ioMap) {}
 
@@ -503,33 +471,6 @@ class morkTableMapIter : public morkMapIter {  // typesafe wrapper class
   morkTable* NextTable(morkEnv* ev) { return (morkTable*)this->NextBead(ev); }
 
   morkTable* HereTable(morkEnv* ev) { return (morkTable*)this->HereBead(ev); }
-
-#else  /*MORK_BEAD_OVER_NODE_MAPS*/
-  morkTableMapIter(morkEnv* ev, morkTableMap* ioMap) : morkMapIter(ev, ioMap) {}
-
-  morkTableMapIter() : morkMapIter() {}
-  void InitTableMapIter(morkEnv* ev, morkTableMap* ioMap) {
-    this->InitMapIter(ev, ioMap);
-  }
-
-  mork_change* FirstTable(morkEnv* ev, mork_tid* outTid, morkTable** outTable) {
-    return this->First(ev, outTid, outTable);
-  }
-
-  mork_change* NextTable(morkEnv* ev, mork_tid* outTid, morkTable** outTable) {
-    return this->Next(ev, outTid, outTable);
-  }
-
-  mork_change* HereTable(morkEnv* ev, mork_tid* outTid, morkTable** outTable) {
-    return this->Here(ev, outTid, outTable);
-  }
-
-  // cutting while iterating hash map might dirty the parent table:
-  mork_change* CutHereTable(morkEnv* ev, mork_tid* outTid,
-                            morkTable** outTable) {
-    return this->CutHere(ev, outTid, outTable);
-  }
-#endif /*MORK_BEAD_OVER_NODE_MAPS*/
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

@@ -92,10 +92,6 @@ void morkZone::CloseZone(morkEnv* ev)  // called by CloseMorkNode()
 
       morkHunk* next = mZone_HunkList;
       while ((hunk = next) != 0) {
-#ifdef morkHunk_USE_TAG_SLOT
-        if (!hunk->HunkGoodTag()) hunk->BadHunkTagWarning(ev);
-#endif /* morkHunk_USE_TAG_SLOT */
-
         next = hunk->HunkNext();
         heap->Free(mev, hunk);
       }
@@ -114,14 +110,6 @@ void morkZone::CloseZone(morkEnv* ev)  // called by CloseMorkNode()
 
 /*static*/ void morkZone::NilZoneHeapError(morkEnv* ev) {
   ev->NewError("nil mZone_Heap");
-}
-
-/*static*/ void morkHunk::BadHunkTagWarning(morkEnv* ev) {
-  ev->NewWarning("bad mHunk_Tag");
-}
-
-/*static*/ void morkRun::BadRunTagError(morkEnv* ev) {
-  ev->NewError("bad mRun_Tag");
 }
 
 /*static*/ void morkRun::RunSizeAlignError(morkEnv* ev) {
@@ -207,14 +195,9 @@ morkHunk* morkZone::zone_new_hunk(morkEnv* ev, mdb_size inSize)  // alloc
   void* outBlock = 0;  // we are going straight to the heap:
   mZone_Heap->Alloc(ev->AsMdbEnv(), hunkSize, &outBlock);
   if (outBlock) {
-#ifdef morkZone_CONFIG_VOL_STATS
     mZone_HeapVolume += hunkSize;  // track all heap allocations
-#endif                             /* morkZone_CONFIG_VOL_STATS */
 
     morkHunk* hunk = (morkHunk*)outBlock;
-#ifdef morkHunk_USE_TAG_SLOT
-    hunk->HunkInitTag();
-#endif /* morkHunk_USE_TAG_SLOT */
 
     hunk->HunkSetNext(mZone_HunkList);
     mZone_HunkList = hunk;
@@ -222,9 +205,6 @@ morkHunk* morkZone::zone_new_hunk(morkEnv* ev, mdb_size inSize)  // alloc
 
     morkRun* run = hunk->HunkRun();
     run->RunSetSize(inSize);
-#ifdef morkRun_USE_TAG_SLOT
-    run->RunInitTag();
-#endif /* morkRun_USE_TAG_SLOT */
 
     return hunk;
   }
@@ -235,9 +215,7 @@ morkHunk* morkZone::zone_new_hunk(morkEnv* ev, mdb_size inSize)  // alloc
 
 void* morkZone::zone_new_chip(morkEnv* ev, mdb_size inSize)  // alloc
 {
-#ifdef morkZone_CONFIG_VOL_STATS
   mZone_BlockVolume += inSize;  // sum sizes of both chips and runs
-#endif                          /* morkZone_CONFIG_VOL_STATS */
 
   mork_u1* at = mZone_At;
   mork_size atSize = mZone_AtSize;  // available bytes in current hunk
@@ -273,47 +251,35 @@ void* morkZone::zone_new_chip(morkEnv* ev, mdb_size inSize)  // alloc
 
 void* morkZone::ZoneNewChip(morkEnv* ev, mdb_size inSize)  // alloc
 {
-#ifdef morkZone_CONFIG_ARENA
-
-#  ifdef morkZone_CONFIG_DEBUG
+#ifdef morkZone_CONFIG_DEBUG
   if (!this->IsZone())
     this->NonZoneTypeError(ev);
   else if (!mZone_Heap)
     this->NilZoneHeapError(ev);
-#  endif /*morkZone_CONFIG_DEBUG*/
+#endif /*morkZone_CONFIG_DEBUG*/
 
-#  ifdef morkZone_CONFIG_ALIGN_8
+#ifdef morkZone_CONFIG_ALIGN_8
   inSize += 7;
   inSize &= ~((mork_ip)7);  // force to multiple of 8 bytes
-#  else                     /*morkZone_CONFIG_ALIGN_8*/
+#else                       /*morkZone_CONFIG_ALIGN_8*/
   inSize += 3;
   inSize &= ~((mork_ip)3);  // force to multiple of 4 bytes
-#  endif                    /*morkZone_CONFIG_ALIGN_8*/
+#endif                      /*morkZone_CONFIG_ALIGN_8*/
 
-#  ifdef morkZone_CONFIG_VOL_STATS
   mZone_ChipVolume += inSize;  // sum sizes of chips only
-#  endif                       /* morkZone_CONFIG_VOL_STATS */
 
   return this->zone_new_chip(ev, inSize);
-
-#else  /*morkZone_CONFIG_ARENA*/
-  void* outBlock = 0;
-  mZone_Heap->Alloc(ev->AsMdbEnv(), inSize, &outBlock);
-  return outBlock;
-#endif /*morkZone_CONFIG_ARENA*/
 }
 
 // public: // ...but runs do indeed know how big they are
 void* morkZone::ZoneNewRun(morkEnv* ev, mdb_size inSize)  // alloc
 {
-#ifdef morkZone_CONFIG_ARENA
-
-#  ifdef morkZone_CONFIG_DEBUG
+#ifdef morkZone_CONFIG_DEBUG
   if (!this->IsZone())
     this->NonZoneTypeError(ev);
   else if (!mZone_Heap)
     this->NilZoneHeapError(ev);
-#  endif /*morkZone_CONFIG_DEBUG*/
+#endif /*morkZone_CONFIG_DEBUG*/
 
   inSize += morkZone_kRoundAdd;
   inSize &= morkZone_kRoundMask;
@@ -328,15 +294,10 @@ void* morkZone::ZoneNewRun(morkEnv* ev, mdb_size inSize)  // alloc
     }
   }
   mdb_size blockSize = inSize + sizeof(morkRun);  // plus run overhead
-#  ifdef morkZone_CONFIG_VOL_STATS
-  mZone_RunVolume += blockSize;  // sum sizes of runs only
-#  endif                         /* morkZone_CONFIG_VOL_STATS */
+  mZone_RunVolume += blockSize;                   // sum sizes of runs only
   morkRun* run = (morkRun*)this->zone_new_chip(ev, blockSize);
   if (run) {
     run->RunSetSize(inSize);
-#  ifdef morkRun_USE_TAG_SLOT
-    run->RunInitTag();
-#  endif /* morkRun_USE_TAG_SLOT */
     return run->RunAsBlock();
   }
 
@@ -344,25 +305,15 @@ void* morkZone::ZoneNewRun(morkEnv* ev, mdb_size inSize)  // alloc
     ev->OutOfMemoryError();
 
   return (void*)0;  // indicate failed allocation
-
-#else  /*morkZone_CONFIG_ARENA*/
-  void* outBlock = 0;
-  mZone_Heap->Alloc(ev->AsMdbEnv(), inSize, &outBlock);
-  return outBlock;
-#endif /*morkZone_CONFIG_ARENA*/
 }
 
 void morkZone::ZoneZapRun(morkEnv* ev, void* ioRunBlock)  // free
 {
-#ifdef morkZone_CONFIG_ARENA
-
   morkRun* run = morkRun::BlockAsRun(ioRunBlock);
   mdb_size runSize = run->RunSize();
-#  ifdef morkZone_CONFIG_VOL_STATS
   mZone_BlockVolume -= runSize;  // tracking sizes of both chips and runs
-#  endif                         /* morkZone_CONFIG_VOL_STATS */
 
-#  ifdef morkZone_CONFIG_DEBUG
+#ifdef morkZone_CONFIG_DEBUG
   if (!this->IsZone())
     this->NonZoneTypeError(ev);
   else if (!mZone_Heap)
@@ -371,11 +322,7 @@ void morkZone::ZoneZapRun(morkEnv* ev, void* ioRunBlock)  // free
     ev->NilPointerError();
   else if (runSize & morkZone_kRoundAdd)
     run->RunSizeAlignError(ev);
-#    ifdef morkRun_USE_TAG_SLOT
-  else if (!run->RunGoodTag())
-    run->BadRunTagError(ev);
-#    endif /* morkRun_USE_TAG_SLOT */
-#  endif   /*morkZone_CONFIG_DEBUG*/
+#endif /*morkZone_CONFIG_DEBUG*/
 
   if (runSize <= morkZone_kMaxCachedRun)  // goes into free run list?
   {
@@ -387,39 +334,31 @@ void morkZone::ZoneZapRun(morkEnv* ev, void* ioRunBlock)  // free
     run->RunSetNext(mZone_FreeOldRunList);  // push onto free old run list
     mZone_FreeOldRunList = run;
     ++mZone_FreeOldRunCount;
-#  ifdef morkZone_CONFIG_VOL_STATS
     mZone_FreeOldRunVolume += runSize;
-#  endif /* morkZone_CONFIG_VOL_STATS */
 
     morkOldRun* oldRun = (morkOldRun*)run;  // to access extra size slot
     oldRun->OldSetSize(runSize);            // so we know how big this is later
   }
-
-#else  /*morkZone_CONFIG_ARENA*/
-  mZone_Heap->Free(ev->AsMdbEnv(), ioRunBlock);
-#endif /*morkZone_CONFIG_ARENA*/
 }
 
 void* morkZone::ZoneGrowRun(morkEnv* ev, void* ioRunBlock, mdb_size inSize) {
-#ifdef morkZone_CONFIG_ARENA
-
   morkRun* run = morkRun::BlockAsRun(ioRunBlock);
   mdb_size runSize = run->RunSize();
 
-#  ifdef morkZone_CONFIG_DEBUG
+#ifdef morkZone_CONFIG_DEBUG
   if (!this->IsZone())
     this->NonZoneTypeError(ev);
   else if (!mZone_Heap)
     this->NilZoneHeapError(ev);
-#  endif /*morkZone_CONFIG_DEBUG*/
+#endif /*morkZone_CONFIG_DEBUG*/
 
-#  ifdef morkZone_CONFIG_ALIGN_8
+#ifdef morkZone_CONFIG_ALIGN_8
   inSize += 7;
   inSize &= ~((mork_ip)7);  // force to multiple of 8 bytes
-#  else                     /*morkZone_CONFIG_ALIGN_8*/
+#else                       /*morkZone_CONFIG_ALIGN_8*/
   inSize += 3;
   inSize &= ~((mork_ip)3);  // force to multiple of 4 bytes
-#  endif                    /*morkZone_CONFIG_ALIGN_8*/
+#endif                      /*morkZone_CONFIG_ALIGN_8*/
 
   if (inSize > runSize) {
     void* newBuf = this->ZoneNewRun(ev, inSize);
@@ -436,12 +375,6 @@ void* morkZone::ZoneGrowRun(morkEnv* ev, void* ioRunBlock, mdb_size inSize) {
     ev->OutOfMemoryError();
 
   return (void*)0;  // indicate failed allocation
-
-#else  /*morkZone_CONFIG_ARENA*/
-  void* outBlock = 0;
-  mZone_Heap->Free(ev->AsMdbEnv(), ioRunBlock);
-  return outBlock;
-#endif /*morkZone_CONFIG_ARENA*/
 }
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

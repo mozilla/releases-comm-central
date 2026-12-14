@@ -106,13 +106,8 @@ morkRow* morkPool::NewRow(morkEnv* ev,
 {
   morkRow* newRow = 0;
 
-#ifdef morkZone_CONFIG_ARENA
   // a zone 'chip' remembers no size, and so cannot be deallocated:
   newRow = (morkRow*)ioZone->ZoneNewChip(ev, sizeof(morkRow));
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  mPool_Heap->Alloc(ev->AsMdbEnv(), sizeof(morkRow), (void**)&newRow);
-#endif /*morkZone_CONFIG_ARENA*/
 
   if (newRow) MORK_MEMSET(newRow, 0, sizeof(morkRow));
 
@@ -122,12 +117,7 @@ morkRow* morkPool::NewRow(morkEnv* ev,
 void morkPool::ZapRow(morkEnv* ev, morkRow* ioRow,
                       morkZone* ioZone)  // free old row instance
 {
-#ifdef morkZone_CONFIG_ARENA
   if (!ioRow) ev->NilPointerWarning();  // a zone 'chip' cannot be freed
-#else                                   /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  if (ioRow) mPool_Heap->Free(ev->AsMdbEnv(), ioRow);
-#endif                                  /*morkZone_CONFIG_ARENA*/
 }
 
 // alloc and free entire vectors of cells (not just one cell at a time)
@@ -136,13 +126,8 @@ morkCell* morkPool::NewCells(morkEnv* ev, mork_size inSize, morkZone* ioZone) {
 
   mork_size size = inSize * sizeof(morkCell);
   if (size) {
-#ifdef morkZone_CONFIG_ARENA
     // a zone 'run' knows its size, and can indeed be deallocated:
     newCells = (morkCell*)ioZone->ZoneNewRun(ev, size);
-#else  /*morkZone_CONFIG_ARENA*/
-    MORK_USED_1(ioZone);
-    mPool_Heap->Alloc(ev->AsMdbEnv(), size, (void**)&newCells);
-#endif /*morkZone_CONFIG_ARENA*/
   }
 
   // note morkAtom depends on having nil stored in all new mCell_Atom slots:
@@ -155,13 +140,8 @@ void morkPool::ZapCells(morkEnv* ev, morkCell* ioVector, mork_size inSize,
   MORK_USED_1(inSize);
 
   if (ioVector) {
-#ifdef morkZone_CONFIG_ARENA
     // a zone 'run' knows its size, and can indeed be deallocated:
     ioZone->ZoneZapRun(ev, ioVector);
-#else  /*morkZone_CONFIG_ARENA*/
-    MORK_USED_1(ioZone);
-    mPool_Heap->Free(ev->AsMdbEnv(), ioVector);
-#endif /*morkZone_CONFIG_ARENA*/
   }
 }
 
@@ -169,11 +149,6 @@ void morkPool::ZapCells(morkEnv* ev, morkCell* ioVector, mork_size inSize,
 mork_bool morkPool::AddRowCells(morkEnv* ev, morkRow* ioRow,
                                 mork_size inNewSize, morkZone* ioZone) {
   // note strong implementation similarity to morkArray::Grow()
-
-  MORK_USED_1(ioZone);
-#ifdef morkZone_CONFIG_ARENA
-#else  /*morkZone_CONFIG_ARENA*/
-#endif /*morkZone_CONFIG_ARENA*/
 
   mork_fill fill = ioRow->mRow_Length;
   if (ev->Good() && fill < inNewSize)  // need more cells?
@@ -199,11 +174,6 @@ mork_bool morkPool::AddRowCells(morkEnv* ev, morkRow* ioRow,
 
 mork_bool morkPool::CutRowCells(morkEnv* ev, morkRow* ioRow,
                                 mork_size inNewSize, morkZone* ioZone) {
-  MORK_USED_1(ioZone);
-#ifdef morkZone_CONFIG_ARENA
-#else  /*morkZone_CONFIG_ARENA*/
-#endif /*morkZone_CONFIG_ARENA*/
-
   mork_fill fill = ioRow->mRow_Length;
   if (ev->Good() && fill > inNewSize)  // need fewer cells?
   {
@@ -247,25 +217,15 @@ mork_bool morkPool::CutRowCells(morkEnv* ev, morkRow* ioRow,
 void morkPool::ZapAtom(morkEnv* ev, morkAtom* ioAtom,
                        morkZone* ioZone)  // any subclass (by kind)
 {
-#ifdef morkZone_CONFIG_ARENA
   if (!ioAtom) ev->NilPointerWarning();  // a zone 'chip' cannot be freed
-#else                                    /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  if (ioAtom) mPool_Heap->Free(ev->AsMdbEnv(), ioAtom);
-#endif                                   /*morkZone_CONFIG_ARENA*/
 }
 
 morkOidAtom* morkPool::NewRowOidAtom(morkEnv* ev, const mdbOid& inOid,
                                      morkZone* ioZone) {
   morkOidAtom* newAtom = 0;
 
-#ifdef morkZone_CONFIG_ARENA
   // a zone 'chip' remembers no size, and so cannot be deallocated:
   newAtom = (morkOidAtom*)ioZone->ZoneNewChip(ev, sizeof(morkOidAtom));
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  mPool_Heap->Alloc(ev->AsMdbEnv(), sizeof(morkOidAtom), (void**)&newAtom);
-#endif /*morkZone_CONFIG_ARENA*/
 
   if (newAtom) newAtom->InitRowOidAtom(ev, inOid);
   return newAtom;
@@ -275,13 +235,8 @@ morkOidAtom* morkPool::NewTableOidAtom(morkEnv* ev, const mdbOid& inOid,
                                        morkZone* ioZone) {
   morkOidAtom* newAtom = 0;
 
-#ifdef morkZone_CONFIG_ARENA
   // a zone 'chip' remembers no size, and so cannot be deallocated:
   newAtom = (morkOidAtom*)ioZone->ZoneNewChip(ev, sizeof(morkOidAtom));
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  mPool_Heap->Alloc(ev->AsMdbEnv(), sizeof(morkOidAtom), (void**)&newAtom);
-#endif /*morkZone_CONFIG_ARENA*/
   if (newAtom) newAtom->InitTableOidAtom(ev, inOid);
   return newAtom;
 }
@@ -297,13 +252,8 @@ morkAtom* morkPool::NewAnonAtom(morkEnv* ev, const morkBuf& inBuf,
   mork_size size = (needBig) ? morkBigAnonAtom::SizeForFill(inBuf.mBuf_Fill)
                              : morkWeeAnonAtom::SizeForFill(inBuf.mBuf_Fill);
 
-#ifdef morkZone_CONFIG_ARENA
   // a zone 'chip' remembers no size, and so cannot be deallocated:
   newAtom = (morkAtom*)ioZone->ZoneNewChip(ev, size);
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  mPool_Heap->Alloc(ev->AsMdbEnv(), size, (void**)&newAtom);
-#endif /*morkZone_CONFIG_ARENA*/
   if (newAtom) {
     if (needBig)
       ((morkBigAnonAtom*)newAtom)->InitBigAnonAtom(ev, inBuf, inForm);
@@ -325,13 +275,8 @@ morkBookAtom* morkPool::NewBookAtom(morkEnv* ev, const morkBuf& inBuf,
   mork_size size = (needBig) ? morkBigBookAtom::SizeForFill(inBuf.mBuf_Fill)
                              : morkWeeBookAtom::SizeForFill(inBuf.mBuf_Fill);
 
-#ifdef morkZone_CONFIG_ARENA
   // a zone 'chip' remembers no size, and so cannot be deallocated:
   newAtom = (morkBookAtom*)ioZone->ZoneNewChip(ev, size);
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  mPool_Heap->Alloc(ev->AsMdbEnv(), size, (void**)&newAtom);
-#endif /*morkZone_CONFIG_ARENA*/
   if (newAtom) {
     if (needBig)
       ((morkBigBookAtom*)newAtom)
@@ -357,13 +302,8 @@ morkBookAtom* morkPool::NewBookAtomCopy(morkEnv* ev,
   mork_size size = (needBig) ? morkBigBookAtom::SizeForFill(fill)
                              : morkWeeBookAtom::SizeForFill(fill);
 
-#ifdef morkZone_CONFIG_ARENA
   // a zone 'chip' remembers no size, and so cannot be deallocated:
   newAtom = (morkBookAtom*)ioZone->ZoneNewChip(ev, size);
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  mPool_Heap->Alloc(ev->AsMdbEnv(), size, (void**)&newAtom);
-#endif /*morkZone_CONFIG_ARENA*/
   if (newAtom) {
     morkBuf buf(inAtom.mBigBookAtom_Body, fill);
     if (needBig)
@@ -393,13 +333,8 @@ morkBookAtom* morkPool::NewFarBookAtomCopy(morkEnv* ev,
   mork_size size = (needBig) ? morkBigBookAtom::SizeForFill(fill)
                              : morkWeeBookAtom::SizeForFill(fill);
 
-#ifdef morkZone_CONFIG_ARENA
   // a zone 'chip' remembers no size, and so cannot be deallocated:
   newAtom = (morkBookAtom*)ioZone->ZoneNewChip(ev, size);
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-  mPool_Heap->Alloc(ev->AsMdbEnv(), size, (void**)&newAtom);
-#endif /*morkZone_CONFIG_ARENA*/
   if (newAtom) {
     morkBuf buf(inAtom.mFarBookAtom_Body, fill);
     if (needBig)

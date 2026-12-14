@@ -52,15 +52,6 @@ morkEnv::~morkEnv() /*i*/  // assert CloseEnv() executed earlier
     nsIMdbHeap* saveHeap = mEnv_Heap;
 
     if (ownsHeap) {
-#ifdef MORK_DEBUG_HEAP_STATS
-      printf("%d blocks remaining \n",
-             ((orkinHeap*)saveHeap)->HeapBlockCount());
-      mork_u4* array = (mork_u4*)this;
-      array -= 3;
-      // null out heap ptr in mem block so we won't crash trying to use it to
-      // delete the env.
-      *array = nullptr;
-#endif  // MORK_DEBUG_HEAP_STATS
       // whoops, this is our heap - hmm. Can't delete it, or not allocate env's
       // from an orkinHeap.
       delete saveHeap;

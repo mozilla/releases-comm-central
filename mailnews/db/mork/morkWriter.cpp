@@ -633,18 +633,9 @@ mork_bool morkWriter::DirtyAll(morkEnv* ev)
               morkTableMapIter* ti = &mWriter_RowSpaceTablesIter;
               ti->InitTableMapIter(ev, &space->mRowSpace_Tables);
 
-#ifdef MORK_BEAD_OVER_NODE_MAPS
               morkTable* table = ti->FirstTable(ev);
 
-              for (; table && ev->Good(); table = ti->NextTable(ev))
-#else  /*MORK_BEAD_OVER_NODE_MAPS*/
-              mork_tid* tableKey = 0;  // ignore keys in table map
-              morkTable* table = 0;    // old key row in the map
-
-              for (c = ti->FirstTable(ev, tableKey, &table); c && ev->Good();
-                   c = ti->NextTable(ev, tableKey, &table))
-#endif /*MORK_BEAD_OVER_NODE_MAPS*/
-              {
+              for (; table && ev->Good(); table = ti->NextTable(ev)) {
                 if (table && table->IsTable())  // need to dirty table?
                 {
                   if (table->IsTableUsed() || table->IsTableDirty()) {
@@ -939,18 +930,9 @@ void morkWriter::WriteAllStoreTables(morkEnv* ev) {
             morkTableMapIter* ti = &mWriter_RowSpaceTablesIter;
             ti->InitTableMapIter(ev, &space->mRowSpace_Tables);
 
-#ifdef MORK_BEAD_OVER_NODE_MAPS
             morkTable* table = ti->FirstTable(ev);
 
-            for (; table && ev->Good(); table = ti->NextTable(ev))
-#else  /*MORK_BEAD_OVER_NODE_MAPS*/
-            mork_tid* key2 = 0;    // ignore keys in table map
-            morkTable* table = 0;  // old key row in the map
-
-            for (c = ti->FirstTable(ev, key2, &table); c && ev->Good();
-                 c = ti->NextTable(ev, key2, &table))
-#endif /*MORK_BEAD_OVER_NODE_MAPS*/
-            {
+            for (; table && ev->Good(); table = ti->NextTable(ev)) {
               if (table && table->IsTable()) {
                 if (table->IsTableDirty()) {
                   mWriter_BeVerbose =

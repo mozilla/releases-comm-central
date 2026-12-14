@@ -110,26 +110,8 @@ morkAtomSpace::morkAtomSpace(morkEnv* ev, const morkUsage& inUsage,
 }
 
 mork_num morkAtomSpace::CutAllAtoms(morkEnv* ev, morkPool* ioPool) {
-#ifdef MORK_ENABLE_ZONE_ARENAS
   MORK_USED_2(ev, ioPool);
   return 0;
-#else  /*MORK_ENABLE_ZONE_ARENAS*/
-  if (this->IsAtomSpaceClean()) this->MaybeDirtyStoreAndSpace();
-
-  mork_num outSlots = mAtomSpace_AtomAids.MapFill();
-  morkBookAtom* a = 0;  // old key atom in the map
-
-  morkStore* store = mSpace_Store;
-  mork_change* c = 0;
-  morkAtomAidMapIter i(ev, &mAtomSpace_AtomAids);
-  for (c = i.FirstAtom(ev, &a); c; c = i.NextAtom(ev, &a)) {
-    if (a) ioPool->ZapAtom(ev, a, &store->mStore_Zone);
-
-    i.CutHereAtom(ev, /*key*/ (morkBookAtom**)0);
-  }
-
-  return outSlots;
-#endif /*MORK_ENABLE_ZONE_ARENAS*/
 }
 
 morkBookAtom* morkAtomSpace::MakeBookAtomCopyWithAid(

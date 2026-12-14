@@ -11,10 +11,6 @@
 #define MORK_DEBUG 1
 // } %%%%% end debug mode options in Mork %%%%%
 
-#ifdef MORK_DEBUG
-#  define MORK_MAX_CODE_COMPILE 1
-#endif
-
 // { %%%%% begin platform defs peculiar to Mork %%%%%
 
 #ifdef XP_MACOSX
@@ -66,21 +62,11 @@ void mork_fileflush(FILE* file);
 #  define MORK_FILECLOSE(file) fclose(file)
 #endif /*defined(MORK_WIN) || defined(MORK_UNIX) || defined(MORK_MAC)*/
 
-/* ===== separating switchable features ===== */
-
-#define MORK_ENABLE_ZONE_ARENAS 1 /* using morkZone for pooling */
-
-#define MORK_BEAD_OVER_NODE_MAPS 1 /* use bead not node maps */
-
 /* ===== pooling ===== */
 
 #if defined(HAVE_64BIT_BUILD)
 #  define MORK_CONFIG_ALIGN_8 1 /* must have 8 byte alignment */
-#else
-#  define MORK_CONFIG_PTR_SIZE_4 1 /* sizeof(void*) == 4 */
 #endif
-
-// #define MORK_DEBUG_HEAP_STATS 1 /* analyze per-block heap usage */
 
 /* ===== ===== ===== ===== line characters ===== ===== ===== ===== */
 #define mork_kCR 0x0D
@@ -116,28 +102,22 @@ inline void mork_assertion_signal(const char* inMessage) {
 
 // { %%%%% begin standard c utility methods %%%%%
 
-#if defined(MORK_WIN) || defined(MORK_UNIX) || defined(MORK_MAC)
-#  define MORK_USE_C_STDLIB 1
+#define MORK_MEMCMP(src1, src2, size) memcmp(src1, src2, size)
+#define MORK_MEMCPY(dest, src, size) memcpy(dest, src, size)
+#define MORK_MEMMOVE(dest, src, size) memmove((void*)dest, src, size)
+#define MORK_MEMSET(dest, byte, size) memset((void*)dest, byte, size)
+#if defined(MORK_WIN)
+#  define MORK_STRCPY(dest, src) wcscpy(char16ptr_t(dest), char16ptr_t(src))
+#else
+#  define MORK_STRCPY(dest, src) strcpy(dest, src)
 #endif /*MORK_WIN*/
-
-#ifdef MORK_USE_C_STDLIB
-#  define MORK_MEMCMP(src1, src2, size) memcmp(src1, src2, size)
-#  define MORK_MEMCPY(dest, src, size) memcpy(dest, src, size)
-#  define MORK_MEMMOVE(dest, src, size) memmove((void*)dest, src, size)
-#  define MORK_MEMSET(dest, byte, size) memset((void*)dest, byte, size)
-#  if defined(MORK_WIN)
-#    define MORK_STRCPY(dest, src) wcscpy(char16ptr_t(dest), char16ptr_t(src))
-#  else
-#    define MORK_STRCPY(dest, src) strcpy(dest, src)
-#  endif /*MORK_WIN*/
-#  define MORK_STRCMP(one, two) strcmp(one, two)
-#  define MORK_STRNCMP(one, two, length) strncmp(one, two, length)
-#  if defined(MORK_WIN)
-#    define MORK_STRLEN(string) wcslen(char16ptr_t(string))
-#  else
-#    define MORK_STRLEN(string) strlen(string)
-#  endif /*MORK_WIN*/
-#endif   /*MORK_USE_C_STDLIB*/
+#define MORK_STRCMP(one, two) strcmp(one, two)
+#define MORK_STRNCMP(one, two, length) strncmp(one, two, length)
+#if defined(MORK_WIN)
+#  define MORK_STRLEN(string) wcslen(char16ptr_t(string))
+#else
+#  define MORK_STRLEN(string) strlen(string)
+#endif /*MORK_WIN*/
 
 // } %%%%% end standard c utility methods %%%%%
 
