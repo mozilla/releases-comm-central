@@ -82,8 +82,7 @@ morkEnv::morkEnv(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
 
       ,
       mEnv_SelfAsMdbEnv(0),
-      mEnv_ErrorHook(0),
-      mEnv_HandlePool(0)
+      mEnv_ErrorHook(0)
 
       ,
       mEnv_ErrorCount(0),
@@ -103,11 +102,7 @@ morkEnv::morkEnv(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
     // mEnv_Heap is NOT refcounted:
     // nsIMdbHeap_SlotStrongHeap(ioSlotHeap, this, &mEnv_Heap);
 
-    mEnv_HandlePool =
-        new morkPool(morkUsage::kGlobal, (nsIMdbHeap*)0, ioSlotHeap);
-
-    MORK_ASSERT(mEnv_HandlePool);
-    if (mEnv_HandlePool && this->Good()) {
+    if (this->Good()) {
       mNode_Derived = morkDerived_kEnv;
       mNode_Refs += morkEnv_kWeakRefCountEnvBonus;
     }
@@ -119,14 +114,13 @@ morkEnv::morkEnv(morkEnv* ev, /*i*/
                  const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                  nsIMdbEnv* inSelfAsMdbEnv, morkFactory* ioFactory,
                  nsIMdbHeap* ioSlotHeap)
-    : morkObject(ev, inUsage, ioHeap, morkColor_kNone, (morkHandle*)0),
+    : morkObject(ev, inUsage, ioHeap, morkColor_kNone),
       mEnv_Factory(ioFactory),
       mEnv_Heap(ioSlotHeap)
 
       ,
       mEnv_SelfAsMdbEnv(inSelfAsMdbEnv),
-      mEnv_ErrorHook(0),
-      mEnv_HandlePool(0)
+      mEnv_ErrorHook(0)
 
       ,
       mEnv_ErrorCount(0),
@@ -147,11 +141,7 @@ morkEnv::morkEnv(morkEnv* ev, /*i*/
     // mEnv_Heap is NOT refcounted:
     // nsIMdbHeap_SlotStrongHeap(ioSlotHeap, ev, &mEnv_Heap);
 
-    mEnv_HandlePool = new (*ioSlotHeap, ev)
-        morkPool(ev, morkUsage::kHeap, ioSlotHeap, ioSlotHeap);
-
-    MORK_ASSERT(mEnv_HandlePool);
-    if (mEnv_HandlePool && ev->Good()) {
+    if (ev->Good()) {
       mNode_Derived = morkDerived_kEnv;
       mNode_Refs += morkEnv_kWeakRefCountEnvBonus;
     }
@@ -170,18 +160,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkEnv, morkObject, nsIMdbEnv)
     mEnv_SelfAsMdbEnv = 0;
     mEnv_ErrorHook = 0;
 
-    morkPool* savePool = mEnv_HandlePool;
-    morkPool::SlotStrongPool((morkPool*)0, ev, &mEnv_HandlePool);
-    // free the pool
-    if (mEnv_SelfAsMdbEnv) {
-      if (savePool && mEnv_Heap) mEnv_Heap->Free(this->AsMdbEnv(), savePool);
-    } else {
-      if (savePool) {
-        if (savePool->IsOpenNode()) savePool->CloseMorkNode(ev);
-        delete savePool;
-      }
-      // how do we free this? might need to get rid of asserts.
-    }
     // mEnv_Factory is NOT refcounted
 
     this->MarkShut();
@@ -354,9 +332,8 @@ void morkEnv::NilPointerWarning() { this->NewWarning(morkEnv_kNilPointer); }
 void morkEnv::NewNonEnvError() { this->NewError("non-env instance"); }
 
 void morkEnv::NilEnvSlotError() {
-  if (!mEnv_HandlePool || !mEnv_Factory) {
-    if (!mEnv_HandlePool) this->NewError("nil mEnv_HandlePool");
-    if (!mEnv_Factory) this->NewError("nil mEnv_Factory");
+  if (!mEnv_Factory) {
+    this->NewError("nil mEnv_Factory");
   } else
     this->NewError("unknown nil env slot");
 }

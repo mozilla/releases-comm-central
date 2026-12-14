@@ -19,9 +19,6 @@
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 
-class morkHandle;
-class morkHandleFrame;
-class morkHandleFace;  // just an opaque cookie type
 class morkBigBookAtom;
 class morkFarBookAtom;
 
@@ -50,13 +47,6 @@ class morkPool : public morkNode {
   nsIMdbHeap* mPool_Heap;  // NON-refcounted heap instance
 
   morkDeque mPool_Blocks;  // linked list of large blocks from heap
-
-  // These two lists contain instances of morkHandleFrame:
-  morkDeque mPool_UsedHandleFrames;  // handle frames currently being used
-  morkDeque mPool_FreeHandleFrames;  // handle frames currently in free list
-
-  mork_count mPool_UsedFramesCount;  // length of mPool_UsedHandleFrames
-  mork_count mPool_FreeFramesCount;  // length of mPool_UsedHandleFrames
 
   // { ===== begin morkNode interface =====
  public:                                    // morkNode virtual methods
@@ -94,10 +84,6 @@ class morkPool : public morkNode {
   }
 
  public:  // other pool methods
-  // alloc and free individual instances of handles (inside hand frames):
-  morkHandleFace* NewHandle(morkEnv* ev, mork_size inSize, morkZone* ioZone);
-  void ZapHandle(morkEnv* ev, morkHandleFace* ioHandle);
-
   // alloc and free individual instances of rows:
   morkRow* NewRow(morkEnv* ev, morkZone* ioZone);  // alloc new row instance
   void ZapRow(morkEnv* ev, morkRow* ioRow,

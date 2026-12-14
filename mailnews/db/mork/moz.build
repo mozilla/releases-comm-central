@@ -24,7 +24,6 @@ UNIFIED_SOURCES += [
     "morkEnv.cpp",
     "morkFactory.cpp",
     "morkFile.cpp",
-    "morkHandle.cpp",
     "morkIntMap.cpp",
     "morkMap.cpp",
     "morkNode.cpp",

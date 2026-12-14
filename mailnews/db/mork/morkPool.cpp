@@ -26,10 +26,6 @@
 #  include "morkAtom.h"
 #endif
 
-#ifndef _MORKHANDLE_
-#  include "morkHandle.h"
-#endif
-
 #ifndef _MORKCELL_
 #  include "morkCell.h"
 #endif
@@ -74,10 +70,7 @@ morkPool::~morkPool()  // assert ClosePool() executed earlier
 /*public non-poly*/
 morkPool::morkPool(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                    nsIMdbHeap* ioSlotHeap)
-    : morkNode(inUsage, ioHeap),
-      mPool_Heap(ioSlotHeap),
-      mPool_UsedFramesCount(0),
-      mPool_FreeFramesCount(0) {
+    : morkNode(inUsage, ioHeap), mPool_Heap(ioSlotHeap) {
   // mPool_Heap is NOT refcounted
   MORK_ASSERT(ioSlotHeap);
   if (ioSlotHeap) mNode_Derived = morkDerived_kPool;
@@ -86,10 +79,7 @@ morkPool::morkPool(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
 /*public non-poly*/
 morkPool::morkPool(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                    nsIMdbHeap* ioSlotHeap)
-    : morkNode(ev, inUsage, ioHeap),
-      mPool_Heap(ioSlotHeap),
-      mPool_UsedFramesCount(0),
-      mPool_FreeFramesCount(0) {
+    : morkNode(ev, inUsage, ioHeap), mPool_Heap(ioSlotHeap) {
   if (ioSlotHeap) {
     // mPool_Heap is NOT refcounted:
     // nsIMdbHeap_SlotStrongHeap(ioSlotHeap, ev, &mPool_Heap);
@@ -102,21 +92,6 @@ morkPool::morkPool(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
     morkEnv* ev)  // called by CloseMorkNode();
 {
   if (this->IsNode()) {
-#ifdef morkZone_CONFIG_ARENA
-#else  /*morkZone_CONFIG_ARENA*/
-    // MORK_USED_1(ioZone);
-#endif /*morkZone_CONFIG_ARENA*/
-
-    nsIMdbHeap* heap = mPool_Heap;
-    nsIMdbEnv* mev = ev->AsMdbEnv();
-    morkLink* aLink;
-    morkDeque* d = &mPool_FreeHandleFrames;
-    while ((aLink = d->RemoveFirst()) != 0) heap->Free(mev, aLink);
-
-    // if the pool's closed, get rid of the frames in use too.
-    d = &mPool_UsedHandleFrames;
-    while ((aLink = d->RemoveFirst()) != 0) heap->Free(mev, aLink);
-
     this->MarkShut();
   } else
     this->NonNodeError(ev);
@@ -124,46 +99,6 @@ morkPool::morkPool(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
 
 // } ===== end morkNode methods =====
 // ````` ````` ````` ````` `````
-
-// alloc and free individual instances of handles (inside hand frames):
-morkHandleFace* morkPool::NewHandle(morkEnv* ev, mork_size inSize,
-                                    morkZone* ioZone) {
-  void* newBlock = 0;
-  if (inSize <= sizeof(morkHandleFrame)) {
-    morkLink* firstLink = mPool_FreeHandleFrames.RemoveFirst();
-    if (firstLink) {
-      newBlock = firstLink;
-      if (mPool_FreeFramesCount)
-        --mPool_FreeFramesCount;
-      else
-        ev->NewWarning("mPool_FreeFramesCount underflow");
-    } else
-      mPool_Heap->Alloc(ev->AsMdbEnv(), sizeof(morkHandleFrame),
-                        (void**)&newBlock);
-  } else {
-    ev->NewWarning("inSize > sizeof(morkHandleFrame)");
-    mPool_Heap->Alloc(ev->AsMdbEnv(), inSize, (void**)&newBlock);
-  }
-#ifdef morkZone_CONFIG_ARENA
-#else  /*morkZone_CONFIG_ARENA*/
-  MORK_USED_1(ioZone);
-#endif /*morkZone_CONFIG_ARENA*/
-
-  return (morkHandleFace*)newBlock;
-}
-
-void morkPool::ZapHandle(morkEnv* ev, morkHandleFace* ioHandle) {
-  if (ioHandle) {
-    morkLink* handleLink = (morkLink*)ioHandle;
-    mPool_FreeHandleFrames.AddLast(handleLink);
-    ++mPool_FreeFramesCount;
-    // lets free all handles to track down leaks
-    // - uncomment out next 3 lines, comment out above 2
-    //      nsIMdbHeap* heap = mPool_Heap;
-    //      nsIMdbEnv* mev = ev->AsMdbEnv();
-    //      heap->Free(mev, handleLink);
-  }
-}
 
 // alloc and free individual instances of rows:
 morkRow* morkPool::NewRow(morkEnv* ev,

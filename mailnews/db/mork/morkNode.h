@@ -47,7 +47,6 @@
 #define morkUsage_kStack 's'
 #define morkUsage_kMember 'm'
 #define morkUsage_kGlobal 'g'
-#define morkUsage_kPool 'p'
 #define morkUsage_kNone 'n'
 
 class morkUsage {
@@ -70,14 +69,12 @@ class morkUsage {
   static const morkUsage& kStack;   // morkUsage_kStack
   static const morkUsage& kMember;  // morkUsage_kMember
   static const morkUsage& kGlobal;  // morkUsage_kGlobal
-  static const morkUsage& kPool;    // morkUsage_kPool
   static const morkUsage& kNone;    // morkUsage_kNone
 
   static const morkUsage& GetHeap();    // kHeap, safe at static init time
   static const morkUsage& GetStack();   // kStack, safe at static init time
   static const morkUsage& GetMember();  // kMember, safe at static init time
   static const morkUsage& GetGlobal();  // kGlobal, safe at static init time
-  static const morkUsage& GetPool();    // kPool, safe at static init time
   static const morkUsage& GetNone();    // kNone, safe at static init time
 };
 
@@ -124,8 +121,7 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
   mork_uses mNode_Uses;  // refcount for strong refs
   mork_refs mNode_Refs;  // refcount for strong refs + weak refs
 
- protected:  // special case empty construction for morkHandleFrame
-  friend class morkHandleFrame;
+ protected:
   morkNode() {}
 
  public:  // inlines for weird mNode_Mutable and mNode_Load constants

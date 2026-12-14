@@ -95,7 +95,7 @@ morkFactory::morkFactory(nsIMdbHeap* ioHeap)
 /*public non-poly*/
 morkFactory::morkFactory(morkEnv* ev, /*i*/
                          const morkUsage& inUsage, nsIMdbHeap* ioHeap)
-    : morkObject(ev, inUsage, ioHeap, morkColor_kNone, (morkHandle*)0),
+    : morkObject(ev, inUsage, ioHeap, morkColor_kNone),
       mFactory_Env(morkUsage::kMember, (nsIMdbHeap*)0, this, ioHeap),
       mFactory_Heap() {
   if (ev->Good()) {

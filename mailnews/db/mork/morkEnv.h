@@ -67,7 +67,6 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   // mork_refs      mNode_Refs;     // refcount for strong refs + weak refs
 
   // mork_color   mBead_Color;   // ID for this bead
-  // morkHandle*  mObject_Handle;  // weak ref to handle for this object
 
  public:  // state is public because the entire Mork system is private
   morkFactory* mEnv_Factory;  // NON-refcounted factory
@@ -75,8 +74,6 @@ class morkEnv : public morkObject, public nsIMdbEnv {
 
   nsIMdbEnv* mEnv_SelfAsMdbEnv;
   nsIMdbErrorHook* mEnv_ErrorHook;
-
-  morkPool* mEnv_HandlePool;  // pool for reusing handles
 
   mork_u2 mEnv_ErrorCount;
   mork_u2 mEnv_WarningCount;
@@ -153,14 +150,6 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   void StringToYarn(const PathChar* inString, mdbYarn* outYarn);
 
  public:  // other env methods
-  morkHandleFace* NewHandle(mork_size inSize) {
-    return mEnv_HandlePool->NewHandle(this, inSize, (morkZone*)0);
-  }
-
-  void ZapHandle(morkHandleFace* ioHandle) {
-    mEnv_HandlePool->ZapHandle(this, ioHandle);
-  }
-
   void EnableAutoClear() { mEnv_AutoClear = morkAble_kEnabled; }
   void DisableAutoClear() { mEnv_AutoClear = morkAble_kDisabled; }
 

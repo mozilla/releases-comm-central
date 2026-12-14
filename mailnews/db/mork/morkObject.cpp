@@ -22,10 +22,6 @@
 #  include "morkObject.h"
 #endif
 
-#ifndef _MORKHANDLE_
-#  include "morkHandle.h"
-#endif
-
 #include "nsCOMPtr.h"
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
@@ -49,26 +45,22 @@ NS_IMPL_ISUPPORTS(morkObject, nsIMdbObject)
 morkObject::~morkObject()  // assert CloseObject() executed earlier
 {
   if (!IsShutNode()) CloseMorkNode(this->mMorkEnv);
-  MORK_ASSERT(mObject_Handle == 0);
 }
 
 /*public non-poly*/
 morkObject::morkObject(const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                        mork_color inBeadColor)
-    : morkBead(inUsage, ioHeap, inBeadColor), mObject_Handle(0) {
+    : morkBead(inUsage, ioHeap, inBeadColor) {
   mMorkEnv = nullptr;
 }
 
 /*public non-poly*/
 morkObject::morkObject(morkEnv* ev, const morkUsage& inUsage,
-                       nsIMdbHeap* ioHeap, mork_color inBeadColor,
-                       morkHandle* ioHandle)
-    : morkBead(ev, inUsage, ioHeap, inBeadColor), mObject_Handle(0) {
+                       nsIMdbHeap* ioHeap, mork_color inBeadColor)
+    : morkBead(ev, inUsage, ioHeap, inBeadColor) {
   mMorkEnv = ev;
   if (ev->Good()) {
-    if (ioHandle) morkHandle::SlotWeakHandle(ioHandle, ev, &mObject_Handle);
-
-    if (ev->Good()) mNode_Derived = morkDerived_kObject;
+    mNode_Derived = morkDerived_kObject;
   }
 }
 
@@ -77,9 +69,6 @@ morkObject::morkObject(morkEnv* ev, const morkUsage& inUsage,
 {
   if (this->IsNode()) {
     if (!this->IsShutNode()) {
-      if (mObject_Handle)
-        morkHandle::SlotWeakHandle((morkHandle*)0L, ev, &mObject_Handle);
-
       mBead_Color = 0;  // this->CloseBead(ev);
       this->MarkShut();
     }
@@ -166,10 +155,5 @@ morkObject::IsFrozenMdbObject(nsIMdbEnv* mev, mdb_bool* outIsReadonly) {
   *outIsReadonly = IsFrozen();
   return NS_OK;
 }
-
-// void morkObject::NewNilHandleError(morkEnv* ev) // mObject_Handle is nil
-//{
-//  ev->NewError("nil mObject_Handle");
-//}
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

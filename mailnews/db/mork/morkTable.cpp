@@ -82,7 +82,7 @@ morkTable::morkTable(
     nsIMdbHeap* ioSlotHeap, morkRowSpace* ioRowSpace,
     const mdbOid* inOptionalMetaRowOid,  // can be nil to avoid specifying
     mork_tid inTid, mork_kind inKind, mork_bool inMustBeUnique)
-    : morkObject(ev, inUsage, ioHeap, (mork_color)inTid, (morkHandle*)0),
+    : morkObject(ev, inUsage, ioHeap, (mork_color)inTid),
       mTable_Store(0),
       mTable_RowSpace(0),
       mTable_MetaRow(0)

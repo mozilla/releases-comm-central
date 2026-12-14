@@ -145,7 +145,7 @@ morkStore::morkStore(
     morkFactory* inFactory,  // the factory for this
     nsIMdbHeap* ioPortHeap   // the heap to hold all content in the port
     )
-    : morkObject(ev, inUsage, ioNodeHeap, morkColor_kNone, (morkHandle*)0),
+    : morkObject(ev, inUsage, ioNodeHeap, morkColor_kNone),
       mPort_Env(ev),
       mPort_Factory(0),
       mPort_Heap(0),

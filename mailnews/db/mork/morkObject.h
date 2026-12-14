@@ -51,8 +51,6 @@ class morkObject : public morkBead, public nsIMdbObject {
   // mork_color      mBead_Color;   // ID for this bead
 
  public:  // state is public because the entire Mork system is private
-  morkHandle* mObject_Handle;  // weak ref to handle for this object
-
   morkEnv* mMorkEnv;  // weak ref to environment this object created in.
 
   // { ===== begin morkNode interface =====
@@ -113,9 +111,8 @@ class morkObject : public morkBead, public nsIMdbObject {
 
  public:  // morkEnv construction & destruction
   morkObject(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
-             mork_color inBeadColor,
-             morkHandle* ioHandle);  // ioHandle can be nil
-  void CloseObject(morkEnv* ev);     // called by CloseMorkNode();
+             mork_color inBeadColor);
+  void CloseObject(morkEnv* ev);  // called by CloseMorkNode();
 
  private:  // copying is not allowed
   morkObject(const morkObject& other);
@@ -126,8 +123,6 @@ class morkObject : public morkBead, public nsIMdbObject {
     return IsNode() && mNode_Derived == morkDerived_kObject;
   }
   // } ===== end morkNode methods =====
-
-  // void NewNilHandleError(morkEnv* ev); // mObject_Handle is nil
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
   static void SlotWeakObject(morkObject* me, morkEnv* ev, morkObject** ioSlot) {

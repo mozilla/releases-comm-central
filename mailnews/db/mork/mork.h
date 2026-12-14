@@ -212,9 +212,6 @@ class morkCursor;
 class morkEnv;
 class morkFactory;
 class morkFile;
-class morkHandle;
-class morkHandleFace;  // just an opaque cookie type
-class morkHandleFrame;
 class morkHashArrays;
 class morkMap;
 class morkNode;
