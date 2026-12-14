@@ -1374,8 +1374,11 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
       fields->SetContentLanguage(contentLanguage);
     }
 
-    draftInfo = MimeHeaders_get(mdd->headers, HEADER_X_MOZILLA_DRAFT_INFO,
-                                false, false);
+    bool isDraftOrTemplate = IsDraftOrTemplateMessage(mdd->origMsgHdr);
+    if (isDraftOrTemplate) {
+      draftInfo = MimeHeaders_get(mdd->headers, HEADER_X_MOZILLA_DRAFT_INFO,
+                                  false, false);
+    }
 
     // We always preserve an existing message ID, if present, apart from some
     // exceptions.
@@ -1465,8 +1468,10 @@ static void mime_parse_stream_complete(nsMIMESession* stream) {
 
     // identity to prefer when opening the message in the compose window?
     nsAutoCString identityKey;
-    identityKey.Adopt(MimeHeaders_get(
-        mdd->headers, HEADER_X_MOZILLA_IDENTITY_KEY, false, false));
+    if (isDraftOrTemplate) {
+      identityKey.Adopt(MimeHeaders_get(
+          mdd->headers, HEADER_X_MOZILLA_IDENTITY_KEY, false, false));
+    }
     if (!identityKey.IsEmpty()) {
       nsCOMPtr<nsIMsgAccountManager> accountManager =
           mozilla::components::AccountManager::Service();
