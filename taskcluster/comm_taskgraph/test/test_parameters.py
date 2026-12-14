@@ -57,7 +57,6 @@ class TestCommParameters(unittest.TestCase):
         "release_history": {},
         "release_partners": [],
         "release_partner_config": None,
-        "release_partner_build_number": 1,
         "release_type": "release_type",
         "release_product": None,
         "repository_type": "hg",
