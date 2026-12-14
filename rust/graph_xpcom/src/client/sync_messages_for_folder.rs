@@ -119,7 +119,7 @@ impl DoSyncMessagesForFolder<'_> {
                             .unwrap_or(0);
                         let message_id = message.outlook_item.entity.id.required("message id")?;
                         deletion_candidates.remove(&message_id);
-                        let is_read = message.is_read.required("message is_read")?;
+                        let is_read = message.is_read.flatten().unwrap_or(true);
                         let is_flagged = matches!(
                             message.flag,
                             Some(FollowupFlag {
