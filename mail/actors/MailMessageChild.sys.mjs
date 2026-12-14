@@ -206,7 +206,7 @@ export class MailMessageObserverChild extends JSProcessActorChild {
   }
 
   onCreated(docShell) {
-    if (docShell.name != "messagepane") {
+    if (docShell.name && docShell.name != "messagepane") {
       return;
     }
 
