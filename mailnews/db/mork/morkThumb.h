@@ -86,18 +86,11 @@ class morkThumb : public morkObject, public nsIMdbThumb {
   morkThumb& operator=(const morkThumb& other);
   virtual ~morkThumb();  // assert that CloseThumb() executed earlier
 
- public:  // dynamic type identification
-  mork_bool IsThumb() const {
-    return IsNode() && mNode_Derived == morkDerived_kThumb;
-  }
   // } ===== end morkNode methods =====
 
  public:  // typing
-  static void NonThumbTypeError(morkEnv* ev);
   static void UnsupportedThumbMagicError(morkEnv* ev);
 
-  static void NilThumbStoreError(morkEnv* ev);
-  static void NilThumbFileError(morkEnv* ev);
   static void NilThumbWriterError(morkEnv* ev);
   static void NilThumbBuilderError(morkEnv* ev);
 
@@ -126,15 +119,6 @@ class morkThumb : public morkObject, public nsIMdbThumb {
   void DoMore(morkEnv* ev, mdb_count* outTotal, mdb_count* outCurrent,
               mdb_bool* outDone, mdb_bool* outBroken);
   // } ===== end non-poly methods imitating nsIMdbThumb =====
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakThumb(morkThumb* me, morkEnv* ev, morkThumb** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongThumb(morkThumb* me, morkEnv* ev, morkThumb** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

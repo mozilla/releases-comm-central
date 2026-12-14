@@ -240,9 +240,8 @@ class morkZone : public morkNode, public nsIMdbHeap {
   void* ZoneNewChip(morkEnv* ev, mdb_size inSize);  // alloc
 
  public:  // ...but runs do indeed know how big they are
-  void* ZoneNewRun(morkEnv* ev, mdb_size inSize);                    // alloc
-  void ZoneZapRun(morkEnv* ev, void* ioRunBody);                     // free
-  void* ZoneGrowRun(morkEnv* ev, void* ioRunBody, mdb_size inSize);  // realloc
+  void* ZoneNewRun(morkEnv* ev, mdb_size inSize);  // alloc
+  void ZoneZapRun(morkEnv* ev, void* ioRunBody);   // free
 
   // } ===== end morkZone methods =====
 

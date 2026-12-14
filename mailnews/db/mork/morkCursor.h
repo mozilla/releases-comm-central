@@ -51,23 +51,7 @@ class morkCursor : public morkObject {  // collection iterator
  private:  // copying is not allowed
   morkCursor(const morkCursor& other);
   morkCursor& operator=(const morkCursor& other);
-
- public:  // dynamic type identification
-  mork_bool IsCursor() const {
-    return IsNode() && mNode_Derived == morkDerived_kCursor;
-  }
   // } ===== end morkNode methods =====
-
- public:  // other cursor methods
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakCursor(morkCursor* me, morkEnv* ev, morkCursor** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongCursor(morkCursor* me, morkEnv* ev,
-                               morkCursor** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

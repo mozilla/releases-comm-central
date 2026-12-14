@@ -215,7 +215,6 @@ class morkWriter : public morkNode {  // row iterator
 
  public:  // inlines
   mork_bool DidStartDict() const { return mWriter_DidStartDict; }
-  mork_bool DidEndDict() const { return mWriter_DidEndDict; }
 
   void IndentAsNeeded(morkEnv* ev, mork_size inDepth) {
     if (mWriter_LineSize > mWriter_MaxIndent)
@@ -299,11 +298,6 @@ class morkWriter : public morkNode {  // row iterator
   // implies that escaped line breaks will make the size value smaller
   // than the entire yarn's size, since only part goes on a last line).
 
-  mork_size WriteAtom(morkEnv* ev, const morkAtom* inAtom);
-  // return number of atom bytes written on the current line (which
-  // implies that escaped line breaks will make the size value smaller
-  // than the entire atom's size, since only part goes on a last line).
-
   void WriteAllStoreTables(morkEnv* ev);
   void WriteAtomSpaceAsDict(morkEnv* ev, morkAtomSpace* ioSpace);
 
@@ -320,10 +314,6 @@ class morkWriter : public morkNode {  // row iterator
   void EndTable(morkEnv* ev);
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakWriter(morkWriter* me, morkEnv* ev, morkWriter** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongWriter(morkWriter* me, morkEnv* ev,
                                morkWriter** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);

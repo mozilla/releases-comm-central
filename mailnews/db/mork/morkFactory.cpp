@@ -138,10 +138,6 @@ morkEnv* morkFactory::GetInternalFactoryEnv(nsresult* outErr) {
   return outEnv;
 }
 
-void morkFactory::NonFactoryTypeError(morkEnv* ev) {
-  ev->NewError("non morkFactory");
-}
-
 NS_IMETHODIMP
 morkFactory::OpenOldFile(nsIMdbEnv* mev, nsIMdbHeap* ioHeap,
                          const PathChar* inFilePath, mork_bool inFrozen,

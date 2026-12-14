@@ -921,10 +921,6 @@ void morkParser::ReadMeta(morkEnv* ev, int inEndMeta)
   ev->NewError("unexpected byte in meta");
 }
 
-/*static*/ void morkParser::NonParserTypeError(morkEnv* ev) {
-  ev->NewError("non morkParser");
-}
-
 mork_bool morkParser::MatchPattern(morkEnv* ev, const char* inPattern) {
   // if an error occurs, we want original inPattern in the debugger:
   const char* pattern = inPattern;  // mutable copy of pointer
@@ -1117,47 +1113,6 @@ void morkParser::ReadDict(morkEnv* ev)
     mParser_State = morkParser_kBrokenState;
   else if (c == EOF)
     mParser_State = morkParser_kDoneState;
-}
-
-void morkParser::EndSpanOnThisByte(morkEnv* mev, morkSpan* ioSpan) {
-  mork_pos here;
-  nsIMdbEnv* ev = mev->AsMdbEnv();
-  nsresult rv = mParser_Stream->Tell(ev, &here);
-  if (NS_SUCCEEDED(rv) && mev->Good()) {
-    this->SetHerePos(here);
-    ioSpan->SetEndWithEnd(mParser_PortSpan);
-  }
-}
-
-void morkParser::EndSpanOnLastByte(morkEnv* mev, morkSpan* ioSpan) {
-  mork_pos here;
-  nsIMdbEnv* ev = mev->AsMdbEnv();
-  nsresult rv = mParser_Stream->Tell(ev, &here);
-  if (NS_SUCCEEDED(rv) && mev->Good()) {
-    if (here > 0)
-      --here;
-    else
-      here = 0;
-
-    this->SetHerePos(here);
-    ioSpan->SetEndWithEnd(mParser_PortSpan);
-  }
-}
-
-void morkParser::StartSpanOnLastByte(morkEnv* mev, morkSpan* ioSpan) {
-  mork_pos here;
-  nsIMdbEnv* ev = mev->AsMdbEnv();
-  nsresult rv = mParser_Stream->Tell(ev, &here);
-  if (NS_SUCCEEDED(rv) && mev->Good()) {
-    if (here > 0)
-      --here;
-    else
-      here = 0;
-
-    this->SetHerePos(here);
-    ioSpan->SetStartWithEnd(mParser_PortSpan);
-    ioSpan->SetEndWithEnd(mParser_PortSpan);
-  }
 }
 
 void morkParser::StartSpanOnThisByte(morkEnv* mev, morkSpan* ioSpan) {

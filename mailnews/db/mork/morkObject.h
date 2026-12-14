@@ -90,18 +90,9 @@ class morkObject : public morkBead, public nsIMdbObject {
  private:  // copying is not allowed
   morkObject(const morkObject& other);
   morkObject& operator=(const morkObject& other);
-
- public:  // dynamic type identification
-  mork_bool IsObject() const {
-    return IsNode() && mNode_Derived == morkDerived_kObject;
-  }
   // } ===== end morkNode methods =====
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakObject(morkObject* me, morkEnv* ev, morkObject** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongObject(morkObject* me, morkEnv* ev,
                                morkObject** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);

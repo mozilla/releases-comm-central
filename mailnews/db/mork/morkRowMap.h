@@ -35,11 +35,6 @@ class morkRowMap : public morkMap {  // for mapping row IDs to rows
   morkRowMap(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
              nsIMdbHeap* ioSlotHeap, mork_size inSlots);
   void CloseRowMap(morkEnv* ev);  // called by CloseMorkNode();
-
- public:  // dynamic type identification
-  mork_bool IsRowMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kRowMap;
-  }
   // } ===== end morkNode methods =====
 
   // { ===== begin morkMap poly interface =====
@@ -56,9 +51,6 @@ class morkRowMap : public morkMap {  // for mapping row IDs to rows
   mork_bool AddRow(morkEnv* ev, morkRow* ioRow);
   // AddRow() returns ev->Good()
 
-  morkRow* CutOid(morkEnv* ev, const mdbOid* inOid);
-  // CutRid() returns the row removed equal to inRid, if there was one
-
   morkRow* CutRow(morkEnv* ev, const morkRow* ioRow);
   // CutRow() returns the row removed equal to ioRow, if there was one
 
@@ -71,10 +63,6 @@ class morkRowMap : public morkMap {  // for mapping row IDs to rows
   // note the rows are owned elsewhere, usually by morkRowSpace
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakRowMap(morkRowMap* me, morkEnv* ev, morkRowMap** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongRowMap(morkRowMap* me, morkEnv* ev,
                                morkRowMap** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
@@ -97,10 +85,6 @@ class morkRowMapIter : public morkMapIter {  // typesafe wrapper class
 
   mork_change* NextRow(morkEnv* ev, morkRow** outRowPtr) {
     return this->Next(ev, outRowPtr, /*val*/ (void*)0);
-  }
-
-  mork_change* HereRow(morkEnv* ev, morkRow** outRowPtr) {
-    return this->Here(ev, outRowPtr, /*val*/ (void*)0);
   }
 
   mork_change* CutHereRow(morkEnv* ev, morkRow** outRowPtr) {

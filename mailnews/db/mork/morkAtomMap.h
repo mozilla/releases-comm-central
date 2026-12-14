@@ -42,10 +42,6 @@ class morkAtomAidMap : public morkMap {  // for mapping tokens to maps
                  nsIMdbHeap* ioSlotHeap);
   void CloseAtomAidMap(morkEnv* ev);  // called by CloseMorkNode();
 
- public:  // dynamic type identification
-  mork_bool IsAtomAidMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kAtomAidMap;
-  }
   // } ===== end morkNode methods =====
 
  public:
@@ -63,9 +59,6 @@ class morkAtomAidMap : public morkMap {  // for mapping tokens to maps
   mork_bool AddAtom(morkEnv* ev, morkBookAtom* ioAtom);
   // AddAtom() returns ev->Good()
 
-  morkBookAtom* CutAtom(morkEnv* ev, const morkBookAtom* inAtom);
-  // CutAtom() returns the atom removed equal to inAtom, if there was one
-
   morkBookAtom* GetAtom(morkEnv* ev, const morkBookAtom* inAtom);
   // GetAtom() returns the atom equal to inAtom, or else nil
 
@@ -73,17 +66,6 @@ class morkAtomAidMap : public morkMap {  // for mapping tokens to maps
   // GetAid() returns the atom equal to inAid, or else nil
 
   // note the atoms are owned elsewhere, usually by morkAtomSpace
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakAtomAidMap(morkAtomAidMap* me, morkEnv* ev,
-                                 morkAtomAidMap** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongAtomAidMap(morkAtomAidMap* me, morkEnv* ev,
-                                   morkAtomAidMap** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 class morkAtomAidMapIter : public morkMapIter {  // typesafe wrapper class
@@ -104,14 +86,6 @@ class morkAtomAidMapIter : public morkMapIter {  // typesafe wrapper class
 
   mork_change* NextAtom(morkEnv* ev, morkBookAtom** outAtomPtr) {
     return this->Next(ev, outAtomPtr, /*val*/ (void*)0);
-  }
-
-  mork_change* HereAtom(morkEnv* ev, morkBookAtom** outAtomPtr) {
-    return this->Here(ev, outAtomPtr, /*val*/ (void*)0);
-  }
-
-  mork_change* CutHereAtom(morkEnv* ev, morkBookAtom** outAtomPtr) {
-    return this->CutHere(ev, outAtomPtr, /*val*/ (void*)0);
   }
 };
 
@@ -138,10 +112,6 @@ class morkAtomBodyMap : public morkMap {  // for mapping tokens to maps
                   nsIMdbHeap* ioSlotHeap);
   void CloseAtomBodyMap(morkEnv* ev);  // called by CloseMorkNode();
 
- public:  // dynamic type identification
-  mork_bool IsAtomBodyMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kAtomBodyMap;
-  }
   // } ===== end morkNode methods =====
 
  public:
@@ -159,53 +129,10 @@ class morkAtomBodyMap : public morkMap {  // for mapping tokens to maps
   mork_bool AddAtom(morkEnv* ev, morkBookAtom* ioAtom);
   // AddAtom() returns ev->Good()
 
-  morkBookAtom* CutAtom(morkEnv* ev, const morkBookAtom* inAtom);
-  // CutAtom() returns the atom removed equal to inAtom, if there was one
-
   morkBookAtom* GetAtom(morkEnv* ev, const morkBookAtom* inAtom);
   // GetAtom() returns the atom equal to inAtom, or else nil
 
   // note the atoms are owned elsewhere, usually by morkAtomSpace
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakAtomBodyMap(morkAtomBodyMap* me, morkEnv* ev,
-                                  morkAtomBodyMap** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongAtomBodyMap(morkAtomBodyMap* me, morkEnv* ev,
-                                    morkAtomBodyMap** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-};
-
-class morkAtomBodyMapIter : public morkMapIter {  // typesafe wrapper class
-
- public:
-  morkAtomBodyMapIter(morkEnv* ev, morkAtomBodyMap* ioMap)
-      : morkMapIter(ev, ioMap) {}
-
-  morkAtomBodyMapIter() : morkMapIter() {}
-
-  void InitAtomBodyMapIter(morkEnv* ev, morkAtomBodyMap* ioMap) {
-    this->InitMapIter(ev, ioMap);
-  }
-
-  mork_change* FirstAtom(morkEnv* ev, morkBookAtom** outAtomPtr) {
-    return this->First(ev, outAtomPtr, /*val*/ (void*)0);
-  }
-
-  mork_change* NextAtom(morkEnv* ev, morkBookAtom** outAtomPtr) {
-    return this->Next(ev, outAtomPtr, /*val*/ (void*)0);
-  }
-
-  mork_change* HereAtom(morkEnv* ev, morkBookAtom** outAtomPtr) {
-    return this->Here(ev, outAtomPtr, /*val*/ (void*)0);
-  }
-
-  mork_change* CutHereAtom(morkEnv* ev, morkBookAtom** outAtomPtr) {
-    return this->CutHere(ev, outAtomPtr, /*val*/ (void*)0);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
@@ -224,13 +151,6 @@ class morkAtomRowMap : public morkIntMap {  // for mapping atoms to rows
   morkAtomRowMap(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
                  nsIMdbHeap* ioSlotHeap, mork_column inIndexColumn);
 
- public:  // adding and cutting from morkRow instance candidate
-  void AddRow(morkEnv* ev, morkRow* ioRow);
-  // add ioRow only if it contains a cell in mAtomRowMap_IndexColumn.
-
-  void CutRow(morkEnv* ev, morkRow* ioRow);
-  // cut ioRow only if it contains a cell in mAtomRowMap_IndexColumn.
-
  public:  // other map methods
   mork_bool AddAid(morkEnv* ev, mork_aid inAid, morkRow* ioRow) {
     return this->AddInt(ev, inAid, ioRow);
@@ -247,52 +167,10 @@ class morkAtomRowMap : public morkIntMap {  // for mapping atoms to rows
   }
   // Note the returned space does NOT have an increase in refcount for this.
 
- public:  // dynamic type identification
-  mork_bool IsAtomRowMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kAtomRowMap;
-  }
-
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakAtomRowMap(morkAtomRowMap* me, morkEnv* ev,
-                                 morkAtomRowMap** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongAtomRowMap(morkAtomRowMap* me, morkEnv* ev,
                                    morkAtomRowMap** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-};
-
-class morkAtomRowMapIter : public morkMapIter {  // typesafe wrapper class
-
- public:
-  morkAtomRowMapIter(morkEnv* ev, morkAtomRowMap* ioMap)
-      : morkMapIter(ev, ioMap) {}
-
-  morkAtomRowMapIter() : morkMapIter() {}
-  void InitAtomRowMapIter(morkEnv* ev, morkAtomRowMap* ioMap) {
-    this->InitMapIter(ev, ioMap);
-  }
-
-  mork_change* FirstAtomAndRow(morkEnv* ev, morkAtom** outAtom,
-                               morkRow** outRow) {
-    return this->First(ev, outAtom, outRow);
-  }
-
-  mork_change* NextAtomAndRow(morkEnv* ev, morkAtom** outAtom,
-                              morkRow** outRow) {
-    return this->Next(ev, outAtom, outRow);
-  }
-
-  mork_change* HereAtomAndRow(morkEnv* ev, morkAtom** outAtom,
-                              morkRow** outRow) {
-    return this->Here(ev, outAtom, outRow);
-  }
-
-  mork_change* CutHereAtomAndRow(morkEnv* ev, morkAtom** outAtom,
-                                 morkRow** outRow) {
-    return this->CutHere(ev, outAtom, outRow);
   }
 };
 

@@ -15,13 +15,11 @@
 #define morkAtom_kForeverCellUses 0x0FF /* max for 8-bit integer */
 #define morkAtom_kMaxCellUses 0x07F     /* max for 7-bit integer */
 
-#define morkAtom_kKindWeeAnon 'a'  /* means morkWeeAnonAtom subclass */
-#define morkAtom_kKindBigAnon 'A'  /* means morkBigAnonAtom subclass */
-#define morkAtom_kKindWeeBook 'b'  /* means morkWeeBookAtom subclass */
-#define morkAtom_kKindBigBook 'B'  /* means morkBigBookAtom subclass */
-#define morkAtom_kKindFarBook 'f'  /* means morkFarBookAtom subclass */
-#define morkAtom_kKindRowOid 'r'   /* means morkOidAtom subclass */
-#define morkAtom_kKindTableOid 't' /* means morkOidAtom subclass */
+#define morkAtom_kKindWeeAnon 'a' /* means morkWeeAnonAtom subclass */
+#define morkAtom_kKindBigAnon 'A' /* means morkBigAnonAtom subclass */
+#define morkAtom_kKindWeeBook 'b' /* means morkWeeBookAtom subclass */
+#define morkAtom_kKindBigBook 'B' /* means morkBigBookAtom subclass */
+#define morkAtom_kKindFarBook 'f' /* means morkFarBookAtom subclass */
 
 /*| Atom: .
 |*/
@@ -48,7 +46,6 @@ class morkAtom {  //
   void SetAtomClean() { mAtom_Change = morkChange_kNil; }
   void SetAtomDirty() { mAtom_Change = morkChange_kAdd; }
 
-  mork_bool IsAtomClean() const { return mAtom_Change == morkChange_kNil; }
   mork_bool IsAtomDirty() const { return mAtom_Change == morkChange_kAdd; }
 
  public:  // atom space scope if IsBook() is true, or else zero:
@@ -66,10 +63,6 @@ class morkAtom {  //
   mork_u1 AddCellUse(morkEnv* ev);
   mork_u1 CutCellUse(morkEnv* ev);
 
-  mork_bool IsCellUseForever() const {
-    return mAtom_CellUses == morkAtom_kForeverCellUses;
-  }
-
  private:  // warnings
   static void CellUsesUnderflowWarning(morkEnv* ev);
 
@@ -85,28 +78,6 @@ class morkAtom {  //
  private:  // copying is not allowed
   morkAtom(const morkAtom& other);
   morkAtom& operator=(const morkAtom& other);
-};
-
-/*| OidAtom: an atom that references a row or table by identity.
-|*/
-class morkOidAtom : public morkAtom {  //
-
-  // mork_u1       mAtom_Kind;      // identifies a specific atom subclass
-  // mork_u1       mAtom_CellUses;  // number of persistent uses in a cell
-  // mork_change   mAtom_Change;    // how has this atom been changed?
-  // mork_u1       mAtom_Size;      // NOT USED IN "BIG" format atoms
-
- public:
-  mdbOid mOidAtom_Oid;  // identity of referenced object
-
- public:  // empty construction does nothing
-  morkOidAtom() {}
-  void InitRowOidAtom(morkEnv* ev, const mdbOid& inOid);
-  void InitTableOidAtom(morkEnv* ev, const mdbOid& inOid);
-
- private:  // copying is not allowed
-  morkOidAtom(const morkOidAtom& other);
-  morkOidAtom& operator=(const morkOidAtom& other);
 };
 
 /*| WeeAnonAtom: an atom whose content immediately follows morkAtom slots
@@ -215,9 +186,6 @@ class morkBookAtom : public morkAtom {  //
   mork_u4 HashFormAndBody(morkEnv* ev) const;
   mork_bool EqualFormAndBody(morkEnv* ev, const morkBookAtom* inAtom) const;
 
- public:  // separation from containing space
-  void CutBookAtomFromSpace(morkEnv* ev);
-
  private:  // copying is not allowed
   morkBookAtom(const morkBookAtom& other);
   morkBookAtom& operator=(const morkBookAtom& other);
@@ -321,37 +289,6 @@ class morkBigBookAtom : public morkBookAtom {  //
  private:  // copying is not allowed
   morkBigBookAtom(const morkBigBookAtom& other);
   morkBigBookAtom& operator=(const morkBigBookAtom& other);
-};
-
-/*| MaxBookAtom: .
-|*/
-class morkMaxBookAtom : public morkBigBookAtom {  //
-
-  // mork_u1       mAtom_Kind;      // identifies a specific atom subclass
-  // mork_u1       mAtom_CellUses;  // number of persistent uses in a cell
-  // mork_change   mAtom_Change;    // how has this atom been changed?
-  // mork_u1       mAtom_Size;      // NOT USED IN "BIG" format atoms
-
-  // morkAtomSpace* mBookAtom_Space; // mBookAtom_Space->SpaceScope() is scope
-  // mork_aid       mBookAtom_Id;    // identity token for this shared atom
-
-  // mork_cscode   mBigBookAtom_Form;      // charset format encoding
-  // mork_size     mBigBookAtom_Size;      // size of content vector
-  // mork_u1       mBigBookAtom_Body[ 1 ]; // 1st byte of immed content vector
-
- public:
-  mork_u1 mMaxBookAtom_Body[morkBookAtom_kMaxBodySize + 3];  // max bytes
-
- public:  // empty construction does nothing
-  morkMaxBookAtom() {}
-  void InitMaxBookAtom(morkEnv* ev, const morkBuf& inBuf, mork_cscode inForm,
-                       morkAtomSpace* ioSpace, mork_aid inAid) {
-    this->InitBigBookAtom(ev, inBuf, inForm, ioSpace, inAid);
-  }
-
- private:  // copying is not allowed
-  morkMaxBookAtom(const morkMaxBookAtom& other);
-  morkMaxBookAtom& operator=(const morkMaxBookAtom& other);
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

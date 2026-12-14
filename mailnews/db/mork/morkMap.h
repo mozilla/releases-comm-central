@@ -247,9 +247,6 @@ class morkMap : public morkNode {
 
   morkAssoc* mMap_FreeList;  // list of unused mMap_Assocs array slots
 
- public:  // getters (morkProbeMap compatibility)
-  mork_fill MapFill() const { return mMap_Fill; }
-
   // { ===== begin morkNode interface =====
  public:                                             // morkNode virtual methods
   virtual void CloseMorkNode(morkEnv* ev) override;  // CloseMap() only if open
@@ -262,10 +259,6 @@ class morkMap : public morkNode {
 
   void CloseMap(morkEnv* ev);  // called by
 
- public:  // dynamic type identification
-  mork_bool IsMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kMap;
-  }
   // } ===== end morkNode methods =====
 
  public:             // poly map hash table methods
@@ -366,20 +359,9 @@ class morkMap : public morkNode {
   mork_bool Get(morkEnv* ev, const void* inKey, void* outKey, void* outVal,
                 mork_change** outChange);
 
-  mork_num CutAll(morkEnv* ev);
-
  private:  // copying is not allowed
   morkMap(const morkMap& other);
   morkMap& operator=(const morkMap& other);
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakMap(morkMap* me, morkEnv* ev, morkMap** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongMap(morkMap* me, morkEnv* ev, morkMap** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 /*| morkMapIter: an iterator for morkMap and subclasses.  This is not a node,
@@ -421,7 +403,6 @@ class morkMapIter {  // iterator for hash table map
 
   mork_change* First(morkEnv* ev, void* outKey, void* outVal);
   mork_change* Next(morkEnv* ev, void* outKey, void* outVal);
-  mork_change* Here(morkEnv* ev, void* outKey, void* outVal);
 
   mork_change* CutHere(morkEnv* ev, void* outKey, void* outVal);
 };

@@ -124,11 +124,6 @@ class morkStream /*d*/ : public morkFile { /* from Mithril's AgStream class */
  private:  // copying is not allowed
   morkStream(const morkStream& other);
   morkStream& operator=(const morkStream& other);
-
- public:  // dynamic type identification
-  mork_bool IsStream() const {
-    return IsNode() && mNode_Derived == morkDerived_kStream;
-  }
   // } ===== end morkNode methods =====
 
  public:  // typing
@@ -182,20 +177,8 @@ class morkStream /*d*/ : public morkFile { /* from Mithril's AgStream class */
   void NewCantWriteSourceError(morkEnv* ev) const;
   void NewPosBeyondEofError(morkEnv* ev) const;
 
-  nsIMdbFile* GetStreamContentFile() const { return mStream_ContentFile; }
-  mork_size GetStreamBufferSize() const { return mStream_BufSize; }
-
   mork_size PutIndent(morkEnv* ev, mork_count inDepth);
   // PutIndent() puts a linebreak, and then
-  // "indents" by inDepth, and returns the line length after indentation.
-
-  mork_size PutByteThenIndent(morkEnv* ev, int inByte, mork_count inDepth);
-  // PutByteThenIndent() puts the byte, then a linebreak, and then
-  // "indents" by inDepth, and returns the line length after indentation.
-
-  mork_size PutStringThenIndent(morkEnv* ev, const char* inString,
-                                mork_count inDepth);
-  // PutStringThenIndent() puts the string, then a linebreak, and then
   // "indents" by inDepth, and returns the line length after indentation.
 
   mork_size PutString(morkEnv* ev, const char* inString);
@@ -231,10 +214,6 @@ class morkStream /*d*/ : public morkFile { /* from Mithril's AgStream class */
   mork_size PutLineBreak(morkEnv* ev);
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakStream(morkStream* me, morkEnv* ev, morkStream** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongStream(morkStream* me, morkEnv* ev,
                                morkStream** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);

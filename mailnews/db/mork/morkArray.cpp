@@ -97,10 +97,6 @@ morkArray::morkArray(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap,
 // } ===== end morkNode methods =====
 // ````` ````` ````` ````` `````
 
-/*static*/ void morkArray::NonArrayTypeError(morkEnv* ev) {
-  ev->NewError("non morkArray");
-}
-
 /*static*/ void morkArray::IndexBeyondEndError(morkEnv* ev) {
   ev->NewError("array index beyond end");
 }
@@ -165,17 +161,6 @@ void* morkArray::SafeAt(morkEnv* ev, mork_pos inPos) {
   return (void*)0;
 }
 
-void morkArray::SafeAtPut(morkEnv* ev, mork_pos inPos, void* ioSlot) {
-  if (mArray_Slots) {
-    if (inPos >= 0 && inPos < (mork_pos)mArray_Fill) {
-      mArray_Slots[inPos] = ioSlot;
-      ++mArray_Seed;
-    } else
-      this->IndexBeyondEndError(ev);
-  } else
-    this->NilSlotsAddressError(ev);
-}
-
 mork_pos morkArray::AppendSlot(morkEnv* ev, void* ioSlot) {
   mork_pos outPos = -1;
   if (mArray_Slots) {
@@ -190,25 +175,6 @@ mork_pos morkArray::AppendSlot(morkEnv* ev, void* ioSlot) {
     this->NilSlotsAddressError(ev);
 
   return outPos;
-}
-
-void morkArray::AddSlot(morkEnv* ev, mork_pos inPos, void* ioSlot) {
-  if (mArray_Slots) {
-    mork_fill fill = mArray_Fill;
-    if (this->Grow(ev, fill + 1)) {
-      void** slot = mArray_Slots;  // the slot vector
-      void** end = slot + fill;    // one past the last used array slot
-      slot += inPos;               // the slot to be added
-
-      while (--end >= slot)  // another slot to move upward?
-        end[1] = *end;
-
-      *slot = ioSlot;
-      mArray_Fill = fill + 1;
-      // note Grow() increments mArray_Seed
-    }
-  } else
-    this->NilSlotsAddressError(ev);
 }
 
 void morkArray::CutSlot(morkEnv* ev, mork_pos inPos) {

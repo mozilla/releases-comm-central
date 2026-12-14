@@ -48,7 +48,6 @@ class morkSpace : public morkBead {  //
 
  public:  // bead color setter & getter replace obsolete member mTable_Id:
   mork_tid SpaceScope() const { return mBead_Color; }
-  void SetSpaceScope(mork_scope inScope) { mBead_Color = inScope; }
 
  public:  // state is public because the entire Mork system is private
   morkStore* mSpace_Store;  // weak ref to containing store
@@ -60,10 +59,6 @@ class morkSpace : public morkBead {  //
 
  public:  // more specific dirty methods for space:
   void SetSpaceDirty() { this->SetNodeDirty(); }
-  void SetSpaceClean() { this->SetNodeClean(); }
-
-  mork_bool IsSpaceClean() const { return this->IsNodeClean(); }
-  mork_bool IsSpaceDirty() const { return this->IsNodeDirty(); }
 
   // { ===== begin morkNode interface =====
  public:                                    // morkNode virtual methods
@@ -78,10 +73,6 @@ class morkSpace : public morkBead {  //
             morkStore* ioStore, nsIMdbHeap* ioNodeHeap, nsIMdbHeap* ioSlotHeap);
   void CloseSpace(morkEnv* ev);  // called by CloseMorkNode();
 
- public:  // dynamic type identification
-  mork_bool IsSpace() const {
-    return IsNode() && mNode_Derived == morkDerived_kSpace;
-  }
   // } ===== end morkNode methods =====
 
  public:  // other space methods
@@ -91,15 +82,6 @@ class morkSpace : public morkBead {  //
   static void NilSpaceStoreError(morkEnv* ev);
 
   morkPool* GetSpaceStorePool() const;
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakSpace(morkSpace* me, morkEnv* ev, morkSpace** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongSpace(morkSpace* me, morkEnv* ev, morkSpace** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

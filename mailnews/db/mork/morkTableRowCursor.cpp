@@ -165,10 +165,6 @@ morkTableRowCursor::PrevRow(  // get row cells from table for cells already in
 
 // } ===== end nsIMdbTableRowCursor methods =====
 
-/*static*/ void morkTableRowCursor::NonTableRowCursorTypeError(morkEnv* ev) {
-  ev->NewError("non morkTableRowCursor");
-}
-
 mdb_pos morkTableRowCursor::NextRowOid(morkEnv* ev, mdbOid* outOid) {
   mdb_pos outPos = -1;
   (void)this->NextRow(ev, outOid, &outPos);

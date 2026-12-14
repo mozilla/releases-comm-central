@@ -131,20 +131,8 @@ morkThumb::DoMore(nsIMdbEnv* mev, mdb_count* outTotal, mdb_count* outCurrent,
 }
 // } ===== end nsIMdbThumb methods =====
 
-/*static*/ void morkThumb::NonThumbTypeError(morkEnv* ev) {
-  ev->NewError("non morkThumb");
-}
-
 /*static*/ void morkThumb::UnsupportedThumbMagicError(morkEnv* ev) {
   ev->NewError("unsupported mThumb_Magic");
-}
-
-/*static*/ void morkThumb::NilThumbStoreError(morkEnv* ev) {
-  ev->NewError("nil mThumb_Store");
-}
-
-/*static*/ void morkThumb::NilThumbFileError(morkEnv* ev) {
-  ev->NewError("nil mThumb_File");
 }
 
 /*static*/ void morkThumb::NilThumbWriterError(morkEnv* ev) {

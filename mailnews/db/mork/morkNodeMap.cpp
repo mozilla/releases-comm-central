@@ -100,15 +100,6 @@ mork_bool morkNodeMap::AddNode(morkEnv* ev, mork_token inToken,
   return ev->Good();
 }
 
-mork_bool morkNodeMap::CutNode(morkEnv* ev, mork_token inToken) {
-  morkNode* node = 0;  // old val in the map
-  mork_bool outCutNode = this->Cut(ev, &inToken,
-                                   /*key*/ (void*)0, &node, (mork_change**)0);
-  if (node) node->CutStrongRef(ev);
-
-  return outCutNode;
-}
-
 morkNode* morkNodeMap::GetNode(morkEnv* ev, mork_token inToken)
 // Note the returned node does NOT have an increase in refcount for this.
 {

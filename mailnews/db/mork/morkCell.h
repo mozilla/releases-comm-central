@@ -37,19 +37,9 @@ class morkCell {  // minimal cell format
     mCell_Atom = ioAtom;
   }
 
-  // note if ioAtom is non-nil, caller needs to call ioAtom->AddCellUse():
-  void Init(mork_column inCol, mork_change inChange, morkAtom* ioAtom) {
-    morkDelta_Init(mCell_Delta, inCol, inChange);
-    mCell_Atom = ioAtom;
-  }
-
   mork_column GetColumn() const { return morkDelta_Column(mCell_Delta); }
   mork_change GetChange() const { return morkDelta_Change(mCell_Delta); }
 
-  mork_bool IsCellClean() const { return GetChange() == morkChange_kNil; }
-  mork_bool IsCellDirty() const { return GetChange() != morkChange_kNil; }
-
-  void SetCellClean();  // set change to kNil
   void SetCellDirty();  // set change to kAdd
 
   void SetCellColumnDirty(mork_column inCol) {
@@ -78,9 +68,6 @@ class morkCell {  // minimal cell format
   //
   // Note that if ioAtom was just created, it typically has a zero use count
   // before calling SetAtom().  But use count is one higher after SetAtom().
-
-  void AliasYarn(morkEnv* ev, mdbYarn* outYarn) const;
-  void GetYarn(morkEnv* ev, mdbYarn* outYarn) const;
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

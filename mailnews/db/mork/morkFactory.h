@@ -155,7 +155,6 @@ class morkFactory : public morkObject, public nsIMdbFactory {  // nsIMdbObject
   // } ===== end morkNode methods =====
 
  public:  // other factory methods
-  void NonFactoryTypeError(morkEnv* ev);
   morkEnv* GetInternalFactoryEnv(nsresult* outErr);
   mork_bool CanOpenMorkTextFile(morkEnv* ev, nsIMdbFile* ioFile);
 
@@ -163,11 +162,6 @@ class morkFactory : public morkObject, public nsIMdbFactory {  // nsIMdbObject
   static void SlotWeakFactory(morkFactory* me, morkEnv* ev,
                               morkFactory** ioSlot) {
     morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongFactory(morkFactory* me, morkEnv* ev,
-                                morkFactory** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
   }
 };
 

@@ -189,24 +189,6 @@ mork_u1 morkAtom::CutCellUse(morkEnv* ev) {
   ev->NewError("atom mAtom_Size overflow");
 }
 
-void morkOidAtom::InitRowOidAtom(morkEnv* ev, const mdbOid& inOid) {
-  MORK_USED_1(ev);
-  mAtom_CellUses = 0;
-  mAtom_Kind = morkAtom_kKindRowOid;
-  mAtom_Change = morkChange_kNil;
-  mAtom_Size = 0;
-  mOidAtom_Oid = inOid;  // bitwise copy
-}
-
-void morkOidAtom::InitTableOidAtom(morkEnv* ev, const mdbOid& inOid) {
-  MORK_USED_1(ev);
-  mAtom_CellUses = 0;
-  mAtom_Kind = morkAtom_kKindTableOid;
-  mAtom_Change = morkChange_kNil;
-  mAtom_Size = 0;
-  mOidAtom_Oid = inOid;  // bitwise copy
-}
-
 void morkWeeAnonAtom::InitWeeAnonAtom(morkEnv* ev, const morkBuf& inBuf) {
   mAtom_Kind = 0;
   mAtom_Change = morkChange_kNil;
@@ -333,16 +315,6 @@ mork_bool morkBookAtom::EqualFormAndBody(morkEnv* ev,
     outEqual = (MORK_MEMCMP(body, thisBody, size) == 0);
 
   return outEqual;
-}
-
-void morkBookAtom::CutBookAtomFromSpace(morkEnv* ev) {
-  morkAtomSpace* space = mBookAtom_Space;
-  if (space) {
-    mBookAtom_Space = 0;
-    space->mAtomSpace_AtomBodies.CutAtom(ev, this);
-    space->mAtomSpace_AtomAids.CutAtom(ev, this);
-  } else
-    ev->NilPointerError();
 }
 
 morkWeeBookAtom::morkWeeBookAtom(mork_aid inAid) {

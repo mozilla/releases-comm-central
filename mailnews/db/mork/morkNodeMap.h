@@ -42,10 +42,6 @@ class morkNodeMap : public morkIntMap {  // for mapping tokens to nodes
               nsIMdbHeap* ioSlotHeap);
   void CloseNodeMap(morkEnv* ev);  // called by CloseMorkNode();
 
- public:  // dynamic type identification
-  mork_bool IsNodeMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kNodeMap;
-  }
   // } ===== end morkNode methods =====
 
   // { ===== begin morkMap poly interface =====
@@ -55,9 +51,6 @@ class morkNodeMap : public morkIntMap {  // for mapping tokens to nodes
  protected:  // we want all subclasses to provide typesafe wrappers:
   mork_bool AddNode(morkEnv* ev, mork_token inToken, morkNode* ioNode);
   // the AddNode() boolean return equals ev->Good().
-
-  mork_bool CutNode(morkEnv* ev, mork_token inToken);
-  // The CutNode() boolean return indicates whether removal happened.
 
   morkNode* GetNode(morkEnv* ev, mork_token inToken);
   // Note the returned node does NOT have an increase in refcount for this.
@@ -72,9 +65,6 @@ class morkNodeMapIter : public morkMapIter {  // typesafe wrapper class
   morkNodeMapIter(morkEnv* ev, morkNodeMap* ioMap) : morkMapIter(ev, ioMap) {}
 
   morkNodeMapIter() : morkMapIter() {}
-  void InitNodeMapIter(morkEnv* ev, morkNodeMap* ioMap) {
-    this->InitMapIter(ev, ioMap);
-  }
 
   mork_change* FirstNode(morkEnv* ev, mork_token* outToken,
                          morkNode** outNode) {
@@ -83,10 +73,6 @@ class morkNodeMapIter : public morkMapIter {  // typesafe wrapper class
 
   mork_change* NextNode(morkEnv* ev, mork_token* outToken, morkNode** outNode) {
     return this->Next(ev, outToken, outNode);
-  }
-
-  mork_change* HereNode(morkEnv* ev, mork_token* outToken, morkNode** outNode) {
-    return this->Here(ev, outToken, outNode);
   }
 
   mork_change* CutHereNode(morkEnv* ev, mork_token* outToken,

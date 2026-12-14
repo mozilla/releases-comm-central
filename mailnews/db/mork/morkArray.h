@@ -50,45 +50,24 @@ class morkArray : public morkNode {  // row iterator
  private:  // copying is not allowed
   morkArray(const morkArray& other);
   morkArray& operator=(const morkArray& other);
-
- public:  // dynamic type identification
-  mork_bool IsArray() const {
-    return IsNode() && mNode_Derived == morkDerived_kArray;
-  }
   // } ===== end morkNode methods =====
 
  public:  // typing & errors
-  static void NonArrayTypeError(morkEnv* ev);
   static void IndexBeyondEndError(morkEnv* ev);
   static void NilSlotsAddressError(morkEnv* ev);
   static void FillBeyondSizeError(morkEnv* ev);
 
  public:  // other table row cursor methods
-  mork_fill Length() const { return mArray_Fill; }
-  mork_size Capacity() const { return mArray_Size; }
-
   mork_bool Grow(morkEnv* ev, mork_size inNewSize);
   // Grow() returns true if capacity becomes >= inNewSize and ev->Good()
 
   void* At(mork_pos inPos) const { return mArray_Slots[inPos]; }
-  void AtPut(mork_pos inPos, void* ioSlot) { mArray_Slots[inPos] = ioSlot; }
 
   void* SafeAt(morkEnv* ev, mork_pos inPos);
-  void SafeAtPut(morkEnv* ev, mork_pos inPos, void* ioSlot);
 
   mork_pos AppendSlot(morkEnv* ev, void* ioSlot);
-  void AddSlot(morkEnv* ev, mork_pos inPos, void* ioSlot);
   void CutSlot(morkEnv* ev, mork_pos inPos);
   void CutAllSlots(morkEnv* ev);
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakArray(morkArray* me, morkEnv* ev, morkArray** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongArray(morkArray* me, morkEnv* ev, morkArray** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

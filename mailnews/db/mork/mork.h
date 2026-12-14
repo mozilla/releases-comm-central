@@ -216,7 +216,6 @@ class morkHashArrays;
 class morkMap;
 class morkNode;
 class morkObject;
-class morkOidAtom;
 class morkParser;
 class morkPool;
 class morkPlace;

@@ -76,10 +76,6 @@ class morkStore : public morkObject, public nsIMdbStore {
  public:                        // morkNode virtual methods
   void ClosePort(morkEnv* ev);  // called by CloseMorkNode();
 
- public:  // dynamic type identification
-  mork_bool IsPort() const {
-    return IsNode() && mNode_Derived == morkDerived_kPort;
-  }
   // } ===== end morkNode methods =====
 
  public:
@@ -402,9 +398,7 @@ class morkStore : public morkObject, public nsIMdbStore {
 
  public:  // more specific dirty methods for store:
   void SetStoreDirty() { this->SetNodeDirty(); }
-  void SetStoreClean() { this->SetNodeClean(); }
 
-  mork_bool IsStoreClean() const { return this->IsNodeClean(); }
   mork_bool IsStoreDirty() const { return this->IsNodeDirty(); }
 
  public:  // setting dirty based on CanDirty:
@@ -435,15 +429,12 @@ class morkStore : public morkObject, public nsIMdbStore {
   // true when mStore_CanWriteIncremental && store has file large enough
 
  public:  // lazy creation of members and nested row or atom spaces
-  morkAtomSpace* LazyGetOidAtomSpace(morkEnv* ev);
   morkAtomSpace* LazyGetGroundAtomSpace(morkEnv* ev);
   morkAtomSpace* LazyGetGroundColumnSpace(morkEnv* ev);
 
   morkStream* LazyGetInStream(morkEnv* ev);
   morkBuilder* LazyGetBuilder(morkEnv* ev);
   void ForgetBuilder(morkEnv* ev);
-
-  morkStream* LazyGetOutStream(morkEnv* ev);
 
   morkRowSpace* LazyGetRowSpace(morkEnv* ev, mdb_scope inRowScope);
   morkAtomSpace* LazyGetAtomSpace(morkEnv* ev, mdb_scope inAtomScope);
@@ -511,8 +502,6 @@ class morkStore : public morkObject, public nsIMdbStore {
   void TokenToString(morkEnv* ev, mdb_token inToken, mdbYarn* outTokenName);
 
   mork_bool MidToOid(morkEnv* ev, const morkMid& inMid, mdbOid* outOid);
-  mork_bool OidToYarn(morkEnv* ev, const mdbOid& inOid, mdbYarn* outYarn);
-  mork_bool MidToYarn(morkEnv* ev, const morkMid& inMid, mdbYarn* outYarn);
 
   morkBookAtom* MidToAtom(morkEnv* ev, const morkMid& inMid);
   morkRow* MidToRow(morkEnv* ev, const morkMid& inMid);

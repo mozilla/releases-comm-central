@@ -86,16 +86,6 @@ void morkRow::NoteRowCutCol(morkEnv* ev, mork_column inColumn) {
     this->ClearRowDelta();
 }
 
-void morkRow::NoteRowSetCol(morkEnv* ev, mork_column inColumn) {
-  if (!this->IsRowRewrite()) {
-    if (this->HasRowDelta())  // already have one change recorded?
-      this->SetRowRewrite();  // just plan to write all row cells
-    else
-      this->SetRowDelta(inColumn, morkChange_kSet);
-  } else
-    this->ClearRowDelta();
-}
-
 void morkRow::NoteRowSetAll(morkEnv* ev) {
   this->SetRowRewrite();  // just plan to write all row cells
   this->ClearRowDelta();
@@ -143,10 +133,6 @@ mork_u2 morkRow::CutRowGcUse(morkEnv* ev) {
 
 /*static*/ void morkRow::ZeroColumnError(morkEnv* ev) {
   ev->NewError(" zero mork_column");
-}
-
-/*static*/ void morkRow::NilCellsError(morkEnv* ev) {
-  ev->NewError("nil mRow_Cells");
 }
 
 void morkRow::InitRow(morkEnv* ev, const mdbOid* inOid, morkRowSpace* ioSpace,
@@ -473,25 +459,6 @@ mork_aid morkRow::GetCellAtomAid(morkEnv* ev, mdb_column inColumn) const
     this->NonRowTypeError(ev);
 
   return 0;
-}
-
-void morkRow::EmptyAllCells(morkEnv* ev) {
-  morkCell* cells = mRow_Cells;
-  if (cells) {
-    morkStore* store = this->GetRowSpaceStore(ev);
-    if (store) {
-      if (this->MaybeDirtySpaceStoreAndRow()) {
-        this->SetRowRewrite();
-        this->NoteRowSetAll(ev);
-      }
-      morkPool* pool = store->StorePool();
-      morkCell* end = cells + mRow_Length;
-      --cells;  // prepare for preincrement:
-      while (++cells < end) {
-        if (cells->mCell_Atom) cells->SetAtom(ev, (morkAtom*)0, pool);
-      }
-    }
-  }
 }
 
 void morkRow::cut_all_index_entries(morkEnv* ev) {

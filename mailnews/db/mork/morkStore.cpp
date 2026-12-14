@@ -372,13 +372,6 @@ morkFarBookAtom* morkStore::StageStringAsFarBookAtom(morkEnv* ev,
   return (morkFarBookAtom*)0;
 }
 
-morkAtomSpace* morkStore::LazyGetOidAtomSpace(morkEnv* ev) {
-  MORK_USED_1(ev);
-  if (!mStore_OidAtomSpace) {
-  }
-  return mStore_OidAtomSpace;
-}
-
 morkAtomSpace* morkStore::LazyGetGroundAtomSpace(morkEnv* ev) {
   if (!mStore_GroundAtomSpace) {
     mork_scope atomScope = morkStore_kValueSpaceScope;
@@ -430,23 +423,6 @@ morkStream* morkStore::LazyGetInStream(morkEnv* ev) {
       this->NilStoreFileError(ev);
   }
   return mStore_InStream;
-}
-
-morkStream* morkStore::LazyGetOutStream(morkEnv* ev) {
-  if (!mStore_OutStream) {
-    nsIMdbFile* file = mStore_File;
-    if (file) {
-      morkStream* stream = new (*mPort_Heap, ev)
-          morkStream(ev, morkUsage::kHeap, mPort_Heap, file,
-                     morkStore_kStreamBufSize, /*frozen*/ morkBool_kFalse);
-      if (stream) {
-        this->MaybeDirtyStore();
-        mStore_InStream = stream;  // transfer strong ref to this slot
-      }
-    } else
-      this->NilStoreFileError(ev);
-  }
-  return mStore_OutStream;
 }
 
 void morkStore::ForgetBuilder(morkEnv* ev) {
@@ -651,28 +627,6 @@ morkTable* morkStore::MidToTable(morkEnv* ev, const morkMid& inMid) {
   mdbOid tempOid;
   this->MidToOid(ev, inMid, &tempOid);
   return this->OidToTable(ev, &tempOid, /*metarow*/ (mdbOid*)0);
-}
-
-mork_bool morkStore::MidToYarn(morkEnv* ev, const morkMid& inMid,
-                               mdbYarn* outYarn) {
-  mdbOid tempOid;
-  this->MidToOid(ev, inMid, &tempOid);
-  return this->OidToYarn(ev, tempOid, outYarn);
-}
-
-mork_bool morkStore::OidToYarn(morkEnv* ev, const mdbOid& inOid,
-                               mdbYarn* outYarn) {
-  morkBookAtom* atom = 0;
-
-  morkAtomSpace* atomSpace =
-      mStore_AtomSpaces.GetAtomSpace(ev, inOid.mOid_Scope);
-  if (atomSpace) {
-    morkAtomAidMap* map = &atomSpace->mAtomSpace_AtomAids;
-    atom = map->GetAid(ev, (mork_aid)inOid.mOid_Id);
-  }
-  morkAtom::GetYarn(atom, outYarn);
-
-  return ev->Good();
 }
 
 morkBookAtom* morkStore::MidToAtom(morkEnv* ev, const morkMid& inMid) {

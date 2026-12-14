@@ -145,11 +145,6 @@ class morkAtomSpace : public morkSpace {  //
   // generate an unused atom id.
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakAtomSpace(morkAtomSpace* me, morkEnv* ev,
-                                morkAtomSpace** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongAtomSpace(morkAtomSpace* me, morkEnv* ev,
                                   morkAtomSpace** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
@@ -175,18 +170,10 @@ class morkAtomSpaceMap : public morkNodeMap {  // for mapping tokens to tables
   }
   // the AddAtomSpace() boolean return equals ev->Good().
 
-  mork_bool CutAtomSpace(morkEnv* ev, mork_scope inScope) {
-    return this->CutNode(ev, inScope);
-  }
-  // The CutAtomSpace() boolean return indicates whether removal happened.
-
   morkAtomSpace* GetAtomSpace(morkEnv* ev, mork_scope inScope) {
     return (morkAtomSpace*)this->GetNode(ev, inScope);
   }
   // Note the returned space does NOT have an increase in refcount for this.
-
-  mork_num CutAllAtomSpaces(morkEnv* ev) { return this->CutAllNodes(ev); }
-  // CutAllAtomSpaces() releases all the referenced table values.
 };
 
 class morkAtomSpaceMapIter : public morkMapIter {  // typesafe wrapper class
@@ -208,16 +195,6 @@ class morkAtomSpaceMapIter : public morkMapIter {  // typesafe wrapper class
   mork_change* NextAtomSpace(morkEnv* ev, mork_scope* outScope,
                              morkAtomSpace** outAtomSpace) {
     return this->Next(ev, outScope, outAtomSpace);
-  }
-
-  mork_change* HereAtomSpace(morkEnv* ev, mork_scope* outScope,
-                             morkAtomSpace** outAtomSpace) {
-    return this->Here(ev, outScope, outAtomSpace);
-  }
-
-  mork_change* CutHereAtomSpace(morkEnv* ev, mork_scope* outScope,
-                                morkAtomSpace** outAtomSpace) {
-    return this->CutHere(ev, outScope, outAtomSpace);
   }
 };
 

@@ -220,27 +220,6 @@ void morkPool::ZapAtom(morkEnv* ev, morkAtom* ioAtom,
   if (!ioAtom) ev->NilPointerWarning();  // a zone 'chip' cannot be freed
 }
 
-morkOidAtom* morkPool::NewRowOidAtom(morkEnv* ev, const mdbOid& inOid,
-                                     morkZone* ioZone) {
-  morkOidAtom* newAtom = 0;
-
-  // a zone 'chip' remembers no size, and so cannot be deallocated:
-  newAtom = (morkOidAtom*)ioZone->ZoneNewChip(ev, sizeof(morkOidAtom));
-
-  if (newAtom) newAtom->InitRowOidAtom(ev, inOid);
-  return newAtom;
-}
-
-morkOidAtom* morkPool::NewTableOidAtom(morkEnv* ev, const mdbOid& inOid,
-                                       morkZone* ioZone) {
-  morkOidAtom* newAtom = 0;
-
-  // a zone 'chip' remembers no size, and so cannot be deallocated:
-  newAtom = (morkOidAtom*)ioZone->ZoneNewChip(ev, sizeof(morkOidAtom));
-  if (newAtom) newAtom->InitTableOidAtom(ev, inOid);
-  return newAtom;
-}
-
 morkAtom* morkPool::NewAnonAtom(morkEnv* ev, const morkBuf& inBuf,
                                 mork_cscode inForm, morkZone* ioZone)
 // if inForm is zero, and inBuf.mBuf_Fill is less than 256, then a 'wee'
@@ -259,61 +238,6 @@ morkAtom* morkPool::NewAnonAtom(morkEnv* ev, const morkBuf& inBuf,
       ((morkBigAnonAtom*)newAtom)->InitBigAnonAtom(ev, inBuf, inForm);
     else
       ((morkWeeAnonAtom*)newAtom)->InitWeeAnonAtom(ev, inBuf);
-  }
-  return newAtom;
-}
-
-morkBookAtom* morkPool::NewBookAtom(morkEnv* ev, const morkBuf& inBuf,
-                                    mork_cscode inForm, morkAtomSpace* ioSpace,
-                                    mork_aid inAid, morkZone* ioZone)
-// if inForm is zero, and inBuf.mBuf_Fill is less than 256, then a 'wee'
-// book atom will be created, and otherwise a 'big' book atom.
-{
-  morkBookAtom* newAtom = 0;
-
-  mork_bool needBig = (inForm || inBuf.mBuf_Fill > 255);
-  mork_size size = (needBig) ? morkBigBookAtom::SizeForFill(inBuf.mBuf_Fill)
-                             : morkWeeBookAtom::SizeForFill(inBuf.mBuf_Fill);
-
-  // a zone 'chip' remembers no size, and so cannot be deallocated:
-  newAtom = (morkBookAtom*)ioZone->ZoneNewChip(ev, size);
-  if (newAtom) {
-    if (needBig)
-      ((morkBigBookAtom*)newAtom)
-          ->InitBigBookAtom(ev, inBuf, inForm, ioSpace, inAid);
-    else
-      ((morkWeeBookAtom*)newAtom)->InitWeeBookAtom(ev, inBuf, ioSpace, inAid);
-  }
-  return newAtom;
-}
-
-morkBookAtom* morkPool::NewBookAtomCopy(morkEnv* ev,
-                                        const morkBigBookAtom& inAtom,
-                                        morkZone* ioZone)
-// make the smallest kind of book atom that can hold content in inAtom.
-// The inAtom parameter is often expected to be a staged book atom in
-// the store, which was used to search an atom space for existing atoms.
-{
-  morkBookAtom* newAtom = 0;
-
-  mork_cscode form = inAtom.mBigBookAtom_Form;
-  mork_fill fill = inAtom.mBigBookAtom_Size;
-  mork_bool needBig = (form || fill > 255);
-  mork_size size = (needBig) ? morkBigBookAtom::SizeForFill(fill)
-                             : morkWeeBookAtom::SizeForFill(fill);
-
-  // a zone 'chip' remembers no size, and so cannot be deallocated:
-  newAtom = (morkBookAtom*)ioZone->ZoneNewChip(ev, size);
-  if (newAtom) {
-    morkBuf buf(inAtom.mBigBookAtom_Body, fill);
-    if (needBig)
-      ((morkBigBookAtom*)newAtom)
-          ->InitBigBookAtom(ev, buf, form, inAtom.mBookAtom_Space,
-                            inAtom.mBookAtom_Id);
-    else
-      ((morkWeeBookAtom*)newAtom)
-          ->InitWeeBookAtom(ev, buf, inAtom.mBookAtom_Space,
-                            inAtom.mBookAtom_Id);
   }
   return newAtom;
 }

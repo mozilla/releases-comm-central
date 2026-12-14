@@ -361,20 +361,8 @@ morkRowObject::SeekCellYarn(  // resembles nsIMdbRowCellCursor::SeekCell()
 // } ===== end morkNode methods =====
 // ````` ````` ````` ````` `````
 
-/*static*/ void morkRowObject::NonRowObjectTypeError(morkEnv* ev) {
-  ev->NewError("non morkRowObject");
-}
-
 /*static*/ void morkRowObject::NilRowError(morkEnv* ev) {
   ev->NewError("nil mRowObject_Row");
-}
-
-/*static*/ void morkRowObject::NilStoreError(morkEnv* ev) {
-  ev->NewError("nil mRowObject_Store");
-}
-
-/*static*/ void morkRowObject::RowObjectRowNotSelfError(morkEnv* ev) {
-  ev->NewError("mRowObject_Row->mRow_Object != self");
 }
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

@@ -404,26 +404,6 @@ mork_size morkWriter::WriteYarn(morkEnv* ev, const mdbYarn* inYarn)
   return outSize;
 }
 
-mork_size morkWriter::WriteAtom(morkEnv* ev, const morkAtom* inAtom)
-// return number of atom bytes written on the current line (which
-// implies that escaped line breaks will make the size value smaller
-// than the entire atom's size, since only part goes on a last line).
-{
-  mork_size outSize = 0;
-  mdbYarn yarn;  // to ref content inside atom
-
-  if (morkAtom::AliasYarn(inAtom, &yarn)) {
-    if (mWriter_DidStartDict && yarn.mYarn_Form != mWriter_DictForm)
-      this->ChangeDictForm(ev, yarn.mYarn_Form);
-
-    outSize = this->WriteYarn(ev, &yarn);
-    // mWriter_LineSize += stream->Write(ev, inYarn->mYarn_Buf, outSize);
-  } else
-    inAtom->BadAtomKindError(ev);
-
-  return outSize;
-}
-
 void morkWriter::WriteAtomSpaceAsDict(morkEnv* ev, morkAtomSpace* ioSpace) {
   morkStream* stream = mWriter_Stream;
   nsIMdbEnv* mdbev = ev->AsMdbEnv();

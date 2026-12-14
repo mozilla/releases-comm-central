@@ -74,41 +74,6 @@ void morkUsage::EnsureReadyStaticUsage() {
   }
 }
 
-/*static*/
-const morkUsage& morkUsage::GetHeap()  // kHeap safe at static init time
-{
-  EnsureReadyStaticUsage();
-  return morkUsage_gHeap;
-}
-
-/*static*/
-const morkUsage& morkUsage::GetStack()  // kStack safe at static init time
-{
-  EnsureReadyStaticUsage();
-  return morkUsage_gStack;
-}
-
-/*static*/
-const morkUsage& morkUsage::GetMember()  // kMember safe at static init time
-{
-  EnsureReadyStaticUsage();
-  return morkUsage_gMember;
-}
-
-/*static*/
-const morkUsage& morkUsage::GetGlobal()  // kGlobal safe at static init time
-{
-  EnsureReadyStaticUsage();
-  return morkUsage_gGlobal;
-}
-
-/*static*/
-const morkUsage& morkUsage::GetNone()  // kNone safe at static init time
-{
-  EnsureReadyStaticUsage();
-  return morkUsage_gNone;
-}
-
 morkUsage::morkUsage() {
   if (morkUsage_need_static_init()) {
     morkUsage::EnsureReadyStaticUsage();
@@ -247,12 +212,6 @@ morkNode::morkNode(morkEnv* ev, const morkUsage& inUsage, nsIMdbHeap* ioHeap)
     morkEnv* ev) const  // mNode_Refs overflow
 {
   ev->NewWarning("mNode_Refs overflow");
-}
-
-/*protected non-poly*/ void morkNode::UsesOverflowWarning(
-    morkEnv* ev) const  // mNode_Uses overflow
-{
-  ev->NewWarning("mNode_Uses overflow");
 }
 
 /*protected non-poly*/ void morkNode::RefsUnderflowWarning(
@@ -449,53 +408,6 @@ nsIMdbHeap_SlotStrongHeap(nsIMdbHeap* self, morkEnv* ev, nsIMdbHeap** ioSlot)
     this->NonNodeError(ev);
 
   return outRefs;
-}
-
-static const char morkNode_kBroken[] = "broken";
-
-/*public non-poly*/ const char* morkNode::GetNodeAccessAsString()
-    const  // e.g. "open", "shut", etc.
-{
-  const char* outString = morkNode_kBroken;
-  switch (mNode_Access) {
-    case morkAccess_kOpen:
-      outString = "open";
-      break;
-    case morkAccess_kClosing:
-      outString = "closing";
-      break;
-    case morkAccess_kShut:
-      outString = "shut";
-      break;
-    case morkAccess_kDead:
-      outString = "dead";
-      break;
-  }
-  return outString;
-}
-
-/*public non-poly*/ const char* morkNode::GetNodeUsageAsString()
-    const  // e.g. "heap", "stack", etc.
-{
-  const char* outString = morkNode_kBroken;
-  switch (mNode_Usage) {
-    case morkUsage_kHeap:
-      outString = "heap";
-      break;
-    case morkUsage_kStack:
-      outString = "stack";
-      break;
-    case morkUsage_kMember:
-      outString = "member";
-      break;
-    case morkUsage_kGlobal:
-      outString = "global";
-      break;
-    case morkUsage_kNone:
-      outString = "none";
-      break;
-  }
-  return outString;
 }
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

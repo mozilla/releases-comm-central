@@ -93,7 +93,6 @@ class morkRowSpace : public morkSpace {  //
   void SetRowSpaceClean() { this->SetNodeClean(); }
 
   mork_bool IsRowSpaceClean() const { return this->IsNodeClean(); }
-  mork_bool IsRowSpaceDirty() const { return this->IsNodeDirty(); }
 
   // { ===== begin morkNode interface =====
  public:  // morkNode virtual methods
@@ -115,9 +114,7 @@ class morkRowSpace : public morkSpace {  //
 
  public:  // typing
   static void NonRowSpaceTypeError(morkEnv* ev);
-  static void ZeroScopeError(morkEnv* ev);
   static void ZeroKindError(morkEnv* ev);
-  static void ZeroTidError(morkEnv* ev);
   static void MinusOneRidError(morkEnv* ev);
 
   // static void ExpectAutoIdOnlyError(morkEnv* ev);
@@ -157,11 +154,6 @@ class morkRowSpace : public morkSpace {  //
   morkAtomRowMap* make_index(morkEnv* ev, mork_column inColumn);
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakRowSpace(morkRowSpace* me, morkEnv* ev,
-                               morkRowSpace** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongRowSpace(morkRowSpace* me, morkEnv* ev,
                                  morkRowSpace** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
@@ -187,18 +179,10 @@ class morkRowSpaceMap : public morkNodeMap {  // for mapping tokens to tables
   }
   // the AddRowSpace() boolean return equals ev->Good().
 
-  mork_bool CutRowSpace(morkEnv* ev, mork_scope inScope) {
-    return this->CutNode(ev, inScope);
-  }
-  // The CutRowSpace() boolean return indicates whether removal happened.
-
   morkRowSpace* GetRowSpace(morkEnv* ev, mork_scope inScope) {
     return (morkRowSpace*)this->GetNode(ev, inScope);
   }
   // Note the returned space does NOT have an increase in refcount for this.
-
-  mork_num CutAllRowSpaces(morkEnv* ev) { return this->CutAllNodes(ev); }
-  // CutAllRowSpaces() releases all the referenced table values.
 };
 
 class morkRowSpaceMapIter : public morkMapIter {  // typesafe wrapper class
@@ -220,16 +204,6 @@ class morkRowSpaceMapIter : public morkMapIter {  // typesafe wrapper class
   mork_change* NextRowSpace(morkEnv* ev, mork_scope* outScope,
                             morkRowSpace** outRowSpace) {
     return this->Next(ev, outScope, outRowSpace);
-  }
-
-  mork_change* HereRowSpace(morkEnv* ev, mork_scope* outScope,
-                            morkRowSpace** outRowSpace) {
-    return this->Here(ev, outScope, outRowSpace);
-  }
-
-  mork_change* CutHereRowSpace(morkEnv* ev, mork_scope* outScope,
-                               morkRowSpace** outRowSpace) {
-    return this->CutHere(ev, outScope, outRowSpace);
   }
 };
 

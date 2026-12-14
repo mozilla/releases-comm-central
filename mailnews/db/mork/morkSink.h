@@ -136,17 +136,6 @@ class morkSpool : public morkSink {  // for buffered i/o to a morkCoil
   mork_bool Seek(morkEnv* ev, mork_pos inPos);
   // Changed the current write position in coil's buffer to inPos.
   // For example, to start writing the coil from scratch, use inPos==0.
-
-  mork_bool Write(morkEnv* ev, const void* inBuf, mork_size inSize);
-  // write inSize bytes of inBuf to current position inside coil's buffer
-
-  mork_bool PutBuf(morkEnv* ev, const morkBuf& inBuffer) {
-    return this->Write(ev, inBuffer.mBuf_Body, inBuffer.mBuf_Fill);
-  }
-
-  mork_bool PutString(morkEnv* ev, const char* inString);
-  // call Write() with inBuf=inString and inSize=strlen(inString),
-  // unless inString is null, in which case we then do nothing at all.
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

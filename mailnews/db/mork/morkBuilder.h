@@ -160,11 +160,6 @@ class morkBuilder /*d*/ : public morkParser {
   // another cell is added, this means all the cells in the vector above
   // must be flushed to the current row being built to create more room.
 
- protected:  // protected inlines
-  mork_bool CellVectorIsFull() const {
-    return (mBuilder_CellsVecFill == morkBuilder_kCellsVecSize);
-  }
-
   // { ===== begin morkNode interface =====
  public:  // morkNode virtual methods
   virtual void CloseMorkNode(
@@ -182,83 +177,48 @@ class morkBuilder /*d*/ : public morkParser {
  private:  // copying is not allowed
   morkBuilder(const morkBuilder& other);
   morkBuilder& operator=(const morkBuilder& other);
-
- public:  // dynamic type identification
-  mork_bool IsBuilder() const {
-    return IsNode() && mNode_Derived == morkDerived_kBuilder;
-  }
   // } ===== end morkNode methods =====
 
  public:  // errors
-  static void NonBuilderTypeError(morkEnv* ev);
   static void NilBuilderCellError(morkEnv* ev);
   static void NilBuilderRowError(morkEnv* ev);
   static void NilBuilderTableError(morkEnv* ev);
   static void NonColumnSpaceScopeError(morkEnv* ev);
 
-  void LogGlitch(morkEnv* ev, const morkGlitch& inGlitch, const char* inKind);
-
  public:  // other builder methods
-  morkCell* AddBuilderCell(morkEnv* ev, const morkMid& inMid,
-                           mork_change inChange);
-
   void FlushBuilderCells(morkEnv* ev);
-
-  // ````` ````` ````` `````   ````` ````` ````` `````
- public:  // in virtual morkParser methods, data flow subclass to parser
-  virtual void MidToYarn(
-      morkEnv* ev,
-      const morkMid& inMid,  // typically an alias to concat with strings
-      mdbYarn* outYarn) override;
-  // The parser might ask that some aliases be turned into yarns, so they
-  // can be concatenated into longer blobs under some circumstances.  This
-  // is an alternative to using a long and complex callback for many parts
-  // for a single cell value.
 
   // ````` ````` ````` `````   ````` ````` ````` `````
  public:  // out virtual morkParser methods, data flow parser to subclass
   virtual void OnNewPort(morkEnv* ev, const morkPlace& inPlace) override;
-  virtual void OnPortGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
   virtual void OnPortEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
   virtual void OnNewGroup(morkEnv* ev, const morkPlace& inPlace,
                           mork_gid inGid) override;
-  virtual void OnGroupGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
   virtual void OnGroupCommitEnd(morkEnv* ev, const morkSpan& inSpan) override;
   virtual void OnGroupAbortEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
-  virtual void OnNewPortRow(morkEnv* ev, const morkPlace& inPlace,
-                            const morkMid& inMid,
-                            mork_change inChange) override;
-  virtual void OnPortRowGlitch(morkEnv* ev,
-                               const morkGlitch& inGlitch) override;
   virtual void OnPortRowEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
   virtual void OnNewTable(morkEnv* ev, const morkPlace& inPlace,
                           const morkMid& inMid,
                           mork_bool inCutAllRows) override;
-  virtual void OnTableGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
   virtual void OnTableEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
   virtual void OnNewMeta(morkEnv* ev, const morkPlace& inPlace) override;
-  virtual void OnMetaGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
   virtual void OnMetaEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
   virtual void OnMinusRow(morkEnv* ev) override;
   virtual void OnNewRow(morkEnv* ev, const morkPlace& inPlace,
                         const morkMid& inMid, mork_bool inCutAllCols) override;
   virtual void OnRowPos(morkEnv* ev, mork_pos inRowPos) override;
-  virtual void OnRowGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
   virtual void OnRowEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
   virtual void OnNewDict(morkEnv* ev, const morkPlace& inPlace) override;
-  virtual void OnDictGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
   virtual void OnDictEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
   virtual void OnAlias(morkEnv* ev, const morkSpan& inSpan,
                        const morkMid& inMid) override;
-
-  virtual void OnAliasGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
 
   virtual void OnMinusCell(morkEnv* ev) override;
   virtual void OnNewCell(morkEnv* ev, const morkPlace& inPlace,
@@ -267,7 +227,6 @@ class morkBuilder /*d*/ : public morkParser {
   // When hex ID syntax is used for a column, then inMid is not nil, and
   // when a naked string names a column, then inBuf is not nil.
 
-  virtual void OnCellGlitch(morkEnv* ev, const morkGlitch& inGlitch) override;
   virtual void OnCellForm(morkEnv* ev, mork_cscode inCharsetFormat) override;
   virtual void OnCellEnd(morkEnv* ev, const morkSpan& inSpan) override;
 
@@ -277,20 +236,9 @@ class morkBuilder /*d*/ : public morkParser {
   virtual void OnValueMid(morkEnv* ev, const morkSpan& inSpan,
                           const morkMid& inMid) override;
 
-  virtual void OnRowMid(morkEnv* ev, const morkSpan& inSpan,
-                        const morkMid& inMid) override;
-
-  virtual void OnTableMid(morkEnv* ev, const morkSpan& inSpan,
-                          const morkMid& inMid) override;
-
   // ````` ````` ````` `````   ````` ````` ````` `````
  public:  // public non-poly morkBuilder methods
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakBuilder(morkBuilder* me, morkEnv* ev,
-                              morkBuilder** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongBuilder(morkBuilder* me, morkEnv* ev,
                                 morkBuilder** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);

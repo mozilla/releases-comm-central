@@ -105,14 +105,6 @@ NS_IMPL_ISUPPORTS_INHERITED(morkRowCellCursor, morkObject, nsIMdbRowCellCursor)
 // } ===== end morkNode methods =====
 // ````` ````` ````` ````` `````
 
-/*static*/ void morkRowCellCursor::NilRowObjectError(morkEnv* ev) {
-  ev->NewError("nil mRowCellCursor_RowObject");
-}
-
-/*static*/ void morkRowCellCursor::NonRowCellCursorTypeError(morkEnv* ev) {
-  ev->NewError("non morkRowCellCursor");
-}
-
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 // { ----- begin cell iteration methods -----
 NS_IMETHODIMP

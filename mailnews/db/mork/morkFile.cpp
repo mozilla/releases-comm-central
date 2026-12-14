@@ -125,10 +125,6 @@ void morkFile::NewMissingIoError(morkEnv* ev) const {
   ev->NewError("file missing io");
 }
 
-/*static*/ void morkFile::NonFileTypeError(morkEnv* ev) {
-  ev->NewError("non morkFile");
-}
-
 /*static*/ void morkFile::NilSlotHeapError(morkEnv* ev) {
   ev->NewError("nil mFile_SlotHeap");
 }
@@ -173,48 +169,6 @@ void morkFile::NewFileErrnoError(morkEnv* ev) const
 {
   const char* errnoString = strerror(errno);
   ev->NewError(errnoString);  // maybe pass value of strerror() instead
-}
-
-// ````` ````` ````` ````` newlines ````` ````` ````` `````
-
-#if defined(MORK_MAC)
-static const char morkFile_kNewlines[] =
-    "\015\015\015\015\015\015\015\015\015\015\015\015\015\015\015\015";
-#  define morkFile_kNewlinesCount 16
-#else
-#  if defined(MORK_WIN)
-static const char morkFile_kNewlines[] =
-    "\015\012\015\012\015\012\015\012\015\012\015\012\015\012\015\012";
-#    define morkFile_kNewlinesCount 8
-#  else
-#    ifdef MORK_UNIX
-static const char morkFile_kNewlines[] =
-    "\012\012\012\012\012\012\012\012\012\012\012\012\012\012\012\012";
-#      define morkFile_kNewlinesCount 16
-#    endif /* MORK_UNIX */
-#  endif   /* MORK_WIN */
-#endif     /* MORK_MAC */
-
-mork_size morkFile::WriteNewlines(morkEnv* ev, mork_count inNewlines)
-// WriteNewlines() returns the number of bytes written.
-{
-  mork_size outSize = 0;
-  while (inNewlines && ev->Good())  // more newlines to write?
-  {
-    mork_u4 quantum = inNewlines;
-    if (quantum > morkFile_kNewlinesCount) quantum = morkFile_kNewlinesCount;
-
-    mork_size quantumSize = quantum * mork_kNewlineSize;
-    mdb_size bytesWritten;
-    nsresult rc = this->Write(ev->AsMdbEnv(), morkFile_kNewlines, quantumSize,
-                              &bytesWritten);
-    if (NS_FAILED(rc)) {
-      NS_WARNING("Write failed");
-    }
-    outSize += quantumSize;
-    inNewlines -= quantum;
-  }
-  return outSize;
 }
 
 NS_IMETHODIMP

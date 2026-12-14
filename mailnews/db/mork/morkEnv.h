@@ -138,18 +138,12 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   void NewError(const char* inString);
   void NewWarning(const char* inString);
 
-  void ClearMorkErrorsAndWarnings();      // clear both errors & warnings
-  void AutoClearMorkErrorsAndWarnings();  // clear if auto is enabled
+  void ClearMorkErrorsAndWarnings();  // clear both errors & warnings
 
   void StubMethodOnlyError();
   void OutOfMemoryError();
   void NilPointerError();
   void NilPointerWarning();
-  void CantMakeWhenBadError();
-  void NewNonEnvError();
-  void NilEnvSlotError();
-
-  void NonEnvTypeError(morkEnv* ev);
 
   // canonical env convenience methods to check for presence of errors:
   mork_bool Good() const { return (mEnv_ErrorCount == 0); }
@@ -159,15 +153,6 @@ class morkEnv : public morkObject, public nsIMdbEnv {
   static morkEnv* FromMdbEnv(nsIMdbEnv* ioEnv);  // dynamic type checking
 
   nsresult AsErr() const { return mEnv_ErrorCode; }
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakEnv(morkEnv* me, morkEnv* ev, morkEnv** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongEnv(morkEnv* me, morkEnv* ev, morkEnv** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 #undef MOZ_ASSERT_TYPE_OK_FOR_REFCOUNTING

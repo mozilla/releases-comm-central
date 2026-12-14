@@ -129,17 +129,10 @@ class morkRowObject : public morkObject, public nsIMdbRow {  //
   morkRowObject& operator=(const morkRowObject& other);
   virtual ~morkRowObject();  // assert that CloseRowObject() executed earlier
 
- public:  // dynamic type identification
-  mork_bool IsRowObject() const {
-    return IsNode() && mNode_Derived == morkDerived_kRowObject;
-  }
   // } ===== end morkNode methods =====
 
  public:  // typing
-  static void NonRowObjectTypeError(morkEnv* ev);
   static void NilRowError(morkEnv* ev);
-  static void NilStoreError(morkEnv* ev);
-  static void RowObjectRowNotSelfError(morkEnv* ev);
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
   static void SlotWeakRowObject(morkRowObject* me, morkEnv* ev,

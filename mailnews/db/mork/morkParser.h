@@ -32,16 +32,6 @@ class morkPlace {
   mork_pos mPlace_Pos;    // byte offset in an input stream
   mork_line mPlace_Line;  // line count in an input stream
 
-  void ClearPlace() {
-    mPlace_Pos = 0;
-    mPlace_Line = 0;
-  }
-
-  void SetPlace(mork_pos inPos, mork_line inLine) {
-    mPlace_Pos = inPos;
-    mPlace_Line = inLine;
-  }
-
   morkPlace() {
     mPlace_Pos = 0;
     mPlace_Line = 0;
@@ -54,21 +44,6 @@ class morkPlace {
 
   morkPlace(const morkPlace& inPlace)
       : mPlace_Pos(inPlace.mPlace_Pos), mPlace_Line(inPlace.mPlace_Line) {}
-};
-
-/*=============================================================================
- * morkGlitch: stream place and error comment describing a parsing error
- */
-
-class morkGlitch {
- public:
-  morkPlace mGlitch_Place;      // place in stream where problem happened
-  const char* mGlitch_Comment;  // null-terminated ASCII C string
-
-  morkGlitch() { mGlitch_Comment = 0; }
-
-  morkGlitch(const morkPlace& inPlace, const char* inComment)
-      : mGlitch_Place(inPlace), mGlitch_Comment(inComment) {}
 };
 
 /*=============================================================================
@@ -114,12 +89,6 @@ class morkMid {
     mMid_Buf = 0;
   }
 
-  void InitMidWithCoil(morkCoil* ioCoil) {
-    mMid_Oid.mOid_Scope = 0;
-    mMid_Oid.mOid_Id = morkId_kMinusOne;
-    mMid_Buf = ioCoil;
-  }
-
   void ClearMid() {
     mMid_Oid.mOid_Scope = 0;
     mMid_Oid.mOid_Id = morkId_kMinusOne;
@@ -128,11 +97,6 @@ class morkMid {
 
   morkMid(const morkMid& other)
       : mMid_Oid(other.mMid_Oid), mMid_Buf(other.mMid_Buf) {}
-
-  mork_bool HasNoId() const  // ID is unspecified?
-  {
-    return (mMid_Oid.mOid_Id == morkId_kMinusOne);
-  }
 
   mork_bool HasSomeId() const  // ID is specified?
   {
@@ -154,13 +118,6 @@ class morkSpan {
   morkSpan() {}  // use inline empty constructor for each place
 
   morkPlace* AsPlace() { return &mSpan_Start; }
-  const morkPlace* AsConstPlace() const { return &mSpan_Start; }
-
-  void SetSpan(mork_pos inFromPos, mork_line inFromLine, mork_pos inToPos,
-               mork_line inToLine) {
-    mSpan_Start.SetPlace(inFromPos, inFromLine);
-    mSpan_End.SetPlace(inToPos, inToLine);
-  }
 
   // setting end, useful to terminate a span using current port span end:
   void SetEndWithEnd(const morkSpan& inSpan)  // end <- span.end
@@ -321,11 +278,6 @@ class morkParser /*d*/ : public morkNode {
   morkParser(const morkParser& other);
   morkParser& operator=(const morkParser& other);
 
- public:  // dynamic type identification
-  mork_bool IsParser() const {
-    return IsNode() && mNode_Derived == morkDerived_kParser;
-  }
-
   // } ===== end morkNode methods =====
 
  public:  // errors and warnings
@@ -333,7 +285,6 @@ class morkParser /*d*/ : public morkNode {
   static void EofInsteadOfHexError(morkEnv* ev);
   static void ExpectedEqualError(morkEnv* ev);
   static void ExpectedHexDigitError(morkEnv* ev, int c);
-  static void NonParserTypeError(morkEnv* ev);
   static void UnexpectedByteInMetaWarning(morkEnv* ev);
 
  public:  // other type methods
@@ -341,17 +292,6 @@ class morkParser /*d*/ : public morkNode {
   void NonGoodParserError(morkEnv* ev);
   void NonUsableParserError(morkEnv* ev);
   // call when IsNode() or GoodParserTag() is false
-
-  // ````` ````` ````` `````   ````` ````` ````` `````
- public:  // in virtual morkParser methods, data flow subclass to parser
-  virtual void MidToYarn(
-      morkEnv* ev,
-      const morkMid& inMid,  // typically an alias to concat with strings
-      mdbYarn* outYarn) = 0;
-  // The parser might ask that some aliases be turned into yarns, so they
-  // can be concatenated into longer blobs under some circumstances.  This
-  // is an alternative to using a long and complex callback for many parts
-  // for a single cell value.
 
   // ````` ````` ````` `````   ````` ````` ````` `````
  public:  // out virtual morkParser methods, data flow parser to subclass
@@ -390,44 +330,33 @@ class morkParser /*d*/ : public morkNode {
   // because this usually means to remove members instead of adding them.
 
   virtual void OnNewPort(morkEnv* ev, const morkPlace& inPlace) = 0;
-  virtual void OnPortGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnPortEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
   virtual void OnNewGroup(morkEnv* ev, const morkPlace& inPlace,
                           mork_gid inGid) = 0;
-  virtual void OnGroupGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnGroupCommitEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
   virtual void OnGroupAbortEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
-  virtual void OnNewPortRow(morkEnv* ev, const morkPlace& inPlace,
-                            const morkMid& inMid, mork_change inChange) = 0;
-  virtual void OnPortRowGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnPortRowEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
   virtual void OnNewTable(morkEnv* ev, const morkPlace& inPlace,
                           const morkMid& inMid, mork_bool inCutAllRows) = 0;
-  virtual void OnTableGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnTableEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
   virtual void OnNewMeta(morkEnv* ev, const morkPlace& inPlace) = 0;
-  virtual void OnMetaGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnMetaEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
   virtual void OnMinusRow(morkEnv* ev) = 0;
   virtual void OnNewRow(morkEnv* ev, const morkPlace& inPlace,
                         const morkMid& inMid, mork_bool inCutAllCols) = 0;
   virtual void OnRowPos(morkEnv* ev, mork_pos inRowPos) = 0;
-  virtual void OnRowGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnRowEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
   virtual void OnNewDict(morkEnv* ev, const morkPlace& inPlace) = 0;
-  virtual void OnDictGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnDictEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
   virtual void OnAlias(morkEnv* ev, const morkSpan& inSpan,
                        const morkMid& inMid) = 0;
-
-  virtual void OnAliasGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
 
   virtual void OnMinusCell(morkEnv* ev) = 0;
   virtual void OnNewCell(morkEnv* ev, const morkPlace& inPlace,
@@ -436,7 +365,6 @@ class morkParser /*d*/ : public morkNode {
   // When hex ID syntax is used for a column, then inMid is not nil, and
   // when a naked string names a column, then inBuf is not nil.
 
-  virtual void OnCellGlitch(morkEnv* ev, const morkGlitch& inGlitch) = 0;
   virtual void OnCellForm(morkEnv* ev, mork_cscode inCharsetFormat) = 0;
   virtual void OnCellEnd(morkEnv* ev, const morkSpan& inSpan) = 0;
 
@@ -444,12 +372,6 @@ class morkParser /*d*/ : public morkNode {
                        const morkBuf& inBuf) = 0;
 
   virtual void OnValueMid(morkEnv* ev, const morkSpan& inSpan,
-                          const morkMid& inMid) = 0;
-
-  virtual void OnRowMid(morkEnv* ev, const morkSpan& inSpan,
-                        const morkMid& inMid) = 0;
-
-  virtual void OnTableMid(morkEnv* ev, const morkSpan& inSpan,
                           const morkMid& inMid) = 0;
 
   // ````` ````` ````` `````   ````` ````` ````` `````
@@ -491,10 +413,6 @@ class morkParser /*d*/ : public morkNode {
 
   mork_bool MatchPattern(morkEnv* ev, const char* inPattern);
 
-  void EndSpanOnThisByte(morkEnv* ev, morkSpan* ioSpan);
-  void EndSpanOnLastByte(morkEnv* ev, morkSpan* ioSpan);
-  void StartSpanOnLastByte(morkEnv* ev, morkSpan* ioSpan);
-
   void StartSpanOnThisByte(morkEnv* ev, morkSpan* ioSpan);
 
   // void EndSpanOnThisByte(morkEnv* ev, morkSpan* ioSpan)
@@ -521,16 +439,6 @@ class morkParser /*d*/ : public morkNode {
       mork_bool* outDone,   // is parsing finished?
       mork_bool* outBroken  // is parsing irreparably dead and broken?
   );
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakParser(morkParser* me, morkEnv* ev, morkParser** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongParser(morkParser* me, morkEnv* ev,
-                               morkParser** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

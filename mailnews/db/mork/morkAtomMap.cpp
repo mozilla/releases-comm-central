@@ -114,14 +114,6 @@ mork_bool morkAtomAidMap::AddAtom(morkEnv* ev, morkBookAtom* ioAtom) {
   return ev->Good();
 }
 
-morkBookAtom* morkAtomAidMap::CutAtom(morkEnv* ev, const morkBookAtom* inAtom) {
-  morkBookAtom* oldKey = 0;
-
-  this->Cut(ev, &inAtom, &oldKey, /*val*/ (void*)0, (mork_change**)0);
-
-  return oldKey;
-}
-
 morkBookAtom* morkAtomAidMap::GetAtom(morkEnv* ev, const morkBookAtom* inAtom) {
   morkBookAtom* key = 0;  // old val in the map
 
@@ -222,15 +214,6 @@ mork_bool morkAtomBodyMap::AddAtom(morkEnv* ev, morkBookAtom* ioAtom) {
   return ev->Good();
 }
 
-morkBookAtom* morkAtomBodyMap::CutAtom(morkEnv* ev,
-                                       const morkBookAtom* inAtom) {
-  morkBookAtom* oldKey = 0;
-
-  this->Cut(ev, &inAtom, &oldKey, /*val*/ (void*)0, (mork_change**)0);
-
-  return oldKey;
-}
-
 morkBookAtom* morkAtomBodyMap::GetAtom(morkEnv* ev,
                                        const morkBookAtom* inAtom) {
   morkBookAtom* key = 0;  // old val in the map
@@ -254,20 +237,6 @@ morkAtomRowMap::morkAtomRowMap(morkEnv* ev, const morkUsage& inUsage,
                  /*inHoldChanges*/ morkBool_kFalse),
       mAtomRowMap_IndexColumn(inIndexColumn) {
   if (ev->Good()) mNode_Derived = morkDerived_kAtomRowMap;
-}
-
-void morkAtomRowMap::AddRow(morkEnv* ev, morkRow* ioRow)
-// add ioRow only if it contains a cell in mAtomRowMap_IndexColumn.
-{
-  mork_aid aid = ioRow->GetCellAtomAid(ev, mAtomRowMap_IndexColumn);
-  if (aid) this->AddAid(ev, aid, ioRow);
-}
-
-void morkAtomRowMap::CutRow(morkEnv* ev, morkRow* ioRow)
-// cut ioRow only if it contains a cell in mAtomRowMap_IndexColumn.
-{
-  mork_aid aid = ioRow->GetCellAtomAid(ev, mAtomRowMap_IndexColumn);
-  if (aid) this->CutAid(ev, aid);
 }
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

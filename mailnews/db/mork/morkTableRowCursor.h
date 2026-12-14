@@ -83,15 +83,7 @@ class morkTableRowCursor : public morkCursor,
       mdb_pos* outRowPos) override;  // zero-based position of the row in table
 
   // } ----- end row iteration methods -----
-
- public:  // dynamic type identification
-  mork_bool IsTableRowCursor() const {
-    return IsNode() && mNode_Derived == morkDerived_kTableRowCursor;
-  }
   // } ===== end morkNode methods =====
-
- public:  // typing
-  static void NonTableRowCursorTypeError(morkEnv* ev);
 
  public:  // oid only iteration
   mdb_pos NextRowOid(morkEnv* ev, mdbOid* outOid);
@@ -99,17 +91,6 @@ class morkTableRowCursor : public morkCursor,
  public:  // other table row cursor methods
   virtual morkRow* NextRow(morkEnv* ev, mdbOid* outOid, mdb_pos* outPos);
   virtual morkRow* PrevRow(morkEnv* ev, mdbOid* outOid, mdb_pos* outPos);
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakTableRowCursor(morkTableRowCursor* me, morkEnv* ev,
-                                     morkTableRowCursor** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongTableRowCursor(morkTableRowCursor* me, morkEnv* ev,
-                                       morkTableRowCursor** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

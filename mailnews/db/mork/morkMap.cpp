@@ -585,36 +585,6 @@ mork_bool morkMap::Put(morkEnv* ev, const void* inKey, const void* inVal,
   return outPut;
 }
 
-mork_num morkMap::CutAll(morkEnv* ev) {
-  mork_num outCutAll = 0;
-
-  if (this->GoodMap()) /* map looks good? */
-  {
-    mork_num slots = mMap_Slots;
-    morkAssoc* before = mMap_Assocs - 1; /* before first member */
-    morkAssoc* assoc = before + slots;   /* the very last member */
-
-    // Cutting everything just re-threads the whole assoc array into the
-    // free list. The keys and values stay behind as ghost bytes; map
-    // membership never depended on their content, only on the bucket
-    // links, and the buckets are wiped below.
-    ++mMap_Seed; /* note the map is changed */
-
-    /* make the assoc array a linked list headed by first & tailed by last: */
-    assoc->mAssoc_Next = 0;  /* null terminate the new free list */
-    while (--assoc > before) /* another assoc to link into the list? */
-      assoc->mAssoc_Next = assoc + 1;
-    mMap_FreeList = mMap_Assocs; /* all are free */
-
-    outCutAll = mMap_Fill; /* we'll cut all of them of course */
-
-    mMap_Fill = 0; /* the map is completely empty */
-  } else
-    this->NewBadMapError(ev);
-
-  return outCutAll;
-}
-
 mork_bool morkMap::Cut(morkEnv* ev, const void* inKey, void* outKey,
                        void* outVal, mork_change** outChange) {
   mork_bool outCut = morkBool_kFalse;
@@ -844,35 +814,6 @@ mork_change* morkMapIter::Next(morkEnv* ev, void* outKey, void* outVal) {
   }
 
   return outNext;
-}
-
-mork_change* morkMapIter::Here(morkEnv* ev, void* outKey, void* outVal) {
-  mork_change* outHere = 0;
-
-  morkMap* map = mMapIter_Map;
-
-  if (map && map->GoodMap()) /* map looks good? */
-  {
-    if (mMapIter_Seed == map->mMap_Seed) /* in sync? */
-    {
-      morkAssoc* here = mMapIter_Assoc; /* current assoc */
-      if (here)                         /* iteration is not yet concluded? */
-      {
-        mork_pos i = here - map->mMap_Assocs;
-        mork_change* c = map->mMap_Changes;
-        outHere = (c) ? (c + i) : map->FormDummyChange();
-
-        map->get_assoc(outKey, outVal, i);
-      }
-    } else
-      map->NewIterOutOfSyncError(ev);
-  } else if (map) {
-    map->NewBadMapError(ev);
-  } else {
-    ev->NilPointerError();
-  }
-
-  return outHere;
 }
 
 mork_change* morkMapIter::CutHere(morkEnv* ev, void* outKey, void* outVal) {

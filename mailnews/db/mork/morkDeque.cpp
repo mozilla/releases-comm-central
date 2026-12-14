@@ -87,15 +87,6 @@ void morkList::CutAndZapAllListMembers(morkEnv* ev, nsIMdbHeap* ioHeap)
     ev->NilPointerError();
 }
 
-void morkList::CutAllListMembers()
-// just make list empty, dropping members without zapping
-{
-  while (this->PopHead()); /* empty */
-
-  mList_Head = 0;
-  mList_Tail = 0;
-}
-
 morkNext* morkList::PopHead()  // cut head of list
 {
   morkNext* outHead = mList_Head;
@@ -109,20 +100,6 @@ morkNext* morkList::PopHead()  // cut head of list
     outHead->mNext_Link = 0;  // nil outgoing node link; unnecessary, but tidy
   }
   return outHead;
-}
-
-void morkList::PushHead(morkNext* ioLink)  // add to head of list
-{
-  morkNext* head = mList_Head;  // old head of list
-  morkNext* tail = mList_Tail;  // old tail of list
-
-  MORK_ASSERT((head && tail) || (!head && !tail));
-
-  ioLink->mNext_Link = head;  // make old head follow the new link
-  if (!head)                  // list was previously empty?
-    mList_Tail = ioLink;      // head is also tail for first member added
-
-  mList_Head = ioLink;  // head of list is the new link
 }
 
 void morkList::PushTail(morkNext* ioLink)  // add to tail of list
@@ -156,14 +133,6 @@ morkLink::morkLink() : mLink_Next(0), mLink_Prev(0) {}
   return alink;
 }
 
-/*static*/
-void morkLink::ZapOldLink(morkEnv* ev, nsIMdbHeap* ioHeap) {
-  if (ioHeap) {
-    ioHeap->Free(ev->AsMdbEnv(), this);
-  } else
-    ev->NilPointerError();
-}
-
 /*=============================================================================
  * morkDeque: doubly linked list modeled after VAX queue instructions
  */
@@ -180,66 +149,4 @@ morkLink* morkDeque::RemoveFirst() /*i*/
     return alink;
   }
   return (morkLink*)0;
-}
-
-/*| RemoveLast:
-|*/
-morkLink* morkDeque::RemoveLast() /*i*/
-{
-  morkLink* alink = mDeque_Head.mLink_Prev;
-  if (alink != &mDeque_Head) {
-    (mDeque_Head.mLink_Prev = alink->mLink_Prev)->mLink_Next = &mDeque_Head;
-    return alink;
-  }
-  return (morkLink*)0;
-}
-
-/*| At:
-|*/
-morkLink* morkDeque::At(mork_pos index) const /*i*/
-/* indexes are one based (and not zero based) */
-{
-  mork_num count = 0;
-  morkLink* alink;
-  for (alink = this->First(); alink; alink = this->After(alink)) {
-    if (++count == (mork_num)index) break;
-  }
-  return alink;
-}
-
-/*| IndexOf:
-|*/
-mork_pos morkDeque::IndexOf(const morkLink* member) const /*i*/
-/* indexes are one based (and not zero based) */
-/* zero means member is not in deque */
-{
-  mork_num count = 0;
-  const morkLink* alink;
-  for (alink = this->First(); alink; alink = this->After(alink)) {
-    ++count;
-    if (member == alink) return (mork_pos)count;
-  }
-  return 0;
-}
-
-/*| Length:
-|*/
-mork_num morkDeque::Length() const /*i*/
-{
-  mork_num count = 0;
-  morkLink* alink;
-  for (alink = this->First(); alink; alink = this->After(alink)) ++count;
-  return count;
-}
-
-/*| LengthCompare:
-|*/
-int morkDeque::LengthCompare(mork_num c) const /*i*/
-{
-  mork_num count = 0;
-  const morkLink* alink;
-  for (alink = this->First(); alink; alink = this->After(alink)) {
-    if (++count > c) return 1;
-  }
-  return (count == c) ? 0 : -1;
 }

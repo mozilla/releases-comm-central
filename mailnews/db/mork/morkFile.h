@@ -108,11 +108,6 @@ class morkFile /*d*/ : public morkObject,
  private:  // copying is not allowed
   morkFile(const morkFile& other);
   morkFile& operator=(const morkFile& other);
-
- public:  // dynamic type identification
-  mork_bool IsFile() const {
-    return IsNode() && mNode_Derived == morkDerived_kFile;
-  }
   // } ===== end morkNode methods =====
 
   // ````` ````` ````` `````   ````` ````` ````` `````
@@ -137,12 +132,10 @@ class morkFile /*d*/ : public morkObject,
 
  public:  // non-poly morkFile methods
   mork_bool FileFrozen() const { return mFile_Frozen == 'F'; }
-  mork_bool FileDoTrace() const { return mFile_DoTrace == 'T'; }
   mork_bool FileIoOpen() const { return mFile_IoOpen == 'O'; }
   mork_bool FileActive() const { return mFile_Active == 'A'; }
 
   void SetFileFrozen(mork_bool b) { mFile_Frozen = (mork_u1)((b) ? 'F' : 0); }
-  void SetFileDoTrace(mork_bool b) { mFile_DoTrace = (mork_u1)((b) ? 'T' : 0); }
   void SetFileIoOpen(mork_bool b) { mFile_IoOpen = (mork_u1)((b) ? 'O' : 0); }
   void SetFileActive(mork_bool b) { mFile_Active = (mork_u1)((b) ? 'A' : 0); }
 
@@ -159,7 +152,6 @@ class morkFile /*d*/ : public morkObject,
   void SetFileName(morkEnv* ev, const PathChar* inName);  // inName can be nil
   static void NilSlotHeapError(morkEnv* ev);
   static void NilFileNameError(morkEnv* ev);
-  static void NonFileTypeError(morkEnv* ev);
 
   void NewMissingIoError(morkEnv* ev) const;
 
@@ -169,18 +161,6 @@ class morkFile /*d*/ : public morkObject,
 
   void NewFileErrnoError(morkEnv* ev) const;
   // call NewFileErrnoError() to convert std C errno into AB fault
-
-  mork_size WriteNewlines(morkEnv* ev, mork_count inNewlines);
-  // WriteNewlines() returns the number of bytes written.
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakFile(morkFile* me, morkEnv* ev, morkFile** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongFile(morkFile* me, morkEnv* ev, morkFile** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 
  public:
   virtual mork_pos Length(morkEnv* ev) const = 0;  // eof
@@ -242,11 +222,6 @@ class morkStdioFile /*d*/ : public morkFile { /* `` copied from IronDoc `` */
  private:  // copying is not allowed
   morkStdioFile(const morkStdioFile& other);
   morkStdioFile& operator=(const morkStdioFile& other);
-
- public:  // dynamic type identification
-  mork_bool IsStdioFile() const {
-    return IsNode() && mNode_Derived == morkDerived_kStdioFile;
-  }
   // } ===== end morkNode methods =====
 
  public:  // typing
@@ -322,17 +297,6 @@ class morkStdioFile /*d*/ : public morkFile { /* `` copied from IronDoc `` */
   // If stream io was made active by means of calling UseStdio(),
   // then this method does little beyond marking the stream inactive
   // because FileIoOpen() is false.
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakStdioFile(morkStdioFile* me, morkEnv* ev,
-                                morkStdioFile** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongStdioFile(morkStdioFile* me, morkEnv* ev,
-                                  morkStdioFile** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

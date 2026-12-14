@@ -103,15 +103,6 @@ mork_bool morkRowMap::AddRow(morkEnv* ev, morkRow* ioRow) {
   return ev->Good();
 }
 
-morkRow* morkRowMap::CutOid(morkEnv* ev, const mdbOid* inOid) {
-  morkRow row(inOid);
-  morkRow* key = &row;
-  morkRow* oldKey = 0;
-  this->Cut(ev, &key, &oldKey, /*val*/ (void*)0, (mork_change**)0);
-
-  return oldKey;
-}
-
 morkRow* morkRowMap::CutRow(morkEnv* ev, const morkRow* ioRow) {
   morkRow* oldKey = 0;
   this->Cut(ev, &ioRow, &oldKey, /*val*/ (void*)0, (mork_change**)0);

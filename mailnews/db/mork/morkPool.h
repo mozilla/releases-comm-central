@@ -63,11 +63,6 @@ class morkPool : public morkNode {
  private:  // copying is not allowed
   morkPool(const morkPool& other);
   morkPool& operator=(const morkPool& other);
-
- public:  // dynamic type identification
-  mork_bool IsPool() const {
-    return IsNode() && mNode_Derived == morkDerived_kPool;
-  }
   // } ===== end morkNode methods =====
 
  public:  // typing
@@ -104,27 +99,10 @@ class morkPool : public morkNode {
   void ZapAtom(morkEnv* ev, morkAtom* ioAtom,
                morkZone* ioZone);  // any subclass (by kind)
 
-  morkOidAtom* NewRowOidAtom(morkEnv* ev, const mdbOid& inOid,
-                             morkZone* ioZone);
-  morkOidAtom* NewTableOidAtom(morkEnv* ev, const mdbOid& inOid,
-                               morkZone* ioZone);
-
   morkAtom* NewAnonAtom(morkEnv* ev, const morkBuf& inBuf, mork_cscode inForm,
                         morkZone* ioZone);
   // if inForm is zero, and inBuf.mBuf_Fill is less than 256, then a 'wee'
   // anon atom will be created, and otherwise a 'big' anon atom.
-
-  morkBookAtom* NewBookAtom(morkEnv* ev, const morkBuf& inBuf,
-                            mork_cscode inForm, morkAtomSpace* ioSpace,
-                            mork_aid inAid, morkZone* ioZone);
-  // if inForm is zero, and inBuf.mBuf_Fill is less than 256, then a 'wee'
-  // book atom will be created, and otherwise a 'big' book atom.
-
-  morkBookAtom* NewBookAtomCopy(morkEnv* ev, const morkBigBookAtom& inAtom,
-                                morkZone* ioZone);
-  // make the smallest kind of book atom that can hold content in inAtom.
-  // The inAtom parameter is often expected to be a staged book atom in
-  // the store, which was used to search an atom space for existing atoms.
 
   morkBookAtom* NewFarBookAtomCopy(morkEnv* ev, const morkFarBookAtom& inAtom,
                                    morkZone* ioZone);
@@ -133,10 +111,6 @@ class morkPool : public morkNode {
   // the store, which was used to search an atom space for existing atoms.
 
  public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakPool(morkPool* me, morkEnv* ev, morkPool** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
   static void SlotStrongPool(morkPool* me, morkEnv* ev, morkPool** ioSlot) {
     morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
   }

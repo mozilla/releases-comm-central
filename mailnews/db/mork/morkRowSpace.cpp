@@ -145,14 +145,6 @@ morkRowSpace::morkRowSpace(morkEnv* ev, const morkUsage& inUsage,
   ev->NewError("zero table kind");
 }
 
-/*static*/ void morkRowSpace::ZeroScopeError(morkEnv* ev) {
-  ev->NewError("zero row scope");
-}
-
-/*static*/ void morkRowSpace::ZeroTidError(morkEnv* ev) {
-  ev->NewError("zero table ID");
-}
-
 /*static*/ void morkRowSpace::MinusOneRidError(morkEnv* ev) {
   ev->NewError("row ID is -1");
 }

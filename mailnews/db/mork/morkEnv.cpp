@@ -269,41 +269,17 @@ void morkEnv::StubMethodOnlyError() { this->NewError("method is stub only"); }
 
 void morkEnv::OutOfMemoryError() { this->NewError("out of memory"); }
 
-void morkEnv::CantMakeWhenBadError() {
-  this->NewError("can't make an object when ev->Bad()");
-}
-
 static const char morkEnv_kNilPointer[] = "nil pointer";
 
 void morkEnv::NilPointerError() { this->NewError(morkEnv_kNilPointer); }
 
 void morkEnv::NilPointerWarning() { this->NewWarning(morkEnv_kNilPointer); }
 
-void morkEnv::NewNonEnvError() { this->NewError("non-env instance"); }
-
-void morkEnv::NilEnvSlotError() {
-  if (!mEnv_Factory) {
-    this->NewError("nil mEnv_Factory");
-  } else
-    this->NewError("unknown nil env slot");
-}
-
-void morkEnv::NonEnvTypeError(morkEnv* ev) { ev->NewError("non morkEnv"); }
-
 void morkEnv::ClearMorkErrorsAndWarnings() {
   mEnv_ErrorCount = 0;
   mEnv_WarningCount = 0;
   mEnv_ErrorCode = NS_OK;
   mEnv_ShouldAbort = morkBool_kFalse;
-}
-
-void morkEnv::AutoClearMorkErrorsAndWarnings() {
-  if (this->DoAutoClear()) {
-    mEnv_ErrorCount = 0;
-    mEnv_WarningCount = 0;
-    mEnv_ErrorCode = NS_OK;
-    mEnv_ShouldAbort = morkBool_kFalse;
-  }
 }
 
 /*static*/ morkEnv* morkEnv::FromMdbEnv(

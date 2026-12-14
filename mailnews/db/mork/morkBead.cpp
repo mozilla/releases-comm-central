@@ -144,21 +144,6 @@ mork_bool morkBeadMap::AddBead(morkEnv* ev, morkBead* ioBead)
   return ev->Good();
 }
 
-mork_bool morkBeadMap::CutBead(morkEnv* ev, mork_color inColor) {
-  morkBead* oldBead = 0;  // old key in the map
-  morkBead bead(inColor);
-  morkBead* key = &bead;
-
-  mork_bool outCutNode =
-      this->Cut(ev, &key,
-                /*key*/ &oldBead, /*val*/ (void*)0, (mork_change**)0);
-
-  if (oldBead) oldBead->CutStrongRef(ev);
-
-  bead.CloseBead(ev);
-  return outCutNode;
-}
-
 morkBead* morkBeadMap::GetBead(morkEnv* ev, mork_color inColor)
 // Note the returned bead does NOT have an increase in refcount for this.
 {
@@ -213,12 +198,6 @@ morkBead* morkBeadMapIter::FirstBead(morkEnv* ev) {
 morkBead* morkBeadMapIter::NextBead(morkEnv* ev) {
   morkBead* bead = 0;
   this->Next(ev, &bead, /*val*/ (void*)0);
-  return bead;
-}
-
-morkBead* morkBeadMapIter::HereBead(morkEnv* ev) {
-  morkBead* bead = 0;
-  this->Here(ev, &bead, /*val*/ (void*)0);
   return bead;
 }
 

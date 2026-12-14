@@ -92,7 +92,6 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
  public:  // bead color setter & getter replace obsolete member mTable_Id:
   NS_DECL_ISUPPORTS_INHERITED
   mork_tid TableId() const { return mBead_Color; }
-  void SetTableId(mork_tid inTid) { mBead_Color = inTid; }
 
   // we override these so we use xpcom ref-counting semantics.
 #ifndef _MSC_VER
@@ -235,14 +234,8 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
  public:  // flags bit twiddling
   void SetTableUnique() { mTable_Flags |= morkTable_kUniqueBit; }
   void SetTableVerbose() { mTable_Flags |= morkTable_kVerboseBit; }
-  void SetTableNoted() { mTable_Flags |= morkTable_kNotedBit; }
   void SetTableRewrite() { mTable_Flags |= morkTable_kRewriteBit; }
   void SetTableNewMeta() { mTable_Flags |= morkTable_kNewMetaBit; }
-
-  void ClearTableUnique() { mTable_Flags &= (mork_u1)~morkTable_kUniqueBit; }
-  void ClearTableNoted() { mTable_Flags &= (mork_u1)~morkTable_kNotedBit; }
-  void ClearTableRewrite() { mTable_Flags &= (mork_u1)~morkTable_kRewriteBit; }
-  void ClearTableNewMeta() { mTable_Flags &= (mork_u1)~morkTable_kNewMetaBit; }
 
   mork_bool IsTableUnique() const {
     return (mTable_Flags & morkTable_kUniqueBit) != 0;
@@ -252,16 +245,8 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
     return (mTable_Flags & morkTable_kVerboseBit) != 0;
   }
 
-  mork_bool IsTableNoted() const {
-    return (mTable_Flags & morkTable_kNotedBit) != 0;
-  }
-
   mork_bool IsTableRewrite() const {
     return (mTable_Flags & morkTable_kRewriteBit) != 0;
-  }
-
-  mork_bool IsTableNewMeta() const {
-    return (mTable_Flags & morkTable_kNewMetaBit) != 0;
   }
 
  public
@@ -302,12 +287,8 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
   // } ===== end morkNode methods =====
 
  public:  // errors
-  static void NonTableTypeError(morkEnv* ev);
   static void NonTableTypeWarning(morkEnv* ev);
   static void NilRowSpaceError(morkEnv* ev);
-
- public:  // warnings
-  static void TableGcUsesUnderflowWarning(morkEnv* ev);
 
  public:  // noting table changes
   mork_bool HasChangeOverflow() const {
@@ -315,7 +296,6 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
   }
 
   void NoteTableSetAll(morkEnv* ev);
-  void NoteTableMoveRow(morkEnv* ev, morkRow* ioRow, mork_pos inPos);
 
   void note_row_change(morkEnv* ev, mork_change inChange, morkRow* ioRow);
   void note_row_move(morkEnv* ev, morkRow* ioRow, mork_pos inNewPos);
@@ -336,9 +316,6 @@ class morkTable : public morkObject, public morkLink, public nsIMdbTable {
   mork_bool MaybeDirtySpaceStoreAndTable();
 
   morkRow* GetMetaRow(morkEnv* ev, const mdbOid* inOptionalMetaRowOid);
-
-  mork_u2 AddTableGcUse(morkEnv* ev);
-  mork_u2 CutTableGcUse(morkEnv* ev);
 
   // void DirtyAllTableContent(morkEnv* ev);
 
@@ -418,10 +395,6 @@ class morkTableChange : public morkNext {
   }
 
   mork_bool IsMoveRowTableChange() const { return (mTableChange_Pos >= 0); }
-
- public:
-  mork_pos GetMovePos() const { return mTableChange_Pos; }
-  // GetMovePos() assumes that IsMoveRowTableChange() is true.
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
@@ -442,18 +415,10 @@ class morkTableMap : public morkBeadMap {
   }
   // the AddTable() boolean return equals ev->Good().
 
-  mork_bool CutTable(morkEnv* ev, mork_tid inTid) {
-    return this->CutBead(ev, inTid);
-  }
-  // The CutTable() boolean return indicates whether removal happened.
-
   morkTable* GetTable(morkEnv* ev, mork_tid inTid) {
     return (morkTable*)this->GetBead(ev, inTid);
   }
   // Note the returned table does NOT have an increase in refcount for this.
-
-  mork_num CutAllTables(morkEnv* ev) { return this->CutAllBeads(ev); }
-  // CutAllTables() releases all the referenced table values.
 };
 
 class morkTableMapIter : public morkBeadMapIter {
@@ -469,8 +434,6 @@ class morkTableMapIter : public morkBeadMapIter {
   morkTable* FirstTable(morkEnv* ev) { return (morkTable*)this->FirstBead(ev); }
 
   morkTable* NextTable(morkEnv* ev) { return (morkTable*)this->NextBead(ev); }
-
-  morkTable* HereTable(morkEnv* ev) { return (morkTable*)this->HereBead(ev); }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

@@ -70,12 +70,6 @@ class morkUsage {
   static const morkUsage& kMember;  // morkUsage_kMember
   static const morkUsage& kGlobal;  // morkUsage_kGlobal
   static const morkUsage& kNone;    // morkUsage_kNone
-
-  static const morkUsage& GetHeap();    // kHeap, safe at static init time
-  static const morkUsage& GetStack();   // kStack, safe at static init time
-  static const morkUsage& GetMember();  // kMember, safe at static init time
-  static const morkUsage& GetGlobal();  // kGlobal, safe at static init time
-  static const morkUsage& GetNone();    // kNone, safe at static init time
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
@@ -125,12 +119,7 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
   morkNode() {}
 
  public:  // inlines for weird mNode_Mutable and mNode_Load constants
-  void SetFrozen() { mNode_Mutable = morkAble_kDisabled; }
-  void SetMutable() { mNode_Mutable = morkAble_kEnabled; }
-  void SetAsleep() { mNode_Mutable = morkAble_kAsleep; }
-
   mork_bool IsMutable() const { return mNode_Mutable == morkAble_kEnabled; }
-  mork_bool IsAsleep() const { return mNode_Mutable == morkAble_kAsleep; }
 
   void SetNodeClean() { mNode_Load = morkLoad_kClean; }
   void SetNodeDirty() { mNode_Load = morkLoad_kDirty; }
@@ -194,7 +183,6 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
   void NonMutableNodeError(morkEnv* ev) const;  // when IsMutable() is false
 
   void RefsOverflowWarning(morkEnv* ev) const;   // call on mNode_Refs overflow
-  void UsesOverflowWarning(morkEnv* ev) const;   // call on mNode_Uses overflow
   void RefsUnderflowWarning(morkEnv* ev) const;  // call on mNode_Refs underflow
   void UsesUnderflowWarning(morkEnv* ev) const;  // call on mNode_Uses underflow
 
@@ -202,21 +190,11 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
   mork_bool cut_use_count(morkEnv* ev);  // just one part of CutStrongRef()
 
  public:  // other morkNode methods
-  mork_bool GoodRefs() const { return mNode_Refs >= mNode_Uses; }
-  mork_bool BadRefs() const { return mNode_Refs < mNode_Uses; }
-
   // (this refcounting derives from public domain IronDoc node refcounts)
   virtual mork_uses AddStrongRef(morkEnv* ev);
   virtual mork_uses CutStrongRef(morkEnv* ev);
   mork_refs AddWeakRef(morkEnv* ev);
   mork_refs CutWeakRef(morkEnv* ev);
-
-  const char* GetNodeAccessAsString() const;  // e.g. "open", "shut", etc.
-  const char* GetNodeUsageAsString() const;   // e.g. "heap", "stack", etc.
-
-  mork_usage NodeUsage() const { return mNode_Usage; }
-
-  mork_bool IsHeapNode() const { return mNode_Usage == morkUsage_kHeap; }
 
   mork_bool IsOpenNode() const { return mNode_Access == morkAccess_kOpen; }
 
@@ -232,13 +210,8 @@ class morkNode /*: public nsISupports */ {  // base class for constructing Mork
     return IsOpenNode() || IsClosingNode();
   }
 
-  mork_bool HasNodeAccess() const {
-    return (IsOpenNode() || IsShutNode() || IsClosingNode());
-  }
-
   void MarkShut() { mNode_Access = morkAccess_kShut; }
   void MarkClosing() { mNode_Access = morkAccess_kClosing; }
-  void MarkDead() { mNode_Access = morkAccess_kDead; }
 
  public:  // refcounting for typesafe subclass inline methods
   static void SlotWeakNode(morkNode* me, morkEnv* ev, morkNode** ioSlot);

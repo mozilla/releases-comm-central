@@ -88,17 +88,6 @@ class morkCellObject : public morkObject,
   static void NonCellObjectTypeError(morkEnv* ev);
 
   nsIMdbCell* AcquireCellHandle(morkEnv* ev);
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakCellObject(morkCellObject* me, morkEnv* ev,
-                                 morkCellObject** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongCellObject(morkCellObject* me, morkEnv* ev,
-                                   morkCellObject** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

@@ -39,11 +39,6 @@ class morkIntMap : public morkMap {  // for mapping tokens to maps
              nsIMdbHeap* ioHeap, nsIMdbHeap* ioSlotHeap,
              mork_bool inHoldChanges);
   void CloseIntMap(morkEnv* ev);  // called by CloseMorkNode();
-
- public:  // dynamic type identification
-  mork_bool IsIntMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kIntMap;
-  }
   // } ===== end morkNode methods =====
 
   // { ===== begin morkMap poly interface =====
@@ -62,9 +57,6 @@ class morkIntMap : public morkMap {  // for mapping tokens to maps
   // The CutInt() boolean return indicates whether removal happened.
 
   void* GetInt(morkEnv* ev, mork_u4 inKey);
-  // Note the returned node does NOT have an increase in refcount for this.
-
-  mork_bool HasInt(morkEnv* ev, mork_u4 inKey);
   // Note the returned node does NOT have an increase in refcount for this.
 };
 

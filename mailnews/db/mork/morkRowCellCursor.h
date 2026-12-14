@@ -66,27 +66,7 @@ class morkRowCellCursor : public morkCursor,
   morkRowCellCursor(const morkRowCellCursor& other);
   morkRowCellCursor& operator=(const morkRowCellCursor& other);
   virtual ~morkRowCellCursor();  // assert that close executed earlier
-
- public:  // dynamic type identification
-  mork_bool IsRowCellCursor() const {
-    return IsNode() && mNode_Derived == morkDerived_kRowCellCursor;
-  }
   // } ===== end morkNode methods =====
-
- public:  // errors
-  static void NilRowObjectError(morkEnv* ev);
-  static void NonRowCellCursorTypeError(morkEnv* ev);
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakRowCellCursor(morkRowCellCursor* me, morkEnv* ev,
-                                    morkRowCellCursor** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongRowCellCursor(morkRowCellCursor* me, morkEnv* ev,
-                                      morkRowCellCursor** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

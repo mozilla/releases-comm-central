@@ -107,17 +107,6 @@ class morkPortTableCursor : public morkCursor,
 
   mork_bool SetRowScope(morkEnv* ev, mork_scope inRowScope);
   mork_bool SetTableKind(morkEnv* ev, mork_kind inTableKind);
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakPortTableCursor(morkPortTableCursor* me, morkEnv* ev,
-                                      morkPortTableCursor** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongPortTableCursor(morkPortTableCursor* me, morkEnv* ev,
-                                        morkPortTableCursor** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

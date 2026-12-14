@@ -108,11 +108,4 @@ void* morkIntMap::GetInt(morkEnv* ev, mork_u4 inKey)
   return val;
 }
 
-mork_bool morkIntMap::HasInt(morkEnv* ev, mork_u4 inKey)
-// Note the returned val does NOT have an increase in refcount for this.
-{
-  return this->Get(ev, &inKey, /*key*/ (void*)0, /*val*/ (void*)0,
-                   (mork_change**)0);
-}
-
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789

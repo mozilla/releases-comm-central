@@ -341,42 +341,6 @@ void morkZone::ZoneZapRun(morkEnv* ev, void* ioRunBlock)  // free
   }
 }
 
-void* morkZone::ZoneGrowRun(morkEnv* ev, void* ioRunBlock, mdb_size inSize) {
-  morkRun* run = morkRun::BlockAsRun(ioRunBlock);
-  mdb_size runSize = run->RunSize();
-
-#ifdef morkZone_CONFIG_DEBUG
-  if (!this->IsZone())
-    this->NonZoneTypeError(ev);
-  else if (!mZone_Heap)
-    this->NilZoneHeapError(ev);
-#endif /*morkZone_CONFIG_DEBUG*/
-
-#ifdef morkZone_CONFIG_ALIGN_8
-  inSize += 7;
-  inSize &= ~((mork_ip)7);  // force to multiple of 8 bytes
-#else                       /*morkZone_CONFIG_ALIGN_8*/
-  inSize += 3;
-  inSize &= ~((mork_ip)3);  // force to multiple of 4 bytes
-#endif                      /*morkZone_CONFIG_ALIGN_8*/
-
-  if (inSize > runSize) {
-    void* newBuf = this->ZoneNewRun(ev, inSize);
-    if (newBuf) {
-      MORK_MEMCPY(newBuf, ioRunBlock, runSize);
-      this->ZoneZapRun(ev, ioRunBlock);
-
-      return newBuf;
-    }
-  } else
-    return ioRunBlock;  // old size is big enough
-
-  if (ev->Good())  // got this far without any error reported yet?
-    ev->OutOfMemoryError();
-
-  return (void*)0;  // indicate failed allocation
-}
-
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
 
 // { ===== begin nsIMdbHeap methods =====

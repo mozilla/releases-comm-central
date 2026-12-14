@@ -455,25 +455,6 @@ nsresult morkTable::CutStrongRef(nsIMdbEnv* ev) { return (nsresult)Release(); }
 
 mork_refs morkTable::CutStrongRef(morkEnv* ev) { return (mork_refs)Release(); }
 
-mork_u2 morkTable::AddTableGcUse(morkEnv* ev) {
-  MORK_USED_1(ev);
-  if (mTable_GcUses < morkTable_kMaxTableGcUses)  // not already maxed out?
-    ++mTable_GcUses;
-
-  return mTable_GcUses;
-}
-
-mork_u2 morkTable::CutTableGcUse(morkEnv* ev) {
-  if (mTable_GcUses)  // any outstanding uses to cut?
-  {
-    if (mTable_GcUses < morkTable_kMaxTableGcUses)  // not frozen at max?
-      --mTable_GcUses;
-  } else
-    this->TableGcUsesUnderflowWarning(ev);
-
-  return mTable_GcUses;
-}
-
 // table dirty handling more complex than morkNode::SetNodeDirty() etc.
 
 void morkTable::SetTableClean(morkEnv* ev) {
@@ -488,25 +469,6 @@ void morkTable::SetTableClean(morkEnv* ev) {
 }
 
 // notifications regarding table changes:
-
-void morkTable::NoteTableMoveRow(morkEnv* ev, morkRow* ioRow, mork_pos inPos) {
-  nsIMdbHeap* heap = mTable_Store->mPort_Heap;
-  if (this->IsTableRewrite() || this->HasChangeOverflow())
-    this->NoteTableSetAll(ev);
-  else {
-    morkTableChange* tableChange =
-        new (*heap, ev) morkTableChange(ev, ioRow, inPos);
-    if (tableChange) {
-      if (ev->Good()) {
-        mTable_ChangeList.PushTail(tableChange);
-        ++mTable_ChangesCount;
-      } else {
-        tableChange->ZapOldNext(ev, heap);
-        this->SetTableRewrite();  // just plan to write all table rows
-      }
-    }
-  }
-}
 
 void morkTable::note_row_move(morkEnv* ev, morkRow* ioRow, mork_pos inNewPos) {
   if (this->IsTableRewrite() || this->HasChangeOverflow())
@@ -554,14 +516,6 @@ void morkTable::NoteTableSetAll(morkEnv* ev) {
   }
   mTable_ChangesCount = 0;
   this->SetTableRewrite();
-}
-
-/*static*/ void morkTable::TableGcUsesUnderflowWarning(morkEnv* ev) {
-  ev->NewWarning("mTable_GcUses underflow");
-}
-
-/*static*/ void morkTable::NonTableTypeError(morkEnv* ev) {
-  ev->NewError("non morkTable");
 }
 
 /*static*/ void morkTable::NonTableTypeWarning(morkEnv* ev) {

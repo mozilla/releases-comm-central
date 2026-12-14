@@ -69,23 +69,7 @@ class morkBead : public morkNode {
  private:  // copying is not allowed
   morkBead(const morkBead& other);
   morkBead& operator=(const morkBead& other);
-
- public:  // dynamic type identification
-  mork_bool IsBead() const {
-    return IsNode() && mNode_Derived == morkDerived_kBead;
-  }
   // } ===== end morkNode methods =====
-
-  // void NewNilHandleError(morkEnv* ev); // mBead_Handle is nil
-
- public:  // typesafe refcounting inlines calling inherited morkNode methods
-  static void SlotWeakBead(morkBead* me, morkEnv* ev, morkBead** ioSlot) {
-    morkNode::SlotWeakNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
-
-  static void SlotStrongBead(morkBead* me, morkEnv* ev, morkBead** ioSlot) {
-    morkNode::SlotStrongNode((morkNode*)me, ev, (morkNode**)ioSlot);
-  }
 };
 
 // 456789_123456789_123456789_123456789_123456789_123456789_123456789_123456789
@@ -106,10 +90,6 @@ class morkBeadMap : public morkMap {
               nsIMdbHeap* ioSlotHeap);
   void CloseBeadMap(morkEnv* ev);  // called by CloseMorkNode();
 
- public:  // dynamic type identification
-  mork_bool IsBeadMap() const {
-    return IsNode() && mNode_Derived == morkDerived_kBeadMap;
-  }
   // } ===== end morkNode methods =====
 
   // { ===== begin morkMap poly interface =====
@@ -124,9 +104,6 @@ class morkBeadMap : public morkMap {
  public:  // other map methods
   mork_bool AddBead(morkEnv* ev, morkBead* ioBead);
   // the AddBead() boolean return equals ev->Good().
-
-  mork_bool CutBead(morkEnv* ev, mork_color inColor);
-  // The CutBead() boolean return indicates whether removal happened.
 
   morkBead* GetBead(morkEnv* ev, mork_color inColor);
   // Note the returned bead does NOT have an increase in refcount for this.
@@ -147,7 +124,6 @@ class morkBeadMapIter : public morkMapIter {  // typesafe wrapper class
 
   morkBead* FirstBead(morkEnv* ev);
   morkBead* NextBead(morkEnv* ev);
-  morkBead* HereBead(morkEnv* ev);
   void CutHereBead(morkEnv* ev);
 };
 
