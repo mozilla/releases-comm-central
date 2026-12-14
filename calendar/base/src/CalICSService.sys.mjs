@@ -135,13 +135,13 @@ export class CalIcalProperty {
       val.zone != ICAL.Timezone.utcTimezone &&
       val.zone != ICAL.Timezone.localTimezone
     ) {
-      this.innerObject.setParameter("TZID", val.zone.tzid);
+      this.innerObject.setParameter("tzid", val.zone.tzid);
       if (this.parent) {
         const tzref = new lazy.CalTimezone(val.zone);
         this.parent.addTimezoneReference(tzref);
       }
     } else {
-      this.innerObject.removeParameter("TZID");
+      this.innerObject.removeParameter("tzid");
     }
     this.innerObject.setValue(val);
   }
@@ -429,10 +429,10 @@ export class calIcalComponent {
       val.zone != ICAL.Timezone.utcTimezone &&
       val.zone != ICAL.Timezone.localTimezone
     ) {
-      prop.setParameter("TZID", val.zone.tzid);
+      prop.setParameter("tzid", val.zone.tzid);
       this.addTimezoneReference(new lazy.CalTimezone(val.zone));
     } else {
-      prop.removeParameter("TZID");
+      prop.removeParameter("tzid");
     }
   }
 

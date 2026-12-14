@@ -21,6 +21,8 @@ function run_test() {
   test_boolean_value_parameter();
   test_icalproperty();
   test_timezone_reference_names();
+  test_timezone_parameter();
+  test_timezone_parameter_roundtrip();
 }
 
 function test_icalstring() {
@@ -341,4 +343,54 @@ function test_timezone_reference_names() {
       `the VTIMEZONE for ${tzid} should be serialized`
     );
   }
+}
+
+function test_timezone_parameter() {
+  const berlin = cal.timezoneService.getTimezone("Europe/Berlin");
+  const zoned = cal.createDateTime("20260317T120000");
+  zoned.timezone = berlin;
+  const utc = cal.createDateTime("20260317T120000Z");
+
+  const comp = cal.icsService.createIcalComponent("VEVENT");
+  comp.startTime = zoned;
+  const jcalParams = () => comp.wrappedJSObject.innerObject.getFirstProperty("dtstart").jCal[1];
+  info(JSON.stringify(jcalParams()));
+  deepEqual(jcalParams(), { tzid: "Europe/Berlin" }, "startTime sets the lowercase tzid parameter");
+
+  comp.startTime = utc;
+  info(JSON.stringify(jcalParams()));
+  deepEqual(jcalParams(), {}, "startTime to UTC removes the tzid parameter");
+
+  const prop = cal.icsService.createIcalProperty("DTSTART");
+  prop.valueAsDatetime = zoned;
+  const propParams = () => prop.wrappedJSObject.innerObject.jCal[1];
+  info(JSON.stringify(propParams()));
+  deepEqual(
+    propParams(),
+    { tzid: "Europe/Berlin" },
+    "valueAsDatetime sets the lowercase tzid parameter"
+  );
+  prop.valueAsDatetime = utc;
+  info(JSON.stringify(propParams()));
+  deepEqual(propParams(), {}, "valueAsDatetime to UTC removes the tzid parameter");
+}
+
+function test_timezone_parameter_roundtrip() {
+  const berlin = cal.timezoneService.getTimezone("Europe/Berlin");
+  const zoned = cal.createDateTime("20260317T120000");
+  zoned.timezone = berlin;
+  const utc = cal.createDateTime("20260317T120000Z");
+  const dtstart = comp => comp.wrappedJSObject.innerObject.getFirstProperty("dtstart").jCal;
+
+  const parsed = cal.icsService.parseICS(
+    "BEGIN:VEVENT\r\nUID:1\r\nDTSTART;TZID=Europe/Berlin:20260317T120000\r\nEND:VEVENT"
+  );
+  const built = cal.icsService.createIcalComponent("VEVENT");
+  built.startTime = zoned;
+  deepEqual(dtstart(built), dtstart(parsed), "a time set by the setter matches the parsed time");
+  deepEqual(dtstart(parsed)[1], { tzid: "Europe/Berlin" }, "the parsed time has a lowercase tzid");
+
+  // A parsed time has the lowercase tzid, so setting it to UTC has to remove that one.
+  parsed.startTime = utc;
+  deepEqual(dtstart(parsed)[1], {}, "a parsed time set to UTC has no tzid parameter");
 }
