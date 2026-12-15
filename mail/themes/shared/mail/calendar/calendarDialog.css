@@ -444,6 +444,10 @@ li[is="calendar-dialog-attachment"] {
         --button-background-color: light-dark(#f7f7f7, var(--color-surface-lower-dark));
         --button-border-color: light-dark(var(--color-surface-deep-light), var(--color-surface-border-dark));
         --button-text-color: light-dark(#1a202c, var(--color-text-base-dark));
+
+        @media (prefers-color-scheme: light) {
+          --button-hover-background-color: var(--color-surface-deep-light);
+        }
       }
     }
 
@@ -548,6 +552,10 @@ li[is="calendar-dialog-attachment"] {
       --button-background-color: var(--color-surface-lower);
       --button-border-color: var(--color-surface-border);
       --button-text-color: var(--color-text-base);
+
+      @media (prefers-color-scheme: light) {
+        --button-hover-background-color: var(--color-surface-deep-light);
+      }
     }
   }
 }
