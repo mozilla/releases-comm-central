@@ -347,7 +347,6 @@ static int MimeInlineText_rotate_convert_and_parse_line(const char* line,
   // Don't convert vCard data
   if (((obj->content_type) &&
        (!PL_strcasecmp(obj->content_type, TEXT_VCARD))) ||
-      (obj->options->format_out == nsMimeOutput::nsMimeMessageSaveAs) ||
       obj->options->format_out == nsMimeOutput::nsMimeMessageAttach)
     doConvert = false;
 

@@ -12,7 +12,6 @@
 #include "mozITXTToHTMLConv.h"
 #include "nsMailHeaders.h"
 #include "nsMimeStringResources.h"
-#include "nsMsgI18N.h"
 #include "nsString.h"
 #include "plstr.h"
 #include "prmem.h"
@@ -329,7 +328,6 @@ static int MimeInlineTextPlainFlowed_parse_line(const char* aLine,
   nsAutoString lineSource;
   nsString lineResult;
 
-  char* mailCharset = NULL;
   nsresult rv;
 
   if (!skipConversion) {
@@ -368,23 +366,7 @@ static int MimeInlineTextPlainFlowed_parse_line(const char* aLine,
       const nsDependentCSubstring& inputStr =
           Substring(linep, linep + (length - (linep - line)));
 
-      // For 'SaveAs', |line| is in |mailCharset|.
-      // convert |line| to UTF-16 before 'html'izing (calling ScanTXT())
-      if (obj->options->format_out == nsMimeOutput::nsMimeMessageSaveAs) {
-        // Get the mail charset of this message.
-        MimeInlineText* inlinetext = (MimeInlineText*)obj;
-        if (!inlinetext->initializeCharset)
-          ((MimeInlineTextClass*)&mimeInlineTextClass)->initialize_charset(obj);
-        mailCharset = inlinetext->charset;
-        if (mailCharset && *mailCharset) {
-          rv = nsMsgI18NConvertToUnicode(nsDependentCString(mailCharset),
-                                         PromiseFlatCString(inputStr),
-                                         lineSource);
-          NS_ENSURE_SUCCESS(rv, -1);
-        } else  // this probably never happens...
-          CopyUTF8toUTF16(inputStr, lineSource);
-      } else  // line is in UTF-8
-        CopyUTF8toUTF16(inputStr, lineSource);
+      CopyUTF8toUTF16(inputStr, lineSource);
 
       // This is the main TXT to HTML conversion:
       // escaping (very important), eventually recognizing etc.
@@ -465,15 +447,7 @@ static int MimeInlineTextPlainFlowed_parse_line(const char* aLine,
   if (!(exdata->isSig && quoting && tObj->mStripSig)) {
     int status = MimeObject_write(obj, preface.get(), preface.Length(), true);
     if (status < 0) return status;
-    nsAutoCString outString;
-    if (obj->options->format_out != nsMimeOutput::nsMimeMessageSaveAs ||
-        !mailCharset || !*mailCharset)
-      CopyUTF16toUTF8(lineResult2, outString);
-    else {  // convert back to mailCharset before writing.
-      rv = nsMsgI18NConvertFromUnicode(nsDependentCString(mailCharset),
-                                       lineResult2, outString);
-      NS_ENSURE_SUCCESS(rv, -1);
-    }
+    NS_ConvertUTF16toUTF8 outString(lineResult2);
     status = MimeObject_write(obj, outString.get(), outString.Length(), true);
     return status;
   }

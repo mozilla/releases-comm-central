@@ -79,9 +79,14 @@ async function addImapMessage(fooMessage) {
  * nsMessenger doesn't have an event for the loaded File.
  *
  * @param {string} fileEnding
+ * @param {nsIMsgDBHdr} [hdr] - The message to save. Defaults to the first
+ *   message in the IMAP inbox.
  * @returns {string}
  */
-async function saveAndLoad(fileEnding) {
+async function saveAndLoad(
+  fileEnding,
+  hdr = mailTestUtils.firstMsgHdr(IMAPPump.inbox)
+) {
   // getTempFile guarantees that the file doesn't exist.
   const tmpFile = FileTestUtils.getTempFile(`someprefix${fileEnding}`);
   Assert.ok(
@@ -89,9 +94,7 @@ async function saveAndLoad(fileEnding) {
     "Sanity check if the file ending is intact"
   );
 
-  // Get the ImapMessage.
-  const hdr = mailTestUtils.firstMsgHdr(IMAPPump.inbox);
-  const uri = IMAPPump.inbox.getUriForMsg(hdr);
+  const uri = hdr.folder.getUriForMsg(hdr);
 
   await MessageSaver.saveToFile(uri, tmpFile.path);
   info(`File saved at ${tmpFile.path}`);
@@ -164,4 +167,126 @@ add_task(async function test_saveAs() {
   await emlTest(synthMessage);
   await txtTest(synthMessage);
   await htmlTest(synthMessage);
+});
+
+/**
+ * Test that headers and bodies are converted to UTF-8 when saving as .txt or .html,
+ * whatever charset they were sent in.
+ */
+add_task(async function test_saveAsConvertsCharset() {
+  const japanese = "日本語";
+  const german = "Grüße";
+  const japaneseISO2022JP = "\x1b$BF|K\\8l\x1b(B";
+  const japaneseShiftJIS = "\x93\xfa\x96\x7b\x8c\xea";
+  const japaneseUTF8 = "\xe6\x97\xa5\xe6\x9c\xac\xe8\xaa\x9e";
+  const germanLatin1 = "Gr\xfc\xdfe";
+
+  const testCases = [
+    {
+      name: "plain text in ISO-2022-JP",
+      contentType: "text/plain; charset=iso-2022-jp",
+      body: japaneseISO2022JP,
+      expected: [japanese],
+    },
+    {
+      name: "flowed plain text in ISO-2022-JP",
+      contentType: "text/plain; charset=iso-2022-jp; format=flowed",
+      body: japaneseISO2022JP,
+      expected: [japanese],
+    },
+    {
+      name: "HTML in ISO-2022-JP",
+      contentType: "text/html; charset=iso-2022-jp",
+      body: `<html><body><p>${japaneseISO2022JP}</p></body></html>`,
+      expected: [japanese],
+    },
+    {
+      name: "HTML in ISO-2022-JP with a meta charset",
+      contentType: "text/html; charset=iso-2022-jp",
+      body:
+        `<html><head><meta http-equiv="Content-Type" ` +
+        `content="text/html; charset=iso-2022-jp"></head>` +
+        `<body><p>${japaneseISO2022JP}</p></body></html>`,
+      expected: [japanese],
+    },
+    {
+      name: "plain text in Shift_JIS",
+      contentType: "text/plain; charset=shift_jis",
+      body: japaneseShiftJIS,
+      expected: [japanese],
+    },
+    {
+      name: "flowed plain text in ISO-8859-1",
+      contentType: "text/plain; charset=iso-8859-1; format=flowed",
+      body: germanLatin1,
+      expected: [german],
+    },
+    {
+      name: "HTML in windows-1252",
+      contentType: "text/html; charset=windows-1252",
+      body: `<html><body><p>${germanLatin1}</p></body></html>`,
+      expected: [german],
+    },
+    {
+      name: "plain text in UTF-8",
+      contentType: "text/plain; charset=utf-8",
+      body: japaneseUTF8,
+      expected: [japanese],
+    },
+    {
+      name: "parts in different charsets",
+      contentType: "multipart/mixed; boundary=XXX",
+      body: [
+        "--XXX",
+        "Content-Type: text/plain; charset=iso-2022-jp",
+        "",
+        japaneseISO2022JP,
+        "--XXX",
+        "Content-Type: text/plain; charset=windows-1252",
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        germanLatin1,
+        "--XXX--",
+      ].join("\r\n"),
+      expected: [japanese, german],
+    },
+  ];
+
+  // Neither ISO-2022-JP nor windows-1252 can represent all of the subject.
+  const subject = `${german} ${japanese}`;
+  const inbox = localAccountUtils.inboxFolder.QueryInterface(
+    Ci.nsIMsgLocalMailFolder
+  );
+  for (const { name, contentType, body, expected } of testCases) {
+    const hdr = inbox.addMessage(
+      [
+        "From - Sun Dec 13 00:00:00 2026",
+        "From: from@example.com",
+        "To: to@example.com",
+        "Subject: =?UTF-8?B?R3LDvMOfZSDml6XmnKzoqp4=?=",
+        "Date: Sun, 13 Dec 2026 00:00:00 +0000",
+        "MIME-Version: 1.0",
+        `Content-Type: ${contentType}`,
+        "Content-Transfer-Encoding: 8bit",
+        "",
+        body,
+        "",
+      ].join("\r\n")
+    );
+    for (const fileEnding of [".txt", ".html"]) {
+      // This throws if the file isn't valid UTF-8.
+      const content = await saveAndLoad(fileEnding, hdr);
+      for (const text of [subject, ...expected]) {
+        Assert.stringContains(
+          content,
+          text,
+          `${name} saved as ${fileEnding} should contain the text in UTF-8`
+        );
+      }
+      Assert.ok(
+        !content.includes("\x1b") && !content.includes("\ufffd"),
+        `${name} saved as ${fileEnding} should not have unconverted or lost characters`
+      );
+    }
+  }
 });

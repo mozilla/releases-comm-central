@@ -1802,22 +1802,8 @@ void ResetChannelCharset(MimeObject* obj) {
     if (ct && msd->channel) {
       char* cSet = MimeHeaders_get_parameter(ct, "charset", nullptr, nullptr);
       if (cSet) {
-        // The content-type does specify a charset. First, setup the channel.
+        // The content-type does specify a charset, so set up the channel.
         msd->channel->SetContentType(nsDependentCString(ct));
-
-        // Second, if this is a Save As operation, then we need to convert
-        // to override the output charset.
-        if (msd->format_out == nsMimeOutput::nsMimeMessageSaveAs) {
-          // The previous version of this code would have entered an infinite
-          // loop. But it never showed up, so it's not clear that we ever get
-          // here...  See bug #1597891.
-          PR_FREEIF(obj->options->default_charset);
-          obj->options->default_charset = cSet;
-          cSet = nullptr;  // Ownership was transferred.
-          obj->options->override_charset = true;
-          MOZ_DIAGNOSTIC_ASSERT(
-              false, "Ahh. So this code _is_ run after all! (see bug 1597891)");
-        }
         PR_FREEIF(cSet);
       }
     }

@@ -482,20 +482,6 @@ int MimeHeaders_write_all_headers(MimeHeaders* hdrs, MimeDisplayOptions* opt,
     if (status < 0) return 0;
   }
 
-  char* charset = nullptr;
-  if (opt->format_out == nsMimeOutput::nsMimeMessageSaveAs) {
-    if (opt->override_charset)
-      charset = PL_strdup(opt->default_charset);
-    else {
-      char* contentType =
-          MimeHeaders_get(hdrs, HEADER_CONTENT_TYPE, false, false);
-      if (contentType)
-        charset = MimeHeaders_get_parameter(contentType, HEADER_PARM_CHARSET,
-                                            nullptr, nullptr);
-      PR_FREEIF(contentType);
-    }
-  }
-
   for (i = 0; i < hdrs->heads_size; i++) {
     char* head = hdrs->heads[i];
     char* end =
@@ -546,16 +532,6 @@ int MimeHeaders_write_all_headers(MimeHeaders* hdrs, MimeDisplayOptions* opt,
                                 name.LowerCaseEqualsLiteral("reply-to") ||
                                 name.LowerCaseEqualsLiteral("sender");
     MimeHeaders_convert_header_value(opt, hdr_value, convert_charset_only);
-    // if we're saving as html, we need to convert headers from utf8 to message
-    // charset, if any
-    if (opt->format_out == nsMimeOutput::nsMimeMessageSaveAs && charset) {
-      nsAutoCString convertedStr;
-      if (NS_SUCCEEDED(nsMsgI18NConvertFromUnicode(
-              nsDependentCString(charset), NS_ConvertUTF8toUTF16(hdr_value),
-              convertedStr))) {
-        hdr_value = convertedStr;
-      }
-    }
 
     if (attachment) {
       if (NS_FAILED(
@@ -571,7 +547,6 @@ int MimeHeaders_write_all_headers(MimeHeaders* hdrs, MimeDisplayOptions* opt,
     if (!wrote_any_p) wrote_any_p = (status > 0);
   }
   mimeEmitterAddAllHeaders(opt, hdrs->all_headers, hdrs->all_headers_fp);
-  PR_FREEIF(charset);
 
   return 1;
 }
