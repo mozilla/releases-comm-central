@@ -200,7 +200,8 @@ export async function saveCalendarEventEdit({
             (section == "categories" &&
               !haveCategoriesChanged(draft, baseline)) ||
             (section == "availability" &&
-              draft.availability === baseline.availability)
+              draft.availability === baseline.availability) ||
+            (section == "privacy" && draft.privacy === baseline.privacy)
           ) {
             continue;
           }

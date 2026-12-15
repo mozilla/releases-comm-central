@@ -163,6 +163,29 @@ export const calendarEventAvailabilitySaveField = {
 };
 
 /**
+ * Sets `CLASS` to `CONFIDENTIAL` for `datetime` or `PRIVATE` for `private`.
+ * Removes `CLASS` for `default`.
+ *
+ * @type {CalendarEventSaveField}
+ */
+export const calendarEventPrivacySaveField = {
+  keys: ["privacy"],
+  apply(event, { privacy }) {
+    switch (privacy) {
+      case "datetime":
+        event.setProperty("CLASS", "CONFIDENTIAL");
+        break;
+      case "private":
+        event.setProperty("CLASS", "PRIVATE");
+        break;
+      case "default":
+        event.deleteProperty("CLASS");
+        break;
+    }
+  },
+};
+
+/**
  * Copies field values for Save without clearing retained draft values.
  * Copies only the properties listed in each helper's `keys`.
  * An `enabledRows` flag of false disables a section. A missing flag keeps the

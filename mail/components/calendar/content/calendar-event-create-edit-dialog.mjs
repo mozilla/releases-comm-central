@@ -18,6 +18,7 @@ import {
   calendarEventAvailabilitySaveField,
   calendarEventCategorySaveField,
   calendarEventLocationSaveField,
+  calendarEventPrivacySaveField,
   calendarEventVideoSaveField,
 } from "./calendar-event-save-fields.mjs";
 import { availabilityFromTransparency } from "./calendar-event-source-loader.mjs";
@@ -223,6 +224,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     availability: calendarEventAvailabilitySaveField,
     categories: calendarEventCategorySaveField,
     location: calendarEventLocationSaveField,
+    privacy: calendarEventPrivacySaveField,
     video: calendarEventVideoSaveField,
   };
 
@@ -448,6 +450,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       case "change":
         this.#onCalendarChange(event);
         this.#onAvailabilityChange(event);
+        this.#onPrivacyChange(event);
         break;
       case "cancel":
         this.close();
@@ -646,6 +649,28 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     }
 
     this.updateDraftSection("availability", { availability: select.value });
+  }
+
+  /**
+   * Updates the draft state with the selected privacy option.
+   *
+   * @param {Event} event - The change event.
+   */
+  #onPrivacyChange(event) {
+    const privacySelect = this.#privacySelect;
+
+    // Return early in case there is a queued event after the draft has been
+    // reset.
+    if (
+      !privacySelect ||
+      event.target !== privacySelect ||
+      privacySelect.disabled ||
+      !this.open
+    ) {
+      return;
+    }
+
+    this.updateDraftSection("privacy", { privacy: privacySelect.value });
   }
 
   /**
