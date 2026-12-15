@@ -872,6 +872,12 @@ nsresult nsMsgComposeSecure::MimeCryptoHackCerts(const nsACString& aRecipients,
                                                  nsIMsgSendReport* sendReport,
                                                  bool aEncrypt, bool aSign,
                                                  nsIMsgIdentity* aIdentity) {
+  // All sends and saves from a compose window share this object, so don't
+  // reuse the certificates of an earlier message or identity.
+  mCerts.Clear();
+  mSelfEncryptionCert = nullptr;
+  mSelfSigningCert = nullptr;
+
   nsCOMPtr<nsIX509CertDB> certdb =
       mozilla::components::NSSCertificateDB::Service();
   nsresult res = NS_OK;
@@ -974,7 +980,7 @@ nsresult nsMsgComposeSecure::MimeCryptoHackCerts(const nsACString& aRecipients,
         // Here I assume that mailbox is ascii rather than utf8.
         SetErrorWithParam(sendReport, "MissingRecipientEncryptionCert",
                           mailboxes[i].get());
-        return res;
+        return NS_FAILED(res) ? res : NS_ERROR_FAILURE;
       }
 
       /* #### see if recipient requests `signedData'.
