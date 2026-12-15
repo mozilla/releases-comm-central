@@ -395,7 +395,8 @@ class MozAttachmentlist extends MozElements.RichListBox {
    */
   findItemForAttachment(attachment) {
     return (
-      [...this._childNodes].find(item => item.attachment == attachment) ?? null
+      this._childNodes.values().find(item => item.attachment == attachment) ??
+      null
     );
   }
 
