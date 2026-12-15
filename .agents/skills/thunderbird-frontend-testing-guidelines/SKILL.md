@@ -29,6 +29,17 @@ mode. For example, dragging on Linux will fail if run headlessly. If a test is
 continously failing, try running without the 'headless' flag, to see if it still
 fails. Confirm with the user before taking this approach.
 
+The Linux opt jobs on Try run browser tests with accessibility checks, which are
+off by default in local runs. Run new or changed browser tests that click on
+something with the checks enabled as well:
+
+```
+$ ../mach test --headless --enable-a11y-checks [file paths...]
+```
+
+See [Clicks And Accessibility Checks](#clicks-and-accessibility-checks) for how
+to handle failures.
+
 ## Test Verification
 
 When writing a new test, prove the test can fail before treating it as useful:
@@ -263,6 +274,34 @@ Guidelines:
   call `scrollIntoView()` before clicking.
 - Programmatic `.click()` is acceptable for known controls when the test does
   not need native pointer behavior.
+
+### Clicks And Accessibility Checks
+
+The accessibility checks expect a clicked element to be accessible and focusable
+itself. Rows in tree views, such as the message list, get their keyboard access
+through the tree instead. A plain `EventUtils.synthesizeMouseAtCenter()` on a
+row, or on something inside it, can therefore fail with "Node is not focusable
+via the accessibility API" or "Node is not accessible via accessibility API".
+
+Use a helper that handles this, and pass it the test's `AccessibilityUtils`:
+
+```js
+// In tests that use FolderDisplayHelpers.sys.mjs:
+await select_click_row(0, AccessibilityUtils);
+
+// For direct clicks, from MailViewHelpers.sys.mjs:
+synthesize_managed_row_click(
+  row.querySelector(".subject-line"),
+  {},
+  about3Pane,
+  EventUtils,
+  AccessibilityUtils
+);
+```
+
+Only relax the checks for elements whose keyboard access is managed elsewhere,
+as in tree views. For any other element, treat a failure as a possible
+accessibility bug in the product code, and fix it there.
 
 ## Async Waiting
 
@@ -518,6 +557,10 @@ Guidelines:
 - Copying old tests without checking newer local patterns.
 - Waiting for an event after triggering it.
 - Clicking or typing into content elements with the chrome window global.
+- Clicking on a tree view row without a helper that handles the accessibility
+  checks, which passes locally but can fail on Try.
+- Silencing the accessibility checks for an element that can't be reached by
+  keyboard.
 - Forgetting to wait for popups or panels to hide.
 - Assuming `.hidden` means rendered hidden; use `BrowserTestUtils.isHidden` for
   rendered visibility.
