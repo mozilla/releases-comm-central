@@ -543,6 +543,17 @@ async function subtest(action, expectedParent, expectedName) {
     );
     await BrowserTestUtils.domWindowClosed(composeWindow);
   } else {
+    const saveDone = Promise.withResolvers();
+    const stateListener = {
+      QueryInterface: ChromeUtils.generateQI(["nsIMsgComposeStateListener"]),
+      NotifyComposeFieldsReady() {},
+      NotifyComposeBodyReady() {},
+      ComposeProcessDone(result) {
+        saveDone.resolve(result);
+      },
+      SaveInFolderDone() {},
+    };
+    composeWindow.gMsgCompose.RegisterStateListener(stateListener);
     EventUtils.synthesizeMouseAtCenter(
       composeWindow.document.querySelector("#button-save > dropmarker"),
       {},
@@ -554,6 +565,8 @@ async function subtest(action, expectedParent, expectedName) {
       composeWindow.document.getElementById(`savePopup_${action}`)
     );
     await BrowserTestUtils.waitForPopupEvent(savePopup, "hidden");
+    Assert.equal(await saveDone.promise, Cr.NS_OK, `${action} should succeed`);
+    composeWindow.gMsgCompose.UnregisterStateListener(stateListener);
     // Don't close the window, we'll do that at the end.
   }
 
