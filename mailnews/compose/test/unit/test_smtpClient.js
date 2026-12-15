@@ -2,15 +2,64 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+const { AlertTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/AlertTestUtils.sys.mjs"
+);
 const { PromiseTestUtils } = ChromeUtils.importESModule(
   "resource://testing-common/mailnews/PromiseTestUtils.sys.mjs"
 );
+const { SmtpAuthenticator } = ChromeUtils.importESModule(
+  "resource:///modules/MailAuthenticator.sys.mjs"
+);
+const { SMTP_OAUTH2_handler } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/Smtpd.sys.mjs"
+);
+const { sinon } = ChromeUtils.importESModule(
+  "resource://testing-common/Sinon.sys.mjs"
+);
+
+const l10n = new Localization(["messenger/messageSend.ftl"], true);
 
 const server = setupServerDaemon();
 server.start();
 registerCleanupFunction(() => {
   server.stop();
 });
+
+/**
+ * Sends a test message.
+ *
+ * @param {nsIMsgOutgoingServer} smtpServer - The server to send with.
+ * @param {nsIMsgIdentity} identity - The identity of the sender.
+ * @returns {Promise<void>} Resolves when the message is sent. If sending fails,
+ *   rejects with an `Error` that has the error message, and the status as its
+ *   `cause`.
+ */
+function sendMessage(smtpServer, identity) {
+  const { promise, resolve, reject } = Promise.withResolvers();
+  smtpServer.sendMailMessage(
+    do_get_file("data/message1.eml"),
+    MailServices.headerParser.parseEncodedHeaderW("to@example.invalid"),
+    [],
+    identity,
+    identity.email,
+    null,
+    null,
+    false,
+    "<message@example.invalid>",
+    {
+      onSendStart() {},
+      onSendStop(serverURI, status, secInfo, errorMessage) {
+        if (status == Cr.NS_OK) {
+          resolve();
+        } else {
+          reject(new Error(errorMessage, { cause: status }));
+        }
+      },
+    }
+  );
+  return promise;
+}
 
 /**
  * Test sending is aborted when alwaysSTARTTLS is set, but the server doesn't
@@ -66,8 +115,10 @@ add_task(async function testSocketTypeChange() {
     info(`Testing with ${label}`);
     const plainServer = setupServerDaemon();
     plainServer.start();
+    registerCleanupFunction(() => plainServer.stop());
 
     const smtpServer = getBasicSmtpServer(plainServer.port);
+    registerCleanupFunction(() => smtpServer.closeCachedConnections());
     smtpServer.socketType = Ci.nsMsgSocketType.plain;
     Services.prefs.setIntPref(
       `mail.smtpserver.${smtpServer.key}.max_messages_per_connection`,
@@ -75,30 +126,14 @@ add_task(async function testSocketTypeChange() {
     );
     const identity = getSmtpIdentity("identity@foo.invalid", smtpServer);
 
-    const send = () => {
-      const listener = new PromiseTestUtils.PromiseMsgOutgoingListener();
-      smtpServer.sendMailMessage(
-        do_get_file("data/message1.eml"),
-        MailServices.headerParser.parseEncodedHeaderW("to@foo.invalid"),
-        [],
-        identity,
-        "from@foo.invalid",
-        null,
-        null,
-        false,
-        "<socket-type@foo.invalid>",
-        listener
-      );
-      return listener.promise;
-    };
     const countCommands = name =>
       [plainServer.playTransaction()]
         .flat()
         .flatMap(transaction => transaction.them)
         .filter(command => command.startsWith(name)).length;
 
-    await send();
-    await send();
+    await sendMessage(smtpServer, identity);
+    await sendMessage(smtpServer, identity);
     Assert.equal(
       countCommands("EHLO"),
       connections,
@@ -108,8 +143,8 @@ add_task(async function testSocketTypeChange() {
     // The server doesn't support STARTTLS.
     smtpServer.socketType = Ci.nsMsgSocketType.alwaysSTARTTLS;
     await Assert.rejects(
-      send(),
-      err => err.message == Cr.NS_ERROR_FAILURE,
+      sendMessage(smtpServer, identity),
+      err => err.cause == Cr.NS_ERROR_FAILURE,
       `${label}: sending should fail after the change to alwaysSTARTTLS`
     );
     Assert.equal(
@@ -122,72 +157,263 @@ add_task(async function testSocketTypeChange() {
       2,
       `${label}: the client should not start to send the third message`
     );
-
-    smtpServer.closeCachedConnections();
-    plainServer.stop();
   }
 });
 
 /**
- * Test that a client uses the current `authMethod` of the server for a new
- * connection.
+ * Test that changing the hostname or port opens a new SMTP connection.
  */
-add_task(async function testAuthMethodChange() {
+add_task(async function test_serverEndpointChange() {
+  const firstServer = setupServerDaemon();
+  firstServer.start();
+  registerCleanupFunction(() => firstServer.stop());
+  const secondServer = setupServerDaemon();
+  secondServer.start();
+  registerCleanupFunction(() => secondServer.stop());
+
+  const smtpServer = getBasicSmtpServer(firstServer.port);
+  registerCleanupFunction(() => smtpServer.closeCachedConnections());
+  const identity = getSmtpIdentity("sender@example.invalid", smtpServer);
+  const messagesPerConnection = srv =>
+    [srv.playTransaction()]
+      .flat()
+      .map(transaction => transaction.them.filter(cmd => cmd == "DATA").length);
+
+  await sendMessage(smtpServer, identity);
+  smtpServer.hostname = "LOCALHOST";
+  await sendMessage(smtpServer, identity);
+  Assert.deepEqual(
+    messagesPerConnection(firstServer),
+    [2],
+    "Changing only the hostname case should reuse the connection"
+  );
+
+  smtpServer.hostname = "127.0.0.1";
+  await sendMessage(smtpServer, identity);
+  Assert.deepEqual(
+    messagesPerConnection(firstServer),
+    [2, 1],
+    "Changing the hostname should open a new connection to the same port"
+  );
+
+  smtpServer.port = secondServer.port;
+  await sendMessage(smtpServer, identity);
+  Assert.deepEqual(
+    messagesPerConnection(firstServer),
+    [2, 1],
+    "The first server should receive no more messages after the port changes"
+  );
+  Assert.deepEqual(
+    messagesPerConnection(secondServer),
+    [1],
+    "The server on the new port should receive the next message"
+  );
+});
+
+/**
+ * Test that changing the username or authentication method starts a new
+ * SMTP session.
+ */
+add_task(async function test_authSettingsChange() {
+  let credentials = { username: "testuser", password: "testpassword" };
   const authServer = setupServerDaemon(d => {
-    const handler = new SMTP_RFC2821_handler(d);
-    handler.kUsername = "testuser";
-    handler.kPassword = "testpassword";
+    const handler = new SMTP_RFC2821_handler(d, credentials);
     handler.kAuthRequired = true;
     handler.kAuthSchemes = ["PLAIN", "CRAM-MD5"];
+    handler.resetTest();
     return handler;
   });
   authServer.start();
+  registerCleanupFunction(() => authServer.stop());
 
   const smtpServer = getBasicSmtpServer(authServer.port);
-  smtpServer.username = "testuser";
-  smtpServer.password = "testpassword";
-  // Use a new connection for each message.
-  Services.prefs.setIntPref(
-    `mail.smtpserver.${smtpServer.key}.max_messages_per_connection`,
-    1
-  );
+  registerCleanupFunction(() => smtpServer.closeCachedConnections());
+  smtpServer.username = credentials.username;
+  smtpServer.password = credentials.password;
+  smtpServer.authMethod = Ci.nsMsgAuthMethod.passwordCleartext;
   const identity = getSmtpIdentity("identity@foo.invalid", smtpServer);
 
-  for (const [authMethod, authCommand] of [
-    [
-      Ci.nsMsgAuthMethod.passwordCleartext,
-      `AUTH PLAIN ${AuthPLAIN.encodeLine("testuser", "testpassword")}`,
-    ],
-    [Ci.nsMsgAuthMethod.passwordEncrypted, "AUTH CRAM-MD5"],
-  ]) {
-    smtpServer.authMethod = authMethod;
-    const listener = new PromiseTestUtils.PromiseMsgOutgoingListener();
-    smtpServer.sendMailMessage(
-      do_get_file("data/message1.eml"),
-      MailServices.headerParser.parseEncodedHeaderW("to@foo.invalid"),
-      [],
-      identity,
-      "from@foo.invalid",
-      null,
-      null,
-      false,
-      "<auth-method@foo.invalid>",
-      listener
-    );
-    await listener.promise;
+  const authCommands = () =>
+    [authServer.playTransaction()]
+      .flat()
+      .map(transaction =>
+        transaction.them.find(cmd => cmd.startsWith("AUTH "))
+      );
+  const plainLogin = ({ username, password }) =>
+    `AUTH PLAIN ${AuthPLAIN.encodeLine(username, password)}`;
 
+  const firstLogin = plainLogin(credentials);
+  await sendMessage(smtpServer, identity);
+  await sendMessage(smtpServer, identity);
+  Assert.deepEqual(
+    authCommands(),
+    [firstLogin],
+    "Unchanged settings should reuse the authenticated connection"
+  );
+
+  credentials = { username: "otheruser", password: "otherpassword" };
+  smtpServer.username = credentials.username;
+  smtpServer.password = credentials.password;
+  const secondLogin = plainLogin(credentials);
+  await sendMessage(smtpServer, identity);
+  Assert.deepEqual(
+    authCommands(),
+    [firstLogin, secondLogin],
+    "Changing the username should authenticate as the new user on a new connection"
+  );
+
+  smtpServer.authMethod = Ci.nsMsgAuthMethod.passwordEncrypted;
+  await sendMessage(smtpServer, identity);
+  Assert.deepEqual(
+    authCommands(),
+    [firstLogin, secondLogin, "AUTH CRAM-MD5"],
+    "Changing the authentication method should replace the open connection"
+  );
+});
+
+/**
+ * Test that changing to an authentication method that the server doesn't
+ * support reports this, instead of asking for a new password.
+ */
+add_task(async function test_unsupportedAuthMethodAfterChange() {
+  const confirmExPS = sinon.stub().returns(1); // Cancel.
+  AlertTestUtils.register({ confirmExPS });
+
+  try {
+    const credentials = { username: "testuser", password: "testpassword" };
+    const authServer = setupServerDaemon(d => {
+      const handler = new SMTP_RFC2821_handler(d, credentials);
+      handler.kAuthRequired = true;
+      handler.kAuthSchemes = ["PLAIN"];
+      handler.resetTest();
+      return handler;
+    });
+    authServer.start();
+    registerCleanupFunction(() => authServer.stop());
+
+    const smtpServer = getBasicSmtpServer(authServer.port);
+    registerCleanupFunction(() => smtpServer.closeCachedConnections());
+    smtpServer.username = credentials.username;
+    smtpServer.password = credentials.password;
+    smtpServer.authMethod = Ci.nsMsgAuthMethod.passwordCleartext;
+    const identity = getSmtpIdentity("sender@example.invalid", smtpServer);
+
+    await sendMessage(smtpServer, identity);
+
+    smtpServer.authMethod = Ci.nsMsgAuthMethod.passwordEncrypted;
+    const expectedError = l10n.formatValueSync(
+      "smtp-auth-hint-encrypt-to-plain-no-ssl",
+      { hostname: "localhost" }
+    );
+    await Assert.rejects(
+      sendMessage(smtpServer, identity),
+      err => err.message == expectedError,
+      "The error should say that the server doesn't support encrypted passwords"
+    );
     Assert.equal(
-      [authServer.playTransaction()]
-        .flat()
-        .flatMap(transaction => transaction.them)
-        .findLast(command => command.startsWith("AUTH")),
-      authCommand,
-      `the client should authenticate with authMethod ${authMethod}`
+      confirmExPS.callCount,
+      0,
+      "The user should not be asked what to do about a failed login"
     );
+  } finally {
+    AlertTestUtils.cleanup();
   }
+});
 
-  smtpServer.closeCachedConnections();
-  authServer.stop();
+/**
+ * Test that the OAuth2 recovery continues without a password prompt when the
+ * server closes the new connection before authentication starts.
+ */
+add_task(async function test_oAuth2RecoveryWithDroppedReconnect() {
+  const sandbox = sinon.createSandbox();
+  const confirmExPS = sinon.stub().returns(1); // Cancel.
+  AlertTestUtils.register({ confirmExPS });
+  try {
+    sandbox
+      .stub(SmtpAuthenticator.prototype, "getOAuthToken")
+      .resolves("token");
+    const clearAccessToken = sandbox.stub();
+    sandbox
+      .stub(SmtpAuthenticator.prototype, "getOAuthModule")
+      .returns({ clearAccessToken });
+    const forgetPassword = sandbox.stub(
+      SmtpAuthenticator.prototype,
+      "forgetPassword"
+    );
+
+    const firstSession = [
+      "EHLO test",
+      "CLIENTID UUID test",
+      "AUTH XOAUTH2 token",
+    ];
+    for (const [command, laterSession] of [
+      ["EHLO", ["EHLO test"]],
+      ["CLIENTID", ["EHLO test", "CLIENTID UUID test"]],
+    ]) {
+      info(`Testing with connections dropped after ${command}`);
+      sandbox.resetHistory();
+      confirmExPS.resetHistory();
+
+      // Close the first connection in response to AUTH, and later ones in response
+      // to `command`.
+      let isFirst = true;
+      const authServer = setupServerDaemon(d => {
+        const handler = new SMTP_OAUTH2_handler(d);
+        handler[isFirst ? "AUTH" : command] = () => {
+          handler.closing = true;
+          // The client ignores this incomplete multiline reply.
+          return "421-closing";
+        };
+        isFirst = false;
+        return handler;
+      });
+      authServer.start();
+      registerCleanupFunction(() => authServer.stop());
+
+      const smtpServer = getBasicSmtpServer(authServer.port);
+      registerCleanupFunction(() => smtpServer.closeCachedConnections());
+      smtpServer.authMethod = Ci.nsMsgAuthMethod.OAuth2;
+      Services.prefs.setBoolPref(
+        `mail.smtpserver.${smtpServer.key}.clientidEnabled`,
+        true
+      );
+      smtpServer.QueryInterface(Ci.nsISmtpServer).clientid = "test";
+      const identity = getSmtpIdentity("sender@example.invalid", smtpServer);
+
+      const expectedError = l10n.formatValueSync(
+        "smtp-auth-oauth2-failure-no-response",
+        { hostname: "localhost" }
+      );
+      await Assert.rejects(
+        sendMessage(smtpServer, identity),
+        err => err.message == expectedError,
+        `${command}: the error should say that the OAuth2 login failed`
+      );
+      Assert.equal(
+        confirmExPS.callCount,
+        0,
+        `${command}: the user should not be asked for a password`
+      );
+      Assert.equal(
+        clearAccessToken.callCount,
+        1,
+        `${command}: the client should retry with a new access token once`
+      );
+      Assert.equal(
+        forgetPassword.callCount,
+        1,
+        `${command}: the client should retry with a new login once`
+      );
+      Assert.deepEqual(
+        authServer.playTransaction().map(transaction => transaction.them),
+        [firstSession, laterSession, laterSession],
+        `${command}: the client should connect once per attempt`
+      );
+    }
+  } finally {
+    sandbox.restore();
+    AlertTestUtils.cleanup();
+  }
 });
 
 /**
@@ -254,8 +480,10 @@ add_task(async function testNonAsciiAuth() {
       return handler;
     });
     authServer.start();
+    registerCleanupFunction(() => authServer.stop());
 
     const smtpServer = getBasicSmtpServer(authServer.port);
+    registerCleanupFunction(() => smtpServer.closeCachedConnections());
     smtpServer.authMethod =
       scheme == "CRAM-MD5"
         ? Ci.nsMsgAuthMethod.passwordEncrypted
@@ -290,9 +518,6 @@ add_task(async function testNonAsciiAuth() {
       "RCPT TO:<to@foo.invalid>",
       "DATA",
     ]);
-
-    smtpServer.closeCachedConnections();
-    authServer.stop();
   }
 });
 
@@ -584,8 +809,10 @@ add_task(async function testAuthLoginChallenges() {
       return handler;
     });
     authServer.start();
+    registerCleanupFunction(() => authServer.stop());
 
     const smtpServer = getBasicSmtpServer(authServer.port);
+    registerCleanupFunction(() => smtpServer.closeCachedConnections());
     smtpServer.authMethod = Ci.nsMsgAuthMethod.passwordCleartext;
     smtpServer.username = "testuser";
     smtpServer.password = "testpassword";
@@ -616,9 +843,6 @@ add_task(async function testAuthLoginChallenges() {
       "RCPT TO:<recipient@example.invalid>",
       "DATA",
     ]);
-
-    smtpServer.closeCachedConnections();
-    authServer.stop();
   }
 });
 
@@ -644,8 +868,10 @@ add_task(async function testAuthLoginFailure() {
     return handler;
   });
   authServer.start();
+  registerCleanupFunction(() => authServer.stop());
 
   const smtpServer = getBasicSmtpServer(authServer.port);
+  registerCleanupFunction(() => smtpServer.closeCachedConnections());
   smtpServer.authMethod = Ci.nsMsgAuthMethod.passwordCleartext;
   smtpServer.username = "testuser";
   smtpServer.password = "testpassword";
@@ -675,9 +901,6 @@ add_task(async function testAuthLoginFailure() {
     "EHLO test",
     "AUTH LOGIN",
   ]);
-
-  smtpServer.closeCachedConnections();
-  authServer.stop();
 });
 
 /**
@@ -696,6 +919,7 @@ add_task(async function testLineBreakInEnvelopeAddress() {
   const kInjected = '"a\r\nRCPT TO:<attacker@evil.invalid>"@foo.invalid';
   const send = (recipients, from) => {
     const smtpServer = getBasicSmtpServer(utf8Server.port);
+    registerCleanupFunction(() => smtpServer.closeCachedConnections());
     const identity = getSmtpIdentity(from, smtpServer);
     const listener = new PromiseTestUtils.PromiseMsgOutgoingListener();
     smtpServer.sendMailMessage(
@@ -710,18 +934,17 @@ add_task(async function testLineBreakInEnvelopeAddress() {
       "<linebreak@foo.invalid>",
       listener
     );
-    return { smtpServer, promise: listener.promise };
+    return listener.promise;
   };
 
   // The header parser unfolds addresses, so construct the recipient directly
   // to check SmtpClient refuses it.
   utf8Server.resetTest();
-  let { smtpServer, promise } = send(
-    [MailServices.headerParser.makeMailboxObject("", kInjected)],
-    "from@foo.invalid"
-  );
   await Assert.rejects(
-    promise,
+    send(
+      [MailServices.headerParser.makeMailboxObject("", kInjected)],
+      "from@foo.invalid"
+    ),
     err => err.message == Cr.NS_ERROR_ILLEGAL_VALUE,
     "sending with a line break in the recipient should fail"
   );
@@ -730,22 +953,19 @@ add_task(async function testLineBreakInEnvelopeAddress() {
     !commands.some(c => c.startsWith("MAIL") || c.startsWith("RCPT")),
     "no envelope should be sent for a line break in the recipient"
   );
-  smtpServer.closeCachedConnections();
 
   // The sender is always parsed, which unfolds it.
   utf8Server.resetTest();
-  ({ smtpServer, promise } = send(
+  await send(
     MailServices.headerParser.parseEncodedHeaderW("to@foo.invalid"),
     kInjected
-  ));
-  await promise;
+  );
   commands = [utf8Server.playTransaction()].flat().flatMap(t => t.them);
   Assert.deepEqual(
     commands.filter(c => c.startsWith("RCPT")),
     ["RCPT TO:<to@foo.invalid>"],
     "no recipient should be injected through the sender"
   );
-  smtpServer.closeCachedConnections();
 });
 
 /**

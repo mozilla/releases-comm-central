@@ -70,8 +70,14 @@ export class SmtpClient {
     // Private properties
 
     this._server = server;
-    // The server's socketType when the current connection was made.
-    this._socketType = null;
+    /**
+     * Server settings used to open the current connection.
+     *
+     * @type {{hostname: string, port: number,
+     *   socketType: nsMsgSocketTypeValue, username: string,
+     *   authMethod: nsMsgAuthMethodValue}|null}
+     */
+    this._connectionSettings = null;
     this._authenticator = new SmtpAuthenticator(server);
     this._authenticating = false;
     // A list of auth methods detected from the EHLO response.
@@ -81,6 +87,8 @@ export class SmtpClient {
     // Auth methods allowed by the user preference, set by
     // _updateServerSettings().
     this._preferredAuthMethods = [];
+    // The last auth method tried. Not set if no method was available.
+    this._currentAuthMethod = null;
     // The next auth method to try if the current failed.
     this._nextAuthMethod = null;
     // How far the OAuth2 recovery after failed logins has gone, see
@@ -142,25 +150,27 @@ export class SmtpClient {
     // are about to use.
     this._clearQuitCloseTimer();
 
-    const isSocketOpen = this.socket?.readyState == "open";
+    const { socketType, username, authMethod } = this._server;
+    const hostname = this._server.hostname.toLowerCase();
+    const port =
+      this._server.port || (socketType == Ci.nsMsgSocketType.SSL ? 465 : 587);
+    const settings = { hostname, port, socketType, username, authMethod };
+    const previous = this._connectionSettings;
     if (
-      isSocketOpen &&
+      this.socket?.readyState == "open" &&
       this._reuseConnection &&
-      this._socketType == this._server.socketType
+      previous &&
+      Object.keys(settings).every(key => settings[key] === previous[key])
     ) {
       this.logger.debug("Reusing a connection");
       this.onidle();
     } else {
-      // Socket is not open OR connection is not to be reused. The old
-      // connection may still be open because QUIT has not closed it yet, or
-      // because the server's socketType changed. Close it immediately before
-      // making the new connection. _dropSocket() also removes the handlers from
-      // a socket that is no longer open, so its late close or error event can't
-      // reach this client.
+      // The old socket may still be open after QUIT or a settings change.
+      // Detach its handlers so late close or error events can't reach this
+      // client after it opens the new connection.
       this._dropSocket();
+      this._connectionSettings = settings;
       this._updateServerSettings();
-      const hostname = this._server.hostname.toLowerCase();
-      const port = this._server.port || (this.options.requireTLS ? 465 : 587);
       this.logger.debug(`Connecting to smtp://${hostname}:${port}`);
       this._secureTransport = this.options.requireTLS;
       this.socket = new TCPSocket(hostname, port, {
@@ -184,13 +194,11 @@ export class SmtpClient {
   }
 
   /**
-   * Sets the connection options and the preferred auth methods from the current
-   * server settings. SmtpServer keeps clients for later messages, and the
-   * settings can change in between.
+   * Sets the TLS options and preferred authentication methods for the new
+   * connection.
    */
   _updateServerSettings() {
-    const { authMethod, socketType } = this._server;
-    this._socketType = socketType;
+    const { socketType, authMethod } = this._connectionSettings;
     this.options.alwaysSTARTTLS =
       socketType == Ci.nsMsgSocketType.alwaysSTARTTLS;
     this.options.requireTLS = socketType == Ci.nsMsgSocketType.SSL;
@@ -881,14 +889,13 @@ export class SmtpClient {
       return;
     }
 
-    if (!this._nextAuthMethod) {
+    this._currentAuthMethod = this._nextAuthMethod;
+    if (!this._currentAuthMethod) {
       this._onAuthFailed({ data: "No available auth method." });
       return;
     }
 
     this._authenticating = true;
-
-    this._currentAuthMethod = this._nextAuthMethod;
     this._nextAuthMethod =
       this._possibleAuthMethods[
         this._possibleAuthMethods.indexOf(this._currentAuthMethod) + 1
