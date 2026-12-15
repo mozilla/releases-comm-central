@@ -34,6 +34,8 @@ run-if = [
 
 ["browser_calendarListReRegisterOrder.js"]
 
+["browser_calendarListReRegisterVisibility.js"]
+
 ["browser_calendarListTwoWindowOrder.js"]
 
 ["browser_calendarTelemetry.js"]

@@ -314,10 +314,20 @@ export const CalCalendarManager = new (class {
     const needsRefresh = [];
     for (const calendar of ordered) {
       try {
+        // Read before unregistering, which deletes it: hiding a calendar is
+        // recorded by deleting this property, so afterwards a hidden calendar
+        // and an unseen one look alike, and the latter gets shown.
+        const inComposite = calendar.getProperty("calendar-main-in-composite");
+
         this.notifyObservers("onCalendarUnregistering", [calendar]);
         this.unsetupCalendar(calendar, clearCache);
 
         const replacement = this.initializeCalendar(calendar.id, calendar.type, calendar.uri);
+        // Stated either way, so hidden survives as a value rather than as a
+        // missing one. Only known calendars reach here, so false cannot hide
+        // a new one.
+        replacement.setProperty("calendar-main-in-composite", !!inComposite);
+
         this.setupCalendar(replacement);
         needsRefresh.push(replacement);
       } catch (e) {
