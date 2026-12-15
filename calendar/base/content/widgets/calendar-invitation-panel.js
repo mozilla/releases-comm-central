@@ -267,7 +267,7 @@
    * Object used to describe relevant arguments to MozElements.NotificationBox.
    * appendNotification().
    *
-   * @type {object} InvitationStatusBarDescriptor
+   * @typedef {object} InvitationStatusBarDescriptor
    * @property {string} label - An l10n id used used to generate the
    *   notification bar text.
    * @property {number} priority - One of the notification box constants that

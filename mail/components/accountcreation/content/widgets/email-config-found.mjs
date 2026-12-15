@@ -51,9 +51,9 @@ class EmailConfigFound extends AccountHubStep {
   #selectedConfig;
 
   /**
-   * The object containing the add-on information.
+   * The object containing the add-on information. See AccountConfig.addons.
    *
-   * @type {object}
+   * @type {{}}
    */
   #addon;
 

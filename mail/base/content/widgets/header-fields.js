@@ -341,20 +341,22 @@
     /**
      * The object holding the recipient information.
      *
-     * @type {object}
-     * @property {string} displayName - The recipient display name.
-     * @property {string} [emailAddress] - The recipient email address.
-     * @property {string} [fullAddress] - The recipient full address.
+     * @type {{
+     *  displayName: string
+     *  emailAddress: ?string
+     *  fullAddress: ?string
+     * }}
      */
     #recipient = {};
 
     /**
-     * The Card object if the recipients is saved in the address book.
+     * If the recipient is saved in the address book, the address book card
+     * and the directory containing it.
      *
-     * @type {object}
-     * @property {?object} book - The address book in which the contact is
-     *   saved, if we have a card.
-     * @property {?object} card - The saved contact card, if present.
+     * @type {{
+     *   book: ?nsIAbDirectory
+     *   card: ?nsIAbCard
+     * }}
      */
     cardDetails = {};
 

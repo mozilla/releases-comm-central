@@ -47,7 +47,7 @@ export class VCardSpecialDateComponent extends HTMLElement {
   /**
    * Object containing the available days for each month.
    *
-   * @type {object}
+   * @type {{ [key: integer]: integer }}
    */
   monthDays = {
     1: 31,

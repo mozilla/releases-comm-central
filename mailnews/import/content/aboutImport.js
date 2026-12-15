@@ -657,7 +657,7 @@ class ProfileImporterController extends ImporterController {
   /**
    * Map of fluent IDs from ImportItems if they differ.
    *
-   * @type {object}
+   * @type {{ [key: string]: string }}
    */
   _importItemFluentId = {
     addressBooks: "address-books",

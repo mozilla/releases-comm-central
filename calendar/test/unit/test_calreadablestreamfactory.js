@@ -13,7 +13,7 @@ var { CalReadableStreamFactory } = ChromeUtils.importESModule(
 );
 
 /**
- * @type {object} BoundedReadableStreamTestSpec
+ * @typedef {object} BoundedReadableStreamTestSpec
  * @property {number}   maxTotalItems
  * @property {number}   maxQueuedItems
  * @property {number}   actualTotalItems

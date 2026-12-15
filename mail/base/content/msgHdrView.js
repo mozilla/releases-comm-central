@@ -2613,34 +2613,45 @@ const gHeaderCustomize = {
    * @type {XULElement}
    */
   customizePanel: null,
-  /**
-   * The object storing all saved customization options.
-   *
-   * NOTE: Any keys added to this object should also be added to the telemetry
-   * scalar tb.ui.configuration.message_header.
-   *
-   * @type {object}
-   * @property {boolean} showAvatar - If the profile picture of the sender
-   *   should be shown.
-   * @property {boolean} showBigAvatar - If a big profile picture of the sender
-   *   should be shown.
-   * @property {boolean} showFullAddress - If the sender should always be
-   *   shown with the full name and email address.
-   * @property {boolean} hideLabels - If the labels column should be hidden.
-   * @property {boolean} subjectLarge - If the font size of the subject line
-   *   should be increased.
-   * @property {string} buttonStyle - The style in which the buttons should be
-   *   rendered:
-   *   - "default" = icons+text
-   *   - "only-icons" = only icons
-   *   - "only-text" = only text
-   */
   customizeData: {
+    /**
+     * If the profile picture of the sender should be shown.
+     *
+     * @type {boolean}
+     */
     showAvatar: true,
+    /**
+     * If a big profile picture of the sender should be shown.
+     *
+     * @type {boolean}
+     */
     showBigAvatar: false,
+    /**
+     * If the sender should always be shown with the full name and email address.
+     *
+     * @type {boolean}
+     */
     showFullAddress: true,
+    /**
+     * If the labels column should be hidden.
+     *
+     * @type {boolean}
+     */
     hideLabels: true,
+    /**
+     * If the font size of the subject line should be increased.
+     *
+     * @type {boolean}
+     */
     subjectLarge: true,
+    /**
+     * The style in which the buttons should be rendered:
+     * - "default" = icons+text
+     * - "only-icons" = only icons
+     * - "only-text" = only text
+     *
+     * @type {"default"|"only-icons"|"only-text"}
+     */
     buttonStyle: "default",
   },
 

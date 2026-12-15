@@ -1025,7 +1025,7 @@ let CalendarFilteredViewMixin = Base =>
      * An object representing the most recent refresh job.
      * This is used to check if a job that completes is still the most recent.
      *
-     * @type {?object}
+     * @type {?{ completed: ?boolean }}
      */
     #currentRefresh = null;
 
@@ -1033,7 +1033,7 @@ let CalendarFilteredViewMixin = Base =>
      * The current  Promise.withResolvers() `Deferred` object (containing a Promise
      * and methods to resolve/reject it).
      *
-     * @type {object}
+     * @type {{ promise: Promise<void>, resolve: () => void, reject: () => void }}
      */
     #deferred = Promise.withResolvers();
 

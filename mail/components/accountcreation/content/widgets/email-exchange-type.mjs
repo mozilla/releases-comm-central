@@ -135,7 +135,7 @@ class EmailExchangeType extends AccountHubStep {
   /**
    * The available authentication options.
    *
-   * @type {object}
+   * @type {{ [key: string]: Element }}
    */
   #authenticationOptions;
 

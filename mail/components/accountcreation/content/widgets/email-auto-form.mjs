@@ -47,7 +47,7 @@ class EmailAutoForm extends AccountHubStep {
   /**
    * The current email auto config form inputs.
    *
-   * @type {object}
+   * @type {{ realName: ?string, email: ?string }}
    */
   #currentConfig;
 

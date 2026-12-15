@@ -92,7 +92,7 @@ class AccountHubAddressBook extends HTMLElement {
    * States of the email setup flow, based on the ID's of the steps in the
    * flow.
    *
-   * @type {object}
+   * @type {{ [key: string]: object }}
    */
   #states = {
     optionSelectSubview: {

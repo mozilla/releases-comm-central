@@ -54,7 +54,7 @@ class AddressBookSync extends AccountHubStep {
   /**
    * The current count of address books selected.
    *
-   * @type {object}
+   * @type {{ addressBooks: integer }}
    */
   counter = { addressBooks: 0 };
 

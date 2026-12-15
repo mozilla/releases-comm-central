@@ -656,7 +656,7 @@ export class VCardPropertyEntry {
   }
 
   /**
-   * @type {object}
+   * @type {{}}
    */
   get params() {
     return this.#params;

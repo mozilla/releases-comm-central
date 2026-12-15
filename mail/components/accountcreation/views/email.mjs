@@ -212,7 +212,7 @@ class AccountHubEmail extends HTMLElement {
    * Dictionary of confirmed 3rd party redirect domains, with the email
    * as the key, and target host as the value.
    *
-   * @type {object}
+   * @type {{ [key: string]: string }}
    */
   #redirectAccepted = {};
 
@@ -220,7 +220,7 @@ class AccountHubEmail extends HTMLElement {
    * States of the email setup flow, based on the ID's of the steps in the
    * flow.
    *
-   * @type {object}
+   * @type {{ [key: string]: object }}
    */
   #states = {
     autoConfigSubview: {

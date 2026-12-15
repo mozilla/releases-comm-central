@@ -71,7 +71,7 @@ class UnifiedToolbar extends HTMLElement {
   /**
    * Arrays of item IDs available in a given space.
    *
-   * @type {object}
+   * @type {{ [key: string]: string[] }}
    */
   #itemsAvailableInSpace = {};
 
@@ -97,7 +97,7 @@ class UnifiedToolbar extends HTMLElement {
    * onTabSwitched on currently visible toolbar content and onTabClosing on
    * all toolbar content.
    *
-   * @type {object}
+   * @type {{}}
    */
   #tabMonitor = {
     monitorName: "UnifiedToolbar",

@@ -573,9 +573,9 @@ export class DecryptVerifyResult {
   userId = "";
   /** @type {string} */
   keyId = "";
-  /** @type {object} */
+  /** @type {{ sigDate: ?Date }} */
   sigDetails = { sigDate: null };
-  /** @type {object} */
+  /** @type {{ myRecipKey: {}, allRecipKeys: [] }} */
   encToDetails = { myRecipKey: {}, allRecipKeys: [] };
 }
 

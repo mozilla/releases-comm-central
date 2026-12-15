@@ -17,7 +17,7 @@ export const ShortcutsManager = {
    * IDs in the shortcuts.ftl file. This is needed because the IDs are
    * dynamically generated.
    *
-   * @type {object}
+   * @type {{ [key: string]: string }}
    */
   fluentModifiersMapping: {
     "meta-shift-alt-shortcut-key": "meta-shift-alt-shortcut-key2",

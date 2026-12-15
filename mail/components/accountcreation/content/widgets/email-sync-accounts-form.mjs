@@ -47,14 +47,14 @@ class EmailSyncAccountsForm extends AccountHubStep {
   /**
    * Contains 2 arrays of the available calendars and address books.
    *
-   * @type {object}
+   * @type {SyncAccounts}
    */
   #availableSyncAccounts;
 
   /**
    * Contains the current counters for addressBooks and calendars.
    *
-   * @type {object}
+   * @type {{ addressBooks: integer, calendars: integer }}
    */
   counters;
 

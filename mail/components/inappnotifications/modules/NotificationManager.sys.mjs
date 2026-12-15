@@ -87,7 +87,7 @@ export class NotificationManager extends EventTarget {
   }
 
   /**
-   * @type {?object}
+   * @type {?{}}
    */
   #_currentNotification = null;
 
