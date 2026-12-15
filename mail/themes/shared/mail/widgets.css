@@ -285,13 +285,13 @@
 
     &:hover {
       background-color: transparent;
-      color: var(--button-link-hover-text-color);
+      text-decoration-color: var(--button-link-hover-text-color);
       border-color: transparent;
       cursor: pointer;
 
       &:active {
         background-color: transparent;
-        color: var(--button-link-active-text-color);
+        text-decoration-color: var(--button-link-active-text-color);
         border-color: transparent;
       }
     }
