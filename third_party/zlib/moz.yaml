@@ -30,9 +30,8 @@ vendoring:
   source-hosting: github
   tracking: tag
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   exclude:
@@ -73,8 +72,12 @@ vendoring:
     - zutil.c
     - zutil.h
 
-  update-actions:
-    - action: replace-in-file-regex
-      file: '{yaml_dir}/../README.zlib'
-      pattern: '\[tag v[1-9\.]+\]'
-      with: '[tag {revision}]'
+  stages:
+    - name: fetch
+      actions:
+        - action: fetch
+
+        - action: replace-in-file-regex
+          file: '{yaml_dir}/../README.zlib'
+          pattern: '\[tag v[1-9\.]+\]'
+          with: '[tag {revision}]'

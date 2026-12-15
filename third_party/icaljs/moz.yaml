@@ -59,9 +59,8 @@ vendoring:
   source-hosting: github
   tracking: commit
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   exclude:
@@ -78,37 +77,41 @@ vendoring:
     - make_bundle.sh
     - LICENSE
 
-  update-actions:
-    - action: run-script
-      script: 'make_bundle.sh'
-      cwd: '{yaml_dir}'
+  stages:
+    - name: fetch
+      actions:
+        - action: fetch
 
-    - action: replace-in-file-regex
-      file: '{yaml_dir}/../README.icaljs'
-      pattern: '\[revision [0-9a-f\.]+\]'
-      with: '[revision {revision}]'
+        - action: run-script
+          script: 'make_bundle.sh'
+          cwd: '{yaml_dir}'
 
-    - action: move-file
-      from: 'dist/ical.js'
-      to: '../../calendar/base/modules/Ical.sys.mjs'
+        - action: replace-in-file-regex
+          file: '{yaml_dir}/../README.icaljs'
+          pattern: '\[revision [0-9a-f\.]+\]'
+          with: '[revision {revision}]'
 
-    - action: delete-path
-      path: 'dist'
+        - action: move-file
+          from: 'dist/ical.js'
+          to: '../../calendar/base/modules/Ical.sys.mjs'
 
-    - action: delete-path
-      path: 'node_modules'
+        - action: delete-path
+          path: 'dist'
 
-    - action: delete-path
-      path: 'lib'
+        - action: delete-path
+          path: 'node_modules'
 
-    - action: delete-path
-      path: 'package-lock.json'
+        - action: delete-path
+          path: 'lib'
 
-    - action: delete-path
-      path: 'package.json'
+        - action: delete-path
+          path: 'package-lock.json'
 
-    - action: delete-path
-      path: 'rollup.config.js'
+        - action: delete-path
+          path: 'package.json'
 
-    - action: delete-path
-      path: 'tsconfig.json'
+        - action: delete-path
+          path: 'rollup.config.js'
+
+        - action: delete-path
+          path: 'tsconfig.json'

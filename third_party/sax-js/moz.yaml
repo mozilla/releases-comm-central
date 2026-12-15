@@ -24,16 +24,12 @@ vendoring:
   source-hosting: github
   tracking: tag
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   keep:
     - sax.sys.mjs
-    - attrib-quadratic.patch
-
-  patches:
     - attrib-quadratic.patch
 
   exclude:
@@ -49,15 +45,23 @@ vendoring:
     - LICENSE
     - package.json
 
-  update-actions:
-    - action: move-file
-      from: 'lib/sax.js'
-      to: 'sax.js'
+  stages:
+    - name: fetch
+      actions:
+        - action: fetch
 
-    - action: delete-path
-      path: 'lib'
+        - action: move-file
+          from: 'lib/sax.js'
+          to: 'sax.js'
 
-    - action: replace-in-file-regex
-      file: '{yaml_dir}/../README.sax-js'
-      pattern: '\[tag v[1-9\.]+\]'
-      with: '[tag {revision}]'
+        - action: delete-path
+          path: 'lib'
+
+        - action: replace-in-file-regex
+          file: '{yaml_dir}/../README.sax-js'
+          pattern: '\[tag v[1-9\.]+\]'
+          with: '[tag {revision}]'
+
+        - action: apply-patches
+          patches:
+            - attrib-quadratic.patch

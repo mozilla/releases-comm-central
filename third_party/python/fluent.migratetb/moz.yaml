@@ -51,9 +51,8 @@ vendoring:
   tracking: tag
   release-artifact: "fluent_migratetb-{tag}.tar.gz"
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   # Files/paths that will not be vendored from the upstream repository

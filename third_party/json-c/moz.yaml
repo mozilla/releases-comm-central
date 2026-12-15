@@ -30,9 +30,8 @@ vendoring:
   source-hosting: github
   tracking: tag
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   exclude:
@@ -51,8 +50,12 @@ vendoring:
     - README.md
     - json.h.cmakein
 
-  update-actions:
-    - action: replace-in-file-regex
-      file: '{yaml_dir}/../README.json-c'
-      pattern: '\[tag json-c-[0-9\.\-]+\]'
-      with: '[tag {revision}]'
+  stages:
+    - name: fetch
+      actions:
+        - action: fetch
+
+        - action: replace-in-file-regex
+          file: '{yaml_dir}/../README.json-c'
+          pattern: '\[tag json-c-[0-9\.\-]+\]'
+          with: '[tag {revision}]'

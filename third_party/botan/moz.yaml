@@ -23,9 +23,8 @@ vendoring:
   source-hosting: github
   tracking: tag
 
-  skip-vendoring-steps:
+  skip-steps:
     - hg-add
-    - spurious-check
     - update-moz-build
 
   keep:
@@ -38,11 +37,16 @@ vendoring:
     - "src/examples"
     - "src/tests"
 
-  patches:
-    - ../patches/botan/includes.patch
+  stages:
+    - name: fetch
+      actions:
+        - action: fetch
 
-  update-actions:
-    - action: replace-in-file-regex
-      file: '{yaml_dir}/../README.botan'
-      pattern: '\[tag [0-9\.]+\]'
-      with: '[tag {revision}]'
+        - action: replace-in-file-regex
+          file: '{yaml_dir}/../README.botan'
+          pattern: '\[tag [0-9\.]+\]'
+          with: '[tag {revision}]'
+
+        - action: apply-patches
+          patches:
+            - ../patches/botan/includes.patch

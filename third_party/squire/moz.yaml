@@ -17,17 +17,16 @@ vendoring:
   url: https://www.npmjs.com/package/squire-rte
   source-hosting: yaml-dir
   source-host-path: squire_vendor.SquireNpmHost
-  skip-vendoring-steps:
+  skip-steps:
     - fetch
     - hg-add
-    - spurious-check
     - update-moz-build
-  keep:
-    - squire_vendor.py
-  update-actions:
-    - action: run-command
-      command: python
-      args:
-        - squire_vendor.py
-        - "{revision}"
-      cwd: "{yaml_dir}"
+  stages:
+    - name: import
+      actions:
+        - action: run-command
+          command: python
+          args:
+            - squire_vendor.py
+            - "{revision}"
+          cwd: "{yaml_dir}"
