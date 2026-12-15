@@ -5,7 +5,7 @@
 /* Colors variables */
 
 :root {
-  --spaces-bg-color: var(--selected-item-color);
+  --spaces-bg-color: var(--spaces-bg-image), var(--selected-item-color);
   --spaces-bg-image: linear-gradient(180deg, rgba(0, 0, 0, 0.4) 0%, rgba(0, 0, 0, 0.5) 100%);
   --space-box-shadow: inset 0 0 1px var(--color-text-base);
   --spaces-button-text-color: var(--selected-item-text-color);
@@ -17,13 +17,18 @@
   --spaces-border-radius: 6px;
 
   &:-moz-window-inactive {
-    --spaces-bg-color: color-mix(in srgb, var(--selected-item-color) 50%, transparent);
+    --spaces-bg-color: var(--spaces-bg-image), color-mix(in srgb, var(--selected-item-color) 50%, transparent);
     --spaces-button-opacity: 0.7;
     --space-box-shadow: none;
   }
 
   @media (prefers-contrast) {
     --spaces-bg-image: none;
+
+    & .spaces-toolbar-button {
+      --spaces-button-active-text-color: var(--selected-item-color);
+      --spaces-button-active-bg-color: var(--selected-item-text-color);
+    }
   }
 
   /* Density variations */
@@ -101,8 +106,7 @@
   justify-content: space-between;
   flex: 1 1 auto;
   gap: var(--spaces-gap);
-  background-color: var(--spaces-bg-color);
-  background-image: var(--spaces-bg-image);
+  background: var(--spaces-bg-color);
   padding: var(--spaces-padding);
   box-shadow: var(--space-box-shadow);
   border-radius: var(--spaces-border-radius);
