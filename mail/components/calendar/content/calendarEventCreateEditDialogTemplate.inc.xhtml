@@ -114,8 +114,25 @@
             data-l10n-id="calendar-event-availability-free"
           ></option>
         </select>
-        <div class="status-select"></div>
-        <div class="privacy-select"></div>
+        <select
+          id="privacySelect"
+          class="select privacy-selector"
+          data-l10n-id="calendar-event-privacy-selector"
+          disabled="disabled"
+        >
+          <option
+            value="default"
+            data-l10n-id="calendar-event-privacy-public"
+          ></option>
+          <option
+            value="datetime"
+            data-l10n-id="calendar-event-privacy-datetime"
+          ></option>
+          <option
+            value="private"
+            data-l10n-id="calendar-event-privacy-private"
+          ></option>
+        </select>
         <!--
           aria-busy tells a screen reader that body updates are incomplete.
           Keep status text outside that body so Save progress can be announced

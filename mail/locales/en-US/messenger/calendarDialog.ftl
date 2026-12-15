@@ -257,6 +257,15 @@ calendar-event-availability-default = Default
 calendar-event-availability-busy = Busy
 calendar-event-availability-free = Free
 
+calendar-event-privacy-selector =
+  .aria-label = Privacy
+
+calendar-event-privacy-public = Public
+
+calendar-event-privacy-datetime = Show date and time
+
+calendar-event-privacy-private = Private
+
 calendar-event-prompt-edit-header = Edit this event or all occurrences of this event?
 
 calendar-prompt-edit-confirm-button = Confirm

@@ -98,6 +98,7 @@ function sourceSnapshot() {
         timezoneId: "UTC",
       },
       title: "Original title",
+      privacy: "default",
     },
     identity: {
       calendarId: "calendar-id",
@@ -142,6 +143,7 @@ add_task(function test_sourceSnapshotStartsAnIsolatedDraft() {
       title: "Original title",
       videoUrl: "",
       location: "",
+      privacy: "default",
       enabledRows: { video: false, location: false },
     },
     "The draft should copy editable source values"

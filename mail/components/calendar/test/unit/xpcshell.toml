@@ -26,6 +26,8 @@
 
 ["test_calendarEventLocationSave.js"]
 
+["test_calendarEventPrivacyState.js"]
+
 ["test_calendarEventSourceState.js"]
 
 ["test_calendarEventVideoSave.js"]

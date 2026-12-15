@@ -561,6 +561,16 @@ export const selectAvailability = createSelector(
 );
 
 /**
+ * Returns the privacy value without initializing a missing draft field.
+ *
+ * @type {CalendarEventCreateEditSelector<?string>}
+ */
+export const selectPrivacy = createSelector(
+  [selectCurrentDraft],
+  draft => draft?.privacy ?? null
+);
+
+/**
  * Returns the starting values that identify the current draft lifetime.
  * Ordinary field edits preserve this object; resetting the draft replaces it.
  *
@@ -660,11 +670,11 @@ export function selectCanCloseAfterSave(
 }
 
 /**
- * Returns whether availability input is unavailable during loading or Save.
+ * Returns whether an input is unavailable during loading or Save.
  *
  * @type {CalendarEventCreateEditSelector<boolean>}
  */
-const selectAvailabilityDisabled = createSelector(
+const selectInputDisabled = createSelector(
   [selectCurrentDraft, selectCurrentOperation],
   (draft, operation) =>
     !draft || operation?.status == "pending" || operation?.status == "success"
@@ -679,7 +689,20 @@ const selectAvailabilityDisabled = createSelector(
  * }>}
  */
 export const selectAvailabilityControl = createSelector(
-  [selectAvailability, selectDraftBaseline, selectAvailabilityDisabled],
+  [selectAvailability, selectDraftBaseline, selectInputDisabled],
+  (value, baseline, disabled) => ({ value, baseline, disabled })
+);
+
+/**
+ * Returns values for the privacy control, the draft baseline, and the disabled
+ * state of the select.
+ *
+ * @type {CalendarEventCreateEditSelector<{
+ *   value: ?string, baseline: ?CalendarEventDraft, disabled: boolean
+ * }>}
+ */
+export const selectPrivacyControl = createSelector(
+  [selectPrivacy, selectDraftBaseline, selectInputDisabled],
   (value, baseline, disabled) => ({ value, baseline, disabled })
 );
 

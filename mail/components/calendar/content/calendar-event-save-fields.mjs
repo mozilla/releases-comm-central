@@ -18,7 +18,7 @@ const { cal } = ChromeUtils.importESModule(
  * For enabled fields, create Save calls `validate` when supplied. After
  * validation succeeds, create Save calls `apply` for those fields.
  * Disabled fields add no properties to a new event.
- * Edit Save skips unchanged categories, availability, Video, and Location. For
+ * Edit Save skips unchanged categories, availability, privacy, Video, and Location. For
  * each field it saves, edit Save calls `apply` for an enabled row or `remove`
  * for a disabled row.
  * Both paths keep disabled fields' input in the draft for retry.

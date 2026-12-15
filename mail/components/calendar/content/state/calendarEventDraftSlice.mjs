@@ -35,6 +35,7 @@ import { rootReducer } from "moz-src:///comm/mail/base/content/state/store.mjs";
  * @property {string} [location] - The location text entered in the Location
  *   row or loaded from the event.
  * @property {CalendarEventAvailability} [availability] - Unsaved availability.
+ * @property {CalendarEventPrivacy} [privacy] - Unsaved privacy.
  * @property {string} [title] - The event title.
  * @property {string} [description] - The Description document as HTML.
  * @property {string[]} [categories] - Selected category names in draft order.
@@ -138,6 +139,7 @@ export function cloneDraftFromSourceSnapshot(snapshot) {
     end,
     location: locationText = "",
     organizer = null,
+    privacy = "default",
     start,
     title,
     videoUrl = "",
@@ -153,6 +155,7 @@ export function cloneDraftFromSourceSnapshot(snapshot) {
     location: locationText,
     organizer,
     start,
+    privacy,
     title,
     videoUrl,
     enabledRows: { video: videoUrl != "", location: locationText != "" },

@@ -346,8 +346,25 @@
                 data-l10n-id="calendar-event-availability-free"
               ></option>
             </select>
-            <div class="status-select"></div>
-            <div class="privacy-select"></div>
+            <select
+              id="privacySelect"
+              class="select privacy-selector"
+              data-l10n-id="calendar-event-privacy-selector"
+              disabled="disabled"
+            >
+              <option
+                value="default"
+                data-l10n-id="calendar-event-privacy-public"
+              ></option>
+              <option
+                value="datetime"
+                data-l10n-id="calendar-event-privacy-datetime"
+              ></option>
+              <option
+                value="private"
+                data-l10n-id="calendar-event-privacy-private"
+              ></option>
+            </select>
             <!--
               Match the event dialog footer. aria-busy can delay announcements from
               the body, so status text must remain outside that body during Save.

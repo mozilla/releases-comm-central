@@ -597,6 +597,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   const descriptionRow = dialog.querySelector("#descriptionNavigationRow");
   const attachmentsRow = dialog.querySelector("calendar-event-attachments-row");
   const availability = dialog.querySelector(".availability-selector");
+  const privacySelect = dialog.querySelector("#privacySelect");
   const categoryRow = dialog.querySelector(".calendar-event-category-row");
 
   Assert.ok(categoryRow, "The fixture should contain the category row.");
@@ -639,7 +640,9 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, attachmentsRow, "Tab should reach Attachments."],
     [{}, addCategory, "Tab should reach Add category."],
     [{}, availability, "Tab should reach Availability."],
+    [{}, privacySelect, "Tab should reach Privacy."],
     [{}, button, "Tab should reach Save."],
+    [{ shiftKey: true }, privacySelect, "Shift+Tab should return to Privacy."],
     [
       { shiftKey: true },
       availability,
@@ -681,6 +684,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, attachmentsRow, "Tab should reach Attachments again."],
     [{}, addCategory, "Tab should reach Add category again."],
     [{}, availability, "Tab should reach Availability again."],
+    [{}, privacySelect, "Tab should reach Privacy again."],
     [{}, button, "Tab should reach Save again."],
   ];
 

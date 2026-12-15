@@ -88,6 +88,7 @@ export function initializeCreateCalendar({
           enabledRows: { video: false, location: false },
           videoUrl: "",
           location: "",
+          privacy: "default",
         },
       })
     );

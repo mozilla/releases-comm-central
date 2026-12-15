@@ -154,6 +154,8 @@ function createCalendar({
  *   event repeats by, if it does.
  * @param {string} [options.location] - Location of the event. Only set if not
  *  falsy.
+ * @param {string} [options.privacy] - Privacy of the event. Only set if not
+ *  falsy.
  * @param {string} [options.description=""] - Description for the event.
  * @param {string} [options.descriptionHTML] - HTML version of the
  *   description. Overrides description if truthy.
@@ -173,6 +175,7 @@ async function createEvent({
   repeats = false,
   rrule = "RRULE:FREQ=DAILY;COUNT=30",
   location,
+  privacy,
   description = "",
   descriptionHTML,
   alarms = [],
@@ -227,6 +230,10 @@ async function createEvent({
 
   if (location) {
     event.setProperty("LOCATION", location);
+  }
+
+  if (privacy) {
+    event.setProperty("CLASS", privacy);
   }
 
   for (const attachmentLocation of attachments) {

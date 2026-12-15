@@ -454,6 +454,15 @@ add_task(async function test_keyboardSaveSelectedCalendarAndClose() {
     "Tab should move focus from the last field to Availability."
   );
 
+  const privacySelect = dialog.querySelector("#privacySelect");
+
+  EventUtils.synthesizeKey("KEY_Tab", {}, browser.contentWindow);
+  Assert.equal(
+    doc.activeElement,
+    privacySelect,
+    "Tab should move focus to privacy select."
+  );
+
   EventUtils.synthesizeKey("KEY_Tab", {}, browser.contentWindow);
   Assert.equal(doc.activeElement, button, "Tab should move focus to Save.");
 
@@ -465,10 +474,16 @@ add_task(async function test_keyboardSaveSelectedCalendarAndClose() {
 
   Assert.equal(
     doc.activeElement,
-    availability,
-    "Shift+Tab should return focus from Save to Availability."
+    privacySelect,
+    "Shift+Tab should return focus from Save to privacy select."
   );
 
+  // Shift tab back to location from save.
+  EventUtils.synthesizeKey(
+    "KEY_Tab",
+    { shiftKey: true },
+    browser.contentWindow
+  );
   EventUtils.synthesizeKey(
     "KEY_Tab",
     { shiftKey: true },
@@ -481,6 +496,8 @@ add_task(async function test_keyboardSaveSelectedCalendarAndClose() {
     "Shift+Tab should return focus to the last field."
   );
 
+  // Tab back to save button.
+  EventUtils.synthesizeKey("KEY_Tab", {}, browser.contentWindow);
   EventUtils.synthesizeKey("KEY_Tab", {}, browser.contentWindow);
   EventUtils.synthesizeKey("KEY_Tab", {}, browser.contentWindow);
 

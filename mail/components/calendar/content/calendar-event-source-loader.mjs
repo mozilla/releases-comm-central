@@ -34,7 +34,15 @@ const { cal } = ChromeUtils.importESModule(
  */
 
 /**
+ * The availability string options for an event snapshot.
+ *
  * @typedef {"default"|"busy"|"free"} CalendarEventAvailability
+ */
+
+/**
+ * The privacy string options for an event snapshot.
+ *
+ * @typedef {"default"|"datetime"|"private"} CalendarEventPrivacy
  */
 
 /**
@@ -48,6 +56,7 @@ const { cal } = ChromeUtils.importESModule(
  * @property {?CalendarEventDateTimeSnapshot} end - The end data.
  * @property {string} title - The event title.
  * @property {CalendarEventAvailability} availability - The saved availability.
+ * @property {CalendarEventPrivacy} privacy - The privacy set for the event.
  * @property {string[]} categories - A copy of all selected names, including
  *   names absent from category preferences.
  * @property {number} attachmentCount - Number of event attachments.
@@ -200,6 +209,7 @@ function snapshotEvent(identity, event) {
       end: snapshotDateTime(event.endDate),
       title: event.title,
       availability: availabilityFromTransparency(event.getProperty("TRANSP")),
+      privacy: privacyOptionFromEventPrivacy(event.getProperty("CLASS")),
       categories: [...event.getCategories()],
       attachmentCount: event.getAttachments().length,
       description: descriptionFromSource(
@@ -227,6 +237,25 @@ export function availabilityFromTransparency(transparency) {
       return "busy";
     case "TRANSPARENT":
       return "free";
+    default:
+      return "default";
+  }
+}
+
+/**
+ * Returns a string based off of the calendar events privacy property for
+ * the calendar event privacy select options.
+ *
+ * @param {?string} privacy - The saved privacy or a calendar default.
+ * @returns {CalendarEventPrivacy} Default if the value is missing or
+ *   unsupported.
+ */
+export function privacyOptionFromEventPrivacy(privacy) {
+  switch (privacy) {
+    case "CONFIDENTIAL":
+      return "datetime";
+    case "PRIVATE":
+      return "private";
     default:
       return "default";
   }

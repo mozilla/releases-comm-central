@@ -58,6 +58,7 @@ import {
   selectEventToDelete,
   selectIsCalendarInvalid,
   selectIsEditRouteLocked,
+  selectPrivacyControl,
   selectShowEventMenu,
   selectSaveViewModel,
   selectTitleViewModel,
@@ -153,6 +154,13 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * @type {?HTMLSelectElement}
    */
   #availabilitySelect = null;
+
+  /**
+   * The current draft's privacy select element.
+   *
+   * @type {?HTMLSelectElement}
+   */
+  #privacySelect = null;
 
   /**
    * True while the dialog holds Availability focus during draft loading.
@@ -291,6 +299,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
           selectCalendarAvailability(state, this.calendarEventSessionKey),
         isCalendarInvalid: state =>
           selectIsCalendarInvalid(state, this.calendarEventSessionKey),
+        privacyControl: state =>
+          selectPrivacyControl(state, this.calendarEventSessionKey),
       },
       ...args
     );
@@ -348,6 +358,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       );
       this.#calendarSelect = this.querySelector(".calendar-selector");
       this.#availabilitySelect = this.querySelector(".availability-selector");
+      this.#privacySelect = this.querySelector("#privacySelect");
       this.addEventListener("cancel", this);
       this.setAttribute("closedby", "closerequest");
 
@@ -675,6 +686,19 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     target.focus();
   }
+  /**
+   * Updates privacy select value.
+   *
+   * @param {object} viewModel - The observed value, baseline, and disabled state.
+   */
+  #renderPrivacy(viewModel) {
+    if (!this.#privacySelect) {
+      return;
+    }
+
+    this.#privacySelect.value = viewModel.value ?? "default";
+    this.#privacySelect.disabled = viewModel.disabled;
+  }
 
   /**
    * Returns true so an empty route can open this dialog in create mode.
@@ -751,6 +775,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       this.#renderCalendarValidity(newValue);
     } else if (fieldName == "titleViewModel") {
       this.#renderTitle(newValue);
+    } else if (fieldName == "privacyControl") {
+      this.#renderPrivacy(newValue);
     }
   }
 
