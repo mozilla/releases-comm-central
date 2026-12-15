@@ -318,12 +318,13 @@ export default [
         "type-description": {
           contexts: [
             {
-              comment: 'JsdocBlock:has(JsdocTag[tag="type"][description!=""])',
-              contet: "any",
-              message: "@type should never have a description",
+              comment:
+                ':is(JsdocBlock:has(JsdocTag[tag="type"][description!=""]),JsdocBlock:has(JsdocTag[tag="type"][name!=""]))',
+              context: "any",
+              message: "@type should never have a description or name",
             },
           ],
-          description: "Forbids adding a description to @type tags.",
+          description: "Forbids adding a description and name to @type tags.",
         },
       },
     },

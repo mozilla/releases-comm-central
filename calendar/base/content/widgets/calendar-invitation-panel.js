@@ -380,7 +380,7 @@
      * status corresponds to one of the MODE_* constants and will trigger
      * rendering of the notification box.
      *
-     * @type {string} status
+     * @type {string}
      */
     set status(value) {
       const opts = this.notices[value];

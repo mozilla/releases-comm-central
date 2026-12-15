@@ -278,8 +278,7 @@ export function removeGlobalAllowedStyleRule(aStyle) {
  * attribute, or a function which accepts the value of the attribute and
  * returns a boolean of whether the attribute should be accepted or not.
  *
- * @typedef Ruleset
- * @type {Record<string, (boolean | ValueRule)>}}
+ * @typedef {Record<string, (boolean | ValueRule)>} Ruleset
  */
 
 /**

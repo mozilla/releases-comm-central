@@ -19,12 +19,12 @@ export class CalStorageStatements {
   mSelectTodo = null;
 
   /**
-   * @type {mozIStorageAsyncStatement} mSelectNonRecurringEventsByRange
+   * @type {mozIStorageAsyncStatement}
    */
   mSelectNonRecurringEventsByRange = null;
 
   /**
-   * @type {mozIStorageAsyncStatement} mSelectNonRecurringTodosByRange
+   * @type {mozIStorageAsyncStatement}
    */
   mSelectNonRecurringTodosByRange = null;
 
@@ -318,7 +318,7 @@ export class CalStorageStatements {
 
     this.mSelectTodo = db.createAsyncStatement(
       `SELECT * FROM cal_todos
-          WHERE id = :id 
+          WHERE id = :id
             AND cal_id = :cal_id
             AND recurrence_id IS NULL
           LIMIT 1`
@@ -339,14 +339,14 @@ export class CalStorageStatements {
     const nonFloatingEventEnd = "event_end_tz != 'floating' AND event_end";
     // The query needs to take both floating and non floating into account.
     this.mSelectNonRecurringEventsByRange = db.createAsyncStatement(
-      `SELECT * FROM cal_events 
+      `SELECT * FROM cal_events
          WHERE
-          ((${floatingEventEnd} > :range_start + :start_offset) OR 
+          ((${floatingEventEnd} > :range_start + :start_offset) OR
            (${nonFloatingEventEnd} > :range_start) OR
            (((${floatingEventEnd} = :range_start + :start_offset) OR
              (${nonFloatingEventEnd} = :range_start)) AND
             ((${floatingEventStart} = :range_start + :start_offset) OR
-             (${nonFloatingEventStart} = :range_start)))) 
+             (${nonFloatingEventStart} = :range_start))))
           AND
            ((${floatingEventStart} < :range_end + :end_offset) OR
             (${nonFloatingEventStart} < :range_end))
@@ -402,7 +402,7 @@ export class CalStorageStatements {
     this.mSelectEventsWithRecurrence = db.createAsyncStatement(
       `SELECT * FROM cal_events
           WHERE flags & 16 == 16
-            AND cal_id = :cal_id 
+            AND cal_id = :cal_id
             AND recurrence_id is NULL`
     );
 
@@ -432,7 +432,7 @@ export class CalStorageStatements {
             AND recurrence_id IS NOT NULL`
     );
     this.mSelectAllTodoExceptions = db.createAsyncStatement(
-      `SELECT * FROM cal_todos 
+      `SELECT * FROM cal_todos
           WHERE cal_id = :cal_id
             AND recurrence_id IS NOT NULL`
     );
