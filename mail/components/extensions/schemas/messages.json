@@ -457,18 +457,18 @@
           },
           "plainTextBody": {
             "type": "string",
-            "description": "The content for a plain text message. A specified <value>body</value> will be preferred, except when <value>isPlainText</value> is specified as well.",
+            "description": "The content for a plain text message. A specified <var>body</var> will be preferred, except when <var>isPlainText</var> is specified as well.",
             "optional": true
           },
           "isPlainText": {
             "type": "boolean",
-            "description": "Whether the message should be sent as plain text or as HTML. Prefers a specified <value>plainTextBody</value> over a specified <value>body</value>.",
+            "description": "Whether the message should be sent as plain text or as HTML. Prefers a specified <var>plainTextBody</var> over a specified <var>body</var>.",
             "optional": true
           },
           "deliveryFormat": {
             "type": "string",
             "enum": ["auto", "plaintext", "html", "both"],
-            "description": "Defines the mime format of the sent message. Defaults to <value>auto</value>, which prefers to send plain text messages, if the specified body does not include any formatting.\n**Note**: If a plain text body and an HTML body is included in the message, the plain text body is always derived from the included HTML body. It is not possible to specify two independent values via <value>body</value> and <value>plainTextBody</value>.",
+            "description": "Defines the mime format of the sent message. Defaults to <var>auto</var>, which prefers to send plain text messages, if the specified body does not include any formatting.",
             "optional": true
           },
           "contentLanguage": {
@@ -520,7 +520,7 @@
                 }
               ]
             },
-            "description": "Attachments to add to the message. **Note:** :ref:`compose.ComposeAttachments` are included as real file attachments, not as cloudFile links.",
+            "description": "Attachments to add to the message.",
             "optional": true
           }
         }
@@ -1560,7 +1560,7 @@
         "name": "sendMessage",
         "permissions": ["messages.send"],
         "type": "function",
-        "description": "Sends a message programmatically in the background without user interaction. If the send mode is not specified or set to <value>default</value>, the message will be sent directly if the user is online and placed in the user's outbox otherwise. The returned Promise fulfills once the message has been successfully sent or placed in the user's outbox. Throws when there has been an error while sending the message to the outgoing mail server.\n**Note:** If no <value>deliveryFormat</value> is specified, the message is sent as plain text when the body contains no HTML formatting.\n**Note:** It is possible to pass in a :ref:`compose.ComposeDetails` object as the <value>details</value> parameter, and it will be interpreted as a :ref:`messages.NewMessageDetails` object.",
+        "description": "Sends a message programmatically in the background without user interaction. If the send mode is not specified or set to <var>default</var>, the message will be sent directly if the user is online and placed in the user's outbox otherwise. The returned Promise fulfills once the message has been successfully sent or placed in the user's outbox. Throws when there has been an error while sending the message to the outgoing mail server.",
         "async": "callback",
         "parameters": [
           {
@@ -1614,7 +1614,7 @@
         "name": "saveMessage",
         "permissions": ["messages.save"],
         "type": "function",
-        "description": "Saves a message programmatically as a draft or as a template in the background without user interaction. The save mode defaults to <value>draft</value>. The returned Promise fulfills once the message has been successfully saved. Throws when there has been an error while saving the message.\n**Note:** If no <value>deliveryFormat</value> is specified, the message is saved as plain text when the body contains no HTML formatting.",
+        "description": "Saves a message programmatically as a draft or as a template in the background without user interaction. The save mode defaults to <var>draft</var>. The returned Promise fulfills once the message has been successfully saved. Throws when there has been an error while saving the message.",
         "async": "callback",
         "parameters": [
           {
