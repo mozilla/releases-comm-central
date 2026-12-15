@@ -25,6 +25,12 @@ var folder;
 var gMsgNo = -1;
 
 add_setup(async () => {
+  // Gecko blocks all non-data: loads from external resource documents by
+  // default (bug 2072527); turn that off so the remote content policy is
+  // what's tested.
+  await SpecialPowers.pushPrefEnv({
+    set: [["svg.external-resource-document.only-allow-data-urls", false]],
+  });
   folder = await create_folder("svgResourcePolicy");
   registerCleanupFunction(() => {
     folder.deleteSelf(null);
