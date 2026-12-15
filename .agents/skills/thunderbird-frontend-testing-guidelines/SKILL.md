@@ -40,6 +40,34 @@ $ ../mach test --headless --enable-a11y-checks [file paths...]
 See [Clicks And Accessibility Checks](#clicks-and-accessibility-checks) for how
 to handle failures.
 
+## Test Scope
+
+- Add coverage for behavior that needs protection from regressions. Include
+  edge cases that can break that behavior. Leave unrelated features and
+  behavior already covered out of the test, even if they are easy to exercise.
+- Start with one acceptance criterion for the use case. Keep each test
+  focused on that specific behavior, with only the setup, actions, and
+  assertions needed to verify it.
+- Use a loop for variations of one acceptance criterion when only the input
+  or expected value changes. Use the same steps and assertions for each
+  case. Start each iteration in the state it needs and identify the case in
+  failure messages.
+- Write separate test cases for distinct acceptance criteria, even when they
+  use the same setup. Share setup when useful and let each test establish
+  the state it needs. Split cases when they need different actions or
+  assertions to verify different behavior.
+- Verify the current requirements. Prefer a manual check when the only
+  purpose is to confirm that previous behavior is gone. For example, if a
+  test needs to verify an element's Fluent ID, assert the new ID. Skip a
+  separate assertion that the old ID is absent. Keep negative assertions
+  when they verify a current requirement.
+- Use existing product behavior and test helpers. Do not add product
+  features solely to give a test something to exercise.
+
+For example, loop over invalid email addresses to check that each keeps
+Continue disabled. Use a separate test to check that correcting an invalid
+address enables Continue.
+
 ## Test Verification
 
 When writing a new test, prove the test can fail before treating it as useful:
@@ -239,8 +267,7 @@ Use these concrete patterns when they match the test's purpose:
 | Wait for mutation-driven rendering                                     | `await BrowserTestUtils.waitForMutationCondition(node, options, condition);`                        |
 | Stabilize semantic state only when no event or mutation can observe it | `await TestUtils.waitForCondition(() => condition, "condition should have been met");`                            |
 | Prefer event/render waits over arbitrary delays                        | `await BrowserTestUtils.waitForEvent(subview, "config-updated");`                                   |
-| Temporarily enable prefs for one test                                  | `await SpecialPowers.pushPrefEnv({ set: [["mail.graph.enabled", true]] });`                         |
-| Restore test-specific prefs                                            | `await SpecialPowers.popPrefEnv();`                                                                 |
+| Temporarily enable a pref for one test and restore it on scope exit      | `await using _prefs = await SpecialPowers.prefEnv({ set: [["mail.graph.enabled", true]] });`         |
 | Verify visible rendered state                                          | `Assert.ok(BrowserTestUtils.isVisible(exchangeURLField), "Exchange URL should be visible");`        |
 | Verify hidden rendered state                                           | `Assert.ok(BrowserTestUtils.isHidden(exchangeURLField), "Exchange URL should be hidden");`          |
 | Check localized attributes                                             | `document.l10n.getAttributes(label).id;`                                                            |
@@ -248,7 +275,7 @@ Use these concrete patterns when they match the test's purpose:
 | Assert serialized component state                                      | `Assert.deepEqual(subview.captureState(), expectedState);`                                          |
 | Assert event payload state                                             | `Assert.ok(configUpdatedEvent.completed, "The form should be complete");`                           |
 | Assert exact selected values                                           | `Assert.equal(incomingAuthMethod.value, Ci.nsMsgAuthMethod.OAuth2);`                                |
-| Avoid mutation leakage between tests                                   | `subview.resetState(); await SpecialPowers.popPrefEnv();`                                           |
+| Reset subview state between tests                                      | `subview.resetState();`                                                                             |
 | Close content-tab fixtures from shared setup cleanup                   | `registerCleanupFunction(() => tabmail.closeOtherTabs(tabmail.tabInfo[0]));`                        |
 | Clean up UI or state at task end                                       | `registerCleanupFunction(() => cleanup());`                                                         |
 
@@ -500,12 +527,31 @@ Guidelines:
   `actionText.getAttribute("data-l10n-id")`.
 - Include localization links in fixtures that depend on localization behavior.
 
+## Test Preferences
+
+- Set a preference only when its value is needed for the behavior or setup
+  under test. Check what the preference controls before copying it from
+  another test. If it has no effect on the scenario, omit it.
+- Use `await using` with `SpecialPowers.prefEnv()` in the smallest scope that
+  needs the preference. The previous value is restored when that scope ends,
+  even if an assertion throws.
+
+```js
+await using _prefs = await SpecialPowers.prefEnv({
+  set: [["mail.graph.enabled", true]],
+});
+```
+
+Keep the actions and assertions that depend on the preference in that scope.
+A declaration in `add_setup` is disposed when setup returns, before later
+test tasks run.
+
 ## Cleanup
 
 Use fail-safe cleanup for shared or persisted state:
 
 - Tabs, windows, dialogs, popups, and panels.
-- Prefs, preferably with `SpecialPowers.pushPrefEnv` for scoped pref changes.
+- Prefs, using scoped `SpecialPowers.prefEnv()` for test-local changes.
 - Mocked services, servers, proxy mappings, and registered handlers.
 - Accounts, servers, address books, logins, OAuth objects, cert overrides, and
   telemetry state when the test mutates them.
@@ -518,11 +564,14 @@ Use fail-safe cleanup for shared or persisted state:
   `getServerByKey()` returns the leftover object instead.
 - Focus or window state when tests open additional windows.
 
-Register cleanup as soon as practical after creating state, before assertions
-that could throw. Prefer `registerCleanupFunction` for UI or state that should
-be cleaned up at task end. The cleanup function must perform the cleanup action;
-if cleanup is async, trigger cleanup first and then wait for the stable closed
-or restored state.
+Prefer `registerCleanupFunction` for UI or state that should be cleaned up at
+task end. Register cleanup before an assertion or another operation that could
+throw after creating state. In `add_setup`, prefer one callback for shared
+fixture cleanup. Make registration the last step when earlier setup cannot
+leave state behind on failure.
+
+The callback must perform the cleanup. If cleanup is async, trigger it first
+and then wait for the stable closed or restored state.
 
 ```js
 add_task(async function test_opensPanel() {
@@ -579,6 +628,7 @@ Guidelines:
   express that cleanup more clearly.
 - Registering a cleanup function that only waits for cleanup instead of doing
   the cleanup.
+- Copying preference overrides without checking whether the test needs them.
 - Leaving prefs, windows, tabs, popups, services, proxies, accounts, outgoing
   servers, address books, logins, OAuth objects, cert overrides, or telemetry
   state behind.

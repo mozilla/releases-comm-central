@@ -10,6 +10,9 @@ codebase.
   code that these rules apply to.
 - The Firefox code is contained in all of the other subdirectories of the
   parent folder.
+- Thunderbird development tracks the latest Gecko engine from Firefox. For
+  JavaScript, HTML, CSS, and Web API support, use the Gecko version in the
+  parent Firefox checkout as the baseline.
 - The AGENTS.md file in the parent folder contains guidance for working with
   both the Firefox and Thunderbird code bases. However, there are additional
   rules and exceptions for Thunderbird that are described in this file.
@@ -17,6 +20,12 @@ codebase.
   Thunderbird guidance.
 - Completely ignore the 'suite' folder, unless work is specifically directed at
   it.
+
+## License Headers
+
+- Preserve the capital `You` in `You can obtain one` in standard MPL 2.0
+  license headers. Do not flag it as a typo. This applies to all MPL-licensed
+  files in the repository.
 
 ## Version Control
 

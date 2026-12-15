@@ -49,17 +49,22 @@ present:
   not checked or followed.
 - CSS uses an ID selector, a generic selector, physical spacing, or a hard-coded
   value where a token or variable should be used.
+- A Thunderbird CSS file uses a design token from Gecko.
+- A Thunderbird CSS file uses `px` for `font-size`.
 - Custom element work does not follow
   `mail/base/docs/custom_element_conventions.md`.
 - State-management work does not follow `mail/base/docs/state_management.md`.
 
 ## General Standards
 
+- Keep Thunderbird's look and feel independent of Firefox. Prefer Thunderbird
+  UI components and design tokens so Firefox UI changes do not change
+  Thunderbird's appearance or interactions.
+- Reuse services, libraries, and backend components from Firefox or Gecko
+  when they meet Thunderbird's needs.
 - Allow exceptions for URLs, complex JavaScript selectors, and strings that are
   difficult to split cleanly.
 - Prefer pure CSS for DOM visibility manipulation.
-- Follow existing file loading patterns.
-- Prefer lazy loading when a dependency is not always needed.
 
 ## JavaScript
 
@@ -70,13 +75,28 @@ present:
 - Use `classList` to modify element class names.
 - For selectors with attribute values, use single quotes for the JavaScript
   string and double quotes for the attribute value: `'slot[name="title"]'`.
-- Pay attention to how the file is loaded before you add imports.
-- Prefer lazy loading for code that is not needed during startup or initial UI
-  load.
+- In JavaScript modules, prefer explicit access to globals through `window`
+  or `globalThis`. This shows that the value comes from outside the module's
+  scope. For example, use `window.browsingContext` for the current window's
+  browsing context.
 - Verify JavaScript comments. For JSDoc, also verify text, params, return
   values, types, side effects, and examples.
 - When updating existing code, review related inline comments for additions,
   removal, or improvements. Preserve unrelated comments.
+
+### Modules and imports
+
+- Use `.mjs` ES modules with named exports by default for new production
+  front-end controllers and features.
+- Load modules using the mechanism appropriate to their host. Use a legacy
+  script only for an explicit technical reason.
+- Prefer lazy imports for optional dependencies or dependencies first needed
+  after startup. Check when the getter is first read: a first read during
+  startup does not defer the import past startup. Use eager imports for
+  dependencies required during startup.
+- Check host requirements before applying this default to workers, test
+  harness files, or document entry points. Do not convert unrelated files
+  solely to follow this rule.
 
 ### Readability
 
@@ -94,6 +114,11 @@ present:
   "copy" can be read as a verb.
 - Define collection literals in named variables before iterating over them,
   rather than putting them in loop headers.
+- Use `for...of` instead of `.forEach()` or `.map()` for side effects. Use
+  `.map()` when you need the array it returns.
+- When each iteration must finish before the next begins, use `await` inside
+  a `for...of` loop. `.forEach()` ignores promises returned by its callback,
+  and `.map()` returns an array of promises when its callback is async.
 - Compute conditional values in named variables before passing them as
   function arguments.
 - Avoid excessive nesting. Extract nested expressions into named variables
@@ -118,6 +143,23 @@ const unreadMessageLimit = 5;
 const unreadMessageCount = messages.filter(message => !message.read).length;
 const isUnreadLimitReached = unreadMessageCount >= unreadMessageLimit;
 ```
+
+## Components
+
+- Prefer Thunderbird components. If a component is listed in Firefox
+  Storybook, look for a Thunderbird alternative first. Use the Firefox
+  component only when there is a specific reason it is a better fit.
+
+### Custom element templates
+
+- Keep new custom element templates in separate files with exactly one
+  `<template>` element per file. Import the file as text with
+  `with { type: "text" }` and use `getLazyTemplate` from `TemplateLoader.mjs`
+  to parse and cache the markup on the first read of the class's `template`
+  property. See the [template loading guide][template-loading] for setup and
+  an example.
+
+[template-loading]: https://source-docs.thunderbird.net/en/latest/frontend/custom_element_conventions.html#load-a-template-from-a-file
 
 ## HTML
 
@@ -173,21 +215,34 @@ Correct:
 
 ## CSS
 
-- Prefer variables and design tokens. Look for hard-coded values that could use
-  an existing `var()`.
+- Do not use design tokens from Gecko in Thunderbird CSS files.
+- Prefer Thunderbird design tokens or CSS variables defined in Thunderbird
+  over hard-coded values.
+- Use a Thunderbird font-size token or a relative unit such as `rem` or `em`.
+  Do not use `px` for `font-size`.
 - For spacing and positioning, use logical properties such as
   `margin-inline`, `margin-block`, `padding-inline`, and `padding-block`.
 - Avoid generic selectors. Avoid IDs in selectors. Use classes when possible.
+- Select a semantic class or custom element directly when it identifies the
+  intended target. Use the child combinator (`>`) only when matching a direct
+  child is part of the requirement.
 
 ## Quick Review Checklist
 
 - Are tests added or updated for new behavior?
 - Did you search `mail/base/docs/` for feature-specific guidance?
+- If the patch uses a component from Firefox Storybook, did you check for a
+  Thunderbird alternative?
 - Does custom element work follow `custom_element_conventions.md`?
+- Do new custom element templates use `getLazyTemplate`?
 - Does state work follow `state_management.md`?
 - Are lines under 80 characters unless there is a clear exception?
 - Is visibility handled in CSS when possible?
-- Are imports lazy when the code path is not always used?
+- Do new production front-end controllers and features default to `.mjs`
+  with named exports and use the loader appropriate to their host?
+- Are startup dependencies eager, and are lazy getters first read after
+  startup?
+- Do modules access globals explicitly through `window` or `globalThis`?
 - Are `dataset` and `classList` used instead of attribute/class strings?
 - Did you flag every `setAttribute("data-*")`, `getAttribute("data-*")`,
   and `className` mutation?
@@ -196,6 +251,8 @@ Correct:
 - Are variable names descriptive and free of confusing overloaded words?
 - Are collection literals defined before loops and conditional arguments
   computed before calls?
+- Do loops with side effects use `for...of`, with `await` inside the loop
+  when each iteration must finish before the next begins?
 - Can nested expressions be extracted into named variables for clarity?
 - Were relevant existing inline comments checked for addition, removal, or
   improvement?
@@ -205,7 +262,10 @@ Correct:
 - Does each `if` block make one decision?
 - Are HTML `id` attributes first?
 - Are long HTML attributes split across lines?
-- Are CSS tokens, logical properties, classes, and low specificity used?
+- Do CSS files use Thunderbird design tokens and avoid Gecko design tokens?
+- Do `font-size` declarations avoid `px`?
+- Are logical properties, classes, and low specificity used in CSS?
+- Does each child combinator (`>`) enforce a required direct-child match?
 
 ## Common Mistakes
 
@@ -217,7 +277,8 @@ Correct:
 - Using `margin-left` or `padding-top` by default: use logical inline/block
   properties.
 - Adding `#id` selectors: prefer class selectors.
-- Hard-coding colors or spacing: check for a design token or CSS variable.
+- Hard-coding colors or spacing: check for a Thunderbird design token or CSS
+  variable defined in Thunderbird.
 - Copying a similar JavaScript comment: update and validate it with
   `reviewing-js-comments`.
 - Editing Quick Filter UI without reading docs: check
@@ -228,6 +289,6 @@ Correct:
 - New front-end code has no test coverage.
 - A JavaScript comment is copied from nearby code without verification.
 - JavaScript controls visibility that CSS can control.
-- A new eager import affects startup or initial UI load.
+- A dependency meant to load later is first read during startup.
 - HTML has `id` after other attributes.
 - CSS uses IDs, generic selectors, physical spacing, or hard-coded tokens.
