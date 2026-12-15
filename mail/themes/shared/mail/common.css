@@ -59,6 +59,7 @@ body table {
   & > .category {
     margin-inline: 6px;
     border-color: transparent !important;
+    border-radius: var(--button-border-radius);
 
     &[selected] {
       font-weight: 500;
@@ -67,8 +68,16 @@ body table {
 
   @media not (forced-colors) {
     & > .category[selected] {
-      background-color: var(--button-background-color) !important;
+      background-color: var(--color-surface-deep) !important;
       color: unset;
+    }
+  }
+
+  @media (forced-colors) {
+    & > .category[selected] {
+      background-color: SelectedItem !important;
+      border-color: CanvasText !important;
+      color: SelectedItemText;
     }
   }
 }

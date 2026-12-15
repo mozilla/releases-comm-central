@@ -8,12 +8,16 @@
   --page-nav-button-text-color-hover: var(--button-text-color-hover);
   --page-nav-button-background-color: transparent;
   --page-nav-button-background-color-hover: var(--button-background-color-hover);
-  --page-nav-button-background-color-selected: var(--button-background-color);
+  --page-nav-button-background-color-selected: var(--color-surface-deep);
   --page-nav-button-padding: 0 var(--space-small);
 
   display: flex;
   flex-direction: column;
   border-radius: var(--button-border-radius);
+
+  @media (forced-colors) {
+    --page-nav-button-background-color-selected: SelectedItem;
+  }
 }
 
 a[href],
@@ -41,7 +45,7 @@ button {
     transition: none;
   }
 
-  @media (prefers-contrast) {
+  @media (forced-colors) {
     border: 1px solid CanvasText;
   }
 }
@@ -73,8 +77,8 @@ button {
     background-color: var(--page-nav-button-background-color-selected);
     font-weight: 500;
 
-    @media (prefers-contrast) {
-      border-color: CanvasText;
+    @media (forced-colors) {
+      color: SelectedItemText;
     }
   }
 }
