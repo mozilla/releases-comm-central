@@ -2,7 +2,8 @@
  * http://creativecommons.org/publicdomain/zero/1.0/ */
 
 /**
- * Tests that addMessage() takes the upper flags from X-Mozilla-Status2 only.
+ * Tests that addMessage() takes the upper flags from X-Mozilla-Status2 only,
+ * and the keywords from the first X-Mozilla-Keys header.
  */
 
 function makeMessage(statusHeaders) {
@@ -44,5 +45,19 @@ add_task(function test_eightDigitStatusIgnored() {
   Assert.ok(
     !(hdr.flags & Ci.nsMsgMessageFlags.Attachment),
     "Upper flags from an eight digit X-Mozilla-Status should not be set"
+  );
+});
+
+add_task(function test_firstKeywordsHeader() {
+  const hdr = localAccountUtils.inboxFolder.addMessage(
+    makeMessage(
+      `X-Mozilla-Keys: ${" ".repeat(80)}\r\n` +
+        "X-Mozilla-Keys: $label1 sender-tag\r\n"
+    )
+  );
+  Assert.equal(
+    hdr.getStringProperty("keywords"),
+    "",
+    "A later X-Mozilla-Keys header should not set the keywords"
   );
 });

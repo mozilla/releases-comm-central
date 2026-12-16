@@ -51,6 +51,7 @@ RawHdr ReadRawMailHeaders(mozilla::Span<const char> raw) {
   nsAutoCString mozstatus;
   nsAutoCString mozstatus2;
   nsAutoCString status;  // "Status:" value
+  bool seenKeywords = false;
   rdr.Parse(raw, [&](HeaderReader::Hdr const& hdr) -> bool {
     auto const& n = hdr.Name(raw);
     // Alphabetical, because why not?
@@ -140,7 +141,11 @@ RawHdr ReadRawMailHeaders(mozilla::Span<const char> raw) {
     } else if (n.LowerCaseEqualsLiteral("x-account-key")) {
       out.accountKey = hdr.Value(raw);
     } else if (n.LowerCaseEqualsLiteral("x-mozilla-keys")) {
-      out.keywords = hdr.Value(raw);
+      if (!seenKeywords) {
+        out.keywords = hdr.Value(raw);
+        out.keywords.Trim(" \t");
+        seenKeywords = true;
+      }
     } else if (n.LowerCaseEqualsLiteral("x-mozilla-status")) {
       mozstatus = hdr.Value(raw);
     } else if (n.LowerCaseEqualsLiteral("x-mozilla-status2")) {

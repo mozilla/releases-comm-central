@@ -152,6 +152,11 @@ class MessageCreateHandler : public IExchangeMessageCreateListener {
       NS_WARNING("Failed to create MIME converter.");
     }
 
+    // A copied message keeps the keywords of the source message, not those of
+    // an X-Mozilla-Keys header the sender may have written.
+    if (mSrcHdr) {
+      rawHdrData.keywords.Truncate();
+    }
     // FIXME: There's no fallback when the "Date:" header is missing or out of
     // range, so the message ends up dated 1970.
     // https://bugzilla.mozilla.org/show_bug.cgi?id=2088347
