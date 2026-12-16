@@ -4430,8 +4430,7 @@ nsImapMailFolder::ParseAdoptedMsgLine(const char* adoptedMessageLine,
   m_numOfflineMsgLines += data.CountChar('\n');
 
   if (m_tempMessageStream) {
-    rv = m_tempMessageStream->Write(adoptedMessageLine,
-                                    PL_strlen(adoptedMessageLine), &count);
+    rv = m_tempMessageStream->Write(data.get(), data.Length(), &count);
     NS_ENSURE_SUCCESS(rv, rv);
     m_tempMessageStreamBytesWritten += count;
   }

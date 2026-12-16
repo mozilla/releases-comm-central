@@ -327,8 +327,7 @@ char* nsMsgLineStreamBuffer::ReadNextLine(nsIInputStream* aInputStream,
         startOfLine[aNumBytesInLine - 1] == '\r')
       aNumBytesInLine--;  // Remove the CR in a CRLF sequence.
 
-    // PR_CALLOC zeros out the allocated line
-    char* newLine = (char*)PR_CALLOC(
+    char* newLine = (char*)PR_MALLOC(
         aNumBytesInLine + (addLineTerminator ? MSG_LINEBREAK_LEN : 0) + 1);
     if (!newLine) {
       aNumBytesInLine = 0;
@@ -341,11 +340,14 @@ char* nsMsgLineStreamBuffer::ReadNextLine(nsIInputStream* aInputStream,
            aNumBytesInLine);  // copy the string into the new line buffer
     // The buffer keeps NULs as they were received, so that TakeUnreadData()
     // can hand them on, but a line must not contain any.
-    std::replace(newLine, newLine + aNumBytesInLine, '\0', ' ');
+    if (memchr(newLine, '\0', aNumBytesInLine)) {
+      std::replace(newLine, newLine + aNumBytesInLine, '\0', ' ');
+    }
     if (addLineTerminator) {
       memcpy(newLine + aNumBytesInLine, MSG_LINEBREAK, MSG_LINEBREAK_LEN);
       aNumBytesInLine += MSG_LINEBREAK_LEN;
     }
+    newLine[aNumBytesInLine] = '\0';
 
     if (m_eatCRLFs)
       endOfLine += 1;  // advance past LF or CR if we haven't already done so...

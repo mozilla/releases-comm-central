@@ -255,10 +255,10 @@ NS_IMETHODIMP nsMsgImapLineDownloadCache::ResetCache() {
 
 bool nsMsgImapLineDownloadCache::CacheEmpty() { return m_bufferPos == 0; }
 
-NS_IMETHODIMP nsMsgImapLineDownloadCache::CacheLine(const char* line,
+NS_IMETHODIMP nsMsgImapLineDownloadCache::CacheLine(const nsACString& line,
                                                     ImapUid uid) {
   fLineInfo->uidOfMessage = uid;
-  return AppendString(line);
+  return AppendBuffer(line.BeginReading(), line.Length());
 }
 
 /* attribute ImapUid msgUid; */
@@ -4198,7 +4198,8 @@ void nsImapProtocol::HandleMessageDownLoadLine(const char* line,
                            MESSAGE_RFC822);
     if (m_curHdrInfo) {
       if (NS_FAILED(m_curHdrInfo->CacheLine(
-              messageLine, GetServerStateParser().CurrentResponseUID())))
+              nsDependentCString(messageLine, lineLength),
+              GetServerStateParser().CurrentResponseUID())))
         NS_ERROR("CacheLine for a header failed");
     }
     PR_Free(localMessageLine);
@@ -4216,11 +4217,9 @@ void nsImapProtocol::HandleMessageDownLoadLine(const char* line,
     PostLineDownLoadEvent(messageLine,
                           GetServerStateParser().CurrentResponseUID());
   else {
-    NS_ASSERTION(
-        (PL_strlen(messageLine) + 1) <= m_downloadLineCache->SpaceAvailable(),
-        "Oops... line length greater than space available");
     if (NS_FAILED(m_downloadLineCache->CacheLine(
-            messageLine, GetServerStateParser().CurrentResponseUID())))
+            nsDependentCString(messageLine, lineLength),
+            GetServerStateParser().CurrentResponseUID())))
       NS_ERROR("CacheLine for message body failed");
   }
   PR_Free(localMessageLine);
@@ -4985,19 +4984,19 @@ char* nsImapProtocol::CreateNewLineFromSocket() {
     nsImapMockChannel* imapChannel =
         static_cast<nsImapMockChannel*>(m_mockChannel.get());
 
-    mozilla::MonitorAutoLock lock(imapChannel->mSuspendedMonitor);
-
-    bool suspended = imapChannel->mSuspended;
-    if (suspended)
-      MOZ_LOG(IMAP, LogLevel::Debug,
-              ("Waiting until [imapChannel=%p] is resumed.", imapChannel));
-    while (imapChannel->mSuspended) {
-      lock.Wait();
+    if (MOZ_UNLIKELY(imapChannel->mSuspended)) {
+      mozilla::MonitorAutoLock lock(imapChannel->mSuspendedMonitor);
+      if (imapChannel->mSuspended) {
+        MOZ_LOG(IMAP, LogLevel::Debug,
+                ("Waiting until [imapChannel=%p] is resumed.", imapChannel));
+        while (imapChannel->mSuspended) {
+          lock.Wait();
+        }
+        MOZ_LOG(
+            IMAP, LogLevel::Debug,
+            ("Done waiting, [imapChannel=%p] has been resumed.", imapChannel));
+      }
     }
-    if (suspended)
-      MOZ_LOG(
-          IMAP, LogLevel::Debug,
-          ("Done waiting, [imapChannel=%p] has been resumed.", imapChannel));
   }
 
   do {

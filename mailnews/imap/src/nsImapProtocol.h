@@ -846,7 +846,7 @@ class nsImapMockChannel : public nsIImapMockChannel,
   bool mWritingToCache;
 
   mozilla::Monitor mSuspendedMonitor;
-  bool mSuspended;
+  mozilla::Atomic<bool, mozilla::ReleaseAcquire> mSuspended;
 
   nsresult ResumeAndNotifyOne();
 
