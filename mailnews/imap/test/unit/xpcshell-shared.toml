@@ -69,6 +69,8 @@ tags = ["foldernames"]
 
 ["test_imapBiff.js"]
 
+["test_imapBulkDownload.js"]
+
 ["test_imapChunks.js"]
 
 ["test_imapClientid.js"]

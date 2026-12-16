@@ -232,6 +232,10 @@ class nsImapProtocol : public nsIImapProtocol,
       const char* contentType);  // some downloads are header only
   virtual void HandleMessageDownLoadLine(const char* line, bool isPartialLine,
                                          char* lineCopy = nullptr);
+  bool TryBulkDownloadLiteral(int32_t aBytesRemaining, int32_t aOrigin,
+                              int32_t aTotalDownloadSize,
+                              bool aSingleMessageFetch,
+                              int32_t& aBytesConsumed);
   virtual void NormalMessageEndDownload();
   virtual void AbortMessageDownLoad();
   virtual void PostLineDownLoadEvent(const char* line, ImapUid uid);
@@ -371,6 +375,9 @@ class nsImapProtocol : public nsIImapProtocol,
 
  private:
   virtual ~nsImapProtocol();
+  void WaitForChannelResume();
+  void HandleSocketReadResult(nsresult rv);
+
   // the following flag is used to determine when a url is currently being run.
   // It is cleared when we finish processng a url and it is set whenever we call
   // Load on a url

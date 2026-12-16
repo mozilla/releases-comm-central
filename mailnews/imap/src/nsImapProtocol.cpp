@@ -4061,6 +4061,8 @@ void nsImapProtocol::PostLineDownLoadEvent(const char* line,
 }
 
 // Handle a line seen by the parser.
+// TryBulkDownloadLiteral bypasses this method for body lines that pass
+// through unchanged. Keep its checks in sync with any transformations here.
 // * The argument |lineCopy| must be nullptr or should contain the same string
 //   as |line|.  |lineCopy| will be modified.
 // * A line may be passed by parts, e.g., "part1 part2\r\n" may be passed as
@@ -4980,6 +4982,31 @@ char* nsImapProtocol::CreateNewLineFromSocket() {
   // will stay blocked.
   nsCOMPtr<nsIInputStream> kungFuGrip = m_inputStream;
 
+  WaitForChannelResume();
+
+  do {
+    newLine = m_inputStreamBuffer->ReadNextLine(m_inputStream, numBytesInLine,
+                                                needMoreData, &rv);
+    MOZ_LOG(IMAP, LogLevel::Verbose,
+            ("ReadNextLine [rv=0x%" PRIx32 " stream=%p nb=%u needmore=%u]",
+             static_cast<uint32_t>(rv), m_inputStream.get(), numBytesInLine,
+             needMoreData));
+
+  } while (!newLine && NS_SUCCEEDED(rv) &&
+           !DeathSignalReceived());  // until we get the next line and haven't
+                                     // been interrupted
+
+  kungFuGrip = nullptr;
+
+  HandleSocketReadResult(rv);
+  Log("CreateNewLineFromSocket", nullptr, newLine);
+  SetConnectionStatus(newLine && numBytesInLine
+                          ? NS_OK
+                          : rv);  // set > 0 if string is not null or empty
+  return newLine;
+}
+
+void nsImapProtocol::WaitForChannelResume() {
   if (m_mockChannel) {
     nsImapMockChannel* imapChannel =
         static_cast<nsImapMockChannel*>(m_mockChannel.get());
@@ -4998,21 +5025,9 @@ char* nsImapProtocol::CreateNewLineFromSocket() {
       }
     }
   }
+}
 
-  do {
-    newLine = m_inputStreamBuffer->ReadNextLine(m_inputStream, numBytesInLine,
-                                                needMoreData, &rv);
-    MOZ_LOG(IMAP, LogLevel::Verbose,
-            ("ReadNextLine [rv=0x%" PRIx32 " stream=%p nb=%u needmore=%u]",
-             static_cast<uint32_t>(rv), m_inputStream.get(), numBytesInLine,
-             needMoreData));
-
-  } while (!newLine && NS_SUCCEEDED(rv) &&
-           !DeathSignalReceived());  // until we get the next line and haven't
-                                     // been interrupted
-
-  kungFuGrip = nullptr;
-
+void nsImapProtocol::HandleSocketReadResult(nsresult rv) {
   if (NS_FAILED(rv)) {
     switch (rv) {
       case NS_ERROR_UNKNOWN_HOST:
@@ -5102,11 +5117,119 @@ char* nsImapProtocol::CreateNewLineFromSocket() {
     ClearFlag(IMAP_CONNECTION_IS_OPEN);
     TellThreadToDie();
   }
-  Log("CreateNewLineFromSocket", nullptr, newLine);
-  SetConnectionStatus(newLine && numBytesInLine
-                          ? NS_OK
-                          : rv);  // set > 0 if string is not null or empty
-  return newLine;
+}
+
+bool nsImapProtocol::TryBulkDownloadLiteral(int32_t aBytesRemaining,
+                                            int32_t aOrigin,
+                                            int32_t aTotalDownloadSize,
+                                            bool aSingleMessageFetch,
+                                            int32_t& aBytesConsumed) {
+  aBytesConsumed = 0;
+  if (aBytesRemaining <= 1 || !m_inputStreamBuffer || !m_downloadLineCache ||
+      m_imapAction == nsIImapUrl::nsImapSaveMessageToDisk) {
+    return true;
+  }
+  // Preserve full line-by-line IMAP wire logging when explicitly enabled.
+  if (MOZ_UNLIKELY(MOZ_LOG_TEST(IMAP, LogLevel::Info))) {
+    return true;
+  }
+  const char* xSenderInfo = GetServerStateParser().GetXSenderInfo();
+  if (xSenderInfo && *xSenderInfo && !m_fromHeaderSeen) {
+    return true;
+  }
+
+  nsCOMPtr<nsIInputStream> inputStream = m_inputStream;
+  const uint32_t maxLineLen = m_inputStreamBuffer->GetMaxLineLength();
+  const ImapUid uid = GetServerStateParser().CurrentResponseUID();
+
+  while (aBytesRemaining > 1 && !DeathSignalReceived()) {
+    WaitForChannelResume();
+
+    const char* data = nullptr;
+    uint32_t avail = 0;
+    nsresult rv =
+        m_inputStreamBuffer->PeekBufferedData(inputStream, data, avail);
+    HandleSocketReadResult(rv);
+    if (NS_FAILED(rv)) {
+      SetConnectionStatus(rv);
+      return false;
+    }
+    if (avail == 0) {
+      break;
+    }
+
+    // Leave at least 1 byte of the literal for the line-by-line parser so
+    // chunk boundaries and trailing response tokens stay on the standard path.
+    uint32_t maxSpan =
+        std::min<uint32_t>(avail, static_cast<uint32_t>(aBytesRemaining - 1));
+    const char* scanEnd = data + maxSpan;
+    const char* cleanEnd = data;
+    while (cleanEnd < scanEnd) {
+      const char* eol =
+          static_cast<const char*>(memchr(cleanEnd, '\n', scanEnd - cleanEnd));
+      if (!eol) {
+        break;
+      }
+      uint32_t lineLen = static_cast<uint32_t>((eol + 1) - cleanEnd);
+      if (lineLen < 2 || eol[-1] != '\r' || (lineLen >= 3 && eol[-2] == '\r')) {
+        break;
+      }
+      // Check only this line. Scanning the remaining buffer on each fallback
+      // would repeatedly search the same bytes in messages with bare LFs.
+      if ((maxLineLen && lineLen - 2 > maxLineLen) ||
+          memchr(cleanEnd, '\0', lineLen - 2)) {
+        break;
+      }
+      cleanEnd = eol + 1;
+    }
+
+    uint32_t cleanLen = static_cast<uint32_t>(cleanEnd - data);
+    if (cleanLen == 0) {
+      break;
+    }
+
+    if (!m_downloadLineCache->CacheEmpty() &&
+        (m_downloadLineCache->CurrentUID() != uid ||
+         m_downloadLineCache->SpaceAvailable() < cleanLen + 1)) {
+      FlushDownloadCache();
+    }
+
+    const char* writePtr = data;
+    uint32_t toWrite = cleanLen;
+    while (toWrite > 0) {
+      uint32_t space = m_downloadLineCache->SpaceAvailable();
+      if (space <= 1) {
+        FlushDownloadCache();
+        space = m_downloadLineCache->SpaceAvailable();
+      }
+      uint32_t piece = std::min(toWrite, space - 1);
+      if (NS_FAILED(m_downloadLineCache->CacheLine(
+              nsDependentCSubstring(writePtr, piece), uid))) {
+        NS_ERROR("CacheLine for message body failed");
+        break;
+      }
+      writePtr += piece;
+      toWrite -= piece;
+    }
+
+    uint32_t written = cleanLen - toWrite;
+    m_inputStreamBuffer->ConsumeBytes(written);
+    aBytesConsumed += static_cast<int32_t>(written);
+    aBytesRemaining -= static_cast<int32_t>(written);
+
+    if (aSingleMessageFetch && written > 0) {
+      ProgressEventFunctionUsingName("imapDownloadingMessage");
+      if (aTotalDownloadSize > 0) {
+        PercentProgressUpdateEvent(""_ns, aOrigin + aBytesConsumed,
+                                   aTotalDownloadSize);
+      }
+    }
+    if (toWrite > 0) {
+      break;
+    }
+  }
+
+  return true;
 }
 
 nsresult nsImapProtocol::GetConnectionStatus() { return m_connectionStatus; }

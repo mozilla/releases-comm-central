@@ -2351,6 +2351,21 @@ bool nsImapServerResponseParser::msg_fetch_literal(bool chunk, int32_t origin) {
 
   while (ContinueParse() && !fServerConnection.DeathSignalReceived() &&
          (charsReadSoFar < numberOfCharsInThisChunk)) {
+    if (!fDownloadingHeaders && !fNextChunkStartsWithNewline &&
+        (numberOfCharsInThisChunk - charsReadSoFar) > 1) {
+      int32_t bulkConsumed = 0;
+      if (!fServerConnection.TryBulkDownloadLiteral(
+              numberOfCharsInThisChunk - charsReadSoFar,
+              origin + charsReadSoFar, fTotalDownloadSize,
+              fCurrentCommandIsSingleMessageFetch, bulkConsumed)) {
+        SetConnected(false);
+        break;
+      }
+      if (bulkConsumed > 0) {
+        charsReadSoFar += bulkConsumed;
+        continue;
+      }
+    }
     AdvanceToNextLine();
     if (ContinueParse()) {
       // When "\r\n" (CRLF) is split across two chunks, the '\n' at the

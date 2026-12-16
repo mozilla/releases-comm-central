@@ -117,6 +117,13 @@ class nsMsgLineStreamBuffer {
   void SetMaxLineLength(uint32_t aMaxLineLength) {
     m_maxLineLength = aMaxLineLength;
   }
+  uint32_t GetMaxLineLength() const { return m_maxLineLength; }
+  // Returns a view of buffered unread bytes, refilling from aInputStream if
+  // the buffer is currently empty. Call ConsumeBytes() after consuming a
+  // prefix of the returned span.
+  nsresult PeekBufferedData(nsIInputStream* aInputStream, const char*& aData,
+                            uint32_t& aLength);
+  void ConsumeBytes(uint32_t aCount);
 
  private:
   virtual ~nsMsgLineStreamBuffer();

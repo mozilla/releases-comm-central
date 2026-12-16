@@ -377,3 +377,43 @@ void nsMsgLineStreamBuffer::TakeUnreadData(nsACString& aData) {
   aData.Assign(m_dataBuffer + m_startPos, m_numBytesInBuffer);
   ClearBuffer();
 }
+
+nsresult nsMsgLineStreamBuffer::PeekBufferedData(nsIInputStream* aInputStream,
+                                                 const char*& aData,
+                                                 uint32_t& aLength) {
+  aData = nullptr;
+  aLength = 0;
+  if (m_numBytesInBuffer > 0) {
+    aData = m_dataBuffer + m_startPos;
+    aLength = m_numBytesInBuffer;
+    return NS_OK;
+  }
+  if (!aInputStream) {
+    return NS_OK;
+  }
+  m_startPos = 0;
+  uint32_t numBytesCopied = 0;
+  nsresult rv =
+      aInputStream->Read(m_dataBuffer, m_dataBufferSize - 1, &numBytesCopied);
+  if (NS_FAILED(rv)) {
+    if (rv == NS_BASE_STREAM_WOULD_BLOCK) {
+      return NS_OK;
+    }
+    return rv;
+  }
+  m_numBytesInBuffer = numBytesCopied;
+  m_dataBuffer[numBytesCopied] = '\0';
+  aData = m_dataBuffer;
+  aLength = m_numBytesInBuffer;
+  return NS_OK;
+}
+
+void nsMsgLineStreamBuffer::ConsumeBytes(uint32_t aCount) {
+  MOZ_ASSERT(aCount <= m_numBytesInBuffer);
+  m_numBytesInBuffer -= aCount;
+  if (m_numBytesInBuffer) {
+    m_startPos += aCount;
+  } else {
+    m_startPos = 0;
+  }
+}
