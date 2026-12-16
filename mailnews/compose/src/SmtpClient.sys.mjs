@@ -857,6 +857,9 @@ export class SmtpClient {
       this.close();
       return;
     }
+    if (this._refuseBeforeTLS(str)) {
+      return;
+    }
 
     // "C: " is used to denote that this is data from the Client.
     if (suppressLogging && AppConstants.MOZ_UPDATE_CHANNEL != "default") {
@@ -866,10 +869,48 @@ export class SmtpClient {
     } else {
       this.logger.debug(`C: ${str}`);
     }
-    this.waitDrain = this._send(new TextEncoder().encode(str + "\r\n").buffer);
+    this.waitDrain = this._send(
+      new TextEncoder().encode(str + "\r\n").buffer,
+      str
+    );
   }
 
-  _send(buffer) {
+  /**
+   * If STARTTLS is required, only the commands to negotiate it, and QUIT, may
+   * be sent before the connection is secure. Anything else closes the
+   * connection, reporting an error the first time.
+   *
+   * @param {string} [command] - The command to send, if it is one.
+   * @returns {boolean} If true, the data must not be sent.
+   */
+  _refuseBeforeTLS(command) {
+    const verb = command?.split(" ")[0];
+    if (
+      !this.options.alwaysSTARTTLS ||
+      this.socket.ssl ||
+      ["EHLO", "LHLO", "STARTTLS", "QUIT"].includes(verb)
+    ) {
+      return false;
+    }
+    if (this.socket.readyState == "open") {
+      this.logger.error("Refusing to send data before the TLS upgrade");
+      this.onerror(Cr.NS_ERROR_FAILURE);
+      this.close(true);
+    }
+    return true;
+  }
+
+  /**
+   * Sends data to the socket, unless refused by `_refuseBeforeTLS`.
+   *
+   * @param {ArrayBuffer} buffer - The data to send.
+   * @param {string} [command] - The command in `buffer`, if it is one.
+   * @returns {boolean} If true, it is safe to send more data.
+   */
+  _send(buffer, command) {
+    if (this._refuseBeforeTLS(command)) {
+      return false;
+    }
     return this.socket.send(buffer);
   }
 
