@@ -75,8 +75,8 @@ morkRowCellCursor::morkRowCellCursor(morkEnv* ev, const morkUsage& inUsage,
         if (row->IsRow()) {
           mCursor_Pos = -1;
 
-          morkRowObject::SlotStrongRowObject(ioRowObject, ev,
-                                             &mRowCellCursor_RowObject);
+          NS_ADDREF(ioRowObject);
+          mRowCellCursor_RowObject = ioRowObject;
           if (ev->Good()) mNode_Derived = morkDerived_kRowCellCursor;
         } else
           row->NonRowTypeError(ev);
@@ -92,8 +92,7 @@ NS_IMPL_ISUPPORTS_INHERITED(morkRowCellCursor, morkObject, nsIMdbRowCellCursor)
 /*public non-poly*/ void morkRowCellCursor::CloseRowCellCursor(morkEnv* ev) {
   if (this->IsNode()) {
     mCursor_Pos = -1;
-    morkRowObject::SlotStrongRowObject((morkRowObject*)0, ev,
-                                       &mRowCellCursor_RowObject);
+    NS_IF_RELEASE(mRowCellCursor_RowObject);
     this->CloseCursor(ev);
     this->MarkShut();
   } else
