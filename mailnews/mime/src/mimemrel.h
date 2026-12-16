@@ -9,6 +9,8 @@
 #include "mimepbuf.h"
 #include "plhash.h"
 #include "prio.h"
+#include "nsCOMPtr.h"
+#include "nsIURI.h"
 #include "nsNetUtil.h"
 #include "nsTArray.h"
 #include "modmimee.h"  // for MimeConverterOutputCallback
@@ -29,7 +31,8 @@ extern "C" MimeMultipartRelatedClass mimeMultipartRelatedClass;
 struct MimeMultipartRelated {
   MimeMultipart multipart;  // superclass variables.
 
-  char* base_url;  // Base URL (if any) for the whole multipart/related.
+  // Base URI (if any) for the whole multipart/related.
+  nsCOMPtr<nsIURI> base_uri;
 
   bool head_loaded;     // Whether we've already passed the 'head' part.
   MimeObject* headobj;  // The actual text/html head object.

@@ -70,6 +70,14 @@ extern char* MimeHeaders_make_crypto_stamp(bool encrypted_p,
  */
 extern char* MimeHeaders_get_name(MimeHeaders* hdrs, MimeDisplayOptions* opt);
 
+/**
+ * Returns the base URL given by the Content-Base header, or failing that, by
+ * Content-Location if `use_location` is set, without whitespace and quotes.
+ * A header that is empty or too long to be used is skipped. Returns null if
+ * no header gives a usable base URL.
+ */
+extern char* MimeHeaders_get_base_url(MimeHeaders* hdrs, bool use_location);
+
 extern char* mime_decode_filename(const char* name, const char* charset,
                                   MimeDisplayOptions* opt);
 

@@ -139,16 +139,26 @@ class MimeHashValue {
   char* m_url;
 };
 
+// Returns the base URI given by the Content-Base header of `headers`, or
+// failing that, by Content-Location if `useLocation` is set.
+static already_AddRefed<nsIURI> GetBaseURI(MimeHeaders* headers,
+                                           bool useLocation) {
+  char* spec = MimeHeaders_get_base_url(headers, useLocation);
+  if (!spec) {
+    return nullptr;
+  }
+  nsCOMPtr<nsIURI> uri;
+  nsresult rv = nsMimeNewURI(getter_AddRefs(uri), spec, nullptr);
+  PR_Free(spec);
+  if (NS_FAILED(rv)) {
+    return nullptr;
+  }
+  return uri.forget();
+}
+
 static int MimeMultipartRelated_initialize(MimeObject* obj) {
   MimeMultipartRelated* relobj = (MimeMultipartRelated*)obj;
-  relobj->base_url =
-      MimeHeaders_get(obj->headers, HEADER_CONTENT_BASE, false, false);
-  /* rhp: need this for supporting Content-Location */
-  if (!relobj->base_url) {
-    relobj->base_url =
-        MimeHeaders_get(obj->headers, HEADER_CONTENT_LOCATION, false, false);
-  }
-  /* rhp: need this for supporting Content-Location */
+  relobj->base_uri = GetBaseURI(obj->headers, true);
 
   /* I used to have code here to test if the type was text/html.  Then I
      added multipart/alternative as being OK, too.  Then I found that the
@@ -181,7 +191,7 @@ static int mime_multipart_related_nukehash(PLHashEntry* table, int indx,
 
 static void MimeMultipartRelated_finalize(MimeObject* obj) {
   MimeMultipartRelated* relobj = (MimeMultipartRelated*)obj;
-  PR_FREEIF(relobj->base_url);
+  relobj->base_uri = nullptr;
   PR_FREEIF(relobj->curtag);
   if (relobj->hash) {
     PL_HashTableEnumerateEntries(relobj->hash, mime_multipart_related_nukehash,
@@ -269,37 +279,18 @@ static bool MimeThisIsStartPart(MimeObject* obj, MimeObject* child) {
 }
 /* rhp - gotta support the "start" parameter */
 
-char* MakeAbsoluteURL(char* base_url, char* relative_url) {
-  char* retString = nullptr;
-  nsIURI* base = nullptr;
-  nsIURI* url = nullptr;
-  auto releaseUris = mozilla::MakeScopeExit([&] {
-    NS_IF_RELEASE(url);
-    NS_IF_RELEASE(base);
-  });
+static char* MakeAbsoluteURL(nsIURI* base, const char* relative_url) {
+  if (!relative_url) return nullptr;
+  if (!base) return PL_strdup(relative_url);
 
-  // if either is NULL, just return the relative if safe...
-  if (!base_url || !relative_url) {
-    if (!relative_url) return nullptr;
-
-    return PL_strdup(relative_url);
-  }
-
-  nsresult err = nsMimeNewURI(&base, base_url, nullptr);
-  if (NS_FAILED(err)) return nullptr;
+  nsCOMPtr<nsIURI> url;
+  nsresult rv = nsMimeNewURI(getter_AddRefs(url), relative_url, base);
+  if (NS_FAILED(rv)) return nullptr;
 
   nsAutoCString spec;
-
-  err = nsMimeNewURI(&url, relative_url, base);
-  if (NS_FAILED(err)) return nullptr;
-
-  err = url->GetSpec(spec);
-  if (NS_FAILED(err)) {
-    return nullptr;
-  }
-  retString = ToNewCString(spec);
-
-  return retString;
+  rv = url->GetSpec(spec);
+  if (NS_FAILED(rv)) return nullptr;
+  return ToNewCString(spec);
 }
 
 // Rewrites the query of `spec` to carry `child`'s content type and filename,
@@ -390,12 +381,9 @@ static bool MimeMultipartRelated_output_child_p(MimeObject* obj,
       return !(obj->options && obj->options->decompose_file_p);
     }
 
-    char* base_url =
-        MimeHeaders_get(child->headers, HEADER_CONTENT_BASE, false, false);
+    nsCOMPtr<nsIURI> childBase = GetBaseURI(child->headers, false);
     char* absolute =
-        MakeAbsoluteURL(base_url ? base_url : relobj->base_url, location);
-
-    PR_FREEIF(base_url);
+        MakeAbsoluteURL(childBase ? childBase : relobj->base_uri, location);
     PR_Free(location);
     if (absolute) {
       nsAutoCString partnum;
@@ -488,23 +476,11 @@ static bool MimeMultipartRelated_output_child_p(MimeObject* obj,
     /* Ah-hah!  We're the head object.  */
     relobj->head_loaded = true;
     relobj->headobj = child;
-    char* base_url =
-        MimeHeaders_get(child->headers, HEADER_CONTENT_BASE, false, false);
-    if (!base_url) {
-      base_url = MimeHeaders_get(child->headers, HEADER_CONTENT_LOCATION, false,
-                                 false);
-    }
-
-    if (base_url) {
-      /* If the head object has a base_url associated with it, use
-         that instead of any base_url that may have been associated
-         with the multipart/related. */
-      PR_FREEIF(relobj->base_url);
-      nsCOMPtr<nsIURI> url;
-      nsresult rv = nsMimeNewURI(getter_AddRefs(url), base_url, nullptr);
-      if (NS_SUCCEEDED(rv)) {
-        relobj->base_url = base_url;
-      }
+    /* If the head object has a base URI associated with it, use
+       that instead of any base URI that may have been associated
+       with the multipart/related. */
+    if (nsCOMPtr<nsIURI> headBase = GetBaseURI(child->headers, true)) {
+      relobj->base_uri = headBase.forget();
     }
   }
   if (obj->options && !obj->options->write_html_p &&
@@ -743,7 +719,7 @@ static int flush_tag(MimeMultipartRelated* relobj) {
         *ptr2 = '\0';
 
         /* Construct a URL out of the word. */
-        absolute = MakeAbsoluteURL(relobj->base_url, buf);
+        absolute = MakeAbsoluteURL(relobj->base_uri, buf);
 
         /* See if we have a mailbox part URL
            corresponding to this cid. */
@@ -776,7 +752,7 @@ static int flush_tag(MimeMultipartRelated* relobj) {
         *ptr2 = '\0';
 
         /* Construct a URL out of the word. */
-        absolute = MakeAbsoluteURL(relobj->base_url, buf);
+        absolute = MakeAbsoluteURL(relobj->base_uri, buf);
 
         /* See if we have a mailbox part URL
            corresponding to this cid. */

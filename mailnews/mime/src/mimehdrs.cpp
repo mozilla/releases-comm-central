@@ -596,6 +596,41 @@ char* mime_decode_filename(const char* name, const char* charset,
   return NS_SUCCEEDED(rv) ? PL_strdup(result.get()) : nullptr;
 }
 
+// Resolving a reference against a base costs time proportional to the length
+// of the base, so longer bases are ignored.
+static constexpr size_t kMaxBaseURLLength = 2048;
+
+// Returns the value of the header `name` if it can be used as a base URL.
+static char* get_base_url_header(MimeHeaders* hdrs, const char* name) {
+  char* value = MimeHeaders_get(hdrs, name, false, false);
+  if (!value) {
+    return nullptr;
+  }
+  // Whitespace isn't significant: it is assumed that any real whitespace in
+  // the URL has been encoded, and that the rest was inserted to wrap the lines
+  // of the header. Quotes are dropped as well.
+  char* out = value;
+  for (const char* in = value; *in; in++) {
+    if (!IS_SPACE(*in) && *in != '"') {
+      *out++ = *in;
+    }
+  }
+  *out = '\0';
+  if (out == value || size_t(out - value) > kMaxBaseURLLength) {
+    PR_Free(value);
+    return nullptr;
+  }
+  return value;
+}
+
+char* MimeHeaders_get_base_url(MimeHeaders* hdrs, bool use_location) {
+  char* value = get_base_url_header(hdrs, HEADER_CONTENT_BASE);
+  if (!value && use_location) {
+    value = get_base_url_header(hdrs, HEADER_CONTENT_LOCATION);
+  }
+  return value;
+}
+
 /* Pull the name out of some header or another.  Order is:
    Content-Disposition: XXX; filename=NAME (RFC 1521/1806)
    Content-Type: XXX; name=NAME (RFC 1341)

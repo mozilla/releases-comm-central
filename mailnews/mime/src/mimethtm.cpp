@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 #include "mimethtm.h"
+#include "mimehdrs.h"
 #include "nsMailHeaders.h"
 #include "prmem.h"
 #include "plstr.h"
@@ -59,45 +60,13 @@ static int MimeInlineTextHTML_parse_begin(MimeObject* obj) {
    that Content-Base header into a <BASE> tag in the HTML.
   */
   if (obj->options && obj->options->write_html_p && obj->options->output_fn) {
-    char* base_hdr =
-        MimeHeaders_get(obj->headers, HEADER_CONTENT_BASE, false, false);
-
-    /* rhp - for MHTML Spec changes!!! */
-    if (!base_hdr) {
-      base_hdr =
-          MimeHeaders_get(obj->headers, HEADER_CONTENT_LOCATION, false, false);
-    }
-    /* rhp - for MHTML Spec changes!!! */
-
+    char* base_hdr = MimeHeaders_get_base_url(obj->headers, true);
     if (base_hdr) {
-      uint32_t buflen = strlen(base_hdr) + 20;
-      char* buf = (char*)PR_MALLOC(buflen);
-      const char* in;
-      char* out;
-      if (!buf) return MIME_OUT_OF_MEMORY;
-
-      /* The value of the Content-Base header is a number of "words".
-        Whitespace in this header is not significant -- it is assumed
-        that any real whitespace in the URL has already been encoded,
-        and whitespace has been inserted to allow the lines in the
-        mail header to be wrapped reasonably.  Creators are supposed
-        to insert whitespace every 40 characters or less.
-      */
-      PL_strncpyz(buf, "<BASE HREF=\"", buflen);
-      out = buf + strlen(buf);
-
-      for (in = base_hdr; *in; in++) /* ignore whitespace and quotes */
-        if (!IS_SPACE(*in) && *in != '"') *out++ = *in;
-
-      /* Close the tag and argument. */
-      *out++ = '"';
-      *out++ = '>';
-      *out++ = 0;
-
+      char* buf = PR_smprintf("<BASE HREF=\"%s\">", base_hdr);
       PR_Free(base_hdr);
-
+      if (!buf) return MIME_OUT_OF_MEMORY;
       status = MimeObject_write(obj, buf, strlen(buf), false);
-      PR_Free(buf);
+      PR_smprintf_free(buf);
       if (status < 0) return status;
     }
   }
