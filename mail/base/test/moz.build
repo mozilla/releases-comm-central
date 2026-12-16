@@ -8,7 +8,6 @@ with Files("**"):
 DIRS += ["browser/webextensions"]
 
 BROWSER_CHROME_MANIFESTS += [
-    "browser/browser-remote.toml",
     "browser/browser1.toml",
     "browser/browser2.toml",
     "browser/browser3.toml",
@@ -23,6 +22,11 @@ BROWSER_CHROME_MANIFESTS += [
     "browser/static/browser.toml",
     "browser/widgets/browser.toml",
 ]
+
+if CONFIG["MOZ_REMOTE_READER"]:
+    BROWSER_CHROME_MANIFESTS += [
+        "browser/browser-remote.toml",
+    ]
 
 XPCSHELL_TESTS_MANIFESTS += [
     "unit/xpcshell.toml",
