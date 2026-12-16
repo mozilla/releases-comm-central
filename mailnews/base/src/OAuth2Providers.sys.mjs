@@ -116,6 +116,18 @@ var kHostnames = new Map([
   ["smtp.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES]],
   ["carddav.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES.carddav]],
   ["caldav.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES.caldav]],
+  // Fastmail has opt-in EU and US servers that must be kept in sync.
+  // https://www.fastmail.help/hc/en-us/articles/16796454162063-Choosing-your-data-residency
+  ["eu-imap.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES]],
+  ["eu-pop.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES]],
+  ["eu-smtp.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES]],
+  ["eu-carddav.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES.carddav]],
+  ["eu-caldav.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES.caldav]],
+  ["us-imap.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES]],
+  ["us-pop.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES]],
+  ["us-smtp.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES]],
+  ["us-carddav.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES.carddav]],
+  ["us-caldav.fastmail.com", ["www.fastmail.com", FASTMAIL_SCOPES.caldav]],
 
   ["imap.comcast.net", ["comcast.net", COMCAST_SCOPES]],
   ["pop.comcast.net", ["comcast.net", COMCAST_SCOPES]],
