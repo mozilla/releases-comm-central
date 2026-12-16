@@ -471,9 +471,9 @@ export class Pop3Client {
         "The connection closed unexpectedly while a command was active."
       );
       this._actionDone(Cr.NS_ERROR_NET_INTERRUPT);
-    } else {
-      // Connection closed cleanly after QUIT.
-      this._actionDone();
+    } else if (this._doneStatus !== undefined) {
+      // The session is done, don't wait for a reply to QUIT.
+      this._cleanUp(this._doneStatus);
     }
   };
 
@@ -1827,6 +1827,7 @@ export class Pop3Client {
       this._logger.error("Done but writing UIDL state FAILED.", e);
       status = Cr.NS_ERROR_FAILURE;
     }
+    this._doneStatus = status;
     // Normally we clean up after QUIT response.
     await this.quit(() => this._cleanUp(status));
     // If we didn't receive QUIT response after 3 seconds, clean up anyway.
@@ -1843,6 +1844,9 @@ export class Pop3Client {
    * @param {nsresult} status - Indicate if the last action succeeded.
    */
   _cleanUp = status => {
+    if (this._cleanedUp) {
+      return;
+    }
     // Ensure no phantom timeouts fire after cleanup.
     this._clearCommandTimeout();
 
