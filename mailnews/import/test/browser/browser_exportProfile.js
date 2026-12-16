@@ -109,6 +109,15 @@ add_task(async function testProfileExport() {
     .newURI(PathUtils.toFileURI(zipFile))
     .QueryInterface(Ci.nsIFileURL);
   MockFilePicker.setFiles([filePath.file]);
+  let suggestedName;
+  MockFilePicker.showCallback = picker => {
+    suggestedName = picker.defaultString;
+  };
+  // Pretend the last export went to the temp folder.
+  const lastDirPref = "mail.export.last_directory";
+  await SpecialPowers.pushPrefEnv({
+    set: [[lastDirPref, PathUtils.tempDir]],
+  });
   registerCleanupFunction(async () => {
     await IOUtils.remove(profileDir, {
       recursive: true,
@@ -147,6 +156,31 @@ add_task(async function testProfileExport() {
     {},
     tab.browser
   );
+  await TestUtils.waitForCondition(
+    () => MockFilePicker.shown,
+    "file picker was shown"
+  );
+  const profileService = Cc[
+    "@mozilla.org/toolkit/profile-service;1"
+  ].getService(Ci.nsIToolkitProfileService);
+  const profileName =
+    profileService.currentProfile?.name ||
+    Services.dirsvc.get("ProfD", Ci.nsIFile).leafName;
+  Assert.stringMatches(
+    suggestedName,
+    /^.+_profile_backup_.+_\d{4}-\d{2}-\d{2}_\d{4}\.zip$/,
+    "Suggested name has the profile name and a timestamp"
+  );
+  Assert.ok(
+    suggestedName.includes(`_profile_backup_${profileName}_`),
+    `Suggested name "${suggestedName}" names profile "${profileName}"`
+  );
+  Assert.equal(
+    MockFilePicker.displayDirectory?.path,
+    PathUtils.tempDir,
+    "Picker opens in the folder of the last export"
+  );
+
   const progressPane = exportPane.querySelector(".progressPane");
   await BrowserTestUtils.waitForMutationCondition(
     exportPane,
@@ -190,6 +224,11 @@ add_task(async function testProfileExport() {
   const exportZipStat = await IOUtils.stat(zipFile);
   info(exportZipStat.size);
   Assert.greater(exportZipStat.size, 10, "Zip is not empty");
+  Assert.equal(
+    Services.prefs.getStringPref(lastDirPref),
+    profileDir,
+    "The folder of this export is remembered for the next one"
+  );
 });
 
 add_task(async function testCancelExport() {

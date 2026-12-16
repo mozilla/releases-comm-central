@@ -15,6 +15,7 @@ var { TreeDataAdapter, TreeDataRow } = ChromeUtils.importESModule(
 ChromeUtils.defineESModuleGetters(this, {
   AddrBookFileImporter: "resource:///modules/AddrBookFileImporter.sys.mjs",
   CalendarFileImporter: "resource:///modules/CalendarFileImporter.sys.mjs",
+  DownloadPaths: "resource://gre/modules/DownloadPaths.sys.mjs",
   MailServices: "resource:///modules/MailServices.sys.mjs",
   MailUtils: "resource:///modules/MailUtils.sys.mjs",
   ProfileExporter: "resource:///modules/ProfileExporter.sys.mjs",
@@ -1621,6 +1622,12 @@ class CalendarImporterController extends ImporterController {
  * to a zip file.
  */
 class ExportController extends ImporterController {
+  /**
+   * Pref holding the folder the last export was saved to, so the next export
+   * offers the same place.
+   */
+  static LAST_DIRECTORY_PREF = "mail.export.last_directory";
+
   constructor() {
     super("tabPane-export", "");
     // The export runs in a worker that outlives this page, so closing the tab
@@ -1629,6 +1636,59 @@ class ExportController extends ImporterController {
       this._pageHidden = true;
       this._abortController?.abort();
     });
+  }
+
+  /**
+   * Suggest a name for the backup file that says which profile it came from
+   * and when it was made. Backups of different profiles, or of one profile on
+   * different days, then no longer default to the same name and overwrite
+   * each other. The name is deliberately not localized.
+   *
+   * @param {string} brandName - The application name to start with.
+   * @param {Date} [date] - When the backup is made.
+   * @returns {string} A file name that is valid on every platform.
+   */
+  static defaultFileName(brandName, date = new Date()) {
+    const profileService = Cc[
+      "@mozilla.org/toolkit/profile-service;1"
+    ].getService(Ci.nsIToolkitProfileService);
+    // A profile started with -profile <path> is not registered with the
+    // profile service and has no name, so fall back to its folder name.
+    const profileName =
+      profileService.currentProfile?.name ||
+      Services.dirsvc.get("ProfD", Ci.nsIFile).leafName;
+    const pad = n => String(n).padStart(2, "0");
+    // Local time, sortable, and without colons, which Windows forbids.
+    const timestamp =
+      `${date.getFullYear()}-${pad(date.getMonth() + 1)}-` +
+      `${pad(date.getDate())}_${pad(date.getHours())}${pad(date.getMinutes())}`;
+    return DownloadPaths.sanitize(
+      `${brandName}_profile_backup_${profileName}_${timestamp}.zip`
+    );
+  }
+
+  /**
+   * @returns {?nsIFile} The folder the last export was saved to, if it is
+   *   still there.
+   */
+  static lastDirectory() {
+    const path = Services.prefs.getStringPref(
+      ExportController.LAST_DIRECTORY_PREF,
+      ""
+    );
+    if (!path) {
+      return null;
+    }
+    try {
+      const dir = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
+      dir.initWithPath(path);
+      if (dir.exists() && dir.isDirectory()) {
+        return dir;
+      }
+    } catch (e) {
+      // A path from another platform, or one that is no longer valid.
+    }
+    return null;
   }
 
   back() {
@@ -1649,7 +1709,11 @@ class ExportController extends ImporterController {
       filePickerTitle,
       Ci.nsIFilePicker.modeSave
     );
-    filePicker.defaultString = `${brandName}_profile_backup.zip`;
+    filePicker.defaultString = ExportController.defaultFileName(brandName);
+    const lastDirectory = ExportController.lastDirectory();
+    if (lastDirectory) {
+      filePicker.displayDirectory = lastDirectory;
+    }
     filePicker.defaultExtension = "zip";
     filePicker.appendFilter("", "*.zip");
     const rv = await new Promise(resolve => filePicker.open(resolve));
@@ -1658,6 +1722,10 @@ class ExportController extends ImporterController {
     ) {
       return;
     }
+    Services.prefs.setStringPref(
+      ExportController.LAST_DIRECTORY_PREF,
+      filePicker.file.parent.path
+    );
 
     const exporter = new ProfileExporter();
     this._abortController = new AbortController();
