@@ -5696,23 +5696,14 @@ export var RNP = {
       return false;
     }
 
-    // Require a classic ECC signing primary key, reject RSA/DSA/Elgamal.
+    // Require a classic ECC/RSA signing primary key, reject DSA/Elgamal.
     const primaryAlgo = this.getAlgoFromHandle(primaryHandle);
-    if (!["ECDSA", "EDDSA", "ED25519"].includes(primaryAlgo)) {
+    if (!["ECDSA", "EDDSA", "ED25519", "RSA"].includes(primaryAlgo)) {
       lazy.log.warn(`unsupported primary key algorithm ${primaryAlgo}`);
       return false;
     }
 
-    // While this is a test feature, require an opt-in email address,
-    // with a local part ending in either "+pqc-test" or "-pqc-test",
-    // e.g. "alice-pqc-test@example.com".
-    if (!this._haveTestPqcUserId(primaryHandle)) {
-      lazy.log.warn("no pqc-test user ID");
-      return false;
-    }
-
-    let havePQC = false;
-    let haveEccEncryptionSubkey = false;
+    let haveAllowedClassicEncryptionSubkey = false;
     const subCount = new lazy.ctypes.size_t();
     if (RNPLib.rnp_key_get_subkey_count(primaryHandle, subCount.address())) {
       throw new Error("rnp_key_get_subkey_count failed");
@@ -5722,62 +5713,40 @@ export var RNP = {
       if (RNPLib.rnp_key_get_subkey_at(primaryHandle, i, subHandle.address())) {
         throw new Error("rnp_key_get_subkey_at failed");
       }
-      const subAlgo = this.getAlgoFromHandle(subHandle);
-      RNPLib.rnp_key_handle_destroy(subHandle);
 
-      if (subAlgo == PQC_ENCRYPTION_ALGO) {
-        havePQC = true;
-      } else if (["ECDH", "X25519"].includes(subAlgo)) {
-        haveEccEncryptionSubkey = true;
+      try {
+        const encryptionAllowed = new lazy.ctypes.bool();
+        if (
+          RNPLib.rnp_key_allows_usage(
+            subHandle,
+            "encrypt",
+            encryptionAllowed.address()
+          )
+        ) {
+          throw new Error("rnp_key_allows_usage failed");
+        }
+        if (!encryptionAllowed.value) {
+          continue;
+        }
+
+        const subAlgo = this.getAlgoFromHandle(subHandle);
+        if (subAlgo == PQC_ENCRYPTION_ALGO) {
+          lazy.log.warn("key already has a pqc subkey");
+          return false;
+        } else if (["ECDH", "X25519", "RSA"].includes(subAlgo)) {
+          haveAllowedClassicEncryptionSubkey = true;
+        }
+      } finally {
+        RNPLib.rnp_key_handle_destroy(subHandle);
       }
     }
 
-    if (havePQC) {
-      lazy.log.warn("key already has a pqc subkey");
-      return false;
-    }
-    if (!haveEccEncryptionSubkey) {
-      lazy.log.warn("no supported ECC encryption subkey");
+    if (!haveAllowedClassicEncryptionSubkey) {
+      lazy.log.warn("No existing ECC or RSA encryption subkey");
       return false;
     }
 
     return true;
-  },
-
-  /**
-   * @param {rnp_key_handle_t} handle - RNP key handle.
-   * @returns {boolean} - true if the key has a user ID whose email
-   *   address opts in to the PQC test feature.
-   */
-  _haveTestPqcUserId(handle) {
-    const count = new lazy.ctypes.size_t();
-    if (RNPLib.rnp_key_get_uid_count(handle, count.address())) {
-      throw new Error("rnp_key_get_uid_count failed");
-    }
-
-    for (let i = 0; i < count.value; i++) {
-      const uid = new lazy.ctypes.char.ptr();
-      if (RNPLib.rnp_key_get_uid_at(handle, i, uid.address())) {
-        throw new Error("rnp_key_get_uid_at failed");
-      }
-      const uidStr = uid.readString();
-      RNPLib.rnp_buffer_destroy(uid);
-
-      let email;
-      try {
-        email = lazy.EnigmailFuncs.getEmailFromUserID(uidStr);
-      } catch (e) {
-        continue;
-      }
-      if (!email) {
-        continue;
-      }
-      const at = email.lastIndexOf("@");
-      if (at > 0 && /[+-]pqc-test$/i.test(email.slice(0, at))) {
-        return true;
-      }
-    }
-    return false;
   },
 
   /**

@@ -51,13 +51,10 @@ add_setup(async function () {
 });
 
 /**
- * A classic ECC key with an opted-in email address accepts the PQC
- * subkey, and a second add is refused.
+ * A classic ECC key accepts the PQC subkey, and a second add is refused.
  */
 add_task(async function testAddPqcSubkey() {
-  const keyId = await generateEccKey(
-    "Alice PQC Test <alice-pqc-test@example.com>"
-  );
+  const keyId = await generateEccKey("Bob Normal <bob@example.com>");
 
   let keyObj = reloadKey(keyId);
   Assert.ok(keyObj, "generated key should be in the keyring");
@@ -109,51 +106,87 @@ add_task(async function testAddPqcSubkey() {
 });
 
 /**
- * Without an opted-in email address the feature isn't offered.
+ * An RSA primary key is supported, too.
  */
-add_task(async function testRejectWithoutTestAddress() {
-  const keyId = await generateEccKey("Bob Normal <bob@example.com>");
-  const keyObj = reloadKey(keyId);
-
-  Assert.ok(
-    !RNP.canGenerateV4PQCEncryptionSubkeyByFpr(keyObj.fpr),
-    "a key without a pqc-test email address must be rejected"
-  );
-  Assert.ok(
-    !(await RNP.addV4PQCEncryptionSubkey(keyObj.fpr, 0)),
-    "adding a PQC subkey without a pqc-test email address must be refused"
-  );
-  Assert.ok(
-    !reloadKey(keyId).subKeys.some(s => s.algoSym == PQC_ALGO),
-    "no PQC subkey was added"
-  );
-});
-
-/**
- * An RSA primary key is not supported.
- */
-add_task(async function testRejectRsaPrimary() {
+add_task(async function testAcceptRsaPrimary() {
   const [keyId] = await OpenPGPTestUtils.importPrivateKey(
     null,
     do_get_file(`${keyDir}/bob@openpgp.example-0xfbfcc82a015e7330-secret.asc`)
   );
   Assert.ok(keyId, "RSA test key imported");
 
-  const keyObj = reloadKey(keyId);
+  let keyObj = reloadKey(keyId);
   Assert.ok(keyObj, "RSA key is in the keyring");
   Assert.ok(keyObj.algoSym.startsWith("RSA"), "primary is RSA");
 
   Assert.ok(
+    RNP.canGenerateV4PQCEncryptionSubkeyByFpr(keyObj.fpr),
+    "an RSA primary key must be accepted"
+  );
+  Assert.ok(
+    await RNP.addV4PQCEncryptionSubkey(keyObj.fpr, 0),
+    "adding a PQC subkey to an RSA primary key must work"
+  );
+
+  keyObj = reloadKey(keyId);
+  const pqcSub = keyObj.subKeys.find(s => s.algoSym == PQC_ALGO);
+  Assert.ok(pqcSub, `a new ${PQC_ALGO} subkey must exist`);
+  Assert.equal(pqcSub.version, 4, "PQC subkey should be v4");
+  Assert.ok(
+    /e/.test(pqcSub.keyUseFor),
+    "PQC subkey should be encryption-capable"
+  );
+});
+
+/**
+ * Reject DSA+El-Gamal keys.
+ */
+add_task(async function testRejectDsaElgamal() {
+  const [keyId] = await OpenPGPTestUtils.importPrivateKey(
+    null,
+    do_get_file(`${keyDir}/dsa-elgamal.sec.asc`)
+  );
+  Assert.ok(keyId, "DSA/El-Gamal test key should be imported");
+
+  const keyObj = reloadKey(keyId);
+
+  Assert.ok(
     !RNP.canGenerateV4PQCEncryptionSubkeyByFpr(keyObj.fpr),
-    "an RSA primary key must be rejected"
+    "an DSA/El-Gamal key should be rejected"
   );
   Assert.ok(
     !(await RNP.addV4PQCEncryptionSubkey(keyObj.fpr, 0)),
-    "adding a PQC subkey to an RSA primary key must be refused"
+    "adding a PQC subkey to a DSA/El-Gamal key should be refused"
   );
   Assert.ok(
     !reloadKey(keyId).subKeys.some(s => s.algoSym == PQC_ALGO),
-    "no PQC subkey was added"
+    "no PQC subkey should have been added"
+  );
+});
+
+/**
+ * Reject RSA primary with RSA signing subkey, only.
+ */
+add_task(async function testRejectRSASigningSubkeyOnly() {
+  const [keyId] = await OpenPGPTestUtils.importPrivateKey(
+    null,
+    do_get_file(`${keyDir}/rsa-sign-only.asc`)
+  );
+  Assert.ok(keyId, "RSA key with only signing subkey should be imported");
+
+  const keyObj = reloadKey(keyId);
+
+  Assert.ok(
+    !RNP.canGenerateV4PQCEncryptionSubkeyByFpr(keyObj.fpr),
+    "an RSA key with RSA signing subkey should be rejected"
+  );
+  Assert.ok(
+    !(await RNP.addV4PQCEncryptionSubkey(keyObj.fpr, 0)),
+    "adding a PQC subkey to an RSA key with an RSA signing subkey only should be refused"
+  );
+  Assert.ok(
+    !reloadKey(keyId).subKeys.some(s => s.algoSym == PQC_ALGO),
+    "no PQC subkey should have been added"
   );
 });
 
@@ -162,9 +195,7 @@ add_task(async function testRejectRsaPrimary() {
  * of the unsigned value that RNP expects.
  */
 add_task(async function testRejectNegativeExpiry() {
-  const keyId = await generateEccKey(
-    "Carol PQC Test <carol+pqc-test@example.com>"
-  );
+  const keyId = await generateEccKey("Carol Normal <carol@example.com>");
   const keyObj = reloadKey(keyId);
 
   await Assert.rejects(
