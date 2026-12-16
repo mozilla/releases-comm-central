@@ -219,7 +219,8 @@ nsCharsetConverterManager::GetCharsetLangGroup(const char* aCharset,
       return NS_OK;
     }
   }
-  nsAtom* lang = mozilla::intl::EncodingToLang::Lookup(WrapNotNull(encoding));
+  nsAtom* lang =
+      mozilla::intl::EncodingToLang::Lookup(WrapNotNull(encoding), false);
   lang->ToUTF8String(aResult);
   return NS_OK;
 }
