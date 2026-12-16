@@ -82,24 +82,18 @@ add_task(async () => {
   // Check the attach dropdown has our account as a <menuitem>.
 
   const toolbarButton = composeDocument.getElementById("button-attach");
-  const rect = toolbarButton.getBoundingClientRect();
-  EventUtils.synthesizeMouse(
-    toolbarButton,
-    rect.width - 5,
-    5,
-    { clickCount: 1 },
+  EventUtils.synthesizeMouseAtCenter(
+    toolbarButton.querySelector("dropmarker"),
+    {},
     composeWindow
   );
-  await promiseAnimationFrame(composeWindow);
+  await BrowserTestUtils.waitForPopupEvent(toolbarButton.menupopup, "shown");
 
   const menu = composeDocument.getElementById(
     "button-attachPopup_attachCloudMenu"
   );
-  ok(!BrowserTestUtils.isHidden(menu));
-
-  const popupshown = BrowserTestUtils.waitForEvent(menu, "popupshown");
-  EventUtils.synthesizeMouseAtCenter(menu, { clickCount: 1 }, composeWindow);
-  await popupshown;
+  menu.openMenu(true);
+  await BrowserTestUtils.waitForPopupEvent(menu.menupopup, "shown");
 
   Assert.equal(
     cloudFileAccounts.configuredAccounts.length,
@@ -138,25 +132,17 @@ add_task(async () => {
 
   // Check the attach dropdown has our account as a <menu>.
 
-  await new Promise(resolve => {
-    toolbarButton.addEventListener("popupshown", resolve, { once: true });
-    EventUtils.synthesizeMouse(
-      toolbarButton,
-      rect.width - 5,
-      5,
-      { clickCount: 1 },
-      composeWindow
-    );
-  });
+  EventUtils.synthesizeMouseAtCenter(
+    toolbarButton.querySelector("dropmarker"),
+    {},
+    composeWindow
+  );
+  await BrowserTestUtils.waitForPopupEvent(toolbarButton.menupopup, "shown");
   info("toolbar button menu opened");
-  await promiseAnimationFrame(composeWindow);
 
-  await new Promise(resolve => {
-    menu.menupopup.addEventListener("popupshown", resolve, { once: true });
-    EventUtils.synthesizeMouseAtCenter(menu, { clickCount: 1 }, composeWindow);
-  });
+  menu.openMenu(true);
+  await BrowserTestUtils.waitForPopupEvent(menu.menupopup, "shown");
   info("file link menu opened");
-  await promiseAnimationFrame(composeWindow);
 
   menuitems = menu.menupopup.children;
   is(menuitems.length, 2);
