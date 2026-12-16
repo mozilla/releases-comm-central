@@ -102,6 +102,11 @@
 
       <vbox id="pref-category-box">
 
+        <html:input id="searchInput"
+                    type="search"
+                    data-l10n-id="search-settings-input"
+                    data-l10n-attrs="placeholder"/>
+
         <!-- category list -->
         <richlistbox id="categories"
                      data-l10n-id="category-list"
@@ -254,10 +259,6 @@
                   <html:a href="about:policies" target="_blank" data-l10n-id="managed-by-organization-notice"/>
                 </hbox>
               </hbox>
-              <html:input type="search"
-                          id="searchInput"
-                          data-l10n-id="search-preferences-input2"
-                          data-l10n-attrs="placeholder, style"/>
             </hbox>
           </hbox>
           <vbox id="paneDeck">

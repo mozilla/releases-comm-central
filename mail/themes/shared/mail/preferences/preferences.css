@@ -174,16 +174,18 @@ menulist::part(dropmarker-icon) {
 
 #paneDeck {
   inline-size: 100%;
+  padding-block-start: 40px;
 }
 
-#policies-container,
 #searchInput {
-  /* If these sizes change, update the scroll margin of .subcategory. */
-  min-block-size: var(--button-height);
-  margin: 20px 0 30px;
+  margin: 20px 6px;
+  padding-block: 9px;
 }
 
 #policies-container {
+  /* If these sizes change, update the scroll margin of .subcategory. */
+  min-block-size: var(--button-height);
+  margin: 20px 0 30px;
   margin-inline-end: var(--space-large);
   /* Make sure the container is at least the same height as the searchbox.
      This is needed in addition to the min-height above to make the info icon
@@ -320,6 +322,7 @@ tabpanel > hbox > description {
 #categories {
   overflow: visible;
   min-block-size: auto;
+  margin-block-start: 0 !important; /* Override toolkit's common-shared.css. */
 }
 
 .sidebar-footer-link {
