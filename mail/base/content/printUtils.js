@@ -94,6 +94,26 @@ ChromeUtils.defineLazyGetter(this, "PrintUtils", () => {
     return b;
   };
 
+  // Thunderbird prints documents in the parent process, so the browsers created
+  // for the static clones of a silent print are not remote. The static clone
+  // already provides the document of the browser. Without the nodefaultsrc
+  // attribute, the frame loader starts a load of about:blank anyway as soon as
+  // the browser is connected, which triggers an assertion in debug builds.
+  scope.PrintUtils.createParentBrowserForStaticClone = function (
+    aBrowsingContext,
+    aOpenWindowInfo
+  ) {
+    const PrintPreview = customElements.get("print-preview");
+    const printPreview = new PrintPreview({
+      sourceBrowsingContext: aBrowsingContext,
+      openWindowInfo: aOpenWindowInfo,
+    });
+    const browser = printPreview.createPreviewBrowser("source");
+    browser.setAttribute("nodefaultsrc", "nodefaultsrc");
+    document.documentElement.append(browser);
+    return browser;
+  };
+
   scope.PrintUtils.__defineGetter__("printBrowser", () =>
     document.getElementById("hiddenPrintContent")
   );
