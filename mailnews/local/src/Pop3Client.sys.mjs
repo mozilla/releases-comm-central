@@ -146,7 +146,9 @@ export class Pop3Client {
     this._lineReader = new LineReader();
     this._noopRespPending = false;
 
-    this._secureTransport = this._server.socketType == Ci.nsMsgSocketType.SSL;
+    // Use the security setting from when connecting, even if it changes.
+    this._socketType = this._server.socketType;
+    this._secureTransport = this._socketType == Ci.nsMsgSocketType.SSL;
     this._socket = new TCPSocket(hostname, this._server.port, {
       binaryType: "arraybuffer",
       useSecureTransport: this._secureTransport,
@@ -575,12 +577,19 @@ export class Pop3Client {
     // been sent and the NOOP response has not yet arrived. Waits up to about
     // 10 seconds (67*150/1000) polling for the NOOP response.
     if (this._noopRespPending) {
+      const socket = this._socket;
       let i = 67;
       do {
         i--;
         await new Promise(resolve => setTimeout(resolve, 150));
       } while (this._noopRespPending && i);
       this._noopRespPending = false;
+      if (this._socket != socket || socket.readyState != "open") {
+        return;
+      }
+    }
+    if (this._refuseBeforeTLS(str)) {
+      return;
     }
 
     if (suppressLogging && AppConstants.MOZ_UPDATE_CHANNEL != "default") {
@@ -601,6 +610,31 @@ export class Pop3Client {
   }
 
   /**
+   * If STARTTLS is required, only the commands to negotiate it, and QUIT, may
+   * be sent before the connection is secure. Anything else closes the
+   * connection, reporting an error the first time.
+   *
+   * @param {string} command - The command to send.
+   * @returns {boolean} If true, the command must not be sent.
+   */
+  _refuseBeforeTLS(command) {
+    const verb = command.split(" ")[0];
+    if (
+      this._socketType != Ci.nsMsgSocketType.alwaysSTARTTLS ||
+      this._socket.ssl ||
+      ["CAPA", "STLS", "QUIT"].includes(verb)
+    ) {
+      return false;
+    }
+    if (this._socket.readyState == "open") {
+      this._logger.error("Refusing to send a command before the TLS upgrade");
+      this._socket.close();
+      this._actionError("nsErrorCouldNotConnectViaTls");
+    }
+    return true;
+  }
+
+  /**
    * Check if we have been busy and sent nothing to the POP3 server for at least
    * 10 seconds. If so, send a NOOP so the connection is not terminated by the
    * server. RFC1939 for POP3 specifies a 10 minute minimum inactivity/idle
@@ -614,7 +648,11 @@ export class Pop3Client {
     if (Date.now() - this._timeOfSend > 10000) {
       // Just do the socket send here to avoid hanging while waiting on the NOOP
       // response in _send() and to avoid checking for str=="NOOP"  in _send().
-      if (this._socket?.readyState == "open" && !this._noopRespPending) {
+      if (
+        this._socket?.readyState == "open" &&
+        !this._noopRespPending &&
+        !this._refuseBeforeTLS("NOOP")
+      ) {
         this._logger.debug("C: NOOP");
         this._noopRespPending = true;
         this._socket.send(
@@ -670,7 +708,7 @@ export class Pop3Client {
    */
   _actionChooseFirstAuthMethod = async () => {
     if (
-      [Ci.nsMsgSocketType.alwaysSTARTTLS].includes(this._server.socketType) &&
+      this._socketType == Ci.nsMsgSocketType.alwaysSTARTTLS &&
       !this._secureTransport
     ) {
       if (this._capabilities.includes("STLS")) {
@@ -788,8 +826,10 @@ export class Pop3Client {
     ) {
       // Ask for the password before starting, so that cancelling the prompt
       // ends the session.
+      const socket = this._socket;
+      let password;
       try {
-        this._password = await this._authenticator.getPassword();
+        password = await this._authenticator.getPassword();
       } catch (e) {
         if (e.result == Cr.NS_ERROR_ABORT) {
           this._actionDone(Cr.NS_ERROR_ABORT);
@@ -797,6 +837,13 @@ export class Pop3Client {
         }
         throw e;
       }
+      // The connection can be closed or replaced while the user is prompted.
+      // A new connection may not have done STARTTLS yet.
+      if (this._socket != socket || this._destroyed) {
+        this._logger.debug("Connection lost while getting the password");
+        return;
+      }
+      this._password = password;
     }
 
     this._nextAction = this._actionAuthResponse;
@@ -1159,7 +1206,12 @@ export class Pop3Client {
       return;
     }
     this._nextAction = this._actionAuthResponse;
+    const socket = this._socket;
     const token = await this._authenticator.getOAuthToken();
+    if (this._socket != socket || this._destroyed) {
+      this._logger.debug("Connection lost while getting the OAuth2 token");
+      return;
+    }
     await this._send(token, true);
   };
 
