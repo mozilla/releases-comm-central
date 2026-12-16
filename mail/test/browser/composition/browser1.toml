@@ -87,6 +87,8 @@ skip-if = [
   "headless", # clipboard doesn't work with headless
 ]
 
+["browser_bodyIsLink.js"]
+
 ["browser_charsetEdit.js"]
 
 ["browser_checkRecipientKeys.js"]

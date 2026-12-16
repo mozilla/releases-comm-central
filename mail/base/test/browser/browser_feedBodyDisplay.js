@@ -233,7 +233,7 @@ add_task(async function test_feedBodyFormat_selectWebsite() {
   await subtestSelectArticleAndCheckMode(true);
 
   const composeWindowPromise = BrowserTestUtils.domWindowOpenedAndLoaded();
-  about3Pane.commandController.doCommand("cmd_reply");
+  about3Pane.commandController.doCommand("cmd_forwardInline");
   const composeWindow = await composeWindowPromise;
   const composeEditor = composeWindow.GetCurrentEditorElement();
   const composeBody = await TestUtils.waitForCondition(
@@ -242,7 +242,7 @@ add_task(async function test_feedBodyFormat_selectWebsite() {
   Assert.equal(
     composeBody,
     "https://example.org/browser/comm/mail/base/test/browser/files/sampleContent.html",
-    "a reply to a feed message shown as a web page should be a link to the page"
+    "a forward of a feed message shown as a web page should be a link to the page"
   );
   await BrowserTestUtils.closeWindow(composeWindow);
 

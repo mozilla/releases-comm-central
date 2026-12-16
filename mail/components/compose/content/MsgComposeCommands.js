@@ -5076,7 +5076,7 @@ async function ComposeStartup() {
   ToggleReturnReceipt(gMsgCompose.compFields.returnReceipt);
 
   if (params.bodyIsLink) {
-    let body = gMsgCompose.compFields.body;
+    const body = gMsgCompose.compFields.body;
     if (gMsgCompose.composeHTML) {
       let cleanBody;
       try {
@@ -5085,9 +5085,13 @@ async function ComposeStartup() {
         cleanBody = body;
       }
 
-      body = body.replace(/&/g, "&amp;");
-      gMsgCompose.compFields.body =
-        '<br /><a href="' + body + '">' + cleanBody + "</a><br />";
+      const escapeHTML = s =>
+        s
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;");
+      gMsgCompose.compFields.body = `<br /><a href="${escapeHTML(body)}">${escapeHTML(cleanBody)}</a><br />`;
     } else {
       gMsgCompose.compFields.body = "\n<" + body + ">\n";
     }
