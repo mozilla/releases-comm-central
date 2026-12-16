@@ -117,9 +117,6 @@ class nsImapServerResponseParser : public nsImapGenericParser {
   nsCString& GetManageFiltersUrl() { return fManageFiltersUrl; }
   nsCString& GetServerID() { return fServerIdResponse; }
 
-  // Call this when adding a pipelined command to the session
-  void IncrementNumberOfTaggedResponsesExpected(const char* newExpectedTag);
-
   // Interrupt a Fetch, without really Interrupting (through netlib)
   bool GetLastFetchChunkReceived();
   void ClearLastFetchChunkReceived();
@@ -236,8 +233,6 @@ class nsImapServerResponseParser : public nsImapGenericParser {
   ImapUid fStatusNextUID;
   int32_t fStatusExistingMessages;
   ImapUid fNextUID;
-
-  int fNumberOfTaggedResponsesExpected;
 
   char* fCurrentCommandTag;
 

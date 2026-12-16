@@ -66,7 +66,6 @@ nsImapServerResponseParser::nsImapServerResponseParser(
   fCurrentResponseUID = 0;
   fCurrentAppendUID = 0;
   fHighestRecordedUID = 0;
-  fNumberOfTaggedResponsesExpected = 0;
   fMsgID = 0;
   fThreadID = 0;
   fLabels = nullptr;
@@ -126,15 +125,6 @@ uint32_t nsImapServerResponseParser::SizeOfMostRecentMessage() {
   return fSizeOfMostRecentMessage;
 }
 
-// Call this when adding a pipelined command to the session
-void nsImapServerResponseParser::IncrementNumberOfTaggedResponsesExpected(
-    const char* newExpectedTag) {
-  fNumberOfTaggedResponsesExpected++;
-  PR_Free(fCurrentCommandTag);
-  fCurrentCommandTag = PL_strdup(newExpectedTag);
-  if (!fCurrentCommandTag) HandleMemoryFailure();
-}
-
 void nsImapServerResponseParser::InitializeState() {
   fCurrentCommandFailed = false;
   fNumberOfRecentMessages = 0;
@@ -163,10 +153,6 @@ void nsImapServerResponseParser::ParseIMAPServerResponse(
 
   // Reinitialize our state
   InitializeState();
-
-  // the default is to not pipeline
-  fNumberOfTaggedResponsesExpected = 1;
-  int numberOfTaggedResponsesReceived = 0;
 
   nsCString copyCurrentCommand(aCurrentCommand);
   if (!fServerConnection.DeathSignalReceived()) {
@@ -198,55 +184,33 @@ void nsImapServerResponseParser::ParseIMAPServerResponse(
         fCurrentLine = aGreetingWithCapability;
       }
 
-      // When inIdle, only one pass through "do" and "while" below occurs.
-      do {
-        AdvanceToNextToken();
+      AdvanceToNextToken();
 
-        // untagged responses [RFC3501, Sec. 2.2.2]
-        while (ContinueParse() && fNextToken && *fNextToken == '*') {
-          response_data();
-          if (ContinueParse()) {
-            if (!fAtEndOfLine)
-              SetSyntaxError(true);
-            else if (!inIdle && !fCurrentCommandFailed &&
-                     !aGreetingWithCapability)
-              AdvanceToNextToken();
-          }
-          // For checking expected response to IDLE command below and
-          // for checking if an untagged response occurred by the caller.
-          fUntaggedResponse = true;
+      // untagged responses [RFC3501, Sec. 2.2.2]
+      while (ContinueParse() && fNextToken && *fNextToken == '*') {
+        response_data();
+        if (ContinueParse()) {
+          if (!fAtEndOfLine)
+            SetSyntaxError(true);
+          else if (!inIdle && !fCurrentCommandFailed &&
+                   !aGreetingWithCapability)
+            AdvanceToNextToken();
         }
+        // For checking expected response to IDLE command below and
+        // for checking if an untagged response occurred by the caller.
+        fUntaggedResponse = true;
+      }
 
-        // command continuation request [RFC3501, Sec. 7.5]
-        if (ContinueParse() && fNextToken &&
-            *fNextToken == '+')  // never pipeline APPEND or AUTHENTICATE
-        {
-          NS_ASSERTION(
-              (fNumberOfTaggedResponsesExpected -
-               numberOfTaggedResponsesReceived) == 1,
-              " didn't get the number of tagged responses we expected");
-          numberOfTaggedResponsesReceived = fNumberOfTaggedResponsesExpected;
-          if (commandToken && !PL_strcasecmp(commandToken, "authenticate") &&
-              placeInTokenString &&
-              (!PL_strncasecmp(placeInTokenString, "CRAM-MD5",
-                               strlen("CRAM-MD5")) ||
-               !PL_strncasecmp(placeInTokenString, "NTLM", strlen("NTLM")) ||
-               !PL_strncasecmp(placeInTokenString, "GSSAPI",
-                               strlen("GSSAPI")) ||
-               !PL_strncasecmp(placeInTokenString, "MSN", strlen("MSN")))) {
-            // we need to store the challenge from the server if we are using
-            // CRAM-MD5 or NTLM.
-            authChallengeResponse_data();
-          }
-        } else
-          numberOfTaggedResponsesReceived++;
-
-        if (numberOfTaggedResponsesReceived < fNumberOfTaggedResponsesExpected)
-          response_tagged();
-
-      } while (
-          ContinueParse() && !inIdle &&
-          (numberOfTaggedResponsesReceived < fNumberOfTaggedResponsesExpected));
+      // command continuation request [RFC3501, Sec. 7.5]
+      if (ContinueParse() && fNextToken && *fNextToken == '+' && commandToken &&
+          !PL_strcasecmp(commandToken, "authenticate") && placeInTokenString &&
+          (!PL_strncasecmp(placeInTokenString, "CRAM-MD5",
+                           strlen("CRAM-MD5")) ||
+           !PL_strncasecmp(placeInTokenString, "NTLM", strlen("NTLM")) ||
+           !PL_strncasecmp(placeInTokenString, "GSSAPI", strlen("GSSAPI")) ||
+           !PL_strncasecmp(placeInTokenString, "MSN", strlen("MSN")))) {
+        authChallengeResponse_data();
+      }
 
       // check and see if the server is waiting for more input
       // it's possible that we ate this + while parsing certain responses (like
