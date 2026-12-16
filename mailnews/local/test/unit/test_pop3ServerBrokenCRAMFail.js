@@ -1,123 +1,62 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ * You can obtain one at http://mozilla.org/MPL/2.0/. */
+
 /**
- * Server which advertises CRAM-MD5, but fails when it's tried.
- * This reportedly happens for some misconfigured servers.
+ * Tests a server which advertises CRAM-MD5, but fails when it's tried. This
+ * reportedly happens for some misconfigured servers. The login should fail
+ * without falling back to a cleartext method.
  */
 
-var server;
-var daemon;
-var incomingServer;
-test = "Server which advertises CRAM-MD5, but fails when it's tried";
-var expectedTransaction = [
-  "AUTH",
-  "CAPA",
-  "AUTH CRAM-MD5",
-  "AUTH PLAIN",
-  "STAT",
-];
+const { PromiseTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/PromiseTestUtils.sys.mjs"
+);
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
 
-const kStateAuthNeeded = 1; // the same value as in Pop3d.sys.mjs
+const kStateAuthNeeded = 1; // The same value as in Pop3d.sys.mjs.
 
-var urlListener = {
-  OnStartRunningUrl() {},
-  OnStopRunningUrl(url, result) {
-    try {
-      Assert.equal(result, 0);
+let server, incomingServer;
 
-      var transaction = server.playTransaction();
-      do_check_transaction(transaction, expectedTransaction);
+add_setup(function () {
+  server = new nsMailServer(daemon => {
+    const handler = new POP3_RFC5034_handler(daemon);
+    handler._kAuthSchemeStartFunction["CRAM-MD5"] = function () {
+      this._multiline = false;
+      this._state = kStateAuthNeeded;
+      return "-ERR I just pretended to implement CRAM-MD5";
+    };
+    return handler;
+  }, new Pop3Daemon());
+  server.start();
+  registerCleanupFunction(() => server.stop());
 
-      do_timeout(0, checkBusy);
-    } catch (e) {
-      server.stop();
-      var thread = Services.tm.currentThread;
-      while (thread.hasPendingEvents()) {
-        thread.processNextEvent(true);
-      }
+  incomingServer = createPop3ServerAndLocalFolders(server.port);
+  incomingServer.authMethod = Ci.nsMsgAuthMethod.passwordEncrypted;
+  registerCleanupFunction(() => incomingServer.closeCachedConnections());
+});
 
-      do_throw(e);
-    }
-  },
-};
-
-function checkBusy() {
-  // If the server hasn't quite finished, just delay a little longer.
-  if (incomingServer.serverBusy) {
-    do_timeout(20, checkBusy);
-    return;
-  }
-
-  endTest();
-}
-
-function endTest() {
-  incomingServer.closeCachedConnections();
-
-  // No more tests, let everything finish
-  server.stop();
-
-  var thread = Services.tm.currentThread;
-  while (thread.hasPendingEvents()) {
-    thread.processNextEvent(true);
-  }
-
-  do_test_finished();
-}
-
-function CRAMFail_handler(daemon_) {
-  POP3_RFC5034_handler.call(this, daemon_);
-
-  this._kAuthSchemeStartFunction["CRAM-MD5"] = this.killConn;
-}
-CRAMFail_handler.prototype = {
-  __proto__: POP3_RFC5034_handler.prototype, // inherit
-
-  killConn() {
-    this._multiline = false;
-    this._state = kStateAuthNeeded;
-    return "-ERR I just pretended to implement CRAM-MD5";
-  },
-};
-
-function run_test() {
-  try {
-    do_test_pending();
-
-    // Disable new mail notifications
-    Services.prefs.setBoolPref("mail.biff.play_sound", false);
-    Services.prefs.setBoolPref("mail.biff.show_alert", false);
-    Services.prefs.setBoolPref("mail.biff.show_tray_icon", false);
-    Services.prefs.setBoolPref("mail.biff.animate_dock_icon", false);
-
-    daemon = new Pop3Daemon();
-    function createHandler(d) {
-      return new CRAMFail_handler(d);
-    }
-    server = new nsMailServer(createHandler, daemon);
-    server.start();
-
-    incomingServer = createPop3ServerAndLocalFolders(server.port);
-    const msgServer = incomingServer;
-    msgServer.QueryInterface(Ci.nsIMsgIncomingServer);
-    // Need to allow any auth here, although that's not use in TB really,
-    // because we need to fall back to something after CRAM-MD5 and
-    // check that login works after we fell back.
-    msgServer.authMethod = Ci.nsMsgAuthMethod.anything;
-
-    MailServices.pop3.GetNewMail(
-      false,
-      urlListener,
-      localAccountUtils.inboxFolder,
-      incomingServer
-    );
-    server.performTest();
-  } catch (e) {
-    server.stop();
-
-    do_throw(e);
-  } finally {
-    var thread = Services.tm.currentThread;
-    while (thread.hasPendingEvents()) {
-      thread.processNextEvent(true);
-    }
-  }
-}
+add_task(async function testCRAMFail() {
+  const urlListener = new PromiseTestUtils.PromiseUrlListener();
+  MailServices.pop3.GetNewMail(
+    false,
+    urlListener,
+    localAccountUtils.inboxFolder,
+    incomingServer
+  );
+  await Assert.rejects(
+    urlListener.promise,
+    err => err.message == Cr.NS_ERROR_FAILURE,
+    "getting mail should fail"
+  );
+  do_check_transaction(server.playTransaction(), [
+    "AUTH",
+    "CAPA",
+    "AUTH CRAM-MD5",
+  ]);
+  await TestUtils.waitForCondition(
+    () => !incomingServer.serverBusy,
+    "the server should not be busy after the failure"
+  );
+});

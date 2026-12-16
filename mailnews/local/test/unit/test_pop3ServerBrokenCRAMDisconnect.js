@@ -1,126 +1,63 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this file,
+ * You can obtain one at http://mozilla.org/MPL/2.0/. */
+
 /**
- * Server which advertises CRAM-MD5, but is impolite enough to just
- * disconnect (close the TCP connection) when we try it.
- *
- * This is a tough one, because we may lose state on which auth schemes
- * are allowed and which ones failed and may restart from scratch, and
- * retry, never skipping the failed scheme.
- * Dear server implementors, NEVER DO THAT! Be polite, give an error
- * with explanation and by all means keep the connection open.
- *
- * I don't know if real servers do that, but bienvenu says they exist.
- *
- * TODO:
- * This test shows that the current situation is not good.
- * Problems:
- * - We should reopen the connection, remember which auth scheme failed
- *    and start with the next in list, not trying the broken one again.
- *    We currently neither retry nor remember.
- * - incomingServer thinks it is still running/busy although the connection is
- *    clearly done and over.
- *
- * @author Ben Bucksch
+ * Tests a server which advertises CRAM-MD5, but is impolite enough to
+ * disconnect when it's tried. The login should fail once, without retrying,
+ * and the server should not be left busy.
  */
 
-var server;
-var daemon;
-var incomingServer;
-test =
-  "Server which advertises CRAM-MD5, but closes the connection when it's tried";
-// that's how it currently looks like (we fail to log in):
-var expectedTransaction = ["AUTH", "CAPA", "AUTH CRAM-MD5"];
-// TODO that's how it should look like (we start a new connection and try another scheme):
-// const expectedTransaction = ["AUTH", "CAPA", "AUTH CRAM-MD5", "CAPA", "AUTH PLAIN", "STAT"];
+const { AlertTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/AlertTestUtils.sys.mjs"
+);
+const { PromiseTestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/mailnews/PromiseTestUtils.sys.mjs"
+);
+const { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
 
-var urlListener = {
-  OnStartRunningUrl() {},
-  OnStopRunningUrl(url, result) {
-    try {
-      // We should be getting an error here, because we couldn't log in.
-      Assert.equal(result, Cr.NS_ERROR_FAILURE);
+let server, incomingServer;
 
-      var transaction = server.playTransaction();
-      do_check_transaction(transaction, expectedTransaction);
+add_setup(function () {
+  AlertTestUtils.register({ confirmExPS: () => 1 }); // Cancel.
+  registerCleanupFunction(() => AlertTestUtils.cleanup());
 
-      do_timeout(0, endTest);
-    } catch (e) {
-      server.stop();
-      var thread = Services.tm.currentThread;
-      while (thread.hasPendingEvents()) {
-        thread.processNextEvent(true);
-      }
+  server = new nsMailServer(daemon => {
+    const handler = new POP3_RFC5034_handler(daemon);
+    handler._kAuthSchemeStartFunction["CRAM-MD5"] = function () {
+      this.closing = true;
+      return "-ERR I don't feel like it";
+    };
+    return handler;
+  }, new Pop3Daemon());
+  server.start();
+  registerCleanupFunction(() => server.stop());
 
-      do_throw(e);
-    }
-  },
-};
+  incomingServer = createPop3ServerAndLocalFolders(server.port);
+  incomingServer.authMethod = Ci.nsMsgAuthMethod.passwordEncrypted;
+  registerCleanupFunction(() => incomingServer.closeCachedConnections());
+});
 
-function endTest() {
-  // No more tests, let everything finish
-  server.stop();
-
-  var thread = Services.tm.currentThread;
-  while (thread.hasPendingEvents()) {
-    thread.processNextEvent(true);
-  }
-
-  do_test_finished();
-}
-
-function CRAMFail_handler(daemon_) {
-  POP3_RFC5034_handler.call(this, daemon_);
-
-  this._kAuthSchemeStartFunction["CRAM-MD5"] = this.killConn;
-}
-CRAMFail_handler.prototype = {
-  __proto__: POP3_RFC5034_handler.prototype, // inherit
-
-  killConn() {
-    this.closing = true;
-    return "-ERR I don't feel like it";
-  },
-};
-
-function run_test() {
-  try {
-    do_test_pending();
-
-    // Disable new mail notifications
-    Services.prefs.setBoolPref("mail.biff.play_sound", false);
-    Services.prefs.setBoolPref("mail.biff.show_alert", false);
-    Services.prefs.setBoolPref("mail.biff.show_tray_icon", false);
-    Services.prefs.setBoolPref("mail.biff.animate_dock_icon", false);
-
-    daemon = new Pop3Daemon();
-    function createHandler(d) {
-      return new CRAMFail_handler(d);
-    }
-    server = new nsMailServer(createHandler, daemon);
-    server.start();
-
-    incomingServer = createPop3ServerAndLocalFolders(server.port);
-    const msgServer = incomingServer;
-    msgServer.QueryInterface(Ci.nsIMsgIncomingServer);
-    // Need to allow any auth here, although that's not use in TB really,
-    // because we need to fall back to something after CRAM-MD5 and
-    // check that login works after we fell back.
-    msgServer.authMethod = Ci.nsMsgAuthMethod.anything;
-
-    MailServices.pop3.GetNewMail(
-      false,
-      urlListener,
-      localAccountUtils.inboxFolder,
-      incomingServer
-    );
-    server.performTest();
-  } catch (e) {
-    server.stop();
-
-    do_throw(e);
-  } finally {
-    var thread = Services.tm.currentThread;
-    while (thread.hasPendingEvents()) {
-      thread.processNextEvent(true);
-    }
-  }
-}
+add_task(async function testCRAMDisconnect() {
+  const urlListener = new PromiseTestUtils.PromiseUrlListener();
+  MailServices.pop3.GetNewMail(
+    false,
+    urlListener,
+    localAccountUtils.inboxFolder,
+    incomingServer
+  );
+  await Assert.rejects(
+    urlListener.promise,
+    err => err.message == Cr.NS_ERROR_FAILURE,
+    "getting mail should fail"
+  );
+  const transaction = server.playTransaction();
+  Assert.ok(!Array.isArray(transaction), "the client should connect only once");
+  do_check_transaction(transaction, ["AUTH", "CAPA", "AUTH CRAM-MD5"]);
+  await TestUtils.waitForCondition(
+    () => !incomingServer.serverBusy,
+    "the server should not be busy after the failure"
+  );
+});

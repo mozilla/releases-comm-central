@@ -147,6 +147,10 @@ requesttimeoutfactor = 12
 
 ["test_pop3Pump.js"]
 
+["test_pop3ServerBrokenCRAMDisconnect.js"]
+
+["test_pop3ServerBrokenCRAMFail.js"]
+
 ["test_pop3ServerDisconnect.js"]
 
 ["test_pop3StalePartial.js"]
