@@ -4,15 +4,13 @@
     <meta charset="utf-8" />
     <title>Calendar Dialog Attendee Test</title>
     <link rel="localization" href="messenger/calendarDialog.ftl" />
+    <link rel="stylesheet" href="chrome://messenger/skin/variables.css" />
+    <link rel="stylesheet" href="chrome://messenger/skin/icons.css" />
     <script type="module" src="moz-src:///comm/mail/components/calendar/content/calendar-dialog-attendee.mjs"></script>
   </head>
   <body>
-    <template id="calendarDialogAttendeeTemplate" xmlns="http://www.w3.org/1999/xhtml">
-      <span class="attendee-name"></span>
-      <span class="attendee-email"></span>
-      <span class="attendee-label"></span>
-      <img src="" class="attendee-icon"/>
-    </template>
-    <calendar-dialog-attendee></calendar-dialog-attendee>
+    <ul>
+      <li><calendar-dialog-attendee></calendar-dialog-attendee></li>
+    </ul>
   </body>
 </html>

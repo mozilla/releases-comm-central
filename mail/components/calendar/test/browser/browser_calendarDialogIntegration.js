@@ -68,6 +68,27 @@ function nextDayColumn(date) {
   return ((date.getDay() + 1) % 7) + 1;
 }
 
+/**
+ * Finds an attendee element by the email address in its secondary text.
+ *
+ * @param {HTMLUListElement} attendeeList - The list of attendee rows to search.
+ * @param {string} email - The email address to match.
+ * @returns {?HTMLElement} The first matching attendee element, or `null`.
+ */
+function findAttendeeBySecondaryEmail(attendeeList, email) {
+  for (const attendee of attendeeList.querySelectorAll(
+    "calendar-dialog-attendee"
+  )) {
+    const secondaryText = attendee.shadowRoot.querySelector(
+      ".attendee-secondary"
+    );
+    if (secondaryText.textContent === email) {
+      return attendee;
+    }
+  }
+  return null;
+}
+
 add_task(async function test_calendarDialogOpenAndClose() {
   let dialog = document.querySelector('[is="calendar-dialog"]');
 
@@ -125,7 +146,8 @@ add_task(async function test_calendarDialogOpenAndClose() {
 });
 
 add_task(async function test_respondToRecurringInvitation() {
-  const calendarUser = "mailto:receiver@example.com";
+  const receiverEmail = "receiver@example.com";
+  const calendarUser = `mailto:${receiverEmail}`;
   const organizerId = "mailto:sender@example.com";
   calendar.setProperty("organizerId", calendarUser);
 
@@ -158,18 +180,34 @@ add_task(async function test_respondToRecurringInvitation() {
 
   const eventBox = await openAndShowEvent();
   const occurrence = eventBox.occurrence;
-  Assert.ok(occurrence.recurrenceId, "opened a recurring event occurrence");
+  Assert.ok(
+    occurrence.recurrenceId,
+    "The opened event should be an occurrence"
+  );
 
   const dialog = document.querySelector('[is="calendar-dialog"]');
   const acceptanceWidget = dialog.querySelector("calendar-dialog-acceptance");
   Assert.equal(
     acceptanceWidget.getAttribute("status"),
     "NEEDS-ACTION",
-    "the RSVP control shows the initial status when the dialog opens"
+    "The RSVP control should show the initial status when the dialog opens"
+  );
+
+  const attendeeList = dialog.querySelector(
+    "calendar-dialog-attendees-row:not([type]) .attendees-list"
+  );
+  const initialReceiver = await BrowserTestUtils.waitForMutationCondition(
+    attendeeList,
+    { childList: true },
+    list => findAttendeeBySecondaryEmail(list, receiverEmail),
+    { msg: "The attendee list should show the receiver before the response" }
   );
 
   const sentItems = [];
   const getImipTransport = cal.itip.getImipTransport;
+  registerCleanupFunction(() => {
+    cal.itip.getImipTransport = getImipTransport;
+  });
   cal.itip.getImipTransport = () => ({
     scheme: "mailto",
     type: "email",
@@ -189,10 +227,11 @@ add_task(async function test_respondToRecurringInvitation() {
     {},
     window
   );
+  const response = await responseEvent;
   Assert.equal(
-    (await responseEvent).detail.status,
+    response.detail.status,
     "TENTATIVE",
-    "the RSVP control sends the selected response"
+    "The RSVP control should send the selected response"
   );
 
   const storedEvent = await TestUtils.waitForCondition(async () => {
@@ -216,50 +255,55 @@ add_task(async function test_respondToRecurringInvitation() {
   Assert.equal(
     exception.getAttendeeById(calendarUser).participationStatus,
     "TENTATIVE",
-    "the selected occurrence has the new RSVP status"
+    "The selected occurrence should have the new RSVP status"
   );
   Assert.equal(
     storedEvent.getAttendeeById(calendarUser).participationStatus,
     "NEEDS-ACTION",
-    "the recurring parent keeps its RSVP status"
+    "The recurring parent should keep its RSVP status"
   );
 
   Assert.equal(
     sentItems[0].recipients.length,
     1,
-    "the reply has one recipient"
+    "The reply should have one recipient"
   );
   Assert.equal(
     sentItems[0].recipients[0].id,
     organizerId,
-    "the reply is sent to the organizer"
+    "The reply should be sent to the organizer"
   );
   Assert.equal(
     sentItems[0].fromAttendee.participationStatus,
     "TENTATIVE",
-    "the reply has the new RSVP status"
+    "The reply should have the new RSVP status"
   );
 
   Assert.equal(
     acceptanceWidget.getAttribute("status"),
     "TENTATIVE",
-    "the RSVP control shows the new status"
+    "The RSVP control should show the new status"
   );
-  const attendee = await TestUtils.waitForCondition(
-    () =>
-      Array.from(
-        dialog.querySelectorAll("calendar-dialog-attendees-row:not([type]) li")
-      ).find(
-        element =>
-          element.attendee.id == calendarUser &&
-          element.attendee.participationStatus == "TENTATIVE"
-      ),
-    "waiting for the invited attendee to render after the RSVP response"
+  const receiverAttendee = await BrowserTestUtils.waitForMutationCondition(
+    attendeeList,
+    { childList: true },
+    list => {
+      const attendee = findAttendeeBySecondaryEmail(list, receiverEmail);
+      return attendee === initialReceiver ? null : attendee;
+    },
+    {
+      msg: "The attendee list should replace the receiver's row after the RSVP",
+    }
+  );
+  const rsvpIcon = receiverAttendee.shadowRoot.querySelector(".attendee-rsvp");
+  Assert.ok(
+    BrowserTestUtils.isVisible(rsvpIcon),
+    "The receiver's RSVP icon should be visible after the response"
   );
   Assert.equal(
-    attendee.attendee.participationStatus,
-    "TENTATIVE",
-    "the attendee list shows the new RSVP status"
+    document.l10n.getAttributes(rsvpIcon).id,
+    "calendar-dialog-icon-maybe",
+    "The receiver's RSVP icon should use the Maybe message after the response"
   );
 
   cal.itip.getImipTransport = getImipTransport;

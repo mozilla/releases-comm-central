@@ -2,131 +2,220 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { getLazyTemplate } from "moz-src:///comm/mail/base/content/modules/TemplateLoader.mjs";
+import templateMarkup from "./calendar-dialog-attendee.html" with { type: "text" };
+
 /**
- * Template ID: #calendarAttendeeTemplate
+ * @typedef {object} AttendeeRowData
+ * @property {string} email - The guest's email address, or an empty string.
+ * @property {string} [displayName] - The guest's name. When omitted or empty,
+ *   the email address is the primary text.
+ * @property {"required"|"optional"} [role="required"] - The guest's role.
+ * @property {boolean} [isOrganizer=false] - Whether the guest is the organizer.
+ * @property {string} [rsvpStatus] - The guest's RSVP status. Only recognized
+ *   statuses show an icon.
+ * @property {boolean} [isEditable=false] - Whether to show the edit controls.
+ */
+
+/**
+ * Shows a guest. Edit mode shows Menu and Remove actions.
  *
  * @tagname calendar-dialog-attendee
  */
-class CalendarDialogAttendee extends HTMLLIElement {
-  /**
-   * The attendee name element
-   *
-   * @type {HTMLElement}
-   */
-  #name = null;
+class CalendarDialogAttendee extends HTMLElement {
+  /** @type {DocumentFragment} */
+  static template;
+  static {
+    getLazyTemplate(this, templateMarkup);
+  }
+
+  /** @type {?AttendeeRowData} */
+  #pendingAttendee = null;
 
   /**
-   * The attendee email element
+   * The primary attendee text element.
    *
-   * @type {HTMLElement}
+   * @type {HTMLSpanElement}
    */
-  #email = null;
+  #primaryIdentityText;
 
   /**
-   * The attendee label element
+   * The secondary attendee text element.
    *
-   * @type {HTMLElement}
+   * @type {HTMLSpanElement}
    */
-  #label = null;
+  #secondaryIdentityText;
 
   /**
-   * The attendee icon element
+   * The attendee label element.
    *
-   * @type {HTMLElement}
+   * @type {HTMLSpanElement}
    */
-  #icon = null;
+  #label;
 
   /**
-   * The attendee object
+   * The attendee RSVP icon.
    *
-   * @type {calIAttendee}
+   * @type {HTMLImageElement}
    */
-  attendee = null;
+  #rsvpIndicator;
 
   connectedCallback() {
-    if (this.hasConnected) {
+    if (this.shadowRoot) {
+      document.l10n.connectRoot(this.shadowRoot);
       return;
     }
+    window.MozXULElement?.insertFTLIfNeeded("messenger/calendarDialog.ftl");
 
-    this.hasConnected = true;
-    const template = document
-      .getElementById("calendarDialogAttendeeTemplate")
-      .content.cloneNode(true);
-    this.append(template);
+    const shadowRoot = this.attachShadow({ mode: "open" });
+    const style = document.createElement("link");
+    style.rel = "stylesheet";
+    style.href = "chrome://messenger/skin/calendar/calendarDialogAttendees.css";
 
-    this.#name = this.querySelector(".attendee-name");
-    this.#email = this.querySelector(".attendee-email");
-    this.#label = this.querySelector(".attendee-label");
-    this.#icon = this.querySelector(".attendee-icon");
+    const template = document.importNode(CalendarDialogAttendee.template, true);
 
-    if (this.attendee) {
-      this.setAttendee(this.attendee);
+    document.l10n.connectRoot(shadowRoot);
+    shadowRoot.append(style, template);
+
+    this.#primaryIdentityText = shadowRoot.querySelector(".attendee-primary");
+    this.#secondaryIdentityText = shadowRoot.querySelector(
+      ".attendee-secondary"
+    );
+    this.#label = shadowRoot.querySelector(".attendee-label");
+    this.#rsvpIndicator = shadowRoot.querySelector(".attendee-rsvp");
+
+    const attendee = this.#pendingAttendee;
+    this.#pendingAttendee = null;
+    if (attendee) {
+      this.setAttendee(attendee);
+    }
+  }
+
+  disconnectedCallback() {
+    if (this.shadowRoot) {
+      document.l10n.disconnectRoot(this.shadowRoot);
     }
   }
 
   /**
-   * Set the the attendee information from attendee object.
+   * Converts a calendar attendee to AttendeeRowData and passes it to
+   * setAttendee().
    *
-   * @param {calIAttendee} attendee - An event attendee.
+   * @param {calIAttendee} attendee - The attendee to display.
    */
-  setAttendee(attendee) {
-    this.attendee = attendee;
+  setCalendarAttendee(attendee) {
+    const { commonName, id, isOrganizer, participationStatus, role } = attendee;
+    const email = id?.split(":", 2)[1] ?? "";
+    this.setAttendee({
+      email,
+      displayName: commonName && commonName !== email ? commonName : undefined,
+      role: role === "OPT-PARTICIPANT" ? "optional" : "required",
+      isOrganizer,
+      rsvpStatus: participationStatus,
+    });
+  }
 
-    if (!this.hasConnected) {
+  /**
+   * Updates the guest's identity, role label, RSVP indicator, and controls.
+   * Stores the data if the row hasn't connected yet, for rendering on connect.
+   *
+   * @param {AttendeeRowData} attendeeData - The guest details and display options.
+   */
+  setAttendee(attendeeData) {
+    if (!this.shadowRoot) {
+      this.#pendingAttendee = attendeeData;
       return;
     }
 
-    if (attendee.id.includes(attendee.commonName)) {
-      this.#name.hidden = true;
+    const {
+      email,
+      displayName,
+      role,
+      isOrganizer,
+      rsvpStatus,
+      isEditable = false,
+    } = attendeeData;
+    const hasSecondaryIdentity = Boolean(displayName && email);
+
+    const primaryText = displayName || email;
+    const secondaryText = hasSecondaryIdentity ? email : "";
+    this.#primaryIdentityText.textContent = primaryText;
+    this.#primaryIdentityText.title = primaryText;
+    this.#secondaryIdentityText.textContent = secondaryText;
+    this.#secondaryIdentityText.title = secondaryText;
+    this.#secondaryIdentityText.hidden = !hasSecondaryIdentity;
+
+    this.#updateLabel(isOrganizer, role);
+    this.#updateRsvp(rsvpStatus);
+
+    // This class will hide or show the Menu and Remove buttons,
+    // depending on if the row is editable
+    this.classList.toggle("is-editable", isEditable);
+  }
+
+  /**
+   * Shows Organizer if the guest is the organizer. Otherwise, shows Optional
+   * if the guest is optional. Hides and clears the label if neither applies.
+   *
+   * @param {boolean} [isOrganizer] - Whether the guest is the organizer.
+   * @param {"required"|"optional"} [role] - The guest's role.
+   */
+  #updateLabel(isOrganizer, role) {
+    let labelMessage;
+
+    if (isOrganizer) {
+      labelMessage = "calendar-dialog-attendee-organizer";
+    } else if (role === "optional") {
+      labelMessage = "calendar-dialog-attendee-optional";
+    }
+
+    this.#label.hidden = !labelMessage;
+
+    if (labelMessage) {
+      this.ownerDocument.l10n.setAttributes(this.#label, labelMessage);
     } else {
-      this.#name.textContent = attendee.commonName;
-      this.#name.title = attendee.commonName;
+      delete this.#label.dataset.l10nId;
+      this.#label.textContent = "";
     }
+  }
 
-    const email = attendee.id.split(":", 2)[1];
-    this.#email.textContent = email;
-    this.#email.title = email;
+  /**
+   * Shows a localized icon for a recognized RSVP status.
+   *
+   * @param {string} [rsvpStatus] - The guest's RSVP status.
+   */
+  #updateRsvp(rsvpStatus) {
+    let statusClass;
+    let l10nId;
 
-    if (attendee.isOrganizer) {
-      document.l10n.setAttributes(
-        this.#label,
-        "calendar-dialog-attendee-organizer"
-      );
-    } else if (attendee.role === "OPT-PARTICIPANT") {
-      document.l10n.setAttributes(
-        this.#label,
-        "calendar-dialog-attendee-optional"
-      );
-    }
-
-    // The organizer isn't necessarily an attendee, so it may not have a
-    // participation status and therefore doesn't need a participation icon.
-    this.#icon.hidden = !attendee.participationStatus;
-
-    switch (attendee.participationStatus) {
+    switch (rsvpStatus) {
       case "ACCEPTED":
-        this.#icon.classList.add("attending");
-        document.l10n.setAttributes(
-          this.#icon,
-          "calendar-dialog-icon-attending"
-        );
+        statusClass = "attending";
+        l10nId = "calendar-dialog-icon-attending";
         break;
       case "DECLINED":
-        this.#icon.classList.add("declined");
-        document.l10n.setAttributes(
-          this.#icon,
-          "calendar-dialog-icon-declined"
-        );
+        statusClass = "declined";
+        l10nId = "calendar-dialog-icon-declined";
         break;
       case "TENTATIVE":
       case "NEEDS-ACTION":
-        this.#icon.classList.add("maybe");
-        document.l10n.setAttributes(this.#icon, "calendar-dialog-icon-maybe");
+        statusClass = "maybe";
+        l10nId = "calendar-dialog-icon-maybe";
         break;
+    }
+
+    const indicator = this.#rsvpIndicator;
+
+    indicator.classList.remove("attending", "declined", "maybe");
+    delete indicator.dataset.l10nId;
+
+    indicator.hidden = !statusClass;
+
+    if (statusClass) {
+      indicator.classList.add(statusClass);
+      this.ownerDocument.l10n.setAttributes(indicator, l10nId);
     }
   }
 }
 
-customElements.define("calendar-dialog-attendee", CalendarDialogAttendee, {
-  extends: "li",
-});
+customElements.define("calendar-dialog-attendee", CalendarDialogAttendee);

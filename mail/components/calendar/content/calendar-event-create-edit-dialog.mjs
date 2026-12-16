@@ -64,6 +64,7 @@ import {
   selectSaveViewModel,
   selectTitleViewModel,
 } from "./state/calendar-event-create-edit-selectors.mjs";
+import "./calendar-dialog-attendee.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-dialog-navigation-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-dialog-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import "./calendar-dialog-subview-manager.mjs"; // eslint-disable-line import-x/no-unassigned-import

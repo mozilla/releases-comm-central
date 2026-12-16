@@ -2,7 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
 const tabmail = document.getElementById("tabmail");
+let fixtureDocument;
 let attendeeElement;
 const baseAttendee = {
   commonName: "",
@@ -12,131 +15,159 @@ const baseAttendee = {
   isOrganizer: false,
 };
 
-function setAttendee(data) {
-  attendeeElement.setAttendee({ ...baseAttendee, ...data });
-}
-
 add_setup(async function () {
   const tab = tabmail.openTab("contentTab", {
     url: "chrome://mochitests/content/browser/comm/mail/components/calendar/test/browser/files/calendarDialogAttendee.xhtml",
   });
+  registerCleanupFunction(() => tabmail.closeTab(tab));
 
   await BrowserTestUtils.browserLoaded(tab.browser, undefined, url =>
     url.endsWith("calendarDialogAttendee.xhtml")
   );
   tab.browser.focus();
-  attendeeElement = tab.browser.contentWindow.document.querySelector(
-    "calendar-dialog-attendee"
-  );
+  fixtureDocument = tab.browser.contentWindow.document;
+  attendeeElement = fixtureDocument.querySelector("calendar-dialog-attendee");
+  Assert.ok(attendeeElement, "The fixture should have an attendee row");
 });
 
-add_task(async function test_calendarDialogAttendeeName() {
+add_task(function test_calendarDialogAttendeeName() {
   const commonName = "John Doe";
-  const nameElement = attendeeElement.querySelector(".attendee-name");
-  setAttendee({ commonName });
+  const primary = attendeeElement.shadowRoot.querySelector(".attendee-primary");
+  const secondary = attendeeElement.shadowRoot.querySelector(
+    ".attendee-secondary"
+  );
+  attendeeElement.setCalendarAttendee({ ...baseAttendee, commonName });
 
   Assert.equal(
-    attendeeElement.querySelector(".attendee-name").textContent,
+    primary.textContent,
     commonName,
-    "Should show name when provided"
+    "The primary field should show the attendee's name"
   );
   Assert.ok(
-    BrowserTestUtils.isVisible(nameElement),
-    "Attendee name is visible"
+    BrowserTestUtils.isVisible(primary),
+    "The attendee's name should be visible"
   );
-
-  setAttendee({ commonName: "" });
-
+  Assert.equal(
+    secondary.textContent,
+    "john@example.com",
+    "The secondary field should show the attendee's email address"
+  );
   Assert.ok(
-    BrowserTestUtils.isHidden(nameElement),
-    "Attendee name should be hidden when not provided"
+    BrowserTestUtils.isVisible(secondary),
+    "The attendee's email address should be visible"
   );
 
-  setAttendee({
+  attendeeElement.setCalendarAttendee({ ...baseAttendee, commonName: "" });
+
+  Assert.equal(
+    primary.textContent,
+    "john@example.com",
+    "The primary field should show the email address when there is no name"
+  );
+  Assert.ok(
+    BrowserTestUtils.isHidden(secondary),
+    "The secondary field should be hidden when there is no name"
+  );
+
+  attendeeElement.setCalendarAttendee({
+    ...baseAttendee,
     commonName: "john@example.com",
     id: "mailto:john@example.com",
   });
 
   Assert.ok(
-    BrowserTestUtils.isHidden(nameElement),
-    "Attendee name should be hidden when it is the email address"
+    BrowserTestUtils.isHidden(secondary),
+    "The secondary field should be hidden when the name matches the address"
   );
-
-  setAttendee({});
 });
 
-add_task(async function test_calendarDailogAttendeeEmail() {
-  setAttendee({ id: "mailto:john@example.com" });
+add_task(function test_calendarDialogAttendeeEmail() {
+  attendeeElement.setCalendarAttendee({
+    ...baseAttendee,
+    id: "mailto:guest@example.com",
+  });
 
   Assert.equal(
-    attendeeElement.querySelector(".attendee-email").textContent,
-    "john@example.com",
-    "Should correctly parse out email address"
+    attendeeElement.shadowRoot.querySelector(".attendee-primary").textContent,
+    "guest@example.com",
+    "The row should show the email address without the mailto prefix"
   );
-
-  setAttendee({});
 });
 
-add_task(async function test_calendarDialogAttendeeLabel() {
-  setAttendee({ isOrganizer: false, role: "REQ-PARTICIPANT" });
+add_task(function test_calendarDialogAttendeeLabel() {
+  attendeeElement.setCalendarAttendee({
+    ...baseAttendee,
+    isOrganizer: false,
+    role: "REQ-PARTICIPANT",
+  });
 
-  const labelElement = attendeeElement.querySelector(".attendee-label");
+  const labelElement =
+    attendeeElement.shadowRoot.querySelector(".attendee-label");
 
-  Assert.equal(
-    labelElement.textContent,
-    "",
-    "Does not show label if not optional or organizer"
+  Assert.ok(
+    BrowserTestUtils.isHidden(labelElement),
+    "The role label should be hidden for a required attendee"
   );
 
-  setAttendee({ isOrganizer: false, role: "OPT-PARTICIPANT" });
+  attendeeElement.setCalendarAttendee({
+    ...baseAttendee,
+    isOrganizer: false,
+    role: "OPT-PARTICIPANT",
+  });
 
   Assert.equal(
-    labelElement.getAttribute("data-l10n-id"),
+    fixtureDocument.l10n.getAttributes(labelElement).id,
     "calendar-dialog-attendee-optional",
-    "Should show optional label if optional participent and not organizer"
+    "The role label should use the Optional message for an optional attendee"
   );
 
-  setAttendee({ isOrganizer: true, role: "REQ-PARTICIPANT" });
+  attendeeElement.setCalendarAttendee({
+    ...baseAttendee,
+    isOrganizer: true,
+    role: "REQ-PARTICIPANT",
+  });
 
   Assert.equal(
-    labelElement.getAttribute("data-l10n-id"),
+    fixtureDocument.l10n.getAttributes(labelElement).id,
     "calendar-dialog-attendee-organizer",
-    "Should show organizer label if required participent and organizer"
+    "The role label should use the Organizer message for a required organizer"
   );
 
-  setAttendee({ isOrganizer: true, role: "OPT-PARTICIPANT" });
+  attendeeElement.setCalendarAttendee({
+    ...baseAttendee,
+    isOrganizer: true,
+    role: "OPT-PARTICIPANT",
+  });
 
   Assert.equal(
-    labelElement.getAttribute("data-l10n-id"),
+    fixtureDocument.l10n.getAttributes(labelElement).id,
     "calendar-dialog-attendee-organizer",
-    "Should show organizer label if required participent and organizer"
+    "The role label should use the Organizer message for an optional organizer"
   );
-
-  setAttendee({});
 });
 
-add_task(async function test_calendarDialogAttendeeIcon() {
-  const iconElement = attendeeElement.querySelector("img");
+add_task(function test_calendarDialogAttendeeIcon() {
+  const icon = attendeeElement.shadowRoot.querySelector(".attendee-rsvp");
+  const responses = [
+    ["ACCEPTED", "attending", "calendar-dialog-icon-attending"],
+    ["TENTATIVE", "maybe", "calendar-dialog-icon-maybe"],
+    ["DECLINED", "declined", "calendar-dialog-icon-declined"],
+    ["NEEDS-ACTION", "maybe", "calendar-dialog-icon-maybe"],
+  ];
+  for (const [participationStatus, iconClass, messageId] of responses) {
+    attendeeElement.setCalendarAttendee({
+      ...baseAttendee,
+      participationStatus,
+    });
 
-  setAttendee({ participationStatus: "ACCEPTED" });
-
-  Assert.ok(
-    iconElement.classList.contains("attending"),
-    "Should show attending icon"
-  );
-
-  setAttendee({ participationStatus: "TENTATIVE" });
-
-  Assert.ok(iconElement.classList.contains("maybe"), "Should show maybe icon");
-
-  setAttendee({ participationStatus: "DECLINED" });
-
-  Assert.ok(
-    iconElement.classList.contains("declined"),
-    "Should show declined icon"
-  );
-
-  setAttendee({ participationStatus: "NEEDS-ACTION" });
-
-  Assert.ok(iconElement.classList.contains("maybe"), "Should show maybe icon");
+    Assert.ok(
+      icon.classList.contains(iconClass),
+      `The RSVP icon should show ${iconClass} for ${participationStatus}`
+    );
+    Assert.equal(
+      fixtureDocument.l10n.getAttributes(icon).id,
+      messageId,
+      `The RSVP icon should use the expected message for ${participationStatus}`
+    );
+  }
 });

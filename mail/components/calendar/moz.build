@@ -18,6 +18,7 @@ MOZ_SRC_FILES += [
     "content/calendar-dialog-acceptance.mjs",
     "content/calendar-dialog-attachment.mjs",
     "content/calendar-dialog-attachments-list.mjs",
+    "content/calendar-dialog-attendee.html",
     "content/calendar-dialog-attendee.mjs",
     "content/calendar-dialog-attendees-row.mjs",
     "content/calendar-dialog-categories.mjs",

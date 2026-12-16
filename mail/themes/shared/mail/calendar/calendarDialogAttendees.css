@@ -2,65 +2,95 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at https://mozilla.org/MPL/2.0/. */
 
-.attendees-list {
-  list-style-type: none;
-  padding-inline-start: 0;
-  margin-block: 0;
-  margin-inline-end: calc(var(--space-step) * 6);
+@import url("chrome://messenger/skin/widgets.css");
 
-  & li {
-    block-size: 26px;
+:host {
+  --attendee-icon-size: 16px;
+  --attendee-action-size: 16px;
+
+  display: flex;
+  align-items: center;
+  column-gap: var(--space-base);
+
+  & .attendee-identity {
     display: flex;
-    align-items: center;
-    gap: var(--space-base);
+    flex: 1;
+    align-items: baseline;
+    column-gap: calc(var(--space-base) + var(--space-step));
+    min-inline-size: 0;
 
-    & .attendee-name {
-      font-weight: 500;
+    & .attendee-primary,
+    & .attendee-secondary {
       overflow: hidden;
       white-space: nowrap;
       text-overflow: ellipsis;
     }
 
-    & .attendee-email {
-      flex: 1;
-      overflow: hidden;
-      white-space: nowrap;
-      text-overflow: ellipsis;
+    & .attendee-secondary {
       font-size: 0.85rem;
+      color: var(--color-text-secondary);
+    }
+  }
+
+  & .attendee-label {
+    text-align: end;
+    font-size: 0.77rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    color: var(--color-text-muted);
+  }
+
+  & .attendee-rsvp {
+    flex: none;
+    inline-size: var(--attendee-icon-size);
+    block-size: var(--attendee-icon-size);
+    -moz-context-properties: fill;
+
+    &.attending {
+      content: var(--icon-guest-attending);
+      fill: var(--color-text-success);
     }
 
-    & .attendee-label {
-      margin-inline-start: auto;
-      color: var(--color-text-muted);
-      font-weight: 700;
-      font-size: 0.77rem;
-      text-transform: uppercase;
+    &.maybe {
+      content: var(--icon-guest-maybe);
+      fill: var(--color-text-warning);
     }
 
-    & .attendee-icon {
-      inline-size: 16px;
-      block-size: 16px;
-      margin-inline-start: var(--space-step);
-      -moz-context-properties: fill;
+    &.declined {
+      content: var(--icon-guest-declined);
+      fill: var(--color-text-muted);
+    }
+  }
 
-      &.attending {
-        content: var(--icon-guest-attending);
-        fill: var(--color-text-success);
-      }
+  & .attendee-action {
+    --icon-size: var(--attendee-icon-size);
 
-      &.maybe {
-        content: var(--icon-guest-maybe);
-        fill: var(--color-text-warning);
-      }
+    display: none;
+    flex: none;
+    margin: 0;
+    inline-size: var(--attendee-action-size);
+    block-size: var(--attendee-action-size);
+    background-image: var(--attendee-icon);
 
-      &.declined {
-        content: var(--icon-guest-declined);
-        fill: var(--color-text-muted);
-      }
+    &:is(:dir(rtl), :-moz-locale-dir(rtl)) {
+      background-position-x: center;
+    }
+
+    &.attendee-menu {
+      --attendee-icon: var(--icon-kebab);
+    }
+
+    &.attendee-remove {
+      --attendee-icon: var(--icon-close);
+      --attendee-icon-size: 20px;
     }
   }
 }
 
-.attendees-content {
-  overflow-x: hidden;
+:host(.is-editable) {
+  column-gap: 10px;
+
+  .attendee-action {
+    display: block;
+  }
 }

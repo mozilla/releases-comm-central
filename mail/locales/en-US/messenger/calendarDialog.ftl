@@ -112,6 +112,14 @@ calendar-dialog-icon-declined =
 calendar-dialog-icon-maybe =
   .alt = Maybe
 
+calendar-attendee-row-menu =
+  .aria-label = Guest options
+  .title = Guest options
+
+calendar-attendee-row-remove =
+  .aria-label = Remove guest
+  .title = Remove guest
+
 calendar-dialog-attendees-expand-icon =
   .alt = Show all guests
 

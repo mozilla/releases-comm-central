@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
+"use strict";
+
 const tabmail = document.getElementById("tabmail");
 let attendeesRowElement;
 let attendeesRowElementFull;
@@ -130,32 +132,29 @@ add_task(async function test_calendarDialogAttendeesList() {
     { ...baseAttendee, commonName: "three" },
   ]);
 
-  await TestUtils.waitForCondition(
+  await BrowserTestUtils.waitForMutationCondition(
+    list,
+    { childList: true },
     () => list.querySelectorAll("li").length === 3,
-    "Should show 3 attendee items"
+    { msg: "The list should show three attendees" }
   );
 
-  const items = list.querySelectorAll("li");
+  const items = list.querySelectorAll("calendar-dialog-attendee");
 
   Assert.equal(
-    items.length,
-    3,
-    "Should show the correct number of attende items"
-  );
-  Assert.equal(
-    items[0].querySelector(".attendee-name").textContent,
+    items[0].shadowRoot.querySelector(".attendee-primary").textContent,
     "one",
-    "First item should show correct data"
+    "The first row should show the first attendee's name"
   );
   Assert.equal(
-    items[1].querySelector(".attendee-name").textContent,
+    items[1].shadowRoot.querySelector(".attendee-primary").textContent,
     "two",
-    "Second item should show correct data"
+    "The second row should show the second attendee's name"
   );
   Assert.equal(
-    items[2].querySelector(".attendee-name").textContent,
+    items[2].shadowRoot.querySelector(".attendee-primary").textContent,
     "three",
-    "Third item should show correct data"
+    "The third row should show the third attendee's name"
   );
 });
 
@@ -240,12 +239,18 @@ add_task(async function test_calendarDialogAttendeesLatestRenderWins() {
 
   attendeesRowElementFull.setAttendees([latestAttendee]);
 
-  await BrowserTestUtils.waitForMutationCondition(
+  const latestPrimaryText = await BrowserTestUtils.waitForMutationCondition(
     list,
     { childList: true },
-    () =>
-      list.querySelectorAll("li").length === 1 &&
-      list.querySelector(".attendee-name").textContent === "latest",
+    () => {
+      if (list.querySelectorAll("li").length !== 1) {
+        return null;
+      }
+      const primary = list
+        .querySelector("calendar-dialog-attendee")
+        ?.shadowRoot.querySelector(".attendee-primary");
+      return primary?.textContent === "latest" ? primary : null;
+    },
     { msg: "Only the latest attendee list should render" }
   );
 
@@ -255,7 +260,7 @@ add_task(async function test_calendarDialogAttendeesLatestRenderWins() {
     "Only the latest attendee list should render"
   );
   Assert.equal(
-    list.querySelector(".attendee-name").textContent,
+    latestPrimaryText.textContent,
     "latest",
     "The rendered attendee should use the latest data"
   );

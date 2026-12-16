@@ -324,6 +324,21 @@ calendar-dialog-description-row {
   }
 }
 
+.attendees-content {
+  overflow-x: hidden;
+}
+
+calendar-dialog-attendees-row .attendees-list {
+  list-style-type: none;
+  padding-inline-start: 0;
+  margin-block: 0;
+  margin-inline-end: calc(var(--space-step) * 6);
+
+  & calendar-dialog-attendee {
+    block-size: 26px;
+  }
+}
+
 .attachments-list {
   list-style-type: none;
   padding: 0;

@@ -1258,51 +1258,30 @@ add_task(async function testAttendeesRowVisibility() {
 });
 
 add_task(async function testAttendeesRowData() {
-  calendar.setProperty(
-    "organizerId",
-    cal.email.prependMailTo("john@example.com")
-  );
-
-  const calendarEventData = {
-    location: "foobar",
-    name: "Physical location",
-    description: "Foo",
-    categories: ["TEST"],
+  const email = "john@example.com";
+  const event = await createEvent({
     calendar,
-    attendees: [
-      {
-        commonName: "",
-        id: "mailto:john@example.com",
-        role: "OPT-PARTICIPANT",
-        participationStatus: "ACCEPTED",
-        isOrganizer: false,
-      },
-    ],
-    isEvent: () => true,
-  };
-  const calEvent = await createEvent(calendarEventData);
-  dialog.setCalendarEvent(calEvent);
+    attendees: [{ id: `mailto:${email}` }],
+  });
+  dialog.setCalendarEvent(event);
   await dialog.show();
 
-  const attendeesRow = dialog.querySelector("calendar-dialog-attendees-row");
-
-  await TestUtils.waitForCondition(
-    () => BrowserTestUtils.isVisible(attendeesRow),
-    "Attendees row should be visible"
+  const attendeesList = dialog.querySelector(
+    "calendar-dialog-attendees-row .attendees-list"
+  );
+  const attendee = await BrowserTestUtils.waitForMutationCondition(
+    attendeesList,
+    { childList: true },
+    list => list.querySelector("calendar-dialog-attendee"),
+    { msg: "The attendee should be displayed in the list" }
   );
 
-  Assert.ok(
-    BrowserTestUtils.isHidden(attendeesRow.querySelector(".attendee-name")),
-    "The attendee name should be hidden"
-  );
   Assert.equal(
-    attendeesRow.querySelector(".attendee-email").textContent,
-    "john@example.com",
-    "Should show the correct email"
+    attendee.shadowRoot.querySelector(".attendee-primary").textContent,
+    email,
+    "The primary field should show the attendee's email address"
   );
 
-  // Clean up.
-  calendar.setProperty("organizerId", "");
   resetDialog();
 });
 
@@ -1335,25 +1314,22 @@ add_task(async function testAttendeesRowOrganizer() {
     "The organizer should be displayed in the attendee list"
   );
 
-  let displayedAttendees = attendeesList.querySelectorAll("li");
-
-  Assert.equal(displayedAttendees.length, 1, "Should display one attendee");
+  let attendeeRoot = attendeesList.querySelector(
+    "calendar-dialog-attendee"
+  ).shadowRoot;
   Assert.equal(
-    displayedAttendees[0].querySelector(".attendee-name").textContent,
+    attendeeRoot.querySelector(".attendee-primary").textContent,
     "Event Organizer",
-    "Should display the organizer's name"
+    "The primary field should show the organizer's name"
   );
   Assert.equal(
-    displayedAttendees[0]
-      .querySelector(".attendee-label")
-      .getAttribute("data-l10n-id"),
+    document.l10n.getAttributes(attendeeRoot.querySelector(".attendee-label"))
+      .id,
     "calendar-dialog-attendee-organizer",
     "Should identify the attendee as the organizer"
   );
   Assert.ok(
-    BrowserTestUtils.isHidden(
-      displayedAttendees[0].querySelector(".attendee-icon")
-    ),
+    BrowserTestUtils.isHidden(attendeeRoot.querySelector(".attendee-rsvp")),
     "Should not display a participation status for an organizer who isn't an attendee"
   );
 
@@ -1390,25 +1366,21 @@ add_task(async function testAttendeesRowOrganizer() {
     "The organizer who is also an attendee should be displayed once"
   );
 
-  displayedAttendees = attendeesList.querySelectorAll("li");
+  attendeeRoot = attendeesList.querySelector(
+    "calendar-dialog-attendee"
+  ).shadowRoot;
 
   Assert.equal(
-    displayedAttendees.length,
-    1,
-    "Should not duplicate an organizer who is also an attendee"
+    document.l10n.getAttributes(attendeeRoot.querySelector(".attendee-label"))
+      .id,
+    "calendar-dialog-attendee-organizer",
+    "The role label should identify the attendee as the organizer"
   );
   Assert.equal(
-    displayedAttendees[0]
-      .querySelector(".attendee-label")
-      .getAttribute("data-l10n-id"),
-    "calendar-dialog-attendee-organizer",
-    "Should identify the attendee as the organizer"
-  );
-  Assert.ok(
-    displayedAttendees[0]
-      .querySelector(".attendee-icon")
-      .classList.contains("attending"),
-    "Should preserve the organizer attendee's participation status"
+    document.l10n.getAttributes(attendeeRoot.querySelector(".attendee-rsvp"))
+      .id,
+    "calendar-dialog-icon-attending",
+    "The RSVP icon should show that the organizer is attending"
   );
 
   const storedEvent = await calendar.getItem(event.id);

@@ -54,11 +54,7 @@ class CalendarDialogAttendeesRow extends HTMLElement {
       .getElementById("calendarDialogAttendeesRowTemplate")
       .content.cloneNode(true);
 
-    const style = document.createElement("link");
-    style.rel = "stylesheet";
-    style.href = "chrome://messenger/skin/calendar/calendarDialogAttendees.css";
-
-    this.append(style, template);
+    this.append(template);
 
     const row = this.querySelector("calendar-dialog-row");
 
@@ -145,11 +141,13 @@ class CalendarDialogAttendeesRow extends HTMLElement {
 
       for (const attendee of attendees) {
         signal.throwIfAborted();
-        const attendeeElement = document.createElement("li", {
-          is: "calendar-dialog-attendee",
-        });
-        attendeeElement.setAttendee(attendee);
-        fragment.appendChild(attendeeElement);
+        const item = document.createElement("li");
+        const attendeeElement = document.createElement(
+          "calendar-dialog-attendee"
+        );
+        attendeeElement.setCalendarAttendee(attendee);
+        item.appendChild(attendeeElement);
+        fragment.appendChild(item);
         fragmentLength++;
 
         if (globalThis.scheduler && fragmentLength >= RENDER_CHUNK_SIZE) {
