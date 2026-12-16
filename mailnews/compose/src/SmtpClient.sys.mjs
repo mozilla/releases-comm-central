@@ -945,14 +945,25 @@ export class SmtpClient {
       case "XOAUTH2": {
         // See https://developers.google.com/gmail/xoauth2_protocol#smtp_protocol_exchange
         this.logger.debug("Authentication via AUTH XOAUTH2");
+        // The connection can be closed or replaced while the token is fetched.
+        // A new connection may not have done STARTTLS yet.
+        const socket = this.socket;
+        const isStale = () => this.socket != socket || this._freed;
         let oauthToken;
         try {
           oauthToken = await this._authenticator.getOAuthToken();
         } catch (e) {
           this.logger.error("Getting OAuth2 token FAILED!", e);
+          if (isStale()) {
+            return;
+          }
           this._authenticating = false;
           this._oAuthRecoveryStep = 0;
           this._onNsError("smtp-auth-oauth2-failure-no-response");
+          return;
+        }
+        if (isStale()) {
+          this.logger.debug("Connection lost while getting the OAuth2 token");
           return;
         }
         const authCommand = "AUTH XOAUTH2 " + oauthToken;
@@ -1295,20 +1306,30 @@ export class SmtpClient {
    * Returns the saved/cached server password, or show a password dialog. If the
    * user cancels the dialog, abort sending.
    *
-   * @returns {?string} The server password, or null if the user cancelled.
+   * @returns {?string} The server password, or null if the user cancelled or
+   *   the connection was lost.
    */
   _getPassword() {
+    // Getting the password can spin the event loop. The connection can be
+    // closed or replaced meanwhile, and a new connection may not have done
+    // STARTTLS yet.
+    const socket = this.socket;
+    let password;
     try {
-      return this._authenticator.getPassword();
+      password = this._authenticator.getPassword();
     } catch (e) {
       if (e.result == Cr.NS_ERROR_ABORT) {
         this.quit();
         this.onerror(e.result);
-      } else {
-        throw e;
+        return null;
       }
+      throw e;
     }
-    return null;
+    if (this.socket != socket || this._freed) {
+      this.logger.debug("Connection lost while getting the password");
+      return null;
+    }
+    return password;
   }
 
   /**
