@@ -144,3 +144,38 @@ async function assertVisibility(element, isVisible, msg) {
     `The ${element.id} should be ${isVisible ? "visible" : "hidden"}: ${msg}`
   );
 }
+
+/**
+ * Run a copy action and check that it put the expected text in the global
+ * clipboard and, on platforms that support it like Linux, in the selection
+ * clipboard too.
+ *
+ * @param {Function} copyFn - Performs the copy. May be async.
+ * @param {string} expected - The text that should end up on the clipboards.
+ * @param {string} msg - Description of the copy action.
+ */
+async function assertCopiedToClipboard(copyFn, expected, msg) {
+  SpecialPowers.cleanupAllClipboard();
+  await copyFn();
+
+  await TestUtils.waitForCondition(
+    () => SpecialPowers.getClipboardData("text/plain") == expected,
+    `${msg}: the global clipboard should contain "${expected}"`
+  );
+  Assert.equal(
+    SpecialPowers.getClipboardData("text/plain"),
+    expected,
+    `${msg}: global clipboard`
+  );
+
+  if (SpecialPowers.supportsSelectionClipboard()) {
+    Assert.equal(
+      SpecialPowers.getClipboardData(
+        "text/plain",
+        Services.clipboard.kSelectionClipboard
+      ),
+      expected,
+      `${msg}: selection clipboard`
+    );
+  }
+}

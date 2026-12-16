@@ -84,6 +84,11 @@ XPCOMUtils.defineLazyServiceGetter(
   "@mozilla.org/uriloader/handler-service;1",
   Ci.nsIHandlerService
 );
+// Use the clipboard helper rather than navigator.clipboard.writeText(), as the
+// helper also populates the selection clipboard on Linux.
+ChromeUtils.defineLazyGetter(this, "gClipboardHelper", () =>
+  Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper)
+);
 
 // Warning: It's critical that the code in here for displaying the message
 // headers for a selected message remain as fast as possible. In particular,
@@ -2363,7 +2368,7 @@ function HandleMultipleAttachments(attachments, action) {
     case "copyUrl":
       // Copy external url(s) to clipboard. The menuitem is hidden unless all
       // selected attachments are external (http link or detached file).
-      navigator.clipboard.writeText(
+      gClipboardHelper.copyString(
         attachments.map(a => a.displayUrl).join("\n")
       );
       return;
@@ -3004,9 +3009,9 @@ const gMessageHeader = {
   },
 
   openNewsgroupPopup(event, element) {
-    document
-      .getElementById("newsgroupPlaceHolder")
-      .setAttribute("label", element.textContent);
+    const placeholder = document.getElementById("newsgroupPlaceHolder");
+    placeholder.setAttribute("label", element.textContent);
+    placeholder.setAttribute("accesskey", element.textContent.slice(0, 1));
 
     const subscribed = this.newsgroupServer?.containsNewsgroup(
       element.textContent
@@ -3190,7 +3195,7 @@ const gMessageHeader = {
     } else {
       address = withName ? recipient.fullAddress : recipient.emailAddress;
     }
-    navigator.clipboard.writeText(address);
+    gClipboardHelper.copyString(address);
   },
 
   copyNewsgroupURL(event) {
@@ -3201,7 +3206,7 @@ const gMessageHeader = {
     )
       ? this.newsgroupServer
       : null;
-    navigator.clipboard.writeText(
+    gClipboardHelper.copyString(
       MailUtils.constructNewsUriSpec(newsgroup, server)
     );
   },
@@ -3238,7 +3243,7 @@ const gMessageHeader = {
 
     // If the user actively highlighted something, honor their exact selection.
     if (!window.getSelection().isCollapsed) {
-      navigator.clipboard.writeText(window.getSelection().toString());
+      gClipboardHelper.copyString(window.getSelection().toString());
       return;
     }
 
@@ -3257,7 +3262,7 @@ const gMessageHeader = {
       textToCopy = target.textContent;
     }
 
-    navigator.clipboard.writeText(textToCopy.trim());
+    gClipboardHelper.copyString(textToCopy.trim());
   },
 
   /**
@@ -3345,14 +3350,12 @@ const gMessageHeader = {
   },
 
   copyMessageId(event) {
-    navigator.clipboard.writeText(
-      event.currentTarget.parentNode.headerField.id
-    );
+    gClipboardHelper.copyString(event.currentTarget.parentNode.headerField.id);
   },
 
   copyWebsiteUrl(event) {
     const element = event.currentTarget.parentNode.headerField;
-    navigator.clipboard.writeText(
+    gClipboardHelper.copyString(
       element.matches("a") ? element.href : element.url
     );
   },
@@ -3642,7 +3645,7 @@ function convertToEventOrTask(isTask = false) {
  * Put the 'mid:' URI of the message on the clipboard.
  */
 function copyMessageLink() {
-  navigator.clipboard.writeText(
+  gClipboardHelper.copyString(
     MailUtils.constructMidUriSpec(gMessage.messageId)
   );
 }
@@ -3651,7 +3654,7 @@ function copyMessageLink() {
  * Put the 'news:' URI of the message on the clipboard.
  */
 function copyNewsLink() {
-  navigator.clipboard.writeText(
+  gClipboardHelper.copyString(
     MailUtils.constructNewsUriSpec(
       gMessage?.messageId,
       gMessage?.folder?.server

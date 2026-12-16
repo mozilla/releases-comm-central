@@ -93,7 +93,7 @@ add_task(async function test_midUriEntryPoints() {
   }
 });
 
-add_task(function test_copyMessageLinks() {
+add_task(async function test_copyMessageLinks() {
   const messageId = "test%25#?/test@example.invalid";
   const about3Pane = get_about_3pane();
   const aboutMessage = get_about_message();
@@ -101,29 +101,34 @@ add_task(function test_copyMessageLinks() {
   const copied = [];
   const originalMessage = aboutMessage.gMessage;
   const originalViewWrapper = about3Pane.gViewWrapper;
-  const originalHeaderWrite = aboutMessage.navigator.clipboard.writeText;
   const originalContextWrite = about3Pane.navigator.clipboard.writeText;
   aboutMessage.gMessage = { messageId };
   about3Pane.gViewWrapper = {
     dbView: { hdrForFirstSelectedMessage: { messageId } },
   };
-  aboutMessage.navigator.clipboard.writeText = text => copied.push(text);
   about3Pane.navigator.clipboard.writeText = text => copied.push(text);
   try {
-    aboutMessage.document.getElementById("otherActionsCopyMessageLink").click();
+    const expected = MailUtils.constructMidUriSpec(messageId);
+    await assertCopiedToClipboard(
+      () =>
+        aboutMessage.document
+          .getElementById("otherActionsCopyMessageLink")
+          .click(),
+      expected,
+      "The header copy command should escape the Message-ID"
+    );
     about3Pane.mailContextMenu.onMailContextMenuCommand({
       target: about3Pane.document.getElementById("mailContext-copyMessageLink"),
     });
-    const expected = MailUtils.constructMidUriSpec(messageId);
     Assert.deepEqual(
       copied,
-      [expected, expected],
-      "Both copy commands should escape the Message-ID"
+      [expected],
+      "The context menu copy command should escape the Message-ID"
     );
   } finally {
     aboutMessage.gMessage = originalMessage;
     about3Pane.gViewWrapper = originalViewWrapper;
-    aboutMessage.navigator.clipboard.writeText = originalHeaderWrite;
     about3Pane.navigator.clipboard.writeText = originalContextWrite;
+    SpecialPowers.cleanupAllClipboard();
   }
 });

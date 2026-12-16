@@ -790,11 +790,6 @@ add_task(async function test_contentBaseUnescaping() {
   const copyUrlPopup = aboutMessage.document.getElementById("copyUrlPopup");
 
   MockExternalProtocolService.init();
-  let copiedText = "";
-  const originalWriteText = aboutMessage.navigator.clipboard.writeText;
-  aboutMessage.navigator.clipboard.writeText = async text => {
-    copiedText = text;
-  };
 
   for (const [contentBase, displayed] of [
     ["https://example.com/caf%C3%A9", "https://example.com/café"],
@@ -841,23 +836,23 @@ add_task(async function test_contentBaseUnescaping() {
       "pressing Enter should open the header value"
     );
 
-    EventUtils.synthesizeMouseAtCenter(
-      contentBaseBox,
-      { type: "contextmenu" },
-      aboutMessage
-    );
-    await BrowserTestUtils.waitForPopupEvent(copyUrlPopup, "shown");
-    await BrowserTestUtils.activateMenuItem(
-      copyUrlPopup.querySelector("menuitem")
-    );
-    Assert.equal(
-      copiedText,
+    await assertCopiedToClipboard(
+      async () => {
+        EventUtils.synthesizeMouseAtCenter(
+          contentBaseBox,
+          { type: "contextmenu" },
+          aboutMessage
+        );
+        await BrowserTestUtils.waitForPopupEvent(copyUrlPopup, "shown");
+        await BrowserTestUtils.activateMenuItem(
+          copyUrlPopup.querySelector("menuitem")
+        );
+      },
       contentBase,
       "the copied content base url should be the header value"
     );
   }
 
-  aboutMessage.navigator.clipboard.writeText = originalWriteText;
   MockExternalProtocolService.cleanup();
 });
 
@@ -2029,13 +2024,6 @@ add_task(async function test_copy_string_clean_value() {
 
   const subjectBox = aboutMessage.document.getElementById("expandedsubjectBox");
 
-  // Mock the clipboard to safely capture the output without OS permission errors
-  let copiedText = "";
-  const originalWriteText = aboutMessage.navigator.clipboard.writeText;
-  aboutMessage.navigator.clipboard.writeText = async text => {
-    copiedText = text;
-  };
-
   // Find the actual copy popup in the DOM
   const popup = aboutMessage.document.getElementById("copyPopup");
 
@@ -2049,16 +2037,162 @@ add_task(async function test_copy_string_clean_value() {
   aboutMessage.getSelection().removeAllRanges();
 
   // Simulate the user clicking 'Copy' to securely execute gMessageHeader.copyString
-  copyItem.click();
-
-  Assert.equal(
-    copiedText,
+  await assertCopiedToClipboard(
+    () => copyItem.click(),
     gInterestingMessage.subject,
     "The copied text should strictly match the backend subject value, with no UI labels attached"
   );
+});
 
-  // Restore the original clipboard behavior.
-  aboutMessage.navigator.clipboard.writeText = originalWriteText;
+/**
+ * Test that the copy commands of the message header context menus put the
+ * expected value on the clipboard, including the selection clipboard on
+ * platforms that support it (bug 1987095).
+ */
+add_task(async function test_header_copy_commands() {
+  await be_in_folder(folder);
+  const hdr = folder.msgDatabase.getMsgHdrForMessageID(
+    gInterestingMessage.messageId
+  );
+  await select_click_row(
+    about3Pane.gDBView.findIndexOfMsgHdr(hdr, false),
+    AccessibilityUtils
+  );
+  await wait_for_message_display_completion(window);
+
+  const doc = aboutMessage.document;
+
+  /**
+   * Open a context menu on an element and activate one of its items.
+   *
+   * @param {Element} target - The element to open the context menu on.
+   * @param {string} popupId - The id of the menupopup to wait for.
+   * @param {string} itemId - The id of the menuitem to activate.
+   */
+  async function activateContextMenuItem(target, popupId, itemId) {
+    const popup = doc.getElementById(popupId);
+    EventUtils.synthesizeMouseAtCenter(
+      target,
+      { type: "contextmenu" },
+      aboutMessage
+    );
+    await BrowserTestUtils.waitForPopupEvent(popup, "shown");
+    popup.activateItem(doc.getElementById(itemId));
+    await BrowserTestUtils.waitForPopupEvent(popup, "hidden");
+  }
+
+  // Email address popup.
+  const sender = doc.querySelector("#expandedfromBox .header-recipient");
+  await assertCopiedToClipboard(
+    () =>
+      activateContextMenuItem(
+        sender,
+        "emailAddressPopup",
+        "copyEmailAddressItem"
+      ),
+    gInterestingMessage.fromAddress,
+    "Copy Email Address"
+  );
+  await assertCopiedToClipboard(
+    () =>
+      activateContextMenuItem(
+        sender,
+        "emailAddressPopup",
+        "copyNameAndEmailAddressItem"
+      ),
+    MailServices.headerParser
+      .makeMailboxObject(
+        gInterestingMessage.fromName,
+        gInterestingMessage.fromAddress
+      )
+      .toString(),
+    "Copy Name and Email Address"
+  );
+
+  // Newsgroup popup.
+  const newsgroup = doc.querySelector(
+    "#expandednewsgroupsBox .header-newsgroup"
+  );
+  await assertCopiedToClipboard(
+    () =>
+      activateContextMenuItem(
+        newsgroup,
+        "newsgroupPopup",
+        "copyNewsgroupNameItem"
+      ),
+    "alt.test",
+    "Copy Newsgroup Name"
+  );
+  const newsgroupServer = MailUtils.constructNewsUriSpec("alt.test", null);
+  await assertCopiedToClipboard(
+    () =>
+      activateContextMenuItem(
+        newsgroup,
+        "newsgroupPopup",
+        "copyNewsgroupURLItem"
+      ),
+    newsgroupServer,
+    "Copy Newsgroup URL"
+  );
+
+  await SpecialPowers.pushPrefEnv({
+    set: [["mail.show_headers", 2]],
+  });
+  await TestUtils.waitForCondition(
+    () => doc.querySelector("#expandedmessage-idBox .header-message-id span"),
+    "message-id row should be built after the reload in all-headers mode"
+  );
+  // Message-ID popup.
+  const messageID = doc.querySelector(
+    "#expandedmessage-idBox .header-message-id span"
+  );
+  messageID.scrollIntoView({ block: "start", behavior: "instant" });
+  await assertCopiedToClipboard(
+    () =>
+      activateContextMenuItem(
+        messageID,
+        "messageIdContext",
+        "messageIdContext-copyMessageId"
+      ),
+    `<${gInterestingMessage.messageId}>`,
+    "Copy Message-ID"
+  );
+
+  // More actions menu.
+  const otherActionsPopup = doc.getElementById("otherActionsPopup");
+  const otherActionsButton = doc.getElementById("otherActionsButton");
+  otherActionsButton.scrollIntoView({ block: "start", behavior: "instant" });
+  for (const [itemId, expected] of [
+    [
+      "otherActionsCopyMessageLink",
+      MailUtils.constructMidUriSpec(gInterestingMessage.messageId),
+    ],
+    [
+      "otherActionsCopyNewsLink",
+      MailUtils.constructNewsUriSpec(
+        gInterestingMessage.messageId,
+        aboutMessage.gMessage.folder.server
+      ),
+    ],
+  ]) {
+    await assertCopiedToClipboard(
+      async () => {
+        EventUtils.synthesizeMouseAtCenter(
+          otherActionsButton,
+          {},
+          aboutMessage
+        );
+        await BrowserTestUtils.waitForPopupEvent(otherActionsPopup, "shown");
+        otherActionsPopup.activateItem(doc.getElementById(itemId));
+        await BrowserTestUtils.waitForPopupEvent(otherActionsPopup, "hidden");
+      },
+      expected,
+      itemId
+    );
+  }
+
+  SpecialPowers.cleanupAllClipboard();
+  await SpecialPowers.popPrefEnv();
 });
 
 /**
