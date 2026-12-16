@@ -172,7 +172,7 @@ NS_IMETHODIMP nsParseMailMessageState::Clear() {
   m_mozstatus.length = 0;
   m_mozstatus2.length = 0;
   m_priority.length = 0;
-  m_keywords.length = 0;
+  m_keywords = HeaderData();
   m_mdn_dnt.length = 0;
   m_return_path.length = 0;
   m_account_key.length = 0;
@@ -441,8 +441,10 @@ nsresult nsParseMailMessageState::ParseHeaders() {
           header = &m_account_key;
         else if (headerStr.EqualsLiteral("x-priority"))  // See case 'p' above.
           header = &m_priority;
+        // Our own X-Mozilla-Keys header comes first, and is blank when the
+        // message has no keywords. A later one must not take its place.
         else if (headerStr.EqualsIgnoreCase(HEADER_X_MOZILLA_KEYWORDS) &&
-                 !m_keywords.length)
+                 !m_keywords.value)
           header = &m_keywords;
         break;
     }

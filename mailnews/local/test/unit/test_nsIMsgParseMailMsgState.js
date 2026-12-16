@@ -18,6 +18,7 @@ add_task(async function run_the_test() {
   test_ignore_mozilla_headers();
   await test_bare_cr_does_not_end_header();
   await test_bare_cr_line_does_not_end_headers();
+  test_blank_keywords_header_first();
 });
 
 async function test_parse_headers_without_crash(eml) {
@@ -187,5 +188,17 @@ async function test_bare_cr_line_does_not_end_headers() {
     parser.newMsgHdr.author,
     "Attacker <a@attacker.example>",
     "author should be the From after the bare CR line"
+  );
+}
+
+function test_blank_keywords_header_first() {
+  const hdr = parseMessageHeaders(
+    [`X-Mozilla-Keys: ${" ".repeat(80)}`, "X-Mozilla-Keys: $label1 sender-tag"],
+    false
+  );
+  Assert.equal(
+    hdr.getStringProperty("keywords"),
+    "",
+    "a blank first X-Mozilla-Keys header should not be replaced by a later one"
   );
 }

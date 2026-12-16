@@ -1729,7 +1729,8 @@ nsMsgLocalMailFolder::CopyFileMessage(nsIFile* aFile, nsIMsgDBHdr* msgToReplace,
           // early enough for the message store to find.
           bool usable = true;
           int64_t valueOffset = 0;
-          // The first non-empty value, which is the one a reparse uses.
+          // The value a reparse uses: the first non-empty one for the flags,
+          // the first one for the keywords.
           nsAutoCString value;
         };
         XMozillaHeader status, status2, keys;
@@ -1743,7 +1744,7 @@ nsMsgLocalMailFolder::CopyFileMessage(nsIFile* aFile, nsIMsgDBHdr* msgToReplace,
                           (!digits || (raw.Length() == digits &&
                                        MsgIsHex(raw.BeginReading(), digits)));
           found.valueOffset = hdr.pos + hdr.rawValOffset;
-          if (found.value.IsEmpty()) {
+          if (found.count == 1 || (digits && found.value.IsEmpty())) {
             found.value = hdr.Value(data);
             found.value.Trim(" \t\r\n");
           }

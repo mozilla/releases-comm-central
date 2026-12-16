@@ -6,7 +6,8 @@
  * X-Mozilla-Status header in the file, but still honours it when the caller
  * asks for it. Also tests that the flag stays that way after the folder
  * summary is rebuilt from the message store, including for files with
- * crafted X-Mozilla-Status headers, and that tags survive a rebuild too.
+ * crafted X-Mozilla-Status headers, and that tags set or removed after the
+ * copy survive a rebuild too.
  */
 
 const { NetUtil } = ChromeUtils.importESModule(
@@ -207,4 +208,41 @@ add_task(async function test_tagsSurviveRebuild() {
     ["$label1", "$label2"],
     "Tags from the file and tags set later should be kept after a rebuild"
   );
+});
+
+// Only the first X-Mozilla-Keys header counts, even when it is blank, and tags
+// removed after the copy should stay removed after a rebuild.
+add_task(async function test_firstKeywordsHeaderUsed() {
+  const inbox = localAccountUtils.inboxFolder;
+  const blankFirst = await copyFile(
+    Ci.nsMsgMessageFlags.Read,
+    await writeMessageFile(
+      "blankkeys.eml",
+      "X-Mozilla-Keys: \r\nX-Mozilla-Keys: $label1\r\n" + MESSAGE
+    )
+  );
+  const removed = await copyFile(
+    Ci.nsMsgMessageFlags.Read,
+    await writeMessageFile(
+      "removedkeys.eml",
+      "x-mozilla-keys: $label1\r\n" + MESSAGE
+    )
+  );
+  inbox.removeKeywordsFromMessages([removed], "$label1");
+  const tokens = [blankFirst.storeToken, removed.storeToken];
+  Assert.equal(
+    blankFirst.getStringProperty("keywords"),
+    "",
+    "A later X-Mozilla-Keys header should not set tags"
+  );
+
+  await rebuildSummary(inbox);
+
+  for (const token of tokens) {
+    Assert.equal(
+      getMsgHdrByToken(inbox, token).getStringProperty("keywords"),
+      "",
+      "No tags should be set after a rebuild"
+    );
+  }
 });

@@ -124,6 +124,8 @@ support-files = [
   "data/bug500479-invalid-header.eml",
 ]
 
+["test_imapKeywordsHeader.js"]
+
 ["test_imapLongLine.js"]
 
 ["test_imapMailboxNameRoundTrip.js"]
