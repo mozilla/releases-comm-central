@@ -794,6 +794,9 @@ add_task(async function testSpacesToolbarContextMenu() {
   );
   await assertMailShown(newMailWindow);
 
+  // Return focus to the main window before using its Spaces Toolbar.
+  await SimpleTest.promiseFocus(window);
+
   // -- Test opening different tabs that belong to the settings space --
 
   const settingsButton = document.getElementById("settingsButton");
