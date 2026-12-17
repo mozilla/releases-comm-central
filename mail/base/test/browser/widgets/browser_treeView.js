@@ -2115,6 +2115,161 @@ async function subtestScrollWhenExpandCollapse() {
 }
 
 /**
+ * Checks the `scrollExpandedRowIntoView` function. This test has a list with
+ * five groups. Groups 0, 2 and 4 are small enough to fit on the screen, but
+ * groups 1 and 3 are not. We're testing what happens when we scroll down or
+ * up to various rows in each group.
+ */
+add_task(async function testScrollExpandedRowIntoView() {
+  await runTestInSandbox(subtestScrollExpandedRowIntoView, "scroll2");
+});
+
+async function subtestScrollExpandedRowIntoView() {
+  async function checkFirstVisibleRow(id) {
+    await new Promise(resolve => content.requestAnimationFrame(resolve));
+    Assert.equal(list.getFirstVisibleIndex(), id, "the first visible row");
+  }
+
+  async function checkLastVisibleRow(id) {
+    await new Promise(resolve => content.requestAnimationFrame(resolve));
+    Assert.equal(list.getLastVisibleIndex(), id, "the last visible row");
+  }
+
+  const doc = content.document;
+  const list = doc.getElementById("testTree");
+
+  // Expand all of the groups. Expansion is not the point here.
+  for (const i of [4, 3, 2, 1, 0]) {
+    list.expandRowAtIndex(i);
+  }
+  await new Promise(resolve => content.requestAnimationFrame(resolve));
+
+  const roots = list.view._rowMap.map(r => ({
+    index: list.view.indexOf(r),
+    count: r.children.length,
+  }));
+
+  async function scrollTo(rootIndex, childIndex) {
+    const root = roots[rootIndex];
+    if (Math.sign(childIndex) == -1) {
+      childIndex += root.count + 1;
+    }
+    info(`scrolling to ${rootIndex}, ${childIndex}`);
+
+    // Save the scroll position from before we select a new row.
+    const visibleTop = list.scrollTop;
+    list.selectedIndex = root.index + childIndex;
+    list.scrollExpandedRowIntoView(
+      list.selectedIndex,
+      root.count,
+      false,
+      root.index,
+      visibleTop
+    );
+  }
+
+  // Scroll down to the last row in each group. It should be the last visible
+  // row (except group 0, which is already visible).
+
+  await scrollTo(0, -1);
+  await checkFirstVisibleRow(0);
+
+  for (const i of [1, 2, 3, 4]) {
+    await scrollTo(i, -1);
+    await checkLastVisibleRow(roots[i].index + roots[i].count);
+  }
+
+  // Scroll up to the last row in each group. If the whole group fits, it
+  // should begin at the first visible row. Otherwise the last group row
+  // should be the last visible row.
+
+  await scrollTo(3, -1);
+  await checkLastVisibleRow(roots[3].index + roots[3].count);
+
+  await scrollTo(2, -1);
+  await checkFirstVisibleRow(roots[2].index);
+
+  await scrollTo(1, -1);
+  await checkLastVisibleRow(roots[1].index + roots[1].count);
+
+  await scrollTo(0, -1);
+  await checkFirstVisibleRow(roots[0].index);
+
+  // Scroll down to the first row in each group. If the whole group fits, it
+  // should end at the last visible row. Otherwise the group should begin at
+  // the first visible row.
+
+  await scrollTo(1, 0);
+  await checkFirstVisibleRow(roots[1].index);
+
+  await scrollTo(2, 0);
+  await checkLastVisibleRow(roots[2].index + roots[2].count);
+
+  await scrollTo(3, 0);
+  await checkFirstVisibleRow(roots[3].index);
+
+  await scrollTo(4, 0);
+  await checkLastVisibleRow(roots[4].index + roots[4].count);
+
+  // Scroll up to the first row in each group. It should be the first visible
+  // row.
+
+  for (const i of [3, 2, 1, 0]) {
+    await scrollTo(i, 0);
+    await checkFirstVisibleRow(roots[i].index);
+  }
+
+  // Scroll down to a row near the top of each group. If the whole group fits,
+  // it should end at the last visible row. Otherwise the group should begin
+  // at the root row.
+
+  await scrollTo(1, 2);
+  await checkFirstVisibleRow(roots[1].index);
+
+  await scrollTo(2, 2);
+  await checkLastVisibleRow(roots[2].index + roots[2].count);
+
+  await scrollTo(3, 2);
+  await checkFirstVisibleRow(roots[3].index);
+
+  await scrollTo(4, 2);
+  await checkLastVisibleRow(roots[4].index + roots[4].count);
+
+  // Scroll up to a row near the top of each group. If the whole group fits,
+  // it should begin at the first visible row. Otherwise the group should
+  // begin at the root row and the selected row should be visible.
+
+  for (const i of [3, 2, 1, 0]) {
+    await scrollTo(i, 2);
+    await checkFirstVisibleRow(roots[i].index);
+  }
+
+  // Scroll down to a row near the bottom of each group. The group should end
+  // at the last visible row. For the small groups, this is the same as above.
+
+  for (const i of [1, 2, 3, 4]) {
+    await scrollTo(i, -2);
+    await checkLastVisibleRow(roots[i].index + roots[i].count);
+  }
+
+  // Scroll up to a row near the bottom of each group. If the whole group fits,
+  // it should begin at the first visible row. Otherwise the group should end
+  // at the selected row. For the small groups, this is the same as above.
+
+  await scrollTo(3, -2);
+  await checkLastVisibleRow(roots[3].index + roots[3].count - 1);
+
+  await scrollTo(2, -2);
+  await checkFirstVisibleRow(roots[2].index);
+
+  await scrollTo(1, -2);
+  await checkLastVisibleRow(roots[1].index + roots[1].count - 1);
+
+  await scrollTo(0, -2);
+  await checkFirstVisibleRow(roots[0].index);
+}
+
+/**
  * Checks that expanding and collapsing all top-level rows works.
  */
 add_task(async function testExpandCollapseAll() {

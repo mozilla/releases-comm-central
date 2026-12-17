@@ -141,20 +141,40 @@ function selectNextOrPrevious(delta, match, container, wrap = false) {
     return false;
   }
 
-  const { index, addedRows, threadRootIndex } = next;
-  if (index < 0 || index >= window.gDBView.rowCount) {
+  let { index, addedRows, threadRootIndex } = next;
+  if (index < 0 || index >= dbView.rowCount) {
     return false;
   }
 
   if (window.threadTree) {
+    // Save the scroll position from before we select a new row.
+    const visibleTop = window.threadTree.scrollTop;
     window.threadTree.selectedIndex = index;
+
+    if (threadRootIndex === undefined) {
+      // We need to find the index of the thread root and size of the thread
+      // so that scrollExpandedRowIntoView works properly.
+      // TODO: Once the view is a TreeDataAdapter, use the more performant
+      // methods available there.
+      let parentIndex = index;
+      do {
+        threadRootIndex = parentIndex;
+        parentIndex = dbView.getParentIndex(threadRootIndex);
+      } while (parentIndex != -1);
+      let nextIndex = threadRootIndex + 1;
+      while (nextIndex < dbView.rowCount && dbView.getLevel(nextIndex) > 0) {
+        nextIndex++;
+      }
+      addedRows = nextIndex - threadRootIndex - 1;
+    }
 
     // Scroll the thread to the most reasonable position.
     window.threadTree.scrollExpandedRowIntoView(
       index,
       addedRows,
       false,
-      threadRootIndex
+      threadRootIndex,
+      visibleTop
     );
     // Focus the thread tree, unless the message pane has focus.
     if (

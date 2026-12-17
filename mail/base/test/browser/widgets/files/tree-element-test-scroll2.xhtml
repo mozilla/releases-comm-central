@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+  <meta charset="utf-8" />
+  <title>Test for the tree-view custom element</title>
+  <link rel="stylesheet" href="chrome://messenger/skin/shared/tree-listbox.css" />
+  <style>
+    .tree-view-scrollable-container {
+      height: 225px; /* 7.5 rows */
+      scroll-behavior: unset;
+    }
+
+    tr[is="test-row"] td > div {
+      display: flex;
+      align-items: center;
+    }
+
+    button.twisty {
+      width: 1em;
+      height: 1em;
+    }
+
+    tr[is="test-row"]:not(.children) button.twisty {
+      visibility: hidden;
+    }
+
+    tr[is="test-row"].children button.twisty {
+      background-color: green;
+    }
+
+    tr[is="test-row"].children.collapsed button.twisty {
+      background-color: red;
+    }
+
+    tr[is="test-row"].selected {
+      background-color: rebeccapurple;
+      color: white;
+    }
+
+    tr[is="test-row"].current {
+      outline: 2px orange dashed;
+    }
+  </style>
+  <script type="module" src="tree-element-test-scroll2.mjs"></script>
+</head>
+<body>
+  <tree-view id="testTree"/>
+</body>
+</html>

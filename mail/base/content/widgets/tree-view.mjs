@@ -1300,35 +1300,59 @@ export class BaseTreeView extends HTMLElement {
   }
 
   /**
-   * Scroll the row at `index` to the most reasonable position after
-   * `expandRowAtIndex(index)` has been called.
+   * Scrolls to show rows of an expanded branch.
+   * Keeps the row at `index` visible.
    *
-   * @param {integer} index
-   * @param {integer} addedRows - the number of rows that were added by
-   *   `expandRowAtIndex(index)`
-   * @param {boolean} [dummyScrollNeeded=false] - this may be necessary in
-   *   certain cases.
-   * @param {integer} [firstIndex=index] - the index of the first row of the
-   *   expanded branch.
+   * @param {integer} index - The index of the row to keep visible.
+   * @param {integer} rowCount - The number of rows in the expanded branch,
+   *   not including the root row.
+   * @param {boolean} [dummyScrollNeeded=false] - Reset the scroll destination
+   *   before scrolling to reveal rows at the end of the branch.
+   * @param {integer} [rootIndex=index] - The index of the root row in the
+   *   branch.
+   * @param {integer} [visibleTop=this.scrollTop] - The scroll position to use
+   *   when calculating if we need to scroll (or the current scroll position
+   *   if not given). This can be used if something else might cause
+   *   scrolling immediately before calling this function.
    */
   scrollExpandedRowIntoView(
     index,
-    addedRows,
+    rowCount,
     dummyScrollNeeded = false,
-    firstIndex = index
+    rootIndex = index,
+    visibleTop = this.scrollTop
   ) {
     const rowHeight = this._rowElementClass.ROW_HEIGHT;
     const visibleHeight = this.#calculateVisibleHeight();
+    const visibleBottom = visibleTop + visibleHeight;
+
+    const topOfFirstRow = rowHeight * rootIndex;
+    const topOfRow = rowHeight * index;
+    const bottomOfRow = topOfRow + rowHeight;
     const bottomOfLastRow =
       rowHeight *
         (index +
           Math.min(
-            addedRows - index + firstIndex,
+            rowCount - index + rootIndex,
             this._calculateVisibleRowCount() - 1
           )) +
       rowHeight;
-    const topOfFirstRow = rowHeight * index;
-    if (bottomOfLastRow > this.scrollTop + visibleHeight) {
+
+    // The position we will scroll to at the end of the function.
+    let newScrollTop;
+
+    if (
+      topOfRow >= visibleTop &&
+      bottomOfRow <= visibleBottom &&
+      topOfFirstRow <= visibleTop &&
+      bottomOfLastRow >= visibleBottom
+    ) {
+      // The row is visible and the branch doesn't fit, do nothing.
+      return;
+    }
+
+    if (topOfRow >= visibleTop && bottomOfLastRow > visibleBottom) {
+      // We need to scroll down.
       if (dummyScrollNeeded) {
         // Expanding a thread near the bottom of the view right
         // after collapsing results in the exact same scrolling
@@ -1337,10 +1361,23 @@ export class BaseTreeView extends HTMLElement {
         // So we reset it by doing a dummy scroll before.
         this.scrollTo({ top: 0 });
       }
-      this.scrollTo({
-        top: Math.min(topOfFirstRow, bottomOfLastRow - visibleHeight),
-        behavior: "auto",
-      });
+
+      // Scroll so the bottom row is at the bottom, but keep the root row and the
+      // selected row visible. If they don't both fit, scroll no further than the
+      // selected row at the top.
+      newScrollTop = Math.min(
+        bottomOfLastRow - visibleHeight,
+        bottomOfRow - topOfFirstRow <= visibleHeight ? topOfFirstRow : topOfRow
+      );
+    } else if (topOfFirstRow < visibleTop) {
+      // We need to scroll up. Scroll so both the top row and the selected row
+      // are visible. If that's not possible, scroll so the selected row is at
+      // the bottom.
+      newScrollTop = Math.max(topOfFirstRow, bottomOfRow - visibleHeight);
+    }
+
+    if (newScrollTop !== undefined) {
+      this.scrollTo({ top: newScrollTop, behavior: "auto" });
     }
   }
 
