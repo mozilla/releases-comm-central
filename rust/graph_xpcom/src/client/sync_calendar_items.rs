@@ -56,6 +56,7 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                     EventSelection::End,
                     EventSelection::Attendees,
                     EventSelection::Body,
+                    EventSelection::IsAllDay,
                 ];
                 let base_url = client.base_api_url()?;
                 let mut request = events::delta::Get::new(
@@ -171,6 +172,8 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
 
                         let description = EventDescription::new(body_content, body_type);
 
+                        let is_all_day = event.is_all_day.flatten().unwrap_or(false);
+
                         self.listener.on_event_present(CalendarEventData {
                             id,
                             title,
@@ -184,6 +187,7 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                                 .time_zone
                                 .flatten()
                                 .unwrap_or_else(|| "UTC".to_string()),
+                            is_all_day,
                             attendee_email_addresses,
                             attendee_common_names,
                             attendee_response_statuses,

@@ -31,6 +31,7 @@ struct DoCreateCalendarEvent {
     start_timezone: String,
     end_date_time: String,
     end_timezone: String,
+    is_all_day: bool,
     description: RefPtr<EventDescription>,
 }
 
@@ -66,6 +67,7 @@ impl<ServerT: ServerType> DoOperation<XpComGraphClient<ServerT>, XpComGraphError
                 time_zone: notnull!(self.end_timezone.clone()),
             }),
             body: Some(body),
+            is_all_day: notnull!(self.is_all_day),
             ..Default::default()
         };
 
@@ -111,6 +113,7 @@ impl<ServerT: ServerType> XpComGraphClient<ServerT> {
         start_timezone: String,
         end_date_time: String,
         end_timezone: String,
+        is_all_day: bool,
         description: RefPtr<EventDescription>,
         listener: SafeExchangeSimpleOperationListener,
     ) {
@@ -121,6 +124,7 @@ impl<ServerT: ServerType> XpComGraphClient<ServerT> {
             start_timezone,
             end_date_time,
             end_timezone,
+            is_all_day,
             description,
         };
         operation.handle_operation(&self, &listener).await;

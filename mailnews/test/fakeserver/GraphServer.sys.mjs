@@ -583,10 +583,7 @@ export class GraphServer extends MockServer {
       case "POST":
         if ((pathMatch = /\/calendars\/([0-9a-zA-Z=]+)/.exec(operationPath))) {
           const calendarId = pathMatch[1];
-          responseJsonObject = this.#createCalendarEvent(
-            calendarId,
-            requestBody
-          );
+          return this.#createCalendarEvent(calendarId, requestBody);
         } else if (operationPath === "/messages") {
           responseJsonObject = this.#createMessage(requestBody);
         } else if (
@@ -1315,23 +1312,40 @@ export class GraphServer extends MockServer {
   #createCalendarEvent(calendarId, requestBody) {
     const parsedReq = JSON.parse(requestBody);
 
+    // The graph documentation states that for all-day/multi-day events, the
+    // start and end time must be set to midnight in the same time zone.
+    if (
+      parsedReq.isAllDay &&
+      (!isMidnightDate(parsedReq.start.dateTime) ||
+        !isMidnightDate(parsedReq.end.dateTime) ||
+        parsedReq.start.timeZone != parsedReq.end.timeZone)
+    ) {
+      return new HttpResponseData(400, "Bad Request", "");
+    }
+
     const newEvent = new GraphCalendarEvent(
       `create-event-${this.#calendarEventsById.size}`,
       parsedReq.subject,
       {
         dateTime: parsedReq.start.dateTime,
-        timeZone: parsedReq.start.timezone,
+        timeZone: parsedReq.start.timeZone,
       },
-      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timezone },
+      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timeZone },
       // Current tests don't rely on attendees being properly persisted on the
       // server, but we'll probably want to revisit this in the future.
       [],
       new GraphCalendarBody(parsedReq.body.content, parsedReq.body.contentType)
     );
 
+    newEvent.isAllDay = parsedReq.isAllDay;
+
     this.addCalendarEvent(calendarId, newEvent);
 
-    return newEvent.toJSON();
+    return new HttpResponseData(
+      201,
+      "Created",
+      JSON.stringify(newEvent.toJSON())
+    );
   }
 
   get #apparentEndpoint() {
@@ -1430,4 +1444,23 @@ function syntheticRecipientsToGraph(recipients) {
     const recipient = new EmailAddress(recipientArray[0], recipientArray[1]);
     return { emailAddress: recipient.toJSON() };
   });
+}
+
+/**
+ * Return true if, and only if a string represents a date.
+ *
+ * @param {string} s
+ * @returns {boolean}
+ */
+function isMidnightDate(s) {
+  const date = new Date(s);
+  if (
+    isNaN(date.valueOf()) ||
+    date.getUTCHours() != 0 ||
+    date.getUTCMinutes() != 0 ||
+    date.getUTCSeconds() != 0
+  ) {
+    return false;
+  }
+  return true;
 }

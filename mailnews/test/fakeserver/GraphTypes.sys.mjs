@@ -200,6 +200,8 @@ export class GraphCalendarEvent {
     this.endDateTime = endDateTime;
     this.attendees = attendees;
     this.body = body;
+
+    this.isAllDay = false;
   }
 
   toJSON() {
@@ -209,6 +211,7 @@ export class GraphCalendarEvent {
       subject: this.subject,
       start: this.startDateTime,
       end: this.endDateTime,
+      isAllDay: this.isAllDay,
       attendees: this.attendees.map(x => x.toJSON()),
       body: this.body.toJSON(),
     };

@@ -22,10 +22,11 @@ ChromeUtils.defineLazyGetter(lazy, "log", () => {
  * @param {string} value - The Graph `dateTime` value.
  * @param {string} timeZone - A time zone recognized by the calendar time zone
  *   service, such as a Windows or IANA identifier.
+ * @param {boolean} isAllDay - Whether or not the event is an all day event.
  * @returns {calIDateTime} The parsed date and time.
  * @throws {Components.Exception} If the date or time zone is unsupported.
  */
-function graphDateTime(value, timeZone) {
+function graphDateTime(value, timeZone, isAllDay) {
   const zone = cal.timezoneService.getTimezone(timeZone);
   // Accept YYYY-MM-DDTHH:mm:ss, optional fractional seconds, and an optional
   // Z or numeric offset. The parser drops fractional seconds.
@@ -37,8 +38,14 @@ function graphDateTime(value, timeZone) {
   }
   const date = cal.dtz.fromRFC3339(value, zone);
   if (!date) {
-    throw new Components.Exception("Invalid Graph date", Cr.NS_ERROR_INVALID_ARG);
+    throw new Components.Exception(`Invalid Graph date: ${value}`, Cr.NS_ERROR_INVALID_ARG);
   }
+
+  date.isDate = isAllDay;
+  if (date.isDate) {
+    date.timezone = cal.dtz.floating;
+  }
+
   return date;
 }
 
@@ -267,6 +274,28 @@ export class GraphCalendar extends cal.provider.BaseClass {
       .getClient("graph", this.location, this.username)
       .QueryInterface(Ci.IGraphCalendarClient);
     const listener = new EventCreateListener();
+
+    // We represent time zone values for all day events internally as
+    // "floating", so we'll just put them in the local time zone for Graph.
+    // Additionally, according to
+    // https://learn.microsoft.com/en-us/graph/api/resources/event?view=graph-rest-1.0#properties
+    // Graph requires "start, and endtime must be set to midnight and be in the
+    // same time zone." Note that Graph also accepts a simple date string for
+    // all day events, which is what toString will return for an all day date
+    // time.
+    if (item.startDate.isDate || item.endDate.isDate) {
+      // Setting isDate automatically sets H:M:S to 0:0:0.
+      item.startDate.isDate = item.endDate.isDate = true;
+      // If it results in a less than one day event, make it a
+      // single day event.
+      if (item.endDate.compare(item.startDate) <= 0) {
+        const endDate = item.startDate.clone();
+        endDate.day += 1;
+        item.endDate = endDate;
+      }
+      item.startDate.timezone = item.endDate.timezone = cal.dtz.defaultTimezone;
+    }
+
     client.createCalendarEvent(
       this.id,
       item.title,
@@ -274,6 +303,7 @@ export class GraphCalendar extends cal.provider.BaseClass {
       item.startDate.timezone.toString(),
       item.endDate.toString(),
       item.endDate.timezone.toString(),
+      item.startDate.isDate,
       new GraphEventDescription(item.descriptionHTML),
       listener
     );
@@ -466,6 +496,7 @@ class EventSyncListener extends cal.data.OperationGroup {
    * @param {string} endDateTime
    * @param {string} startTimeZone
    * @param {string} endTimeZone
+   * @param {boolean} isAllDay
    * @param {string[]} attendeeEmailAddresses
    * @param {string[]} attendeeCommonNames
    * @param {string[]} attendeeResponseStatuses
@@ -479,6 +510,7 @@ class EventSyncListener extends cal.data.OperationGroup {
     endDateTime,
     startTimeZone,
     endTimeZone,
+    isAllDay,
     attendeeEmailAddresses,
     attendeeCommonNames,
     attendeeResponseStatuses,
@@ -490,8 +522,8 @@ class EventSyncListener extends cal.data.OperationGroup {
       const newEvent = oldEvent?.clone() ?? new CalEvent();
       newEvent.id = id;
       newEvent.title = title;
-      newEvent.startDate = graphDateTime(startDateTime, startTimeZone);
-      newEvent.endDate = graphDateTime(endDateTime, endTimeZone);
+      newEvent.startDate = graphDateTime(startDateTime, startTimeZone, isAllDay);
+      newEvent.endDate = graphDateTime(endDateTime, endTimeZone, isAllDay);
 
       if (
         ![attendeeCommonNames, attendeeResponseStatuses, attendeeTypes].every(

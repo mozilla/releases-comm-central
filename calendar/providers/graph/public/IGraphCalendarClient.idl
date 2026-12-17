@@ -47,6 +47,7 @@ interface IGraphCalendarClient : nsISupports
         in AUTF8String startTimezone,
         in AUTF8String endDateTime,
         in AUTF8String endTimeZone,
+        in boolean isAllDay,
         in IGraphEventDescription description,
         in IExchangeSimpleOperationListener listener);
 };
@@ -96,6 +97,7 @@ interface IGraphCalendarEventListener : nsISupports {
       in AUTF8String endDateTime,
       in AUTF8String startTimeZone,
       in AUTF8String endTimeZone,
+      in boolean isAllDay,
       in Array<AUTF8String> attendeeEmailAddresses,
       in Array<AUTF8String> attendeeCommonNames,
       in Array<AUTF8String> attendeeResponseStatuses,

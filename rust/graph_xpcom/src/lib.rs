@@ -636,6 +636,7 @@ impl XpcomGraphBridge {
         start_timezone: *const nsACString,
         end_date_time: *const nsACString,
         end_timezone: *const nsACString,
+        is_all_day: bool,
         description: *const IGraphEventDescription,
         listener: *const IExchangeSimpleOperationListener
     ));
@@ -647,6 +648,7 @@ impl XpcomGraphBridge {
         start_timezone: &nsACString,
         end_date_time: &nsACString,
         end_timezone: &nsACString,
+        is_all_day: bool,
         description: &IGraphEventDescription,
         listener: &IExchangeSimpleOperationListener,
     ) -> Result<(), nsresult> {
@@ -664,6 +666,7 @@ impl XpcomGraphBridge {
                 start_timezone.to_string(),
                 end_date_time.to_string(),
                 end_timezone.to_string(),
+                is_all_day,
                 description,
                 listener,
             ),
