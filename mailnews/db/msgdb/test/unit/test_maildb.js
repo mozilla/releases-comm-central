@@ -36,6 +36,25 @@ add_task(function test_db_open() {
 });
 
 /*
+ * Check that the list of new messages stays in ascending key order, whatever
+ * order the keys are added in, and holds each key once.
+ */
+add_task(function test_new_list_order() {
+  localAccountUtils.loadLocalMailAccount();
+  const db = localAccountUtils.inboxFolder.msgDatabase;
+  Assert.ok(!db.hasNew());
+  for (const key of [5, 7, 7, 3, 9, 1, 5, 8]) {
+    db.addToNewList(key);
+  }
+  Assert.ok(db.hasNew());
+  Assert.deepEqual(db.getNewList(), [1, 3, 5, 7, 8, 9]);
+  Assert.equal(db.firstNew, 1);
+  db.clearNewList(true);
+  Assert.deepEqual(db.getNewList(), []);
+  localAccountUtils.clearAll();
+});
+
+/*
  * Check that nsIMsgDatabase.deleteMessages() does what it says.
  */
 add_task(function test_deletion() {

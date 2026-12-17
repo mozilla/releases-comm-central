@@ -97,13 +97,10 @@ nsresult nsMsgThread::InitCachedValues() {
     err = m_mdbDB->HasNew(&hasNew);
     NS_ENSURE_SUCCESS(err, err);
     if (hasNew) {
-      nsTArray<nsMsgKey> newKeys;
-      m_mdbDB->GetNewList(newKeys);
-
       for (uint32_t childIndex = 0; childIndex < m_numChildren; childIndex++) {
         nsMsgKey key;
         err = GetChildKeyAt(childIndex, &key);
-        if (NS_SUCCEEDED(err) && newKeys.ContainsSorted(key)) {
+        if (NS_SUCCEEDED(err) && m_mdbDB->IsKeyNew(key)) {
           MarkChildNew(true);
         }
       }

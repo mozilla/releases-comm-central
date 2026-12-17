@@ -910,6 +910,7 @@ NS_IMETHODIMP PerFolderDatabase::ClearNewList(bool aNotify) {
   return NS_OK;
 }
 NS_IMETHODIMP PerFolderDatabase::AddToNewList(nsMsgKey aKey) {
+  // TODO: Keep mNewList sorted, as nsMsgDatabase does for Mork.
   if (!mNewList.Contains(aKey)) {
     mNewList.AppendElement(aKey);
   }
