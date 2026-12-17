@@ -155,17 +155,38 @@ bool nsMsgMdnGenerator::ProcessSendMode() {
     m_identity->GetEmail(m_email);
     if (m_email.IsEmpty()) return m_reallySendMdn;
 
-    const char* accountDomain = strchr(m_email.get(), '@');
+    const char* accountDomain = strrchr(m_email.get(), '@');
     if (!accountDomain) return m_reallySendMdn;
 
-    if (MailAddrMatch(m_email.get(), m_dntRrt.get())) {
+    nsTArray<nsString> dntEmails;
+    ExtractEmails(EncodedHeader(m_dntRrt), dntEmails);
+    NS_ConvertUTF8toUTF16 email(m_email);
+    bool onlySelf = !dntEmails.IsEmpty();
+    for (const nsString& dntEmail : dntEmails) {
+      if (!dntEmail.Equals(email, nsCaseInsensitiveStringComparator)) {
+        onlySelf = false;
+        break;
+      }
+    }
+    if (onlySelf) {
       // return address is self, don't send
       return false;
     }
 
     // *** fix me see Bug 132504 for more information
     // *** what if the message has been filtered to different account
-    if (!PL_strcasestr(m_dntRrt.get(), accountDomain)) {
+    NS_ConvertUTF8toUTF16 domain(accountDomain);
+    bool outsideDomain = dntEmails.IsEmpty();
+    for (const nsString& dntEmail : dntEmails) {
+      int32_t at = dntEmail.RFindChar('@');
+      if (at == kNotFound ||
+          !Substring(dntEmail, at)
+               .Equals(domain, nsCaseInsensitiveStringComparator)) {
+        outsideDomain = true;
+        break;
+      }
+    }
+    if (outsideDomain) {
       miscState |= MDN_OUTSIDE_DOMAIN;
     }
     if (NotInToOrCc()) miscState |= MDN_NOT_IN_TO_CC;
@@ -246,41 +267,6 @@ bool nsMsgMdnGenerator::ProcessSendMode() {
   return m_reallySendMdn;
 }
 
-bool nsMsgMdnGenerator::MailAddrMatch(const char* addr1, const char* addr2) {
-  // Comparing two email addresses returns true if matched; local/account
-  // part comparison is case sensitive; domain part comparison is case
-  // insensitive
-  bool isMatched = true;
-  const char *atSign1 = nullptr, *atSign2 = nullptr;
-  const char *lt = nullptr, *local1 = nullptr, *local2 = nullptr;
-  const char *end1 = nullptr, *end2 = nullptr;
-
-  if (!addr1 || !addr2) return false;
-
-  lt = strchr(addr1, '<');
-  local1 = !lt ? addr1 : lt + 1;
-  lt = strchr(addr2, '<');
-  local2 = !lt ? addr2 : lt + 1;
-  end1 = strchr(local1, '>');
-  if (!end1) end1 = addr1 + strlen(addr1);
-  end2 = strchr(local2, '>');
-  if (!end2) end2 = addr2 + strlen(addr2);
-  atSign1 = strchr(local1, '@');
-  atSign2 = strchr(local2, '@');
-  if (!atSign1 || !atSign2  // ill formed addr spec
-      || (atSign1 - local1) != (atSign2 - local2)) {
-    isMatched = false;
-  } else if (strncmp(local1, local2, (atSign1 - local1))) {
-    // case sensitive compare for local part
-    isMatched = false;
-  } else if ((end1 - atSign1) != (end2 - atSign2) ||
-             PL_strncasecmp(atSign1, atSign2, (end1 - atSign1))) {
-    // case insensitive compare for domain part
-    isMatched = false;
-  }
-  return isMatched;
-}
-
 bool nsMsgMdnGenerator::NotInToOrCc() {
   nsCString reply_to;
   nsCString to;
@@ -318,11 +304,27 @@ bool nsMsgMdnGenerator::ValidateReturnPath() {
 
   nsCString returnPath;
   m_headers->ExtractHeader(HEADER_RETURN_PATH, false, returnPath);
-  if (returnPath.IsEmpty()) {
+  nsTArray<nsString> returnPathEmails;
+  ExtractEmails(EncodedHeader(returnPath), returnPathEmails);
+  nsTArray<nsString> dntEmails;
+  ExtractEmails(EncodedHeader(m_dntRrt), dntEmails);
+  if (returnPathEmails.Length() != 1 || dntEmails.IsEmpty()) {
     m_autoSend = false;
     return m_reallySendMdn;
   }
-  m_autoSend = MailAddrMatch(returnPath.get(), m_dntRrt.get());
+
+  // RFC 8098 section 2.1: don't send automatically if any requested recipient
+  // differs from the Return-Path address.
+  // Compare the whole address case-insensitively for consistency with address
+  // matching elsewhere.
+  for (const nsString& dntEmail : dntEmails) {
+    if (dntEmail.IsEmpty() ||
+        !dntEmail.Equals(returnPathEmails[0],
+                         nsCaseInsensitiveStringComparator)) {
+      m_autoSend = false;
+      break;
+    }
+  }
   return m_reallySendMdn;
 }
 

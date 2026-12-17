@@ -5,6 +5,8 @@ head = "head_mdn.js"
 
 ["test_askuser.js"]
 
+["test_dntValidation.js"]
+
 ["test_mdnFlags.js"]
 
 ["test_notInToCc.js"]

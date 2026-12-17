@@ -37,7 +37,6 @@ class nsMsgMdnGenerator : public nsIMsgMdnGenerator,
   bool ProcessSendMode();  // must called prior ValidateReturnPath
   bool ValidateReturnPath();
   bool NotInToOrCc();
-  bool MailAddrMatch(const char* addr1, const char* addr2);
 
   nsresult StoreMDNSentFlag(nsIMsgFolder* folder, nsMsgKey key);
   nsresult ClearMDNNeededFlag(nsIMsgFolder* folder, nsMsgKey key);
