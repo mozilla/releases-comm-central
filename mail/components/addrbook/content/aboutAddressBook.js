@@ -1589,6 +1589,7 @@ var cardsPane = {
     this.table.addEventListener("columns-changed", this);
     this.table.addEventListener("sort-changed", this);
     this.table.addEventListener("column-resized", this);
+    this.table.addEventListener("restore-columns", this);
     this.cardsList.addEventListener("select", this);
     this.cardsList.addEventListener("keydown", this);
     this.cardsList.addEventListener("dblclick", this);
@@ -1658,6 +1659,9 @@ var cardsPane = {
       case "column-resized":
         this._onColumnResized(event);
         break;
+      case "restore-columns":
+        this._onRestoreColumns(event);
+        break;
     }
   },
 
@@ -1703,6 +1707,25 @@ var cardsPane = {
         .map(c => c.id)
         .join(",")
     );
+  },
+
+  /**
+   * Restore the default columns visibility and order and save the change.
+   */
+  _onRestoreColumns() {
+    for (const column of this.COLUMNS) {
+      column.hidden = [
+        "NickName",
+        "Title",
+        "Department",
+        "Organization",
+        "addrbook",
+      ].includes(column.id);
+    }
+    this.table.setColumns(this.COLUMNS);
+    this.cardsList.reset();
+    XULStoreUtils.removeValue("addressBook", "cards", "columns");
+    XULStoreUtils.removeValue("addressBook", "columns", "widths");
   },
 
   /**
