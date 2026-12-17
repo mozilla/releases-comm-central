@@ -3,10 +3,14 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /**
- * Test DBViewWrapper against a single imap folder.  Try and test all the
- *  features we can without having a fake newsgroup.  (Some features are
- *  newsgroup specific.)
+ * Test DBViewWrapper against IMAP folders, and virtual folders that search
+ *  them.  Try and test all the features we can without having a fake newsgroup.
+ *  (Some features are newsgroup specific.)
  */
+
+var { TestUtils } = ChromeUtils.importESModule(
+  "resource://testing-common/TestUtils.sys.mjs"
+);
 
 /* import-globals-from resources/viewWrapperTestUtils.js */
 load("resources/viewWrapperTestUtils.js");
@@ -53,3 +57,83 @@ add_task(
     verify_messages_in_view(msgSet, viewWrapper);
   }
 );
+
+/**
+ * Check that a virtual folder over two IMAP folders lists each message once
+ * when it's opened after new messages arrived on the server.
+ *
+ * @param {boolean} onlineSearch - Whether the virtual folder should search on
+ *   the server, like unified folders do. The search then downloads the headers
+ *   of the new messages. Otherwise, they are downloaded before the virtual
+ *   folder is opened.
+ */
+async function subtest_new_messages_listed_once(onlineSearch) {
+  const folderHandles = [
+    await messageInjection.makeEmptyFolder(),
+    await messageInjection.makeEmptyFolder(),
+  ];
+  const folders = folderHandles.map(handle =>
+    messageInjection.getRealInjectionFolder(handle)
+  );
+  await messageInjection.makeNewSetsInFolders(folderHandles, [{ count: 6 }]);
+
+  const virtFolder = messageInjection.makeVirtualFolder(folders, {});
+  VirtualFolderHelper.wrapVirtualFolder(virtFolder).onlineSearch = onlineSearch;
+
+  const viewWrapper = make_view_wrapper();
+  const checkMessages = async (expectedCount, when) => {
+    viewWrapper.open(virtFolder);
+    await TestUtils.waitForCondition(
+      () => !viewWrapper.searching,
+      `the search should be complete ${when}`
+    );
+    const { dbView } = viewWrapper;
+    const { rowCount } = dbView.QueryInterface(Ci.nsITreeView);
+    const uris = Array.from({ length: rowCount }, (_, index) =>
+      dbView.getURIForViewIndex(index)
+    );
+    Assert.equal(
+      new Set(uris).size,
+      expectedCount,
+      `all messages should be listed ${when}`
+    );
+    Assert.equal(
+      uris.length,
+      expectedCount,
+      `each message should be listed once ${when}`
+    );
+    viewWrapper.close();
+  };
+
+  // Make sure that duplicates would have their own rows.
+  viewWrapper.open(virtFolder);
+  await TestUtils.waitForCondition(
+    () => !viewWrapper.searching,
+    "the first search should be complete"
+  );
+  viewWrapper.showUnthreaded = true;
+  await TestUtils.waitForCondition(
+    () => !viewWrapper.searching,
+    "the search should be complete after changing the view"
+  );
+  viewWrapper.close();
+
+  await checkMessages(6, "at first");
+  for (const expectedCount of [10, 14]) {
+    await messageInjection.makeNewSetsInFolders(
+      folderHandles,
+      [{ count: 4 }],
+      onlineSearch
+    );
+    await checkMessages(expectedCount, "after new messages arrived");
+    await checkMessages(expectedCount, "after opening the folder again");
+  }
+}
+
+add_task(async function test_newMessagesListedOnceWithOnlineSearch() {
+  await subtest_new_messages_listed_once(true);
+});
+
+add_task(async function test_newMessagesListedOnceWithOfflineSearch() {
+  await subtest_new_messages_listed_once(false);
+});

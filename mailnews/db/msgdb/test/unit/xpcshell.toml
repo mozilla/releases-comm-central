@@ -15,4 +15,6 @@ head = "head_maildb.js"
 
 ["test_references_parsing.js"]
 
+["test_searchResultsCache.js"]
+
 ["test_subject.js"]

@@ -1581,6 +1581,8 @@ const char* kThreadHdrsScope =
     "ns:msg:db:row:scope:threads:all";  // scope for all threads table
 const char* kAllThreadsTableKind =
     "ns:msg:db:table:kind:allthreads";  // kind for table of all threads
+const char* kSearchResultsScope =
+    "ns:msg:db:row:scope:results:all";  // scope for cached search hits
 const char* kSubjectColumnName = "subject";
 const char* kSenderColumnName = "sender";
 const char* kMessageIdColumnName = "message-id";
@@ -4972,13 +4974,21 @@ nsresult nsMsgDatabase::GetSearchResultsTable(const nsACString& searchFolderUri,
   mdb_bool mustBeUnique;
   NS_ENSURE_TRUE(m_mdbStore, NS_ERROR_NULL_POINTER);
 
-  nsresult err = m_mdbStore->StringToToken(
+  // These tables need their own scope. Thread tables are in the scope of the
+  // headers and have message keys as ids, so a new thread would take over a
+  // search results table there if its id is the key of the new message.
+  mdb_scope scopeToken;
+  nsresult err =
+      m_mdbStore->StringToToken(GetEnv(), kSearchResultsScope, &scopeToken);
+  NS_ENSURE_SUCCESS(err, err);
+
+  err = m_mdbStore->StringToToken(
       GetEnv(), PromiseFlatCString(searchFolderUri).get(), &kindToken);
-  err = m_mdbStore->GetTableKind(GetEnv(), m_hdrRowScopeToken, kindToken,
-                                 &numTables, &mustBeUnique, table);
+  err = m_mdbStore->GetTableKind(GetEnv(), scopeToken, kindToken, &numTables,
+                                 &mustBeUnique, table);
   if ((!*table || NS_FAILED(err)) && createIfMissing) {
-    err = m_mdbStore->NewTable(GetEnv(), m_hdrRowScopeToken, kindToken, true,
-                               nullptr, table);
+    err = m_mdbStore->NewTable(GetEnv(), scopeToken, kindToken, true, nullptr,
+                               table);
   }
 
   return *table ? err : NS_ERROR_FAILURE;
