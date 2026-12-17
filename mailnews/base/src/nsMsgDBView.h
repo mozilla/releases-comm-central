@@ -374,11 +374,6 @@ class nsMsgDBView : public nsIMsgDBView,
                       nsMsgViewSortOrderValue sortOrder);
   nsresult EncodeColumnSort(nsString& columnSortString);
   nsresult DecodeColumnSort(nsString& columnSortString);
-  // For view navigation.
-  nsresult NavigateFromPos(nsMsgNavigationTypeValue motion,
-                           nsMsgViewIndex startIndex, nsMsgKey* pResultKey,
-                           nsMsgViewIndex* pResultIndex,
-                           nsMsgViewIndex* pThreadIndex, bool wrap);
   bool IsValidIndex(nsMsgViewIndex index);
   bool NonDummyMsgSelected(nsTArray<nsMsgViewIndex> const& selection);
   static void GetString(mozilla::intl::Localization* l10n, nsACString const& id,

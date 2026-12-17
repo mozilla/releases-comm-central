@@ -129,10 +129,6 @@ var commandController = {
     cmd_redirect: Ci.nsIMsgCompType.Redirect,
     cmd_editAsNew: Ci.nsIMsgCompType.EditAsNew,
   },
-  _navigationCommands: {
-    cmd_goForward: Ci.nsMsgNavigationType.forward,
-    cmd_goBack: Ci.nsMsgNavigationType.back,
-  },
   _viewCommands: {
     cmd_markAsNotJunk: Ci.nsMsgViewCommandType.unjunk,
     cmd_watchThread: Ci.nsMsgViewCommandType.toggleThreadWatched,
@@ -588,7 +584,6 @@ var commandController = {
   supportsCommand(command) {
     return (
       command in this._composeCommands ||
-      command in this._navigationCommands ||
       command in this._viewCommands ||
       command in this._callbackCommands
     );
@@ -616,18 +611,6 @@ var commandController = {
     }
 
     const isDummyMessage = !gViewWrapper.isSynthetic && !gFolder;
-
-    if (["cmd_goBack", "cmd_goForward"].includes(command)) {
-      const activeMessageHistory = (
-        window.messageBrowser?.contentWindow ?? window
-      ).messageHistory;
-      const relPos = command === "cmd_goBack" ? -1 : 1;
-      if (relPos === -1 && activeMessageHistory.canPop(0)) {
-        return !isDummyMessage;
-      }
-      return !isDummyMessage && activeMessageHistory.canPop(relPos);
-    }
-
     const numSelectedMessages = isDummyMessage
       ? 1
       : Number(gDBView?.numSelected);
@@ -859,17 +842,6 @@ var commandController = {
       return;
     }
 
-    if (command in this._navigationCommands) {
-      if (parent.location.href == "about:3pane") {
-        // If we're in about:message inside about:3pane, it's the parent
-        // window that needs to advance to the next message.
-        parent.commandController.doCommand(command, ...args);
-      } else {
-        this._navigate(this._navigationCommands[command]);
-      }
-      return;
-    }
-
     if (command in this._viewCommands) {
       if (command.endsWith("Read") || command.endsWith("Unread")) {
         this._clearReadTimer();
@@ -1060,38 +1032,6 @@ var commandController = {
       selection,
       autodetectCharset
     );
-  },
-
-  _navigate(navigationType) {
-    if (
-      [Ci.nsMsgNavigationType.back, Ci.nsMsgNavigationType.forward].includes(
-        navigationType
-      )
-    ) {
-      const { messageHistory } = window.messageBrowser?.contentWindow ?? window;
-      const noCurrentMessage = messageHistory.canPop(0);
-      let relativePosition = -1;
-      if (navigationType === Ci.nsMsgNavigationType.forward) {
-        relativePosition = 1;
-      } else if (noCurrentMessage) {
-        relativePosition = 0;
-      }
-      const newMessageURI = messageHistory.pop(relativePosition)?.messageURI;
-      if (!newMessageURI) {
-        return;
-      }
-      const msgHdr =
-        MailServices.messageServiceFromURI(newMessageURI).messageURIToMsgHdr(
-          newMessageURI
-        );
-      if (msgHdr) {
-        if (window.threadPane) {
-          window.selectMessage(msgHdr);
-        } else {
-          window.displayMessage(newMessageURI);
-        }
-      }
-    }
   },
 };
 // Add the controller to this window's controllers, so that built-in commands

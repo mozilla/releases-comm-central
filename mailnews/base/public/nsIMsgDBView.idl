@@ -16,7 +16,6 @@ interface nsIMsgEnumerator;
 interface nsIMsgCustomColumnHandler;
 
 typedef long nsMsgViewCommandTypeValue;
-typedef long nsMsgNavigationTypeValue;
 
 [scriptable, uuid(682a18be-fd18-11d4-a5be-0060b0fc04b7)]
 interface nsMsgViewSortOrder : nsISupports
@@ -92,19 +91,6 @@ interface nsMsgViewCommandType : nsISupports
   const nsMsgViewCommandTypeValue runJunkControls = 31;
 };
 
-[scriptable, uuid(65903eb2-1dd2-11b2-ac45-c5b69c1618d7)]
-interface nsMsgNavigationType : nsISupports
-{
-  /**
-   * Go back to the previous visited message
-   */
-  const nsMsgNavigationTypeValue back = 15;
-  /**
-   * Go forward to the previous visited message
-   */
-  const nsMsgNavigationTypeValue forward = 16;
-};
-
 /*
  * The contract ID for this component is @mozilla.org/msgDBView/msgDBViewService;1.
  */
@@ -166,11 +152,6 @@ interface nsIMsgDBView : nsISupports
    */
   attribute nsMsgViewSortOrderValue secondarySortOrder;
   readonly attribute nsMsgViewIndex viewIndexForFirstSelectedMsg;
-  /**
-   * this method will automatically expand the destination thread,
-   * if needs be.
-   */
-  void viewNavigate(in nsMsgNavigationTypeValue motion, out nsMsgKey resultId, out nsMsgViewIndex resultIndex, out nsMsgViewIndex threadIndex, in boolean wrap);
 
   readonly attribute nsIMsgFolder msgFolder;
   attribute nsIMsgFolder viewFolder; // in the case of virtual folders, the VF db.

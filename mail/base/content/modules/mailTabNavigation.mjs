@@ -2,6 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
+const { MailServices } = ChromeUtils.importESModule(
+  "resource:///modules/MailServices.sys.mjs"
+);
 const { XPCOMUtils } = ChromeUtils.importESModule(
   "resource://gre/modules/XPCOMUtils.sys.mjs"
 );
@@ -331,4 +334,72 @@ window.commandController.registerCallback(
   "cmd_previousFlaggedMsg",
   () => selectNextOrPrevious(-1, "flagged", "hasFlagged", true),
   canSelectNextOrPrevious
+);
+
+/**
+ * Go forward/back in the message display history.
+ *
+ * @param {"cmd_goForward"|"cmd_goBack"} command
+ */
+function goForwardOrBack(command) {
+  const { messageHistory } = window.messageBrowser?.contentWindow ?? window;
+  const noCurrentMessage = messageHistory.canPop(0);
+  let relativePosition = -1;
+  if (command == "cmd_goForward") {
+    relativePosition = 1;
+  } else if (noCurrentMessage) {
+    relativePosition = 0;
+  }
+  const newMessageURI = messageHistory.pop(relativePosition)?.messageURI;
+  if (!newMessageURI) {
+    return;
+  }
+  const msgHdr =
+    MailServices.messageServiceFromURI(newMessageURI).messageURIToMsgHdr(
+      newMessageURI
+    );
+  if (msgHdr) {
+    if (window.threadPane) {
+      window.selectMessage(msgHdr);
+    } else {
+      window.displayMessage(newMessageURI);
+    }
+  }
+}
+
+/**
+ * Should forward/back commands be enabled?
+ *
+ * @param {"cmd_goForward"|"cmd_goBack"} command
+ * @returns {boolean}
+ */
+function canGoForwardOrBack(command) {
+  if (window.parent && window.parent.location == "about:3pane") {
+    // If we're in about:message inside about:3pane, defer to about:3pane.
+    return false;
+  }
+  if (!window.gDBView) {
+    return false;
+  }
+
+  const isDummyMessage = !window.gViewWrapper.isSynthetic && !window.gFolder;
+
+  const activeMessageHistory = (window.messageBrowser?.contentWindow ?? window)
+    .messageHistory;
+  const relPos = command === "cmd_goBack" ? -1 : 1;
+  if (relPos === -1 && activeMessageHistory.canPop(0)) {
+    return !isDummyMessage;
+  }
+  return !isDummyMessage && activeMessageHistory.canPop(relPos);
+}
+
+window.commandController.registerCallback(
+  "cmd_goForward",
+  () => goForwardOrBack("cmd_goForward"),
+  () => canGoForwardOrBack("cmd_goForward")
+);
+window.commandController.registerCallback(
+  "cmd_goBack",
+  () => goForwardOrBack("cmd_goBack"),
+  () => canGoForwardOrBack("cmd_goBack")
 );

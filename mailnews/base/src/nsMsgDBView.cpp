@@ -4896,62 +4896,6 @@ bool nsMsgDBView::AdjustReadFlag(nsIMsgDBHdr* msgHdr, uint32_t* msgFlags) {
   return isRead;
 }
 
-// Starting from startIndex, performs the passed in navigation, including
-// any marking read needed, and returns the resultId and resultIndex of the
-// destination of the navigation.  If no message is found in the view,
-// it returns a resultId of nsMsgKey_None and an resultIndex of
-// nsMsgViewIndex_None.
-NS_IMETHODIMP
-nsMsgDBView::ViewNavigate(nsMsgNavigationTypeValue motion, nsMsgKey* pResultKey,
-                          nsMsgViewIndex* pResultIndex,
-                          nsMsgViewIndex* pThreadIndex, bool wrap) {
-  NS_ENSURE_ARG_POINTER(pResultKey);
-  NS_ENSURE_ARG_POINTER(pResultIndex);
-  NS_ENSURE_ARG_POINTER(pThreadIndex);
-
-  nsMsgViewIndex startIndex;
-  if (!mTreeSelection) {
-    startIndex = nsMsgViewIndex_None;
-  } else {
-    int32_t idx;
-    nsresult rv = mTreeSelection->GetCurrentIndex(&idx);
-    NS_ENSURE_SUCCESS(rv, rv);
-    startIndex = (idx < 0) ? nsMsgViewIndex_None : idx;
-  }
-  return nsMsgDBView::NavigateFromPos(motion, startIndex, pResultKey,
-                                      pResultIndex, pThreadIndex, wrap);
-}
-
-nsresult nsMsgDBView::NavigateFromPos(nsMsgNavigationTypeValue motion,
-                                      nsMsgViewIndex startIndex,
-                                      nsMsgKey* pResultKey,
-                                      nsMsgViewIndex* pResultIndex,
-                                      nsMsgViewIndex* pThreadIndex, bool wrap) {
-  // If there aren't any messages in the view, bail out.
-  if (GetSize() <= 0) {
-    *pResultIndex = nsMsgViewIndex_None;
-    *pResultKey = nsMsgKey_None;
-    return NS_OK;
-  }
-  *pResultKey = nsMsgKey_None;
-
-  switch (motion) {
-    // Check where navigate says this will take us. If we have the message
-    // in the view, return it. Otherwise, return an error.
-    case nsMsgNavigationType::back:
-    case nsMsgNavigationType::forward:
-      // Handled purely in JS.
-      *pResultIndex = nsMsgViewIndex_None;
-      *pResultKey = nsMsgKey_None;
-      break;
-    default:
-      NS_ERROR("unsupported motion");
-      break;
-  }
-
-  return NS_OK;
-}
-
 bool nsMsgDBView::IsValidIndex(nsMsgViewIndex index) {
   return index != nsMsgViewIndex_None &&
          (index < (nsMsgViewIndex)m_keys.Length());
