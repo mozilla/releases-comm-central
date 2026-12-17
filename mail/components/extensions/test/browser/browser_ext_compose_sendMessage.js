@@ -687,50 +687,26 @@ add_task(async function test_sendLater_with_additional_fcc_and_onAfterSend() {
 add_task(async function test_onComposeStateChanged() {
   const files = {
     "background.js": async () => {
-      let numberOfEvents = 0;
-      browser.compose.onComposeStateChanged.addListener(async (tab, state) => {
-        numberOfEvents++;
-        browser.test.log(`State #${numberOfEvents}: ${JSON.stringify(state)}`);
-        switch (numberOfEvents) {
-          case 1:
-            // The fresh created composer has no recipient, send is disabled.
-            browser.test.assertEq(false, state.canSendNow);
-            browser.test.assertEq(false, state.canSendLater);
-            break;
+      const enabled = { canSendNow: true, canSendLater: true };
+      const disabled = { canSendNow: false, canSendLater: false };
 
-          case 2:
-            // The composer updated its initial details data, send is enabled.
-            browser.test.assertEq(true, state.canSendNow);
-            browser.test.assertEq(true, state.canSendLater);
-            break;
-
-          case 3:
-            // The recipient has been invalidated, send is disabled.
-            browser.test.assertEq(false, state.canSendNow);
-            browser.test.assertEq(false, state.canSendLater);
-            break;
-
-          case 4: {
-            // The recipient has been reverted, send is enabled.
-            browser.test.assertEq(true, state.canSendNow);
-            browser.test.assertEq(true, state.canSendLater);
-
-            // Clean up.
-
-            const removedWindowPromise =
-              window.waitForEvent("windows.onRemoved");
-            browser.windows.remove(createdWindow.id);
-            await removedWindowPromise;
-
-            browser.test.notifyPass("finished");
-            break;
-          }
-        }
-      });
+      // Check the state of an event and that getComposeState() returns the
+      // same state. Nothing is changed before the check has finished.
+      async function checkState(tabId, state, expected) {
+        browser.test.assertDeepEq(expected, state);
+        browser.test.assertDeepEq(
+          expected,
+          await browser.compose.getComposeState(tabId)
+        );
+      }
 
       // The call to beginNew should create two onComposeStateChanged events,
       // one after the empty window has been created and one after the initial
       // details have been set.
+      const firstEvent = window.waitForEvent("compose.onComposeStateChanged");
+      const secondEvent = firstEvent.then(() =>
+        window.waitForEvent("compose.onComposeStateChanged")
+      );
       const createdWindowPromise = window.waitForEvent("windows.onCreated");
       const createdTab = await browser.compose.beginNew({
         to: ["test@test.invalid"],
@@ -740,17 +716,40 @@ add_task(async function test_onComposeStateChanged() {
       const [createdWindow] = await createdWindowPromise;
       browser.test.assertEq("messageCompose", createdWindow.type);
 
+      // The fresh created composer has no recipient, send is disabled. Instead
+      // of calling checkState(), we only check the state of the event, because
+      // the second state change is already ongoing and it is undetermined
+      // whether getComposeState() returns the first or the second state.
+      const [, firstState] = await firstEvent;
+      browser.test.assertDeepEq(disabled, firstState);
+      // The composer updated its initial details data, send is enabled.
+      const [, secondState] = await secondEvent;
+      await checkState(createdTab.id, secondState, enabled);
+
       // Trigger an onComposeStateChanged event by invalidating the recipient.
+      const thirdEvent = window.waitForEvent("compose.onComposeStateChanged");
       await browser.compose.setComposeDetails(createdTab.id, {
         to: ["test"],
         subject: "Test part 2",
       });
+      const [, thirdState] = await thirdEvent;
+      await checkState(createdTab.id, thirdState, disabled);
 
       // Trigger an onComposeStateChanged event by reverting the recipient.
+      const fourthEvent = window.waitForEvent("compose.onComposeStateChanged");
       await browser.compose.setComposeDetails(createdTab.id, {
         to: ["test@test.invalid"],
         subject: "Test part 3",
       });
+      const [, fourthState] = await fourthEvent;
+      await checkState(createdTab.id, fourthState, enabled);
+
+      // Clean up.
+      const removedWindowPromise = window.waitForEvent("windows.onRemoved");
+      browser.windows.remove(createdWindow.id);
+      await removedWindowPromise;
+
+      browser.test.notifyPass("finished");
     },
     "utils.js": await getUtilsJS(),
   };

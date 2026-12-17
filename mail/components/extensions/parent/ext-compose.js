@@ -1009,7 +1009,7 @@ var composeStates = {
   getStates(tab) {
     const states = {};
     for (const [state, command] of Object.entries(this._states)) {
-      state[state] = tab.nativeTab.defaultController.isCommandEnabled(command);
+      states[state] = tab.nativeTab.defaultController.isCommandEnabled(command);
     }
     return states;
   },
