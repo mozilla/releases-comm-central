@@ -2062,6 +2062,13 @@ add_task(async function test_without_permission() {
         "Should reject function without proper permission"
       );
 
+      // Try to use getAttachmentFile.
+      await browser.test.assertThrows(
+        () => browser.compose.getAttachmentFile(),
+        `browser.compose.getAttachmentFile is not a function`,
+        "Should reject function without proper permission"
+      );
+
       // Try to use updateAttachment.
       await browser.test.assertThrows(
         () => browser.compose.updateAttachment(),

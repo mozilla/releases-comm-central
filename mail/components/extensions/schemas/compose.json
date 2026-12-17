@@ -798,6 +798,7 @@
         "name": "getAttachmentFile",
         "type": "function",
         "description": "Gets the content of a $(ref:compose.ComposeAttachment) as a $(url:dom-file)[File] object.",
+        "permissions": ["compose"],
         "async": "callback",
         "parameters": [
           {
