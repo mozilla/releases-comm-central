@@ -14,8 +14,8 @@ origin:
   url: https://www.deque.com/axe/
   npm-name: axe-core
 
-  release: 4.12.1 (2026-06-10T10:27:03.257Z).
-  revision: 4.12.1
+  release: 4.14.1 (2026-11-16T11:56:28.504Z).
+  revision: 4.14.1
 
   license: MPL-2.0
   license-file: LICENSE
