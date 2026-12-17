@@ -673,6 +673,16 @@ add_task(async function testRowsAndColumns() {
       );
       Assert.equal(cell.clientWidth, widthBefore + step * i);
       await new Promise(r => win.requestAnimationFrame(r));
+      for (const headerCell of headerCells) {
+        if (!headerCell.hidden) {
+          const splitterName = `--${headerCell.id}Splitter-width`;
+          Assert.stringMatches(
+            headerCell.style.getPropertyValue(splitterName),
+            /^\d+px$/,
+            `${headerCell.id} style should remember its width in pixels while resizing happens`
+          );
+        }
+      }
     }
     EventUtils.synthesizeMouseAtPoint(
       x + change,
@@ -681,6 +691,16 @@ add_task(async function testRowsAndColumns() {
       win
     );
     AccessibilityUtils.suppressClickHandling(false);
+    for (const headerCell of headerCells) {
+      if (!headerCell.hidden) {
+        const splitterName = `--${headerCell.id}Splitter-width`;
+        Assert.stringMatches(
+          headerCell.style.getPropertyValue(splitterName),
+          /^\d+(\.\d+)?%$/,
+          `${headerCell.id} style should remember its width as a percentage after resizing completes`
+        );
+      }
+    }
   }
   const widthBefore = headerButtons[2].closest("th").clientWidth;
   await resizeColumn(2, 20);
@@ -1142,6 +1162,126 @@ add_task(async function testHierarchy() {
     "ireland",
     "united kingdom",
   ]);
+
+  tabmail.closeTab(tab);
+  Services.xulStore.removeDocument(url);
+});
+
+/**
+ * Tests that resizing the widget horizontally correctly resizes the columns
+ * to fit.
+ */
+add_task(async function testResize() {
+  const url = getRootDirectory(gTestPath) + "files/autoTreeView.xhtml";
+  const tab = tabmail.openTab("contentTab", { url });
+
+  await BrowserTestUtils.browserLoaded(tab.browser, false, url);
+  await SimpleTest.promiseFocus(tab.browser);
+
+  const win = tab.browser.contentWindow;
+  const doc = tab.browser.contentDocument;
+  const tree = doc.getElementById("autoTree");
+  const table = tree.querySelector("table");
+
+  const headerRow = table.tHead.rows[0];
+  const colourCell = headerRow.querySelector("th#colour");
+  const continentCell = headerRow.querySelector("th#continent");
+  const selectedCell = headerRow.querySelector("th#selected");
+
+  Assert.equal(
+    tree.clientWidth,
+    640,
+    "sanity check, the table is the expected width"
+  );
+  Assert.equal(
+    colourCell.clientWidth,
+    250,
+    "sanity check, the colour column is the expected width"
+  );
+  Assert.equal(
+    continentCell.clientWidth,
+    290,
+    "sanity check, the continent column is the expected width"
+  );
+  Assert.equal(
+    selectedCell.clientWidth,
+    100,
+    "sanity check, the selected column is the expected width"
+  );
+
+  // Check that the relative widths have been correctly calculated and
+  // remembered. Checking the actual remembered values is not the point of
+  // this test, but we know what they are so we might as well.
+
+  Assert.equal(
+    colourCell.style.getPropertyValue("--colourSplitter-width"),
+    `${25000 / 640}%`,
+    "the colour column's width should be remembered as the correct percentage"
+  );
+  Assert.equal(
+    continentCell.style.getPropertyValue("--continentSplitter-width"),
+    `${29000 / 640}%`,
+    "the continent column's width should be remembered as the correct percentage"
+  );
+  Assert.equal(
+    selectedCell.style.getPropertyValue("--selectedSplitter-width"),
+    `${10000 / 640}%`,
+    "the selected column's width should be remembered as the correct percentage"
+  );
+
+  // Assert.equal, but not quite. Not using Math.round in case the layout
+  // engine does something slightly weird with the fractions of pixels.
+  function assertNearEnough(expected, actual, message) {
+    Assert.report(
+      Math.abs(expected - actual) > 1,
+      expected,
+      actual,
+      message,
+      "~="
+    );
+  }
+
+  for (const width of [650, 660, 680, 720, 800]) {
+    info(`expanding the widget to ${width} pixels`);
+    tree.style.width = `${width}px`;
+    await new Promise(resolve => win.requestAnimationFrame(resolve));
+    assertNearEnough(
+      colourCell.clientWidth,
+      (250 * width) / 640,
+      "colour column should have scaled to fit the expanded widget"
+    );
+    assertNearEnough(
+      continentCell.clientWidth,
+      (290 * width) / 640,
+      "continent column should have scaled to fit the expanded widget"
+    );
+    assertNearEnough(
+      selectedCell.clientWidth,
+      (100 * width) / 640,
+      "selected column should have scaled to fit the expanded widget"
+    );
+  }
+
+  for (const width of [640, 630, 620, 600, 560, 480]) {
+    info(`shrinking the widget to ${width} pixels`);
+    tree.style.width = `${width}px`;
+    await new Promise(resolve => win.requestAnimationFrame(resolve));
+    assertNearEnough(
+      colourCell.clientWidth,
+      (250 * width) / 640,
+      "colour column should have scaled to fit the shrunken widget"
+    );
+    assertNearEnough(
+      continentCell.clientWidth,
+      (290 * width) / 640,
+      "continent column should have scaled to fit the shrunken widget"
+    );
+    assertNearEnough(
+      selectedCell.clientWidth,
+      (100 * width) / 640,
+      "selected column should have scaled to fit the shrunken widget"
+    );
+  }
 
   tabmail.closeTab(tab);
   Services.xulStore.removeDocument(url);

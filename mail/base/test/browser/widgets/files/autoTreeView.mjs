@@ -5,7 +5,7 @@ import {
 // eslint-disable-next-line import-x/no-unassigned-import
 import "chrome://messenger/content/auto-tree-view.mjs";
 
-class AutoTreeView extends TreeDataAdapter {
+class AutoTreeViewAdapter extends TreeDataAdapter {
   data = [
     {
       colour: "red",
@@ -188,4 +188,4 @@ tree.defaultColumns = [
     checkbox: "test",
   },
 ];
-tree.view = new AutoTreeView();
+tree.view = new AutoTreeViewAdapter();

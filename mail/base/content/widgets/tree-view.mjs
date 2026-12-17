@@ -2265,9 +2265,11 @@ class TreeViewTable extends HTMLTableElement {
    * @param {ColumnDef[]} columns - The array of columns to generate.
    */
   setColumns(columns) {
+    this.header.rememberColumnWidths(false);
     this.columns = columns;
     this.header.setColumns();
     this.#updateView();
+    this.header.rememberColumnWidths(true);
   }
 
   /**
@@ -2278,8 +2280,13 @@ class TreeViewTable extends HTMLTableElement {
    * only update the column visibility without generating new elements.
    */
   updateColumns(columns) {
+    for (const column of columns) {
+      const headerCell = this.querySelector(`#${column.id}`);
+      headerCell?.style.setProperty(`--${column.id}Splitter-width`, null);
+    }
     this.columns = columns;
     this.#updateView();
+    this.header.rememberColumnWidths(true);
   }
 
   /**
@@ -2334,6 +2341,7 @@ class TreeViewTable extends HTMLTableElement {
       return;
     }
 
+    this.header.rememberColumnWidths(false);
     for (let column of columnsWidths.split(",")) {
       column = column.split(":");
       this.querySelector(`#${column[0]}`)?.style.setProperty(
@@ -2341,6 +2349,7 @@ class TreeViewTable extends HTMLTableElement {
         `${column[1]}px`
       );
     }
+    this.header.rememberColumnWidths(true);
   }
 
   /**
@@ -2432,6 +2441,7 @@ class TreeViewTableHeader extends HTMLTableSectionElement {
     this.addEventListener("dragend", this);
     this.addEventListener("drop", this);
     this.addEventListener("splitter-resizing", this);
+    this.addEventListener("splitter-resized", this);
 
     // Watch and remember the height of the header so we don't have to fetch
     // it every time TreeView's visible height calculation runs.
@@ -2444,7 +2454,7 @@ class TreeViewTableHeader extends HTMLTableSectionElement {
         this._height = this.clientHeight;
       }
 
-      this.#rememberColumnWidths(true);
+      this.rememberColumnWidths(true);
     });
     this.#resizeObserver.observe(this);
 
@@ -2567,7 +2577,10 @@ class TreeViewTableHeader extends HTMLTableSectionElement {
         this.#onDrop(event);
         break;
       case "splitter-resizing":
-        this.#rememberColumnWidths(false);
+        this.rememberColumnWidths(false);
+        break;
+      case "splitter-resized":
+        this.rememberColumnWidths(true);
         break;
     }
   }
@@ -2768,6 +2781,10 @@ class TreeViewTableHeader extends HTMLTableSectionElement {
    * free space when columns are being resized. Instead, it will all be added
    * to the last resizable column.
    *
+   * Unless a column is being resized or the columns are being rearranged,
+   * widths should be remembered as percentage values, so that when resizing
+   * occurs, widths are already known relative to the total width.
+   *
    * The values set here are temporarily set on the header cells, not saved to
    * `column.width` or persisted in the XUL store.
    *
@@ -2775,7 +2792,7 @@ class TreeViewTableHeader extends HTMLTableSectionElement {
    *   percentage values instead of pixel values. This should be used where
    *   all columns are being resized at once (i.e. the widget is resizing).
    */
-  #rememberColumnWidths(relativeWidths) {
+  rememberColumnWidths(relativeWidths) {
     if (!this.parentNode.columns || this.clientWidth == 0) {
       return;
     }
