@@ -64,9 +64,9 @@ struct nsLocalMailCopyState {
   bool m_isFolder;            // isFolder move/copy
   bool m_addXMozillaHeaders;  // Should prepend X-Mozilla-Status et al?
   // CopyFileMessage() only: the flags and keywords for the prepended
-  // X-Mozilla-* headers.
+  // X-Mozilla-* headers. Other copies take them from the source message.
   mozilla::Maybe<uint32_t> m_xMozillaStatusFlags;
-  nsCString m_xMozillaKeywords;
+  mozilla::Maybe<nsCString> m_xMozillaKeywords;
   // CopyFileMessage() only: new values for X-Mozilla-Status headers kept from
   // the file, at offsets from the start of the copied data.
   struct HeaderPatch {
@@ -75,6 +75,11 @@ struct nsLocalMailCopyState {
   };
   nsTArray<HeaderPatch> m_headerPatches;
   int64_t m_copiedBytes;
+  // Whether the copied data is still in the header block of a message we
+  // prepended X-Mozilla-* headers to, and in a header field of its own that is
+  // being dropped.
+  bool m_inAddedHeadersMessage;
+  bool m_droppingHeader;
   bool m_copyingMultipleMessages;
   bool m_allowUndo;
   bool m_writeFailed;

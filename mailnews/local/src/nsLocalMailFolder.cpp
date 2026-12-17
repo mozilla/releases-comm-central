@@ -102,6 +102,8 @@ nsLocalMailCopyState::nsLocalMailCopyState()
       m_isFolder(false),
       m_addXMozillaHeaders(false),
       m_copiedBytes(0),
+      m_inAddedHeadersMessage(false),
+      m_droppingHeader(false),
       m_copyingMultipleMessages(false),
       m_allowUndo(false),
       m_writeFailed(false),
@@ -1699,8 +1701,8 @@ nsMsgLocalMailFolder::CopyFileMessage(nsIFile* aFile, nsIMsgDBHdr* msgToReplace,
     // 2. X-Mozilla-* headers. The message store updates the first of each
     //    in place, and a reparse takes the flags and keywords from the first
     //    ones. The file's own are kept if that makes them the ones used,
-    //    otherwise all of ours are added in front. Either way they get the
-    //    final flags as the message is copied.
+    //    otherwise ours replace them. Either way they get the final flags as
+    //    the message is copied.
     int64_t msgStart = 0;
     if (NS_SUCCEEDED(rv) && inputStream) {
       // Enough to hold the whole header block of nearly every message.
@@ -1783,7 +1785,7 @@ nsMsgLocalMailFolder::CopyFileMessage(nsIFile* aFile, nsIMsgDBHdr* msgToReplace,
                            status2.usable &&
                            (!keys.count || (keys.count == 1 && keys.usable));
         mCopyState->m_addXMozillaHeaders = !keepHeaders;
-        mCopyState->m_xMozillaKeywords = keys.value;
+        mCopyState->m_xMozillaKeywords = mozilla::Some(nsCString(keys.value));
         if (!keepHeaders && (!msgToReplace || !status.value.IsEmpty() ||
                              !status2.value.IsEmpty())) {
           mCopyState->m_xMozillaStatusFlags = mozilla::Some(storeFlags);
@@ -1925,12 +1927,9 @@ nsresult nsMsgLocalMailFolder::WriteStartOfNewMessage() {
         nsIMsgParseMailMsgState::ParseHeadersState);
   }
   if (mCopyState->m_addXMozillaHeaders) {
-    // The message is apparently coming in from a source which doesn't
-    // include X-Mozilla-Status et al, so we'll slip them in now, before
-    // we start writing the real headers.
-    // TODO: A much more robust solution would be to check for the headers
-    // as the data flows through CopyData(), and to add in any missing
-    // X-Mozilla-* headers there. Falls under Bug 1731177.
+    // Write our X-Mozilla-* headers before the real headers. They replace
+    // any the message has, which CopyLine() drops.
+    // TODO: Clean up how and when these are added. Falls under Bug 1731177.
     nsCString result;
     uint32_t bytesWritten;
 
@@ -1972,9 +1971,15 @@ nsresult nsMsgLocalMailFolder::WriteStartOfNewMessage() {
     }
 
     // Insert an X-Mozilla-Keys header, with room for in-place edits.
+    nsAutoCString keywords;
+    if (mCopyState->m_xMozillaKeywords) {
+      keywords = *mCopyState->m_xMozillaKeywords;
+    } else if (mCopyState->m_curCopyIndex < mCopyState->m_messages.Length()) {
+      mCopyState->m_messages[mCopyState->m_curCopyIndex]->GetStringProperty(
+          "keywords", keywords);
+    }
     result = nsPrintfCString(HEADER_X_MOZILLA_KEYWORDS ": %-*s" MSG_LINEBREAK,
-                             X_MOZILLA_KEYWORDS_BLANK_LEN,
-                             mCopyState->m_xMozillaKeywords.get());
+                             X_MOZILLA_KEYWORDS_BLANK_LEN, keywords.get());
     mCopyState->m_fileStream->Write(result.get(), result.Length(),
                                     &bytesWritten);
     if (mCopyState->m_parseMsgState) {
@@ -1982,6 +1987,8 @@ nsresult nsMsgLocalMailFolder::WriteStartOfNewMessage() {
                                                     result.Length());
     }
   }
+  mCopyState->m_inAddedHeadersMessage = mCopyState->m_addXMozillaHeaders;
+  mCopyState->m_droppingHeader = false;
 
   mCopyState->m_curCopyIndex++;
   return NS_OK;
@@ -2093,6 +2100,24 @@ NS_IMETHODIMP nsMsgLocalMailFolder::CopyData(nsIInputStream* aIStream,
   return NS_OK;
 }
 
+// Whether a header line is one of the X-Mozilla-* fields
+// WriteStartOfNewMessage() prepends.
+static bool IsAddedXMozillaHeader(mozilla::Span<const char> line) {
+  auto const colon = std::find(line.begin(), line.end(), ':');
+  if (colon == line.end()) {
+    return false;
+  }
+  size_t nameLength = colon - line.begin();
+  while (nameLength &&
+         (line[nameLength - 1] == ' ' || line[nameLength - 1] == '\t')) {
+    nameLength--;
+  }
+  nsDependentCSubstring name(line.data(), nameLength);
+  return name.EqualsIgnoreCase(X_MOZILLA_STATUS) ||
+         name.EqualsIgnoreCase(X_MOZILLA_STATUS2) ||
+         name.EqualsIgnoreCase(HEADER_X_MOZILLA_KEYWORDS);
+}
+
 // Handle a single line - called from CopyData() and EndCopy().
 // Would be better not to do this line by line but we're feeding
 // into a nsParseMailMessageState here, and that needs lines.
@@ -2105,6 +2130,22 @@ bool nsMsgLocalMailFolder::CopyLine(mozilla::Span<const char> line) {
     AlertFolderError(this, "copyMsgWriteFailed"_ns, feedback);
     mCopyState->m_writeFailed = true;
     return false;  // Stop processing!
+  }
+
+  // Drop the message's own X-Mozilla-* headers after the ones we prepended,
+  // so a reparse can't pick up stale or forged values from them.
+  if (mCopyState->m_inAddedHeadersMessage) {
+    nsDependentCSubstring content(line.data(), line.Length());
+    if (content.IsEmpty() || content.EqualsLiteral("\n") ||
+        content.EqualsLiteral("\r\n")) {
+      mCopyState->m_inAddedHeadersMessage = false;
+      mCopyState->m_droppingHeader = false;
+    } else if (line[0] != ' ' && line[0] != '\t') {
+      mCopyState->m_droppingHeader = IsAddedXMozillaHeader(line);
+    }
+    if (mCopyState->m_droppingHeader) {
+      return true;
+    }
   }
 
   // Put the final flags into X-Mozilla-Status headers kept from the file.

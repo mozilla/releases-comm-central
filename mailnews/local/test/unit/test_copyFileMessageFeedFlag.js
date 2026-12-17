@@ -187,6 +187,11 @@ add_task(async function test_finalFlagsInStore() {
     /^X-Mozilla-Status: 0001\r?\n/,
     "An added X-Mozilla-Status header should come first, with the final flags"
   );
+  Assert.deepEqual(
+    stored.match(/^X-Mozilla-Status:.*$/gim),
+    ["X-Mozilla-Status: 0001"],
+    "The file's own X-Mozilla-Status header should be dropped"
+  );
 });
 
 // Tags set after the copy should survive a rebuild, even when the file has an

@@ -81,6 +81,8 @@ tags = ["foldernames"]
 
 ["test_imapCopyTimeout.js"]
 
+["test_imapCopyToLocalXMozillaHeaders.js"]
+
 ["test_imapCramMD5NoChallenge.js"]
 
 ["test_imapCreateRenameEscaping.js"]
