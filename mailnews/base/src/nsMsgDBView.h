@@ -346,10 +346,6 @@ class nsMsgDBView : public nsIMsgDBView,
   nsresult ToggleWatched(nsTArray<nsMsgViewIndex> const& selection);
   nsresult SetThreadWatched(nsIMsgThread* thread, nsMsgViewIndex index,
                             bool watched);
-  nsresult SetThreadIgnored(nsIMsgThread* thread, nsMsgViewIndex threadIndex,
-                            bool ignored);
-  nsresult SetSubthreadKilled(nsIMsgDBHdr* header, nsMsgViewIndex msgIndex,
-                              bool ignored);
   nsMsgViewIndex GetThreadFromMsgIndex(nsMsgViewIndex index,
                                        nsIMsgThread** threadHdr);
   /// Should junk commands be enabled for the current message in the view?
@@ -387,13 +383,7 @@ class nsMsgDBView : public nsIMsgDBView,
                            nsMsgViewIndex* pResultIndex);
   nsresult FindPrevFlagged(nsMsgViewIndex startIndex,
                            nsMsgViewIndex* pResultIndex);
-  nsresult MarkThreadRead(nsIMsgThread* threadHdr);
   bool IsValidIndex(nsMsgViewIndex index);
-  nsresult ToggleIgnored(nsTArray<nsMsgViewIndex> const& selection,
-                         nsMsgViewIndex* resultIndex, bool* resultToggleState);
-  nsresult ToggleMessageKilled(nsTArray<nsMsgViewIndex> const& selection,
-                               nsMsgViewIndex* resultIndex,
-                               bool* resultToggleState);
   bool NonDummyMsgSelected(nsTArray<nsMsgViewIndex> const& selection);
   static void GetString(mozilla::intl::Localization* l10n, nsACString const& id,
                         nsAString& value);

@@ -7102,24 +7102,36 @@ commandController.registerCallback(
   "cmd_killThread",
   () => {
     threadPane.hideIgnoredMessageNotification();
-    const folder =
-      gViewWrapper.isVirtual && gViewWrapper.isSingleFolder
-        ? gViewWrapper._underlyingFolders[0]
-        : gFolder;
-    if (
-      !folder.msgDatabase.isIgnored(
-        gDBView.hdrForFirstSelectedMessage?.messageKey
-      )
-    ) {
-      threadPane.showIgnoredMessageNotification(
-        gDBView.getSelectedMsgHdrs(),
-        false
-      );
+
+    const selectedMessages = gDBView.getSelectedMsgHdrs();
+    const ignoring = !selectedMessages[0].folder.msgDatabase.isIgnored(
+      selectedMessages[0].messageKey
+    );
+
+    const threads = new Set();
+    for (const index of gDBView.getIndicesForSelection()) {
+      threads.add(gDBView.getThreadContainingIndex(index));
     }
-    commandController._navigate(Ci.nsMsgNavigationType.toggleThreadKilled);
-    // Invalidation should be unnecessary but the back end doesn't notify us
-    // properly and resists attempts to fix this.
-    threadTree.reset();
+    for (const thread of threads) {
+      const rootMessage = thread.getRootHdr();
+      rootMessage.folder.msgDatabase.markThreadIgnored(
+        thread,
+        thread.getChildKeyAt(0),
+        ignoring,
+        null
+      );
+      if (ignoring) {
+        threadTree.collapseRowAtIndex(
+          gDBView.findIndexOfMsgHdr(rootMessage, false)
+        );
+      }
+    }
+
+    if (ignoring) {
+      threadPane.showIgnoredMessageNotification(selectedMessages, false);
+      commandController.doCommand("cmd_markThreadAsRead");
+      commandController.doCommand("cmd_nextUnreadMsg");
+    }
   },
   () =>
     gDBView?.numSelected >= 1 &&
@@ -7131,16 +7143,50 @@ commandController.registerCallback(
   "cmd_killSubthread",
   () => {
     threadPane.hideIgnoredMessageNotification();
-    if (!gDBView.hdrForFirstSelectedMessage.isKilled) {
+
+    const ignoring = !gDBView.hdrForFirstSelectedMessage.isKilled;
+    const messagesToMarkRead = new Set();
+    for (const index of gDBView.getIndicesForSelection()) {
+      const message = gDBView.getMsgHdrAt(index);
+      if (!!(message.flags & Ci.nsMsgMessageFlags.Ignored) == ignoring) {
+        continue;
+      }
+
+      if (ignoring) {
+        message.orFlags(Ci.nsMsgMessageFlags.Ignored);
+      } else {
+        message.andFlags(~Ci.nsMsgMessageFlags.Ignored);
+      }
+
+      const thread = gDBView.getThreadContainingIndex(index);
+      const childCount = thread.numChildren;
+      let current;
+      for (current = 0; current < childCount; current++) {
+        if (thread.getChildKeyAt(current) == message.messageKey) {
+          break;
+        }
+      }
+
+      // Process all messages, starting with this message.
+      for (; current < childCount; current++) {
+        const nextHdr = thread.getChildHdrAt(current);
+        if (nextHdr.isKilled) {
+          messagesToMarkRead.add(nextHdr);
+        }
+      }
+      threadTree.invalidateRange(index, Infinity);
+    }
+
+    if (ignoring) {
       threadPane.showIgnoredMessageNotification(
         gDBView.getSelectedMsgHdrs(),
         true
       );
+      MailUtils.batchByFolder(messagesToMarkRead, (folder, messages) =>
+        folder.markMessagesRead(messages, true)
+      );
+      commandController.doCommand("cmd_nextUnreadMsg");
     }
-    commandController._navigate(Ci.nsMsgNavigationType.toggleSubthreadKilled);
-    // Invalidation should be unnecessary but the back end doesn't notify us
-    // properly and resists attempts to fix this.
-    threadTree.reset();
   },
   () =>
     gDBView?.numSelected >= 1 &&

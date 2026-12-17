@@ -65,7 +65,6 @@ messenger.jar:
     content/messenger/migrationProgress.xhtml       (content/migrationProgress.xhtml)
     content/messenger/msgHdrView.js                 (content/msgHdrView.js)
     content/messenger/msgSecurityPane.js            (content/msgSecurityPane.js)
-    content/messenger/msgViewNavigation.js          (content/msgViewNavigation.js)
     content/messenger/multimessageview.js           (content/multimessageview.js)
     content/messenger/multimessageview.xhtml        (content/multimessageview.xhtml)
     content/messenger/newTagDialog.js               (content/newTagDialog.js)

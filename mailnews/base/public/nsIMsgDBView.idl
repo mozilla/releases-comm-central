@@ -95,10 +95,6 @@ interface nsMsgViewCommandType : nsISupports
 [scriptable, uuid(65903eb2-1dd2-11b2-ac45-c5b69c1618d7)]
 interface nsMsgNavigationType : nsISupports
 {
-  const nsMsgNavigationTypeValue toggleThreadKilled = 5;
-  // nextUnreadThread and toggleSubthreadKilled need this
-  const nsMsgNavigationTypeValue nextUnreadMessage = 7;
-  const nsMsgNavigationTypeValue nextUnreadThread = 10;
   /**
    * Go back to the previous visited message
    */
@@ -109,7 +105,6 @@ interface nsMsgNavigationType : nsISupports
   const nsMsgNavigationTypeValue forward = 16;
   const nsMsgNavigationTypeValue nextFlagged = 18;
   const nsMsgNavigationTypeValue previousFlagged = 19;
-  const nsMsgNavigationTypeValue toggleSubthreadKilled = 23;
 };
 
 /*

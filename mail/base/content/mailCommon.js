@@ -3,7 +3,6 @@
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* globals mailContextMenu */ // mailContext.js
-/* globals CrossFolderNavigation */ // msgViewNavigation.js
 /* globals ThreadPaneColumns */ // about3pane.js
 
 var { MailServices } = ChromeUtils.importESModule(
@@ -133,7 +132,6 @@ var commandController = {
   _navigationCommands: {
     cmd_goForward: Ci.nsMsgNavigationType.forward,
     cmd_goBack: Ci.nsMsgNavigationType.back,
-    cmd_nextUnreadThread: Ci.nsMsgNavigationType.nextUnreadThread,
     cmd_nextFlaggedMsg: Ci.nsMsgNavigationType.nextFlagged,
     cmd_previousFlaggedMsg: Ci.nsMsgNavigationType.previousFlagged,
   },
@@ -234,14 +232,14 @@ var commandController = {
       for (const index of gDBView.getIndicesForSelection()) {
         threads.add(gDBView.getThreadContainingIndex(index));
       }
-      const selectedMessages = new Set();
+      const threadMessages = new Set();
       for (const thread of threads) {
         for (let i = 0; i < thread.numChildren; i++) {
-          selectedMessages.add(thread.getChildHdrAt(i));
+          threadMessages.add(thread.getChildHdrAt(i));
         }
       }
       // Can a thread be in multiple folders? In the new database, sure!
-      MailUtils.batchByFolder(selectedMessages, (folder, messages) =>
+      MailUtils.batchByFolder(threadMessages, (folder, messages) =>
         folder.markMessagesRead(messages, true)
       );
     },
@@ -1134,10 +1132,6 @@ var commandController = {
         true
       );
       addedRowsByViewNavigate = gDBView.rowCount - countBefore;
-      if (resultIndex.value == nsMsgViewIndex_None) {
-        CrossFolderNavigation(navigationType, this._navigate);
-        return;
-      }
       if (resultKey.value == nsMsgKey_None) {
         return;
       }

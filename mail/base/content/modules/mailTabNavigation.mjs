@@ -9,6 +9,7 @@ const { XPCOMUtils } = ChromeUtils.importESModule(
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   FolderUtils: "resource:///modules/FolderUtils.sys.mjs",
+  MailUtils: "resource:///modules/MailUtils.sys.mjs",
 });
 XPCOMUtils.defineLazyPreferenceGetter(
   lazy,
@@ -293,5 +294,29 @@ window.commandController.registerCallback(
 window.commandController.registerCallback(
   "cmd_previousUnreadMsg",
   () => selectNextOrPrevious(-1, "unread", "hasUnread"),
+  canSelectNextOrPrevious
+);
+window.commandController.registerCallback(
+  "cmd_nextUnreadThread",
+  () => {
+    const dbView = window.gDBView;
+    if (dbView.selection.currentIndex >= 0) {
+      const currentThread = dbView.getThreadContainingIndex(
+        dbView.selection.currentIndex
+      );
+      const currentMessages = new Set();
+      for (let i = 0; i < currentThread.numChildren; i++) {
+        const message = currentThread.getChildHdrAt(i);
+        if (!message.isRead) {
+          currentMessages.add(message);
+        }
+      }
+      // Can a thread be in multiple folders? In the new database, sure!
+      lazy.MailUtils.batchByFolder(currentMessages, (folder, messages) =>
+        folder.markMessagesRead(messages, true)
+      );
+    }
+    window.commandController.doCommand("cmd_nextUnreadMsg");
+  },
   canSelectNextOrPrevious
 );
