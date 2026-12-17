@@ -20,7 +20,7 @@ task-defaults:
     description: mark release as shipped in Ship-It
     task-context:
         from-custom:
-            - release-level
+            - release-context
         substitution-fields:
             - worker-type
             - scopes
