@@ -57,6 +57,41 @@ add_setup(async () => {
   });
 });
 
+add_task(async function test_findThemesButtonOpensThemes() {
+  const button = prefsDocument.getElementById("findAndManageThemesButton");
+  Assert.ok(button, "Appearance should have a Find and manage themes button");
+  button.scrollIntoView({ block: "center", behavior: "instant" });
+  Assert.ok(
+    BrowserTestUtils.isVisible(button),
+    "The Find and manage themes button should be visible"
+  );
+
+  // Set Extensions as the last category so the test fails if the button
+  // opens the Add-ons Manager without requesting Themes.
+  await using _prefs = await SpecialPowers.prefEnv({
+    set: [["extensions.ui.lastCategory", "addons://list/extension"]],
+  });
+
+  const tabOpened = BrowserTestUtils.waitForEvent(window, "TabOpen");
+  EventUtils.synthesizeMouseAtCenter(button, {}, prefsWindow);
+  const addonsTab = (await tabOpened).detail.tabInfo;
+
+  try {
+    const { browser } = addonsTab;
+    await BrowserTestUtils.browserLoaded(browser, false, "about:addons");
+    await browser.contentWindow.promiseInitialized;
+
+    const categories = browser.contentDocument.querySelector("categories-box");
+    Assert.equal(
+      categories.currentViewId,
+      "addons://list/theme",
+      "The Add-ons Manager should open to Themes"
+    );
+  } finally {
+    tabmail.closeTab(addonsTab);
+  }
+});
+
 /**
  *
  * @param {XULElement} menu - The menuitem to click.

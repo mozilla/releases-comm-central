@@ -1460,6 +1460,12 @@ accent-color-teal =
 
 accent-color-disabled-description = Accent colors are not supported in High Contrast mode.
 
+appearance-themes-from-addons-legend = Themes from add-ons
+
+appearance-find-and-manage-themes-button =
+    .label = Find and manage themes
+    .accesskey = F
+
 default-message-list-legend = Message List
 
 appearance-view-style-select =

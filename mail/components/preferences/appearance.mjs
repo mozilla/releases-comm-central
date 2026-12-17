@@ -46,6 +46,14 @@ export const appearancePane = {
    * Add event listeners to the various interactive elements of the pane.
    */
   addEventListeners() {
+    document
+      .getElementById("findAndManageThemesButton")
+      .addEventListener("command", () => {
+        window.browsingContext.topChromeWindow.openAddonsMgr(
+          "addons://list/theme"
+        );
+      });
+
     document.getElementById("applyAll").addEventListener("command", () => {
       this.applyViewToAll();
     });
