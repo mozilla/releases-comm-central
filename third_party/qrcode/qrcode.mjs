@@ -1,5 +1,41 @@
 // QR Code Generator
-// Dan Jackson, 2020
+// Dan Jackson, 2020-2025
+
+
+// The library currently only supports text input that can be encoded in the ISO-8859-1 (Latin-1) character set (0x00-0xff).  
+// Support for UTF-8 is planned however, note that:
+//
+//   * The JS API may have to either detect when strings require UTF-8 encoding and/or accept byte arrays and an option to specify an ECI mode.
+//   * Not all QR code readers support the ECI mode bits (below)
+//   * ASCII may be sufficient for several applications, e.g. URL-encoding in URLs without IDN.
+//   * Some readers may have heuristics to recognize UTF-8 even without the ECI mode.
+//
+//
+// Extended Character Interpretations (ECI)
+//
+// Extended Channel Interpretation (ECI) mode allows for an alternative interpretation
+// of byte values, e.g. as another character set such as UTF-8.
+// 
+// Processed ECI strings designate this with an initial backslash (0x5C) "\" followed by 
+// a six-digit ECI assignment number (using '0'-'9'), and with any literal backslashes 
+// escaped with an additional backslash (i.e. "\" -> "\\").
+//
+// In a QR Code, this is encoded as an initial ECI mode indicator 0111, followed by the 
+// ECI assignment number encoded as 1, 2, or 3 bytes (depending on value range), then one 
+// or more segments encoding the bytes as with a standard modes.
+//
+// ECI assignment values are be encoded as follows (prefer to use the smallest encoding?)
+// where 'b' is the bit value for the assignment value (MSB first):
+//
+//   000000-000127     7 bits -> 1 byte     0bbbbbbb
+//   000000-016383    14 bits -> 2 bytes    10bbbbbb bbbbbbbb
+//   000000-999999    21 bits -> 3 bytes    110bbbbb bbbbbbbb bbbbbbbb
+//
+// ECI assignments (partial list):
+//   ECI_ISO8859_1 = 3  "\000003"  representing ISO/IEC 8859-1 (default for QR code, can be omitted, bits: 00000011)
+//   ECI_UTF8 = 26      "\000026"  representing ISO/IEC 10646 UTF-8 encoding (bits: 00011010)
+//
+//
 
 
 // --- Bit Buffer Writing ---
@@ -154,9 +190,6 @@ class Segment {
     };
     static MODE_BITS = 4;    // 4-bits to indicate mode
     static MODE_INDICATOR_TERMINATOR = 0x0;  // 0b0000
-    // ECI Assignment Numbers
-    //static ECI_UTF8 = 26; // "\000026" UTF8 - ISO/IEC 10646 UTF-8 encoding
-
 
     constructor(text) {
         this.text = text;
@@ -875,11 +908,18 @@ class QrCode {
             'large': renderTextLarge,
             'medium': renderTextMedium,
             'compact': renderTextCompact,
+            'tiny': renderTextTiny,
             'svg': renderSvg,
             'svg-uri': renderSvgUri,
             'bmp': renderBmp,
             'bmp-uri': renderBmpUri,
+            'sixel': renderSixel,
+            'tgp': renderTerminalGraphicsProtocol,
+            'iip': renderInlineImagesProtocol,
         };
+        if (canRenderPng()) {
+            renderers['png'] = renderPngBlob
+        }
         if (!renderers[mode]) throw new Error('ERROR: Invalid render mode: ' + mode);
         return renderers[mode](matrix, renderOptions);
     }
@@ -1065,36 +1105,250 @@ function renderTextCompact(matrix, options) {
     return lines.join(options.sep);
 }
 
+// This output type requires "BLOCK SEXTANT" codes from "Symbols For Legacy Computing", part of Unicode 13.
+function renderTextTiny(matrix, options) {
+    options = Object.assign({
+        // 🬀🬁🬂🬃🬄🬅🬆🬇🬈🬉🬊🬋🬌🬍🬎🬏🬐🬑🬒🬓🬔🬕🬖🬗🬘🬙🬚🬛🬜🬝🬞🬟🬠🬡🬢🬣🬤🬥🬦🬧🬨🬩🬪🬫🬬🬭🬮🬯🬰🬱🬲🬳🬴🬵🬶🬷🬸🬹🬺🬻
+        segments: [
+                   " ", "\u{01FB00}", "\u{01FB01}", "\u{01FB02}", // 00/00/00, 10/00/00, 01/00/00, 11/00/00, 
+          "\u{01FB03}", "\u{01FB04}", "\u{01FB05}", "\u{01FB06}", // 00/10/00, 10/10/00, 01/10/00, 11/10/00, 
+          "\u{01FB07}", "\u{01FB08}", "\u{01FB09}", "\u{01FB0A}", // 00/01/00, 10/01/00, 01/01/00, 11/01/00, 
+          "\u{01FB0B}", "\u{01FB0C}", "\u{01FB0D}", "\u{01FB0E}", // 00/11/00, 10/11/00, 01/11/00, 11/11/00, 
+          "\u{01FB0F}", "\u{01FB10}", "\u{01FB11}", "\u{01FB12}", // 00/00/10, 10/00/10, 01/00/10, 11/00/10, 
+          "\u{01FB13}",          "▌", "\u{01FB14}", "\u{01FB15}", // 00/10/10, 10/10/10, 01/10/10, 11/10/10, 
+          "\u{01FB16}", "\u{01FB17}", "\u{01FB18}", "\u{01FB19}", // 00/01/10, 10/01/10, 01/01/10, 11/01/10, 
+          "\u{01FB1A}", "\u{01FB1B}", "\u{01FB1C}", "\u{01FB1D}", // 00/11/10, 10/11/10, 01/11/10, 11/11/10, 
+          "\u{01FB1E}", "\u{01FB1F}", "\u{01FB20}", "\u{01FB21}", // 00/00/01, 10/00/01, 01/00/01, 11/00/01, 
+          "\u{01FB22}", "\u{01FB23}", "\u{01FB24}", "\u{01FB25}", // 00/10/01, 10/10/01, 01/10/01, 11/10/01, 
+          "\u{01FB26}", "\u{01FB27}",          "▐", "\u{01FB28}", // 00/01/01, 10/01/01, 01/01/01, 11/01/01, 
+          "\u{01FB29}", "\u{01FB2A}", "\u{01FB2B}", "\u{01FB2C}", // 00/11/01, 10/11/01, 01/11/01, 11/11/01, 
+          "\u{01FB2D}", "\u{01FB2E}", "\u{01FB2F}", "\u{01FB30}", // 00/00/11, 10/00/11, 01/00/11, 11/00/11, 
+          "\u{01FB31}", "\u{01FB32}", "\u{01FB33}", "\u{01FB34}", // 00/10/11, 10/10/11, 01/10/11, 11/10/11, 
+          "\u{01FB35}", "\u{01FB36}", "\u{01FB37}", "\u{01FB38}", // 00/01/11, 10/01/11, 01/01/11, 11/01/11, 
+          "\u{01FB39}", "\u{01FB3A}", "\u{01FB3B}",          "█", // 00/11/11, 10/11/11, 01/11/11, 11/11/11, 
+        ],
+        sep: '\n',
+    }, options);
+    const lines = [];
+    for (let y = -matrix.quiet; y < matrix.dimension + matrix.quiet; y += 3) {
+        const parts = [];
+        for (let x = -matrix.quiet; x < matrix.dimension + matrix.quiet; x += 2) {
+            let value = 0;
+            value |= (matrix.getModule(x, y) ? !matrix.invert : matrix.invert) ? 0x01 : 0x00;
+            value |= (((x + 1 < matrix.dimension) ? matrix.getModule(x + 1, y) : 0) ? !matrix.invert : matrix.invert) ? 0x02 : 0x00;
+            value |= (((y + 1 < matrix.dimension) ? matrix.getModule(x, y + 1) : 0) ? !matrix.invert : matrix.invert) ? 0x04 : 0x00;
+            value |= (((y + 1 < matrix.dimension) && (x + 1 < matrix.dimension) ? matrix.getModule(x + 1, y + 1) : 0) ? !matrix.invert : matrix.invert) ? 0x08 : 0x00;
+            value |= (((y + 2 < matrix.dimension) ? matrix.getModule(x, y + 2) : 0) ? !matrix.invert : matrix.invert) ? 0x10 : 0x00;
+            value |= (((y + 2 < matrix.dimension) && (x + 1 < matrix.dimension) ? matrix.getModule(x + 1, y + 2) : 0) ? !matrix.invert : matrix.invert) ? 0x20 : 0x00;
+            let c = options.segments[value];
+            parts.push(c);
+        }
+        lines.push(parts.join(''));
+    }    
+    return lines.join(options.sep);
+}
+
+function renderSixel(matrix, options) {
+    const LINE_HEIGHT = 6;
+    options = Object.assign({
+        scale: 4,
+    }, options);
+    const parts = [];
+    // Enter sixel mode
+    parts.push('\x1BP7;1q');    // 1:1 ratio, 0 pixels remain at current color
+    // Set color map
+    parts.push('#0;2;0;0;0');       // Background
+    parts.push('#1;2;100;100;100');
+    for (let y = -matrix.quiet * options.scale; y < (matrix.dimension + matrix.quiet) * options.scale; y += LINE_HEIGHT) {
+        const passes = 2;
+        for (let pass = 0; pass < passes; pass++) {
+            // Start a pass in a specific color
+            parts.push('#' + pass);
+            // Line data
+            for (let x = -matrix.quiet * options.scale; x < (matrix.dimension + matrix.quiet) * options.scale; x += options.scale) {
+                let value = 0;
+                for (let yy = 0; yy < LINE_HEIGHT; yy++) {
+                    const module = (matrix.getModule(Math.floor(x / options.scale), Math.floor((y + yy) / options.scale)) ? !matrix.invert : matrix.invert) ? 0 : 1;
+                    const bit = (module == pass) ? 1 : 0;
+                    value |= (bit ? 0x01 : 0x00) << yy;
+                }
+                const code = (options.scale > 3 ? '!' + options.scale : '') + String.fromCharCode(value + 63).repeat(options.scale <= 3 ? options.scale : 1);
+                // Six pixels strip at 'scale' (repeated) width
+                parts.push(code);
+            }
+            // Return to start of the line
+            if (pass + 1 < passes) {
+                parts.push('$');
+            }
+        }
+        // Next line
+        if (y + LINE_HEIGHT < (matrix.dimension + matrix.quiet) * options.scale) {
+            parts.push('-');
+        }
+    }
+    // Exit sixel mode
+    parts.push('\x1B\\');
+    return parts.join('');
+}
+
+
+// TGP - Terminal Graphics Protocol (KiTTY, etc.) - https://sw.kovidgoyal.net/kitty/graphics-protocol/#control-data-reference
+function renderTerminalGraphicsProtocol(matrix, options) {
+    options = Object.assign({
+        scale: 4,
+        alpha: false,
+    }, options);
+    const alpha = options.alpha;
+    const scale = options.scale;
+    const width = matrix.dimension + (2 * matrix.quiet);
+    const height = matrix.dimension + (2 * matrix.quiet);
+    const MAX_CHUNK_SIZE = 4096;
+
+    // Create buffer for scaled image data
+    const buffer = new Uint8Array((width * scale) * (height * scale) * (alpha ? 4 : 3));
+    for (let y = 0; y < height * scale; y++) {
+      for (let x = 0; x < width * scale; x++) {
+        let z = matrix.getModule(Math.floor(x / scale) - matrix.quiet, Math.floor(y / scale) - matrix.quiet);
+        if (matrix.invert) z = !z;
+        const c = z ? [0, 0, 0, 0] : [255, 255, 255, 255];
+        if (c == null) continue;
+        const ofs = (y * (width * scale) + x) * (alpha ? 4 : 3);
+        buffer[ofs + 0] = c[0]; // r
+        buffer[ofs + 1] = c[1]; // g
+        buffer[ofs + 2] = c[2]; // b
+        if (alpha) buffer[ofs + 3] = c[3]; // a
+      }
+    }
+
+    // Convert to base64
+    let encodedParts = [];
+    // Manual code to convert to base64
+    const base64Chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+    for (let i = 0; i < buffer.byteLength; i += 3) {
+        let b1 = buffer[i];
+        let b2 = (i + 1 < buffer.byteLength) ? buffer[i + 1] : 0;
+        let b3 = (i + 2 < buffer.byteLength) ? buffer[i + 2] : 0;
+        let combined = (b1 << 16) | (b2 << 8) | (b3 << 0);
+        encodedParts.push(base64Chars[(combined >> 18) & 0x3F]);
+        encodedParts.push(base64Chars[(combined >> 12) & 0x3F]);
+        encodedParts.push(base64Chars[(combined >>  6) & 0x3F]);
+        encodedParts.push(base64Chars[(combined >>  0) & 0x3F]);
+    }
+    // Handle padding
+    if (buffer.byteLength % 3 === 1) {
+        encodedParts[encodedParts.byteLength - 1] = '=';
+        encodedParts[encodedParts.byteLength - 2] = '=';
+    } else if (buffer.byteLength % 3 === 2) {
+        encodedParts[encodedParts.byteLength - 1] = '=';
+    }
+    const encoded = encodedParts.join('');
+
+    // Chunked output
+    const parts = [];
+    for (let i = 0; i < encoded.length; i += MAX_CHUNK_SIZE) {
+        const chunk = encoded.slice(i, i + MAX_CHUNK_SIZE);
+        // action transmit and display (a=T), direct transfer (t=d), uncompressed (o=), 3/4 bytes per pixel (f=24/32 bits per pixel), no responses at all (q=2)
+        const initialControls = (i == 0) ? `a=T,f=${alpha ? 32 : 24},s=${width * scale},v=${height * scale},t=d,q=2,` : '';
+        const nonTerminal = (i + MAX_CHUNK_SIZE < encoded.length) ? 1 : 0;
+        parts.push(`\x1B_G${initialControls}m=${nonTerminal};${chunk}\x1B\\`);
+    }
+
+    return parts.join('');
+}
+
+
+// IIP - Inline images protocol (iTerm2, etc.) - https://iterm2.com/documentation-images.html
+function renderInlineImagesProtocol(matrix, options) {
+    // TODO: Generate bitmap at scale=1 and just render at a scaled-up width/height
+    const bmpData = renderBmp(matrix, options);
+    const encoded = btoa(new Uint8Array(bmpData).reduce((data, v) => data + String.fromCharCode(v), ''))
+    const chunked = (options != null && options.hasOwnProperty('chunked')) ? options.chunked : true;
+
+    const parts = [];
+    if (chunked) {
+        parts.push('\x1B]1337;MultipartFile=');
+    } else {
+        parts.push('\x1B]1337;File=');
+    }
+    parts.push('name=' + btoa('qrcode.bmp') + ';');
+    parts.push('size=' + bmpData.byteLength + ';');
+    parts.push('width=' + bmpData.width + 'px;');
+    parts.push('height=' + bmpData.height + 'px;');
+    parts.push('preserveAspectRatio=1;');
+    parts.push('inline=1;');
+    if (chunked) {
+        parts.push('\x07');
+        // Chunked output
+        const MAX_CHUNK_SIZE = 65536;
+        for (let i = 0; i < encoded.length; i += MAX_CHUNK_SIZE) {
+            const chunk = encoded.slice(i, i + MAX_CHUNK_SIZE);
+            parts.push('\x1B]1337;FilePart=', chunk, '\x07');
+        }
+        parts.push('\x1B]1337;FileEnd\x07');
+    } else {
+        // Whole image
+        parts.push(':', encoded, '\x07');
+    }
+    return parts.join('');
+}
+
+
 function escape(text) {
     return text.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\"/g, '&quot;').replace(/\'/g, "&apos;");
 }
 
 function renderSvg(matrix, options) {
     options = Object.assign({
-        moduleRound: null,
-        finderRound: null,
+        color: 'currentColor',
+        moduleRound: null,      // 1.0 looks nice
+        finderRound: null,      // 0.5 looks nice
+        finderSize: 1,
         alignmentRound: null,
         white: false,    // Output an element for every module, not just black/dark ones but white/light ones too.
         moduleSize: 1,
+        timingSize: null,
+        timingRound: null,
+        scale: 1,
+        imageSize: null,
     }, options);
     
-    const vbTopLeft = `${-matrix.quiet - options.moduleSize / 2}`;
-    const vbWidthHeight = `${2 * (matrix.quiet + options.moduleSize / 2) + matrix.dimension - 1}`;
+    const vbTopLeft = (-matrix.quiet - options.moduleSize / 2) * options.scale;
+    const vbWidthHeight = (2 * (matrix.quiet + options.moduleSize / 2) + matrix.dimension - 1) * options.scale;
+    let imageSize = '';
+    if (options.imageSize != null) {
+        imageSize = ` width="${options.imageSize}" height="${options.imageSize}"`;
+    }
     
     const lines = [];
     lines.push(`<?xml version="1.0"?>`);
     // viewport-fill=\"white\" 
-    lines.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" fill="currentColor" viewBox="${vbTopLeft} ${vbTopLeft} ${vbWidthHeight} ${vbWidthHeight}" shape-rendering="crispEdges">`);
+    lines.push(`<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" fill="${options.color}" viewBox="${vbTopLeft} ${vbTopLeft} ${vbWidthHeight} ${vbWidthHeight}" shape-rendering="crispEdges"${imageSize}>`);
     lines.push(`<title>${escape(matrix.text)}</title>`);
     //lines.push(`<desc>${escape(matrix.text)}</desc>`);
     lines.push(`<defs>`);
 
     // module data bit (dark)
-    lines.push(`<rect id="b" x="${-options.moduleSize / 2}" y="${-options.moduleSize / 2}" width="${options.moduleSize}" height="${options.moduleSize}" rx="${0.5 * (options.moduleRound || 0) * options.moduleSize}" />`);
+    lines.push(`<rect id="b" x="${options.scale * -options.moduleSize / 2}" y="${options.scale * -options.moduleSize / 2}" width="${options.scale * options.moduleSize}" height="${options.scale * options.moduleSize}" rx="${0.5 * (options.moduleRound || 0) * options.moduleSize * options.scale}" />`);
+
+    if (options.timingRound != null) {
+      // timing pattern module
+      let size = options.timingSize ? options.timingSize : options.moduleSize;
+      lines.push(`<rect id="t" x="${options.scale * -size / 2}" y="${options.scale * -size / 2}" width="${options.scale * size}" height="${options.scale * size}" rx="${0.5 * options.timingRound * size * options.scale}" fill="${options.color}" />`);
+      if (options.white) lines.push(`<rect id="tw" x="${options.scale * -size / 2}" y="${options.scale * -size / 2}" width="${options.scale * size}" height="${options.scale * size}" rx="${0.5 * options.timingRound * size * options.scale}" fill="${options.white}" />`);
+    } else {
+      // Use normal module for timing module
+      lines.push(`<use id="t" xlink:href="#b" />`);
+      if (options.white) lines.push(`<use id="tw" xlink:href="#w" />`);
+    }
 
     // module data bit (light). 
     if (options.white) { // Light modules as a ref to a placeholder empty element
-        lines.push(`<path id="w" d="" visibility="hidden" />`);
+        if (options.white === true) {
+          lines.push(`<path id="w" d="" visibility="hidden" />`);
+        } else {
+          //lines.push(`<use id="w" xlink:href="#b" fill="${options.white}" />`);
+          lines.push(`<rect id="w" x="${options.scale * -options.moduleSize / 2}" y="${options.scale * -options.moduleSize / 2}" width="${options.scale * options.moduleSize}" height="${options.scale * options.moduleSize}" rx="${0.5 * (options.moduleRound || 0) * options.moduleSize * options.scale}" fill="${options.white}" />`);
+        }
     }
 
     // Use one item for the finder marker
@@ -1102,8 +1356,13 @@ function renderSvg(matrix, options) {
         // Hide finder module, use finder part
         lines.push(`<path id="f" d="" visibility="hidden" />`);
         if (options.white) lines.push(`<path id="fw" d="" visibility="hidden" />`);
-        lines.push(`<g id="fc"><rect x="-3" y="-3" width="6" height="6" rx="${3.0 * options.finderRound}" stroke="currentColor" stroke-width="1" fill="none" /><rect x="-1.5" y="-1.5" width="3" height="3" rx="${1.5 * options.finderRound}" /></g>`);
-        lines.push(`<g id="fc"><rect x="-3" y="-3" width="6" height="6" rx="${3.0 * options.finderRound}" stroke="currentColor" stroke-width="1" fill="none" /><rect x="-1.5" y="-1.5" width="3" height="3" rx="${1.5 * options.finderRound}" /></g>`);
+        let finderWhiteInner = '';
+        let finderWhiteOuter = '';
+        if (options.white) {
+            finderWhiteInner = `<rect x="${-2 * options.scale}" y="${-2 * options.scale}" width="${4 * options.scale}" height="${4 * options.scale}" rx="${2 * options.finderRound * options.scale}" stroke="${options.white}" stroke-width="${options.finderSize * options.scale}" fill="none" />`;
+            finderWhiteOuter = `<rect x="${-4 * options.scale}" y="${-4 * options.scale}" width="${8 * options.scale}" height="${8 * options.scale}" rx="${4.0 * options.finderRound * options.scale}" stroke="${options.white}" stroke-width="${options.finderSize * options.scale}" fill="none" />`;
+        }
+        lines.push(`<g id="fc">${finderWhiteOuter}<rect x="${-3 * options.scale}" y="${-3 * options.scale}" width="${6 * options.scale}" height="${6 * options.scale}" rx="${3.0 * options.finderRound * options.scale}" stroke="${options.color}" stroke-width="${options.finderSize * options.scale}" fill="none" />${finderWhiteInner}<rect x="${-1.5 * options.scale}" y="${-1.5 * options.scale}" width="${3 * options.scale}" height="${3 * options.scale}" rx="${1.5 * options.finderRound * options.scale}" fill="${options.color}" /></g>`);
     } else {
         // Use normal module for finder module, hide finder part
         lines.push(`<use id="f" xlink:href="#b" />`);
@@ -1116,7 +1375,7 @@ function renderSvg(matrix, options) {
         // Hide alignment module, use alignment part
         lines.push(`<path id="a" d="" visibility="hidden" />`);
         if (options.white) lines.push(`<path id="aw" d="" visibility="hidden" />`);
-        lines.push(`<g id="ac"><rect x="-2" y="-2" width="4" height="4" rx="${2.0 * options.alignmentRound}" stroke="currentColor" stroke-width="1" fill="none" /><rect x="-0.5" y="-0.5" width="1" height="1" rx="${0.5 * options.alignmentRound}" /></g>`);
+        lines.push(`<g id="ac"><rect x="${-2 * options.scale}" y="${-2 * options.scale}" width="${4 * options.scale}" height="${4 * options.scale}" rx="${2.0 * options.alignmentRound * options.scale}" stroke="${options.color}" stroke-width="${1 * options.scale}" fill="none" /><rect x="${-0.5 * options.scale}" y="${-0.5 * options.scale}" width="${1 * options.scale}" height="${1 * options.scale}" rx="${0.5 * options.alignmentRound * options.scale}" /></g>`);
     } else {
         // Use normal module for alignment module, hide alignment part
         lines.push(`<use id="a" xlink:href="#b" />`);
@@ -1137,9 +1396,10 @@ function renderSvg(matrix, options) {
             // Draw finder/alignment as modules (define to nothing if drawing as whole parts)
             if (mod == 'Fi' || mod == 'FI') { type = bit ? 'f' : 'fw'; }
             else if (mod == 'Al' || mod == 'AL') { type = bit ? 'a' : 'aw'; }
+            else if (mod == 'Ti') { type = bit ? 't' : 'tw'; }
 
             if (bit || options.white) {
-                lines.push(`<use x="${x}" y="${y}" xlink:href="#${type}" />`);
+                lines.push(`<use x="${x * options.scale}" y="${y * options.scale}" xlink:href="#${type}" />`);
             }
         }
     }
@@ -1152,7 +1412,7 @@ function renderSvg(matrix, options) {
             if (mod == 'FI') type = 'fc';
             else if (mod == 'AL') type = 'ac';
             if (type == null) continue;
-            lines.push(`<use x="${x}" y="${y}" xlink:href="#${type}" />`);
+            lines.push(`<use x="${x * options.scale}" y="${y * options.scale}" xlink:href="#${type}" />`);
         }
     }
 
@@ -1194,6 +1454,9 @@ function renderBmp(matrix, options) {
     }
 
     const bmpData = BitmapGenerate(colorData, options.width, options.height, options.alpha);
+    bmpData.width = options.width;
+    bmpData.height = options.height;
+    bmpData.alpha = options.alpha;
     return bmpData;
 }
 
@@ -1203,6 +1466,40 @@ function renderBmpUri(matrix, options) {
     return 'data:image/bmp;base64,' + encoded;
 }
 
+function canRenderPng() {
+    return typeof URL === 'function' && typeof Image === 'function'
+        && typeof OffscreenCanvas === 'function'
+}
 
-// Comment-out the following line to convert this into a non-module .js file (e.g. for use in a <script src> tag over the file: protocol)
+async function renderPngBlob(matrix, { size = 1024, background = 'transparent', ...svgOptions }) {
+
+    // Create and load an HTML Image containing the SVG
+    const image = new Image(size, size)
+    image.src = renderSvgUri(matrix, {
+        ...svgOptions,
+        white: false,
+        moduleRound: 1,
+        finderRound: 0.5
+    })
+    await new Promise(r => image.addEventListener('load', r, { once: true }))
+
+    // Create a canvas to draw the image to
+    const canvas = new OffscreenCanvas(size, size)
+    const ctx = canvas.getContext('2d')
+
+    // First draw the background colour
+    ctx.beginPath()
+    ctx.fillStyle = background
+    ctx.rect(0,0, size, size)
+    ctx.fill()
+
+    // Draw the QR Code
+    ctx.drawImage(image, 0, 0, size, size)
+
+    // Return a promise for the data blob
+    return canvas.convertToBlob()
+}
+
+
+// Plain export, because system modules are compiled without top-level await.
 export default QrCode

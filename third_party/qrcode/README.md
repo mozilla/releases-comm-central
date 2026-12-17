@@ -113,8 +113,30 @@ Returns a *matrix* that can be passed to the `render()` function.
 
 * `options` - the configuration object (optional), depends on the chosen rendering `mode`:
 
-  * `svg` / `svg-uri`: `moduleSize` the unit dimensions of each module, `white` (boolean) output the non-set modules (otherwise will be transparent background), `moduleRound` proportion of how rounded the modules are, `finderRound` to hide the standard finder modules and instead output a shape with the specified roundness, `alignmentRound` to hide the standard alignment modules and instead output a shape with the specified roundness.
+  * `svg` / `svg-uri`: `color` the color of each module (default: 'currentColor'), `moduleSize` the unit dimensions of each module, `white` (boolean) output the non-set modules (otherwise will be transparent background), `moduleRound` proportion of how rounded the modules are, `finderRound` to hide the standard finder modules and instead output a shape with the specified roundness, `alignmentRound` to hide the standard alignment modules and instead output a shape with the specified roundness
 
   * `bmp` / `bmp-uri`: `scale` for the size of a module, `alpha` (boolean) to use a transparent background, `width`/`height` can set a specific image size (rather than scaling the matrix dimensions).
 
+  * `png`: `size` for the width and height of the image, `background` color of the image, `color,moduleRound,finderRound,alignmentRound` from SVG options
+
 Returns the text or binary output from the chosen `mode`.
+
+> **NOTE** png rendering returns a `Promise<Blob>` that needs to be awaited
+
+---
+
+> [!NOTE]
+> The library currently only supports text input that can be encoded in the ISO-8859-1 (Latin-1) character set (0x00-0xff).  Support for UTF-8 input is planned.  Many scanners might just treat the data as UTF-8 encoded, or use heuristics to determine this.  Otherwise, it may require an Extended Channel Interpretations (ECI) code to be inserted, and decisions to be made about the API (e.g a binary mode, and automatic UTF-8 encoding of strings).
+
+<!--
+
+```bash
+# brew install imagemagick
+# brew install --cask Inkscape
+# sudo ln -s /Applications/Inkscape.app/Contents/MacOS/inkscape /usr/local/bin/inkscape  ## Use '~/Applications' for a local-user install
+
+node ./qrcli.mjs --svg-white white --output:svg --svg-point 0.7 --svg-round 1 --svg-finder-round 0.25 --svg-timing-round 0.5 --svg-timing-point 1 --svg-color black --svg-finder-size 1 --scale 1 --svg-image-size 512 --file test.svg '1234567890' && magick -background none -size 512x512 test.svg -channel A -evaluate multiply 0.7 +channel test.png
+
+```
+
+-->
