@@ -121,6 +121,34 @@ add_task(async function testExpiredEncryptionSubkey() {
 });
 
 /**
+ * Import a personal key whose primary key and only subkey are restricted to
+ * signing. Such a key must not be offered as a recipient key, because it
+ * cannot encrypt.
+ */
+add_task(async function testSigningOnlyKeyNotRecipient() {
+  const email = "<rsa-sign-subkey-no-encryption@example.com>";
+
+  const ids = await OpenPGPTestUtils.importPrivateKey(
+    null,
+    do_get_file(`${KEY_DIR}/rsa-sign-only.asc`)
+  );
+  Assert.equal(ids.length, 1, "should have imported the key");
+
+  const asRecipientKey = await RNP.findKeyByEmail(email, true);
+  Assert.equal(
+    asRecipientKey,
+    null,
+    "should not accept a signing-only key as a recipient key"
+  );
+
+  const anyKey = await RNP.findKeyByEmail(email, false);
+  Assert.ok(
+    anyKey,
+    "should still find the key when not required to be acceptable as a recipient key"
+  );
+});
+
+/**
  * Test importing key with comment and empty line after the checksum.
  */
 add_task(async function testImportApple() {

@@ -4577,7 +4577,8 @@ export var RNP = {
    *
    * @param {string} id - Email, surrounded by angle brackets.
    * @param {boolean} [onlyIfAcceptableAsRecipientKey=false] - Require matching
-   *   key to be acceptable as recipient key.
+   *   key to be acceptable as recipient key, which includes being able to
+   *   encrypt.
    * @returns {Promise<ctypes.voidptr_t>} key handle of matching key.
    */
   async findKeyByEmail(id, onlyIfAcceptableAsRecipientKey = false) {
@@ -4652,6 +4653,15 @@ export var RNP = {
           continue;
         }
 
+        if (onlyIfAcceptableAsRecipientKey) {
+          const encSubKey = this.getSuitableSubkey(handle, "encrypt");
+          if (encSubKey) {
+            RNPLib.rnp_key_handle_destroy(encSubKey);
+          } else if (!this.isKeyUsableFor(handle, "encrypt")) {
+            continue;
+          }
+        }
+
         if (RNPLib.rnp_key_get_uid_count(handle, uid_count.address())) {
           throw new Error("rnp_key_get_uid_count failed");
         }
@@ -4666,88 +4676,101 @@ export var RNP = {
             throw new Error("rnp_key_get_uid_handle_at failed");
           }
 
-          if (!this.isBadUid(uid_handle) && !this.isRevokedUid(uid_handle)) {
-            const uid_str = new lazy.ctypes.char.ptr();
-            if (RNPLib.rnp_key_get_uid_at(handle, i, uid_str.address())) {
-              throw new Error("rnp_key_get_uid_at failed");
-            }
+          try {
+            if (!this.isBadUid(uid_handle) && !this.isRevokedUid(uid_handle)) {
+              const uid_str = new lazy.ctypes.char.ptr();
+              if (RNPLib.rnp_key_get_uid_at(handle, i, uid_str.address())) {
+                throw new Error("rnp_key_get_uid_at failed");
+              }
 
-            const userId = uid_str.readStringReplaceMalformed();
-            RNPLib.rnp_buffer_destroy(uid_str);
+              const userId = uid_str.readStringReplaceMalformed();
+              RNPLib.rnp_buffer_destroy(uid_str);
 
-            if (
-              lazy.EnigmailFuncs.getEmailFromUserID(userId).toLowerCase() ==
-              emailWithoutBrackets
-            ) {
-              foundUid = true;
+              if (
+                lazy.EnigmailFuncs.getEmailFromUserID(userId).toLowerCase() ==
+                emailWithoutBrackets
+              ) {
+                foundUid = true;
 
-              if (onlyIfAcceptableAsRecipientKey) {
-                // a key is acceptable, either:
-                // - without secret key, it's accepted verified or unverified
-                // - with secret key, must be marked as personal
+                if (onlyIfAcceptableAsRecipientKey) {
+                  // a key is acceptable, either:
+                  // - without secret key, it's accepted verified or unverified
+                  // - with secret key, must be marked as personal
 
-                const have_secret = new lazy.ctypes.bool();
-                if (RNPLib.rnp_key_have_secret(handle, have_secret.address())) {
-                  throw new Error("rnp_key_have_secret failed");
-                }
+                  const have_secret = new lazy.ctypes.bool();
+                  if (
+                    RNPLib.rnp_key_have_secret(handle, have_secret.address())
+                  ) {
+                    throw new Error("rnp_key_have_secret failed");
+                  }
 
-                const fingerprint = new lazy.ctypes.char.ptr();
-                if (RNPLib.rnp_key_get_fprint(handle, fingerprint.address())) {
-                  throw new Error("rnp_key_get_fprint failed");
-                }
-                const fpr = fingerprint.readString();
-                RNPLib.rnp_buffer_destroy(fingerprint);
+                  const fingerprint = new lazy.ctypes.char.ptr();
+                  if (
+                    RNPLib.rnp_key_get_fprint(handle, fingerprint.address())
+                  ) {
+                    throw new Error("rnp_key_get_fprint failed");
+                  }
+                  const fpr = fingerprint.readString();
+                  RNPLib.rnp_buffer_destroy(fingerprint);
 
-                if (have_secret.value) {
-                  const isAccepted =
-                    await lazy.PgpSqliteDb2.isAcceptedAsPersonalKey(fpr);
-                  if (isAccepted) {
-                    foundHandle = handle;
-                    have_handle = false;
-                    if (tentativeUnverifiedHandle) {
-                      RNPLib.rnp_key_handle_destroy(tentativeUnverifiedHandle);
-                      tentativeUnverifiedHandle = null;
+                  if (have_secret.value) {
+                    const isAccepted =
+                      await lazy.PgpSqliteDb2.isAcceptedAsPersonalKey(fpr);
+                    if (isAccepted) {
+                      foundHandle = handle;
+                      have_handle = false;
+                      if (tentativeUnverifiedHandle) {
+                        RNPLib.rnp_key_handle_destroy(
+                          tentativeUnverifiedHandle
+                        );
+                        tentativeUnverifiedHandle = null;
+                      }
+                    }
+                  } else {
+                    const acceptanceResult = {};
+                    try {
+                      await lazy.PgpSqliteDb2.getAcceptance(
+                        fpr,
+                        emailWithoutBrackets,
+                        acceptanceResult
+                      );
+                    } catch (ex) {
+                      lazy.log.warn("Get acceptance FAILED!", ex);
+                    }
+
+                    if (!acceptanceResult.emailDecided) {
+                      continue;
+                    }
+                    if (
+                      acceptanceResult.fingerprintAcceptance == "unverified"
+                    ) {
+                      /* keep searching for a better, verified key */
+                      if (!tentativeUnverifiedHandle) {
+                        tentativeUnverifiedHandle = handle;
+                        have_handle = false;
+                      }
+                    } else if (
+                      acceptanceResult.fingerprintAcceptance == "verified"
+                    ) {
+                      foundHandle = handle;
+                      have_handle = false;
+                      if (tentativeUnverifiedHandle) {
+                        RNPLib.rnp_key_handle_destroy(
+                          tentativeUnverifiedHandle
+                        );
+                        tentativeUnverifiedHandle = null;
+                      }
                     }
                   }
                 } else {
-                  const acceptanceResult = {};
-                  try {
-                    await lazy.PgpSqliteDb2.getAcceptance(
-                      fpr,
-                      emailWithoutBrackets,
-                      acceptanceResult
-                    );
-                  } catch (ex) {
-                    lazy.log.warn("Get acceptance FAILED!", ex);
-                  }
-
-                  if (!acceptanceResult.emailDecided) {
-                    continue;
-                  }
-                  if (acceptanceResult.fingerprintAcceptance == "unverified") {
-                    /* keep searching for a better, verified key */
-                    if (!tentativeUnverifiedHandle) {
-                      tentativeUnverifiedHandle = handle;
-                      have_handle = false;
-                    }
-                  } else if (
-                    acceptanceResult.fingerprintAcceptance == "verified"
-                  ) {
-                    foundHandle = handle;
-                    have_handle = false;
-                    if (tentativeUnverifiedHandle) {
-                      RNPLib.rnp_key_handle_destroy(tentativeUnverifiedHandle);
-                      tentativeUnverifiedHandle = null;
-                    }
-                  }
+                  foundHandle = handle;
+                  have_handle = false;
                 }
-              } else {
-                foundHandle = handle;
-                have_handle = false;
               }
             }
+          } finally {
+            RNPLib.rnp_uid_handle_destroy(uid_handle);
           }
-          RNPLib.rnp_uid_handle_destroy(uid_handle);
         }
       } catch (ex) {
         lazy.log.warn(`Finding key by email=${id} FAILED`, ex);
