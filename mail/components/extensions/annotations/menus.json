@@ -412,6 +412,14 @@
         }
       },
       {
+        "id": "MenuIconPath",
+        "annotations": [
+          {
+            "note": "Support for <var>data:</var> and <var>blob:</var> URLs was added in Thunderbird 122, but they were not working correctly until Thunderbird 164."
+          }
+        ]
+      },
+      {
         "id": "MenuIconDictionary",
         "annotations": [
           {

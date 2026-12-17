@@ -24,7 +24,7 @@ add_setup(async () => {
   const about3Pane = document.getElementById("tabmail").currentAbout3Pane;
   about3Pane.restoreState({
     folderPaneVisible: true,
-    folderURI: subFolders[0],
+    folderURI: subFolders[0].URI,
     messagePaneVisible: true,
   });
   about3Pane.threadTree.selectedIndex = 0;

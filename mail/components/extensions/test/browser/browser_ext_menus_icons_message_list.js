@@ -18,27 +18,27 @@ Services.scriptloader.loadSubScript(
   this
 );
 
-let gAccount, gFolders, gMessage;
+let gAccount, gMessage;
 
 add_setup(async () => {
   await lazy.SearchService.init();
 
   gAccount = createAccount();
   addIdentity(gAccount);
-  gFolders = gAccount.incomingServer.rootFolder.subFolders;
-  await createMessages(gFolders[0], {
+  const [folder] = gAccount.incomingServer.rootFolder.subFolders;
+  await createMessages(folder, {
     count: 1,
     body: {
       contentType: "text/html",
       body: await IOUtils.readUTF8(getTestFilePath(`data/content.html`)),
     },
   });
-  gMessage = [...gFolders[0].messages][0];
+  gMessage = [...folder.messages][0];
 
   document.getElementById("tabmail").currentAbout3Pane.restoreState({
     folderPaneVisible: true,
     messagePaneVisible: true,
-    folderURI: gFolders[0].URI,
+    folderURI: folder.URI,
   });
 
   await ensure_table_view(document);
@@ -68,67 +68,92 @@ add_task(async function test_root_icon() {
     },
 
     background() {
-      const menuitemId = browser.menus.create(
-        {
-          id: "extensionMenu",
-          title: "IconTest",
-        },
-        () => {
-          browser.test.sendMessage("extensionMenuEntry ready");
-        }
-      );
+      async function run() {
+        // Create blob: and data: URLs from the bundled icon.
+        const response = await fetch(browser.runtime.getURL("extension.png"));
+        const blob = await response.blob();
+        const blobIcon = URL.createObjectURL(blob);
+        const dataIcon = await new Promise(resolve => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(reader.result);
+          reader.readAsDataURL(blob);
+        });
 
-      browser.menus.create(
-        {
-          id: "relativeUrl",
-          title: "Entry with relative-url icon",
-          parentId: menuitemId,
-          icons: "extension.png",
-        },
-        () => {
-          browser.test.sendMessage("relativeUrlIconMenuEntry ready");
-        }
-      );
-      browser.menus.create(
-        {
-          id: "remoteUrl",
-          title: "Entry with remote-url icon",
-          parentId: menuitemId,
-          icons:
-            "http://mochi.test:8888/browser/comm/mail/components/extensions/test/browser/data/tb-logo.png",
-        },
-        () => {
-          browser.test.sendMessage("remoteUrlIconMenuEntry ready");
-        }
-      );
-      browser.menus.create(
-        {
-          id: "dataUrl",
-          title: "Entry with data-url icon",
-          parentId: menuitemId,
-          icons:
-            "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACQAAAAkCAYAAADhAJiYAAAC4klEQVRYhdWXLWzbQBSADQtDAwsHC1tUhUxqfL67lk2tdn+OJg0ODU0rLByqgqINBY6tmlbn7LMTJ5FaFVVBk1G0oUGjG2jT2Y7jxmmcbU/6iJ+f36fz+e5sGP9riCGm9hB37RG+scd4Yo/wsDXCZyIE2xuXsce4bY+wXkAsQtzYmExrfFgvkJkRbkzo1ehoxx5iXcgI/9iYUGt8WH9MqDXEcmNChmEYrRCf2SHWeYgQx3x0tLNRIeKQLTtEFyJEep4NTuhk8BC+yMrwEE3+iozo42d8gK7FAOkMsRiiN8QhW2ttSK5QTfRRV4QoymVeJMvPvDp7gCZigD613MN6yRFA3SWarow9QB9LCfG+NeF9qCtjAKOSQjCqVKhfVsiHEQ+grgx/lRGqUihAc1uL8EFD+KCRO+GrF4J61phcoRoPoEzkYhZYpykh5sMb7kOdIeY+jHKur4QI4Feh4AFX1nVeLxrAvQchGsBz5ls6wa2QdwcvIcE2863bTH79KOvsz/uUYJsp+J0pSzNlDckVqqVGUAF+n6uS7txcOl6wot4JVy70ufDLy4pWLUQVPE81pRI0mGe9oxLMHSeohHvMs/STUNaUK6vDPCvOyxMFDx4achehRDJmHnydnkPww5OFfLxrGIZBFDyYl4LpMzlTQFIP6AQx86w2UeYBccFpJrcKv5L9eGDtUAU6RIELqsB74uynjy/UBRF1gS5BTFxwQT1wTiXoUg9MH7m/3NZRRoi5IJytUbMgzv4Wc832+oQkiKgEehmyMkkpKsFkQV11QsRJL5rJYBLItQgRaUZEmnoZXsomz3vGiWw+I9KMF9SVFOqZEemZekli1jN3U/UOqhHHvC6oWWGElhfSpGdOk6+O9prdwvtLj5BjRsQxdRnot+Zeifpy/2/0stktKTRNLmbk0mwXyl8253fyojj+8rxOHNAhjjm5n0/5OOCGOKBzkrMO0Z75lvSAzKlrF32Z/3z8BqLAn+yMV7VhAAAAAElFTkSuQmCC",
-        },
-        () => {
-          browser.test.sendMessage("dataUrlIconMenuEntry ready");
-        }
-      );
+        const menuitemId = browser.menus.create(
+          {
+            id: "extensionMenu",
+            title: "IconTest",
+            contexts: ["message_list"],
+          },
+          () => browser.test.sendMessage("menu ready")
+        );
+        browser.menus.create(
+          {
+            id: "relativeUrl",
+            title: "Entry with relative-url icon",
+            parentId: menuitemId,
+            contexts: ["message_list"],
+            icons: "extension.png",
+          },
+          () => browser.test.sendMessage("menu ready")
+        );
+        browser.menus.create(
+          {
+            id: "remoteUrl",
+            title: "Entry with remote-url icon",
+            parentId: menuitemId,
+            contexts: ["message_list"],
+            icons:
+              "http://mochi.test:8888/browser/comm/mail/components/extensions/test/browser/data/tb-logo.png",
+          },
+          () => browser.test.sendMessage("menu ready")
+        );
+        browser.menus.create(
+          {
+            id: "dataUrl",
+            title: "Entry with data-url icon",
+            parentId: menuitemId,
+            contexts: ["message_list"],
+            icons: dataIcon,
+          },
+          () => browser.test.sendMessage("menu ready")
+        );
+        browser.menus.create(
+          {
+            id: "blobUrl",
+            title: "Entry with blob-url icon",
+            parentId: menuitemId,
+            contexts: ["message_list"],
+            icons: blobIcon,
+          },
+          () => browser.test.sendMessage("menu ready")
+        );
+      }
+      run();
     },
   });
 
   await extension.startup();
-  await Promise.all([
-    extension.awaitMessage("extensionMenuEntry ready"),
-    extension.awaitMessage("relativeUrlIconMenuEntry ready"),
-    extension.awaitMessage("remoteUrlIconMenuEntry ready"),
-    extension.awaitMessage("dataUrlIconMenuEntry ready"),
-  ]);
+  for (let i = 0; i < 5; i++) {
+    await extension.awaitMessage("menu ready");
+  }
 
   const tabmail = document.getElementById("tabmail");
   const about3Pane = tabmail.currentAbout3Pane;
   const threadTree = about3Pane.document.getElementById("threadTree");
   const menu = about3Pane.document.getElementById("mailContext");
   threadTree.selectedIndex = 0;
+
+  // Collect CSP violations during the test.
+  const ownerDoc = menu.ownerDocument;
+  const cspViolations = [];
+  const cspListener = event => {
+    cspViolations.push({
+      violatedDirective: event.violatedDirective,
+      blockedURI: event.blockedURI,
+    });
+  };
+  ownerDoc.addEventListener("securitypolicyviolation", cspListener);
 
   // Open the context menu of the thread pane.
   await openMenuPopup(menu, threadTree.getRowAtIndex(0), {
@@ -181,12 +206,31 @@ add_task(async function test_root_icon() {
     "#menu-icons_mochi_test-menuitem-_dataUrl"
   );
   Assert.ok(dataUrlMenuEntry, "The menu with the data-url icon should exists");
-  Assert.equal(
-    dataUrlMenuEntry.image,
-    `data:image/png;base64,${encodedImageData}`,
+  Assert.ok(
+    dataUrlMenuEntry.image.startsWith("data:image/png;base64,"),
     "The data-url icon should be correct"
   );
 
+  // Check icon which was specified as a blob url.
+  const blobUrlMenuEntry = menu.querySelector(
+    "#menu-icons_mochi_test-menuitem-_blobUrl"
+  );
+  Assert.ok(blobUrlMenuEntry, "The menu with the blob-url icon should exist");
+  Assert.ok(
+    blobUrlMenuEntry.image.startsWith("blob:"),
+    "The blob-url icon should be correct"
+  );
+
+  // Wait for any async CSP violation events to be dispatched.
+  await new Promise(resolve => requestAnimationFrame(resolve));
+
+  Assert.deepEqual(
+    cspViolations,
+    [],
+    "No CSP violations should occur for menu icons"
+  );
+
+  ownerDoc.removeEventListener("securitypolicyviolation", cspListener);
   await closeMenuPopup(menu);
   await extension.unload();
 });

@@ -10,25 +10,25 @@ Services.scriptloader.loadSubScript(
   this
 );
 
-let gAccount, gFolders, gMessage;
+let gAccount, gMessage;
 
 add_setup(async () => {
   gAccount = createAccount();
   addIdentity(gAccount);
-  gFolders = gAccount.incomingServer.rootFolder.subFolders;
-  await createMessages(gFolders[0], {
+  const [folder] = gAccount.incomingServer.rootFolder.subFolders;
+  await createMessages(folder, {
     count: 1,
     body: {
       contentType: "text/html",
       body: await IOUtils.readUTF8(getTestFilePath(`data/content.html`)),
     },
   });
-  gMessage = [...gFolders[0].messages][0];
+  gMessage = [...folder.messages][0];
 
   const about3Pane = document.getElementById("tabmail").currentAbout3Pane;
   about3Pane.restoreState({
     folderPaneVisible: true,
-    folderURI: gFolders[0],
+    folderURI: folder.URI,
     messagePaneVisible: true,
   });
   about3Pane.threadTree.selectedIndex = 0;

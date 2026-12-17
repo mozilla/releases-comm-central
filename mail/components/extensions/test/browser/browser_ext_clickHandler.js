@@ -869,7 +869,7 @@ add_task(async function test_mail3pane() {
   Assert.ok(Boolean(about3Pane), "about:3pane should be the current tab");
   about3Pane.restoreState({
     folderPaneVisible: true,
-    folderURI: subFolders[0],
+    folderURI: subFolders[0].URI,
     messagePaneVisible: true,
   });
   const loadedPromise = BrowserTestUtils.browserLoaded(
