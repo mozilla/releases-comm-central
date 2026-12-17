@@ -112,6 +112,7 @@ import {
 	END_OF_CENTRAL_DIR_LENGTH,
 	ZIP64_END_OF_CENTRAL_DIR_TOTAL_LENGTH,
 	BITFLAG_ENCRYPTED,
+	BITFLAG_STRONG_ENCRYPTION,
 	BITFLAG_DATA_DESCRIPTOR,
 	BITFLAG_LANG_ENCODING_FLAG,
 	BITFLAG_LEVEL_FAST_MASK,
@@ -142,6 +143,7 @@ import {
 	ERR_LOCAL_FILE_HEADER_NOT_FOUND,
 	ERR_OVERLAPPING_ENTRY,
 	ERR_EXTRAFIELD_ZIP64_NOT_FOUND,
+	ERR_UNSUPPORTED_ENCRYPTION,
 	HEADER_OFFSET_VERSION,
 	HEADER_OFFSET_SIGNATURE,
 	HEADER_OFFSET_COMPRESSED_SIZE,
@@ -291,6 +293,7 @@ const ERR_INVALID_UNIX_ID_SIZE = "uid/gid must be 0..65535 for unixExtraFieldTyp
 const ERR_INVALID_MSDOS_ATTRIBUTES = "Invalid msdosAttributesRaw (must be integer 0..255)";
 const ERR_INVALID_MSDOS_DATA = "Invalid msdosAttributes (must be an object with boolean flags)";
 const ERR_INVALID_LEVEL = "Invalid level (must be integer 0..9)";
+const ERR_INVALID_UNCOMPRESSED_SIZE_OPTION = "Invalid uncompressedSize option (must be a non-negative integer)";
 const ERR_INVALID_SIGNATURE_DATA = "Signature data exceeds 64KB";
 const ERR_INVALID_ENTRY = "Invalid entry option (must be an entry returned by ZipReader#getEntries())";
 const ERR_ZIP_CRYPTO_LAST_MOD_DATE = "The last modification date of an entry encrypted with ZipCrypto cannot be changed when passThrough is set";
@@ -376,47 +379,54 @@ class ZipWriter {
 		return false;
 	}
 
-	async close(comment = EMPTY_UINT8_ARRAY, options = {}) {
+	close(comment = EMPTY_UINT8_ARRAY, options = {}) {
 		const zipWriter = this;
-		const { pendingAddFileCalls, writer } = this;
-		const { writable } = writer;
 		if (zipWriter.archiveClosed) {
-			return getWriterData(writer);
+			return Promise.resolve(getWriterData(zipWriter.writer));
 		}
-		if (!(comment instanceof Uint8Array)) {
-			throw new Error(ERR_INVALID_COMMENT_TYPE);
+		if (!zipWriter.pendingClose) {
+			zipWriter.pendingClose = closeArchive(zipWriter, comment, options).finally(() => zipWriter.pendingClose = UNDEFINED_VALUE);
 		}
-		if (getLength(comment) > MAX_16_BITS) {
-			throw new Error(ERR_INVALID_COMMENT);
-		}
-		while (pendingAddFileCalls.size) {
-			await Promise.allSettled(Array.from(pendingAddFileCalls));
-		}
-		await Promise.allSettled(zipWriter.pendingErrors.map(watcher => watcher.recorded));
-		const unobservedWatchers = zipWriter.pendingErrors.filter(watcher => watcher.failed && !watcher.observed);
-		if (unobservedWatchers.length) {
-			const unobservedErrors = unobservedWatchers.map(watcher => watcher.error);
-			unobservedWatchers.forEach(watcher => watcher.observed = true);
-			const [error] = unobservedErrors;
-			try {
-				error.entryErrors = unobservedErrors;
-			} catch {
-				// ignored
-			}
-			throw error;
-		}
-		await closeFile(zipWriter, comment, options);
-		zipWriter.archiveClosed = true;
-		const preventClose = !ownsWritable(writer) && getOptionValue(zipWriter, options, OPTION_PREVENT_CLOSE);
-		if (!preventClose) {
-			await writable.getWriter().close();
-		}
-		return getWriterData(writer);
+		return zipWriter.pendingClose;
 	}
 
 	[SYMBOL_ASYNC_DISPOSE]() {
 		return this.close();
 	}
+}
+
+async function closeArchive(zipWriter, comment, options) {
+	const { pendingAddFileCalls, writer } = zipWriter;
+	const { writable } = writer;
+	if (!(comment instanceof Uint8Array)) {
+		throw new Error(ERR_INVALID_COMMENT_TYPE);
+	}
+	if (getLength(comment) > MAX_16_BITS) {
+		throw new Error(ERR_INVALID_COMMENT);
+	}
+	while (pendingAddFileCalls.size) {
+		await Promise.allSettled(Array.from(pendingAddFileCalls));
+	}
+	await Promise.allSettled(zipWriter.pendingErrors.map(watcher => watcher.recorded));
+	const unobservedWatchers = zipWriter.pendingErrors.filter(watcher => watcher.failed && !watcher.observed);
+	if (unobservedWatchers.length) {
+		const unobservedErrors = unobservedWatchers.map(watcher => watcher.error);
+		unobservedWatchers.forEach(watcher => watcher.observed = true);
+		const [error] = unobservedErrors;
+		try {
+			error.entryErrors = unobservedErrors;
+		} catch {
+			// ignored
+		}
+		throw error;
+	}
+	await closeFile(zipWriter, comment, options);
+	zipWriter.archiveClosed = true;
+	const preventClose = !ownsWritable(writer) && getOptionValue(zipWriter, options, OPTION_PREVENT_CLOSE);
+	if (!preventClose) {
+		await writable.getWriter().close();
+	}
+	return getWriterData(writer);
 }
 
 class ZipWriterStream {
@@ -749,6 +759,7 @@ export {
 	ERR_INVALID_MSDOS_ATTRIBUTES,
 	ERR_INVALID_MSDOS_DATA,
 	ERR_INVALID_LEVEL,
+	ERR_INVALID_UNCOMPRESSED_SIZE_OPTION,
 	ERR_INVALID_PASSWORD_TYPE,
 	ERR_UNSUPPORTED_CRYPTO_API,
 	WARNING_COMPRESSION_UNAVAILABLE,
@@ -884,6 +895,9 @@ function getSourceEntryOptions(entry, passThrough, lastModDateOverride) {
 			compressionMethod
 		});
 		if (passThrough !== PASS_THROUGH_COMPRESSED) {
+			if (encrypted && (entry.rawBitFlag & BITFLAG_STRONG_ENCRYPTION)) {
+				throw new Error(ERR_UNSUPPORTED_ENCRYPTION);
+			}
 			Object.assign(passThroughOptions, {
 				encrypted,
 				zipCrypto,
@@ -1219,8 +1233,10 @@ function resolveEntrySizes(zipWriter, hasContent, contentSize, metadata, options
 	let maximumCompressedSize = 0;
 	let uncompressedSize = 0;
 	let unknownSize = false;
+	const uncompressedSizeOption = toNumber(options[PROPERTY_NAME_UNCOMPRESSED_SIZE]);
+	checkIntegerOption(uncompressedSizeOption, Number.MAX_SAFE_INTEGER, ERR_INVALID_UNCOMPRESSED_SIZE_OPTION);
 	if (passThroughCompression && hasContent) {
-		uncompressedSize = options[PROPERTY_NAME_UNCOMPRESSED_SIZE];
+		uncompressedSize = uncompressedSizeOption;
 		if (uncompressedSize === UNDEFINED_VALUE) {
 			throw new Error(ERR_UNDEFINED_UNCOMPRESSED_SIZE);
 		}
@@ -1241,14 +1257,14 @@ function resolveEntrySizes(zipWriter, hasContent, contentSize, metadata, options
 	const encryptionOverhead = getEncryptionOverhead(encryptedEntry, zipCrypto, encryptionStrength);
 	if (hasContent) {
 		if (!passThroughCompression) {
-			if (contentSize === UNDEFINED_VALUE) {
-				dataDescriptor = true;
+			const expectedSize = contentSize === UNDEFINED_VALUE ? uncompressedSizeOption : contentSize;
+			if (expectedSize === UNDEFINED_VALUE) {
 				if (zip64 || zip64 === UNDEFINED_VALUE) {
 					zip64 = unknownSize = true;
 					maximumCompressedSize = MAX_32_BITS + 1;
 				}
 			} else {
-				options.uncompressedSize = uncompressedSize = contentSize;
+				options.uncompressedSize = uncompressedSize = expectedSize;
 				maximumCompressedSize = (isCompressed(compressionMethod, level) ? getMaximumCompressedSize(uncompressedSize) : uncompressedSize) + encryptionOverhead;
 			}
 		} else {
@@ -1259,7 +1275,10 @@ function resolveEntrySizes(zipWriter, hasContent, contentSize, metadata, options
 		}
 	}
 	const emptyEntry = !encryptedEntry && (!hasContent || (contentSize === 0 && !passThroughCompression)) && !isCompressed(compressionMethod, level);
-	if (emptyEntry && getOptionValue(zipWriter, options, OPTION_DATA_DESCRIPTOR) === UNDEFINED_VALUE) {
+	const crc32Provided = options.crc32 !== UNDEFINED_VALUE || options[PROPERTY_NAME_SIGNATURE] !== UNDEFINED_VALUE;
+	const completeHeader = passThroughCompression && hasContent && contentSize !== UNDEFINED_VALUE &&
+		!(encryptedEntry && zipCrypto) && (crc32Provided || (encryptedEntry && !zipCrypto));
+	if ((emptyEntry || completeHeader) && getOptionValue(zipWriter, options, OPTION_DATA_DESCRIPTOR) === UNDEFINED_VALUE) {
 		dataDescriptor = false;
 	}
 	const zip64UncompressedSize = zip64Enabled || unknownSize || uncompressedSize >= MAX_32_BITS;
@@ -1277,6 +1296,8 @@ function resolveEntrySizes(zipWriter, hasContent, contentSize, metadata, options
 		resolvedOptions: {
 			dataDescriptor,
 			emptyEntry,
+			completeHeader,
+			knownCompressedSize: completeHeader ? maximumCompressedSize : UNDEFINED_VALUE,
 			zip64,
 			zip64Enabled,
 			unknownSize,
@@ -1397,6 +1418,7 @@ async function getFileEntry(zipWriter, name, reader, entryInfo, options) {
 		keepOrder,
 		dataDescriptor,
 		emptyEntry,
+		completeHeader,
 		signal
 	} = options;
 	const {
@@ -1418,7 +1440,7 @@ async function getFileEntry(zipWriter, name, reader, entryInfo, options) {
 	const lockPreviousFileEntry = keepOrder && previousFileEntry ? previousFileEntry.lockFileEntry : UNDEFINED_VALUE;
 	fileEntries.set(name, fileEntry);
 	try {
-		if (options.bufferedWrite || !keepOrder || zipWriter.writerLocked || zipWriter.bufferedWrites || zipWriter.directWrites || (!dataDescriptor && !emptyEntry)) {
+		if (options.bufferedWrite || !keepOrder || zipWriter.writerLocked || zipWriter.bufferedWrites || zipWriter.directWrites || (!dataDescriptor && !emptyEntry && !completeHeader)) {
 			bufferedWrite = true;
 			zipWriter.bufferedWrites++;
 			if (options.createTempStream) {
@@ -1769,10 +1791,12 @@ function getHeaderInfo(options) {
 		zip64UncompressedSize,
 		zip64CompressedSize,
 		uncompressedSize,
+		knownCompressedSize,
 		unknownSize,
 		crc32
 	} = options;
 	let { version, compressionMethod } = options;
+	const compressedSize = dataDescriptor ? UNDEFINED_VALUE : knownCompressedSize;
 	const compressed = !directory && isCompressed(compressionMethod, level);
 	let rawLocalExtraFieldZip64;
 	const uncompressedFile = passThroughCompression || !compressed;
@@ -1788,7 +1812,7 @@ function getHeaderInfo(options) {
 			extraFieldZip64.writeUint64(uncompressedSize);
 			if (uncompressedFile) {
 				const encryptionOverhead = getEncryptionOverhead(encrypted, zipCrypto, encryptionStrength);
-				extraFieldZip64.writeUint64(passThroughCompression ? 0 : uncompressedSize + encryptionOverhead);
+				extraFieldZip64.writeUint64(passThroughCompression ? (compressedSize === UNDEFINED_VALUE ? 0 : compressedSize) : uncompressedSize + encryptionOverhead);
 			}
 		}
 	} else {
@@ -1930,6 +1954,7 @@ function getHeaderInfo(options) {
 		bitFlag: getBitFlag(level, useUnicodeFileNames, dataDescriptor, encrypted, compressionMethod),
 		compressionMethod,
 		uncompressedSize,
+		compressedSize,
 		lastModDate: clampedLastModDate,
 		rawLastModDate: rawLastModDateOption,
 		rawFilename,
@@ -1937,6 +1962,9 @@ function getHeaderInfo(options) {
 		zip64UncompressedSize,
 		extraFieldLength
 	});
+	if (compressedSize !== UNDEFINED_VALUE && passThroughCompression && crc32 !== UNDEFINED_VALUE) {
+		setUint32(headerView, HEADER_OFFSET_SIGNATURE, crc32);
+	}
 	const localHeader = createRecordWriter(HEADER_SIZE + getLength(rawFilename) + extraFieldLength);
 	const localHeaderArray = localHeader.array;
 	const localHeaderView = getDataView(localHeaderArray);

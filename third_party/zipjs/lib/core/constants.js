@@ -120,6 +120,7 @@ const INFINITY_VALUE = Infinity;
 const ERR_LOCAL_FILE_HEADER_NOT_FOUND = "Local file header not found";
 const ERR_OVERLAPPING_ENTRY = "Overlapping entry found";
 const ERR_EXTRAFIELD_ZIP64_NOT_FOUND = "Zip64 extra field not found";
+const ERR_UNSUPPORTED_ENCRYPTION = "Encryption method not supported";
 
 const UNDEFINED_TYPE = "undefined";
 const FUNCTION_TYPE = "function";
@@ -130,10 +131,16 @@ const BOOLEAN_TYPE = "boolean";
 
 const EMPTY_UINT8_ARRAY = new Uint8Array();
 const SYMBOL_ASYNC_DISPOSE = Symbol.asyncDispose || Symbol();
+const GET_LOCAL_METADATA = Symbol();
+const PARENT_DIRECTORY_REGEXP = /(^|[\\/])\.\.([\\/]|$)/;
+const DRIVE_LETTER_REGEXP = /^[a-zA-Z]:/;
 
 export {
 	EMPTY_UINT8_ARRAY,
 	SYMBOL_ASYNC_DISPOSE,
+	GET_LOCAL_METADATA,
+	PARENT_DIRECTORY_REGEXP,
+	DRIVE_LETTER_REGEXP,
 	MAX_32_BITS,
 	MAX_16_BITS,
 	MAX_8_BITS,
@@ -218,6 +225,7 @@ export {
 	ERR_LOCAL_FILE_HEADER_NOT_FOUND,
 	ERR_OVERLAPPING_ENTRY,
 	ERR_EXTRAFIELD_ZIP64_NOT_FOUND,
+	ERR_UNSUPPORTED_ENCRYPTION,
 	UNDEFINED_TYPE,
 	FUNCTION_TYPE,
 	OBJECT_TYPE,

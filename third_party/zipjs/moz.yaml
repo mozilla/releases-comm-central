@@ -13,11 +13,11 @@ origin:
   description: JavaScript library to zip and unzip files, supporting ZIP64
   url: https://gildas-lormeau.github.io/zip.js/
 
-  release: v2.23.0 (2026-10-03T04:51:02+02:00)
+  release: v2.27.0 (2026-12-14T03:47:42+01:00).
   # Human-readable identifier for this version/release
   # Generally "version NNN", "tag SSS", "bookmark SSS"
 
-  revision: v2.23.0
+  revision: v2.27.0
   # Revision to pull in
 
   license: BSD-3-Clause
