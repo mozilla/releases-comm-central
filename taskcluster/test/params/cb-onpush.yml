@@ -1,17 +1,19 @@
 android_perftest_backstop: true
-app_version: '153.0'
+app_version: '163.0'
 backstop: true
 base_ref: ''
 base_repository: https://hg.mozilla.org/mozilla-unified
 base_rev: ''
-build_date: 1784538333
+build_date: 1796938417
 build_number: 1
 comm_base_ref: default
 comm_base_repository: https://hg.mozilla.org/comm-unified
-comm_base_rev: d3abd0f53eb7653be2550458e2f2e1e77ecaedbb
-comm_head_ref: 40cad4f27e5a16645febb4a7cd47ba0c4937f46a
+comm_base_rev: bd71831e26db261b6620a69efd6114971e045089
+comm_head_git_repository: https://github.com/thunderbird/thunderbird-desktop
+comm_head_git_rev: 5fb2a2439c54508d8791ec7877040076d72000ac
+comm_head_ref: 189bf227ee4f23260bf9d58ed2c5bfa0b1102613
 comm_head_repository: https://hg.mozilla.org/releases/comm-beta
-comm_head_rev: 40cad4f27e5a16645febb4a7cd47ba0c4937f46a
+comm_head_rev: 189bf227ee4f23260bf9d58ed2c5bfa0b1102613
 comm_src_path: comm/
 do_not_optimize: []
 dontbuild: false
@@ -19,26 +21,36 @@ enable_always_target:
   - docker-image
 existing_tasks: {}
 files_changed:
-  - comm/mail/locales/l10n-changesets.json
+  - comm/.gecko_rev.yml
+  - comm/mail/themes/shared/mail/messageHeader.css
+  - comm/mail/themes/shared/mail/messenger.css
+  - comm/mailnews/imap/src/nsImapProtocol.cpp
+  - comm/rust/.cargo/config.toml.in
+  - comm/rust/Cargo.lock
+  - comm/rust/checksums.json
+  - comm/taskcluster/docker/tb-atn/atn_langpack.py
+  - comm/third_party/rust/wgpu-core/.cargo-checksum.json
+  - comm/third_party/rust/wgpu-core/src/command/bind.rs
 filters:
   - target_tasks_method
-head_git_rev: bd1abb789d3a25b39e8792be5d974cc8e7aaec73
-head_ref: FIREFOX_153_0b13_BUILD1
+head_git_repository: https://github.com/mozilla-firefox/firefox
+head_git_rev: e985622600278c8a1136626121c50804949af00d
+head_ref: FIREFOX_163_0b2_RELEASE
 head_repository: https://hg.mozilla.org/releases/mozilla-beta
-head_rev: 92bc7000362605f1ec85578fa940ef1072f5963a
+head_rev: 1614b00ed898be271b72d2d02fde921f408966d0
 head_tag: ''
 hg_branch: default
 level: '3'
 message: ''
-moz_build_date: '20260720090533'
+moz_build_date: '20261210213337'
 next_version: null
 optimize_strategies: null
 optimize_target_tasks: true
 owner: user@example.com
 phabricator_diff: null
 project: comm-beta
-pushdate: 1784538333
-pushlog_id: '6000'
+pushdate: 1796938417
+pushlog_id: '6490'
 release_enable_emefree: false
 release_enable_partner_attribution: false
 release_enable_partner_repack: false
@@ -49,10 +61,11 @@ release_partners: []
 release_product: null
 release_type: beta
 repository_type: hg
+shipping: true
 target_tasks_method: mozilla_beta_tasks
 tasks_for: hg-push
 test_manifest_loader: default
 try_mode: null
 try_options: null
 try_task_config: {}
-version: 153.0b10
+version: 163.0b3

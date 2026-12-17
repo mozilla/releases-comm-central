@@ -1,17 +1,19 @@
 android_perftest_backstop: true
-app_version: '153.0'
+app_version: '162.0'
 backstop: true
 base_ref: ''
 base_repository: https://hg.mozilla.org/mozilla-unified
 base_rev: ''
-build_date: 1784538307
+build_date: 1796337876
 build_number: 1
 comm_base_ref: default
 comm_base_repository: https://hg.mozilla.org/comm-unified
-comm_base_rev: 65d143bac3a36bee8f818503182fc3acef10e782
-comm_head_ref: 05390d4bdeef01bb15cec2fdf984ddbd199d6196
+comm_base_rev: 6b8ea510662619de87e71cb3941ec86ff5d975bc
+comm_head_git_repository: https://github.com/thunderbird/thunderbird-desktop
+comm_head_git_rev: 79386e4eb5f7e185cb58f6f158041a1fe05714d4
+comm_head_ref: 4f1c76d0853703f391527c838ebf861567971702
 comm_head_repository: https://hg.mozilla.org/releases/comm-release
-comm_head_rev: 05390d4bdeef01bb15cec2fdf984ddbd199d6196
+comm_head_rev: 4f1c76d0853703f391527c838ebf861567971702
 comm_src_path: comm/
 do_not_optimize: []
 dontbuild: false
@@ -19,26 +21,29 @@ enable_always_target:
   - docker-image
 existing_tasks: {}
 files_changed:
-  - comm/mail/locales/l10n-changesets.json
+  - comm/mail/branding/nightly/content/inAppNotificationData.json
+  - comm/mail/branding/tb_beta/content/inAppNotificationData.json
+  - comm/mail/branding/thunderbird/content/inAppNotificationData.json
 filters:
   - target_tasks_method
-head_git_rev: f1b6c0f86b96b7e0688c26f65803576f27cdaf88
-head_ref: FIREFOX_153_0_BUILD1
+head_git_repository: https://github.com/mozilla-firefox/firefox
+head_git_rev: c879c28fa94125e9ec58fb4d757b1f8f8371f4b3
+head_ref: FIREFOX_RELEASE_162_BASE
 head_repository: https://hg.mozilla.org/releases/mozilla-release
-head_rev: 3810496e857367d04cf4fa0c705df6995a48b860
+head_rev: 29183ffe834af8f8622376858e079aa4585c2c1f
 head_tag: ''
 hg_branch: default
 level: '3'
 message: ''
-moz_build_date: '20260720090507'
+moz_build_date: '20261203224436'
 next_version: null
 optimize_strategies: null
 optimize_target_tasks: true
 owner: user@example.com
 phabricator_diff: null
 project: comm-release
-pushdate: 1784538307
-pushlog_id: '718'
+pushdate: 1796337876
+pushlog_id: '1100'
 release_enable_emefree: false
 release_enable_partner_attribution: false
 release_enable_partner_repack: false
@@ -49,10 +54,11 @@ release_partners: []
 release_product: null
 release_type: release
 repository_type: hg
+shipping: true
 target_tasks_method: mozilla_release_tasks
 tasks_for: hg-push
 test_manifest_loader: default
 try_mode: null
 try_options: null
 try_task_config: {}
-version: '153.0'
+version: '162.0'

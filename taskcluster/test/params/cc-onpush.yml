@@ -1,19 +1,19 @@
 android_perftest_backstop: true
-app_version: 154.0a1
-backstop: true
+app_version: 164.0a1
+backstop: false
 base_ref: ''
 base_repository: https://hg.mozilla.org/mozilla-unified
 base_rev: ''
-build_date: 1784542790
+build_date: 1797266713
 build_number: 1
 comm_base_ref: default
 comm_base_repository: https://hg.mozilla.org/comm-unified
-comm_base_rev: 24c49c0d4fa261aca92ee877a55bae5f27c56250
+comm_base_rev: 53caec22fb9da285dd21a17e5ae57999707b9816
 comm_head_git_repository: https://github.com/thunderbird/thunderbird-desktop
-comm_head_git_rev: 0b26f97613ca8027154bab453d0d6c6c803aa604
-comm_head_ref: f5cf23b1cbe634119c73008f01d09194df7ead77
+comm_head_git_rev: 2639b8c73e26e5f2c71c738385aeb4b2fcbf3203
+comm_head_ref: ed723c07ca8791769b2a9c80d765b8fe48cce073
 comm_head_repository: https://hg.mozilla.org/comm-central
-comm_head_rev: f5cf23b1cbe634119c73008f01d09194df7ead77
+comm_head_rev: ed723c07ca8791769b2a9c80d765b8fe48cce073
 comm_src_path: comm/
 do_not_optimize: []
 dontbuild: false
@@ -21,27 +21,52 @@ enable_always_target:
   - docker-image
 existing_tasks: {}
 files_changed:
-  - comm/build/dummy
+  - comm/chat/modules/test/test_otrlib.js
+  - comm/chat/modules/test/xpcshell.toml
+  - comm/mail/app/profile/all-thunderbird.js
+  - comm/mail/base/test/unit/test_migrateOTREnabled.js
+  - comm/mail/base/test/unit/xpcshell.toml
+  - comm/mail/components/im/content/am-im.js
+  - comm/mail/components/im/modules/ChatEncryption.sys.mjs
+  - comm/mail/components/im/test/browser/browser.toml
+  - comm/mail/modules/MailMigrator.sys.mjs
+  - comm/mail/test/browser/account/browser-clear.toml
+  - comm/mail/test/browser/account/browser.toml
+  - comm/mailnews/base/src/OAuth2Providers.sys.mjs
+  - comm/mailnews/base/test/unit/test_oAuth2Providers.js
+  - comm/rust/graph_xpcom/src/client/sync_messages_for_folder.rs
+  - comm/taskcluster/comm_taskgraph/test/test_parameters.py
+  - comm/taskcluster/test/params/cb-onpush.yml
+  - comm/taskcluster/test/params/cb-promote-thunderbird.yml
+  - comm/taskcluster/test/params/cb-push-thunderbird.yml
+  - comm/taskcluster/test/params/cb-ship-thunderbird.yml
+  - comm/taskcluster/test/params/cc-nightly-desktop.yml
+  - comm/taskcluster/test/params/cc-onpush.yml
+  - comm/taskcluster/test/params/cr-onpush.yml
+  - comm/taskcluster/test/params/cr-promote-thunderbird.yml
+  - comm/taskcluster/test/params/cr-push-thunderbird.yml
+  - comm/taskcluster/test/params/cr-ship-thunderbird.yml
+  - comm/taskcluster/test/params/try-comm-central.yml
 filters:
   - target_tasks_method
 head_git_repository: https://github.com/mozilla-firefox/firefox
-head_git_rev: 7fa9b602777418732e08b26d1ef6c9945c4bbd72
+head_git_rev: 3494eae9aef582253b08fb987133dd49b1366d50
 head_ref: default
 head_repository: https://hg.mozilla.org/mozilla-central
-head_rev: 4c1ce8f04007e1ebcc15ee64c68b6461c41413f9
+head_rev: b70c88369996066e59eb2d9445b51cf5f8267a60
 head_tag: ''
 hg_branch: default
 level: '3'
 message: ''
-moz_build_date: '20260720101950'
+moz_build_date: '20261214164513'
 next_version: null
 optimize_strategies: null
 optimize_target_tasks: true
 owner: user@example.com
 phabricator_diff: null
 project: comm-central
-pushdate: 1784542790
-pushlog_id: '25623'
+pushdate: 1797266713
+pushlog_id: '26691'
 release_enable_emefree: false
 release_enable_partner_attribution: false
 release_enable_partner_repack: false
@@ -52,10 +77,11 @@ release_partners: []
 release_product: null
 release_type: nightly
 repository_type: hg
+shipping: true
 target_tasks_method: comm_central_tasks
 tasks_for: hg-push
 test_manifest_loader: default
 try_mode: null
 try_options: null
 try_task_config: {}
-version: 154.0a1
+version: 164.0a1
