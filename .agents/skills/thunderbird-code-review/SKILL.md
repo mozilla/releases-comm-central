@@ -34,6 +34,8 @@ Classify the changed files before choosing checks.
 
 - Frontend files: **REQUIRED SUB-SKILL:** use `thunderbird-frontend-guidelines`.
 - Frontend tests: **REQUIRED SUB-SKILL:** use `thunderbird-frontend-testing-guidelines`.
+- Back-end files (C++, Rust, `*.sys.mjs`, XPCOM, xpcshell tests):
+  **REQUIRED SUB-SKILL:** use `thunderbird-backend-guidelines`.
 - Changed JS comments or JSDoc: **REQUIRED SUB-SKILL:** use `reviewing-js-comments`.
 - Renamed, moved, or restructured Fluent strings: **REQUIRED SUB-SKILL:** use
   `fluent-migration`.

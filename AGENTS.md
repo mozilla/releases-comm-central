@@ -74,6 +74,10 @@ Do NOT use `../mach lint`, as that will fail.
 
 Utilize the skills available (e.g., `thunderbird-frontend-guidelines`, `writing-js-comments` , etc.)
 
+## Writing and Reviewing Back-end Code
+
+Utilize the skills available (e.g., `thunderbird-backend-guidelines`).
+
 ## Automated Tests
 
 There are multiple kinds of tests:
@@ -91,3 +95,17 @@ available.
 
 For writing, running, or reviewing frontend tests, use the
 `thunderbird-frontend-testing-guidelines` skill.
+
+## Committing
+
+### Commit message format:
+
+  ```
+  Bug XXXXXXX - Short description of change in plain words. r=<reviewer>
+
+  [optional additional description as necessary]
+  ```
+
+  The subject describes the fix for the bug's reported problem. Use the
+  `find-reviewer` skill for the reviewer; if none is found, leave
+  `r=<reviewer>` for the human to fill in. Never invent a reviewer or group.
