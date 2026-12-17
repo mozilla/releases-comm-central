@@ -26,6 +26,7 @@
 #include "nsMsgUtils.h"
 #include "nsIWindowMediator.h"
 #include "nsNetUtil.h"
+#include "nsUnicharUtils.h"
 #include "nsIMsgDatabase.h"
 #include "mozilla/Components.h"
 #include "mozilla/Preferences.h"
@@ -289,17 +290,23 @@ bool nsMsgMdnGenerator::NotInToOrCc() {
   m_headers->ExtractHeader(HEADER_TO, true, to);
   m_headers->ExtractHeader(HEADER_CC, true, cc);
 
-  // start with a simple check
-  if ((!to.IsEmpty() && PL_strcasestr(to.get(), m_email.get())) ||
-      (!cc.IsEmpty() && PL_strcasestr(cc.get(), m_email.get()))) {
-    return false;
-  }
+  nsTArray<nsString> recipients;
+  ExtractEmails(EncodedHeader(to), recipients);
+  nsTArray<nsString> ccEmails;
+  ExtractEmails(EncodedHeader(cc), ccEmails);
+  recipients.AppendElements(std::move(ccEmails));
 
-  if ((!reply_to.IsEmpty() && !to.IsEmpty() &&
-       PL_strcasestr(to.get(), reply_to.get())) ||
-      (!reply_to.IsEmpty() && !cc.IsEmpty() &&
-       PL_strcasestr(cc.get(), reply_to.get()))) {
-    return false;
+  nsTArray<nsString> ownEmails;
+  ExtractEmails(DecodedHeader(NS_ConvertUTF8toUTF16(reply_to)), ownEmails);
+  ownEmails.AppendElement(NS_ConvertUTF8toUTF16(m_email));
+
+  for (const nsString& recipient : recipients) {
+    for (const nsString& own : ownEmails) {
+      if (!own.IsEmpty() &&
+          recipient.Equals(own, nsCaseInsensitiveStringComparator)) {
+        return false;
+      }
+    }
   }
   return true;
 }
@@ -815,27 +822,30 @@ nsresult nsMsgMdnGenerator::InitAndProcess(bool* needToAskUser) {
         nsTArray<RefPtr<nsIMsgIdentity>> servIdentities;
         accountManager->GetIdentitiesForServer(m_server, servIdentities);
 
-        // First check in the "To:" header
-        for (auto ident : servIdentities) {
-          nsCString identEmail;
-          ident->GetEmail(identEmail);
-          if (!mailTo.IsEmpty() && !identEmail.IsEmpty() &&
-              CaseInsensitiveFindInReadable(identEmail, mailTo)) {
-            m_identity = ident;
-            break;
-          }
-        }
-        // If no match, check the "Cc:" header
-        if (!m_identity) {
-          for (auto ident : servIdentities) {
+        // Returns the first identity whose address is one of the mailboxes
+        // in the header.
+        auto findIdentity = [&](const nsCString& header) -> nsIMsgIdentity* {
+          nsTArray<nsString> emails;
+          ExtractEmails(EncodedHeader(header), emails);
+          for (const auto& ident : servIdentities) {
             nsCString identEmail;
             ident->GetEmail(identEmail);
-            if (!mailCC.IsEmpty() && !identEmail.IsEmpty() &&
-                CaseInsensitiveFindInReadable(identEmail, mailCC)) {
-              m_identity = ident;
-              break;
+            if (identEmail.IsEmpty()) {
+              continue;
+            }
+            NS_ConvertUTF8toUTF16 identEmail16(identEmail);
+            for (const nsString& email : emails) {
+              if (email.Equals(identEmail16,
+                               nsCaseInsensitiveStringComparator)) {
+                return ident;
+              }
             }
           }
+          return nullptr;
+        };
+        m_identity = findIdentity(mailTo);
+        if (!m_identity) {
+          m_identity = findIdentity(mailCC);
         }
 
         // If still no match, use the first identity
