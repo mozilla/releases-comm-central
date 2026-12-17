@@ -23,6 +23,7 @@ const folderNameCollator = new Intl.Collator(undefined, { numeric: true });
 
 export var FolderUtils = {
   allAccountsSorted,
+  allFoldersSorted,
   compareFolders,
   folderNameCollator,
   getFolderIcon,
@@ -144,6 +145,7 @@ function getFolderProperties(aFolder, aOpen) {
  * Returns a list of accounts sorted by server type.
  *
  * @param {boolean} aExcludeIMAccounts - Remove IM accounts from the list?
+ * @returns {nsIMsgAccount[]}
  */
 function allAccountsSorted(aExcludeIMAccounts) {
   // This is a HACK to work around bug 41133. If we have one of the
@@ -159,6 +161,22 @@ function allAccountsSorted(aExcludeIMAccounts) {
   }
 
   return accountList;
+}
+
+/**
+ * Returns a list of all mail folders in folder tree order.
+ *
+ * @returns {nsIMsgFolder[]}
+ */
+function allFoldersSorted() {
+  function descendants(folder) {
+    return folder.subFolders
+      .toSorted(compareFolders)
+      .flatMap(child => [child, ...descendants(child)]);
+  }
+  return allAccountsSorted(true).flatMap(a =>
+    descendants(a.incomingServer.rootFolder)
+  );
 }
 
 /**

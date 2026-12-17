@@ -721,6 +721,17 @@ nsMsgGroupView::GetRowProperties(int32_t aRow, nsAString& aProperties) {
 
   if (m_flags[aRow] & MSG_VIEW_FLAG_DUMMY) {
     aProperties.AssignLiteral("dummy");
+
+    nsCOMPtr<nsIMsgThread> thread;
+    nsresult rv = GetThreadContainingIndex(aRow, getter_AddRefs(thread));
+    NS_ENSURE_SUCCESS(rv, rv);
+    uint32_t numUnreadChildren;
+    rv = thread->GetNumUnreadChildren(&numUnreadChildren);
+    NS_ENSURE_SUCCESS(rv, rv);
+    if (numUnreadChildren > 0) {
+      aProperties.Append(u" hasUnread");
+    }
+
     return NS_OK;
   }
 

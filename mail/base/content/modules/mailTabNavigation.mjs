@@ -2,6 +2,25 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
+const { XPCOMUtils } = ChromeUtils.importESModule(
+  "resource://gre/modules/XPCOMUtils.sys.mjs"
+);
+
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  FolderUtils: "resource:///modules/FolderUtils.sys.mjs",
+});
+XPCOMUtils.defineLazyPreferenceGetter(
+  lazy,
+  "nextMode",
+  "mailnews.nav_crosses_folders"
+);
+ChromeUtils.defineLazyGetter(lazy, "messengerBundle", () =>
+  Services.strings.createBundle(
+    "chrome://messenger/locale/messenger.properties"
+  )
+);
+
 /**
  * Find the next message matching the criteria, and select it.
  *
@@ -175,5 +194,104 @@ window.commandController.registerCallback(
 window.commandController.registerCallback(
   "cmd_previousMsg",
   () => selectNextOrPrevious(-1),
+  canSelectNextOrPrevious
+);
+window.commandController.registerCallback(
+  "cmd_nextUnreadMsg",
+  () => {
+    const found = selectNextOrPrevious(1, "unread", "hasUnread", true);
+    // 0: "next" goes to the next folder, without prompting
+    // 1: "next" goes to the next folder, and prompts (the default)
+    // 2: "next" does nothing when there are no unread messages
+    if (found || ![0, 1].includes(lazy.nextMode) || !window.gFolder) {
+      return;
+    }
+
+    // Ignore these folders when doing cross-folder navigation.
+    const ignoreFlags =
+      Ci.nsMsgFolderFlags.Trash |
+      Ci.nsMsgFolderFlags.SentMail |
+      Ci.nsMsgFolderFlags.Drafts |
+      Ci.nsMsgFolderFlags.Queue |
+      Ci.nsMsgFolderFlags.Templates |
+      Ci.nsMsgFolderFlags.Junk;
+    const canNavigateTo = f =>
+      !f.isSpecialFolder(ignoreFlags, true) && f.getNumUnread(false);
+
+    const allFolders = lazy.FolderUtils.allFoldersSorted();
+    const thisFolder = allFolders.indexOf(window.gFolder);
+    let nextFolder;
+    // Look for a folder after the current folder.
+    for (let i = thisFolder + 1; i < allFolders.length; i++) {
+      if (canNavigateTo(allFolders[i])) {
+        nextFolder = allFolders[i];
+        break;
+      }
+    }
+    if (!nextFolder) {
+      // Look for a folder before the current folder.
+      for (let i = 0; i < thisFolder; i++) {
+        if (canNavigateTo(allFolders[i])) {
+          nextFolder = allFolders[i];
+          break;
+        }
+      }
+    }
+    if (!nextFolder) {
+      return;
+    }
+
+    if (lazy.nextMode == 1) {
+      const promptText = lazy.messengerBundle.formatStringFromName(
+        "advanceNextPrompt",
+        [nextFolder.localizedName]
+      );
+      if (
+        Services.prompt.confirmEx(
+          window,
+          null,
+          promptText,
+          Services.prompt.STD_YES_NO_BUTTONS,
+          null,
+          null,
+          null,
+          null,
+          {}
+        )
+      ) {
+        return;
+      }
+    }
+
+    if (window.threadPane) {
+      // In about:3pane.
+      window.addEventListener(
+        "allMessagesLoaded",
+        () => selectNextOrPrevious(1, "unread", "hasUnread", true),
+        { once: true }
+      );
+      window.threadPane.forgetSavedSelection(nextFolder.URI);
+      window.displayFolder(nextFolder.URI);
+    } else {
+      // In standalone about:message. Do just enough to call
+      // `selectNextOrPrevious` again.
+      window.gViewWrapper.close();
+      window.gViewWrapper = new window.DBViewWrapper(
+        window.dbViewWrapperListener
+      );
+      window.gViewWrapper._viewFlags = Ci.nsMsgViewFlagsType.kThreadedDisplay;
+      window.gViewWrapper.open(nextFolder);
+      const selection = (window.gDBView.selection = new window.TreeSelection());
+      selection.view = window.gDBView;
+      // We're now in a bit of a weird state until `displayMessage` is called,
+      // but being here means we have everything we need for that to happen.
+      selectNextOrPrevious(1, "unread", "hasUnread", true);
+    }
+  },
+  canSelectNextOrPrevious
+);
+window.commandController.registerCallback(
+  "cmd_previousUnreadMsg",
+  () => selectNextOrPrevious(-1, "unread", "hasUnread"),
   canSelectNextOrPrevious
 );

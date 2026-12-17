@@ -96,8 +96,8 @@ interface nsMsgViewCommandType : nsISupports
 interface nsMsgNavigationType : nsISupports
 {
   const nsMsgNavigationTypeValue toggleThreadKilled = 5;
+  // nextUnreadThread and toggleSubthreadKilled need this
   const nsMsgNavigationTypeValue nextUnreadMessage = 7;
-  const nsMsgNavigationTypeValue previousUnreadMessage = 8;
   const nsMsgNavigationTypeValue nextUnreadThread = 10;
   /**
    * Go back to the previous visited message

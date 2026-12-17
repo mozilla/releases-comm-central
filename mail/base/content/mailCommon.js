@@ -133,10 +133,8 @@ var commandController = {
   _navigationCommands: {
     cmd_goForward: Ci.nsMsgNavigationType.forward,
     cmd_goBack: Ci.nsMsgNavigationType.back,
-    cmd_nextUnreadMsg: Ci.nsMsgNavigationType.nextUnreadMessage,
     cmd_nextUnreadThread: Ci.nsMsgNavigationType.nextUnreadThread,
     cmd_nextFlaggedMsg: Ci.nsMsgNavigationType.nextFlagged,
-    cmd_previousUnreadMsg: Ci.nsMsgNavigationType.previousUnreadMessage,
     cmd_previousFlaggedMsg: Ci.nsMsgNavigationType.previousFlagged,
   },
   _viewCommands: {

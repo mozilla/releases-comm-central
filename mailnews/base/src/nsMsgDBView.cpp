@@ -1748,7 +1748,7 @@ nsMsgDBView::CellDataForColumns(int32_t aRow,
   nsTArray<nsString> _columnNames = aColumnNames.Clone();
   // If we're rendering a dummy row, always append unread and total count if we
   // don't fetch them already as we need them for the subject column.
-  if (aProperties.LowerCaseEqualsLiteral("dummy")) {
+  if (m_flags[aRow] & MSG_VIEW_FLAG_DUMMY) {
     nsString unreadColName = u"unreadCol"_ns;
     if (!_columnNames.Contains(unreadColName)) {
       _columnNames.AppendElement(unreadColName);
@@ -5042,41 +5042,6 @@ nsresult nsMsgDBView::NavigateFromPos(nsMsgNavigationTypeValue motion,
         } else {
           *pResultIndex = nsMsgViewIndex_None;
           *pResultKey = nsMsgKey_None;
-        }
-      }
-      break;
-    case nsMsgNavigationType::previousUnreadMessage:
-      for (curIndex = (startIndex == nsMsgViewIndex_None) ? lastIndex
-                                                          : startIndex - 1;
-           static_cast<int32_t>(curIndex) >= 0; curIndex--) {
-        uint32_t flags = m_flags[curIndex];
-        // Check for collapsed thread with new children.
-        if ((m_viewFlags & nsMsgViewFlagsType::kThreadedDisplay) &&
-            flags & MSG_VIEW_FLAG_ISTHREAD &&
-            flags & nsMsgMessageFlags::Elided) {
-          nsCOMPtr<nsIMsgThread> threadHdr;
-          GetThreadContainingIndex(curIndex, getter_AddRefs(threadHdr));
-          NS_ENSURE_SUCCESS(rv, rv);
-
-          NS_ASSERTION(threadHdr, "threadHdr is null");
-          if (!threadHdr) continue;
-
-          uint32_t numUnreadChildren;
-          threadHdr->GetNumUnreadChildren(&numUnreadChildren);
-          if (numUnreadChildren > 0) {
-            uint32_t numExpanded;
-            ExpandByIndex(curIndex, &numExpanded);
-            if (pThreadIndex) *pThreadIndex = curIndex;
-            curIndex += numExpanded + 1;
-            lastIndex += numExpanded;
-            continue;
-          }
-        }
-
-        if (!(flags & (nsMsgMessageFlags::Read | MSG_VIEW_FLAG_DUMMY))) {
-          *pResultIndex = curIndex;
-          *pResultKey = m_keys[*pResultIndex];
-          break;
         }
       }
       break;
