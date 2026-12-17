@@ -269,7 +269,9 @@ nsMsgXFVirtualFolderDBView::OnSearchHit(nsIMsgDBHdr* aMsgHdr,
       AddHdrFromFolder(aMsgHdr, aFolder);
   }
 
-  m_hdrHits.AppendObject(aMsgHdr);
+  // These are used to refresh the cache of the folder being searched, but
+  // OnNewHeader() also gets here for messages arriving in other folders.
+  if (aFolder == m_curFolderGettingHits) m_hdrHits.AppendObject(aMsgHdr);
   m_totalMessagesInView++;
 
   return NS_OK;

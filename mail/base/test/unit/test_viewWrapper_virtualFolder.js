@@ -1095,3 +1095,96 @@ add_task(async function test_virtual_folder_single_narrowing_keeps_state() {
 add_task(async function test_virtual_folder_multi_narrowing_keeps_state() {
   await subtest_narrowing_keeps_virtual_folder_state(2);
 });
+
+// -- messages arriving while a virtual folder is being searched
+
+/**
+ * Add a new message to a local folder.
+ *
+ * @param {nsIMsgFolder} folder - The folder.
+ * @param {string} subject - The subject of the message.
+ * @returns {nsIMsgDBHdr} The header of the new message.
+ */
+function add_message(folder, subject) {
+  return folder
+    .QueryInterface(Ci.nsIMsgLocalMailFolder)
+    .addMessage(gMessageGenerator.makeMessage({ subject }).toMessageString());
+}
+
+/**
+ * Get the subjects of the messages listed in a view wrapper.
+ *
+ * @param {DBViewWrapper} viewWrapper - The view wrapper.
+ * @returns {string[]} The sorted subjects of all rows.
+ */
+function get_listed_subjects(viewWrapper) {
+  const { dbView } = viewWrapper;
+  const { rowCount } = dbView.QueryInterface(Ci.nsITreeView);
+  return Array.from(
+    { length: rowCount },
+    (_, index) => dbView.getMsgHdrAt(index).mime2DecodedSubject
+  ).sort();
+}
+
+/**
+ * A message arriving in one folder during the search must not affect the hits
+ * cached for another folder, even if that one has a message with the same key.
+ */
+add_task(async function test_messageArrivingDuringSearchKeepsOtherCache() {
+  const viewWrapper = make_view_wrapper();
+
+  // Virtual folders search their folders in the order of the URIs.
+  const searchedFolder = await messageInjection.makeEmptyFolder("cacheA");
+  const pendingFolder = await messageInjection.makeEmptyFolder("cacheB");
+  add_message(searchedFolder, "cachetest one");
+  const otherHdr = add_message(searchedFolder, "unrelated");
+  add_message(pendingFolder, "cachetest two");
+
+  const virtFolder = messageInjection.makeVirtualFolder(
+    [searchedFolder, pendingFolder],
+    { subject: "cachetest" }
+  );
+  await view_open(viewWrapper, virtFolder);
+  await wait_for_search_done(viewWrapper);
+  viewWrapper.showUnthreaded = true;
+
+  // The search session searches the first folder before refresh() returns, and
+  // the second folder later.
+  viewWrapper.refresh();
+  Assert.ok(viewWrapper.searching, "the search should not be complete yet");
+  const newHdr = add_message(pendingFolder, "cachetest three");
+  Assert.equal(
+    newHdr.messageKey,
+    otherHdr.messageKey,
+    "the new message should have the key of the message that doesn't match"
+  );
+  await wait_for_search_done(viewWrapper);
+
+  const getCachedSubjects = folder =>
+    Array.from(
+      folder.msgDatabase.getCachedHits(virtFolder.URI),
+      msgHdr => msgHdr.mime2DecodedSubject
+    ).sort();
+  Assert.deepEqual(
+    getCachedSubjects(searchedFolder),
+    ["cachetest one"],
+    "only the matching message should be cached for the first folder"
+  );
+  Assert.deepEqual(
+    getCachedSubjects(pendingFolder),
+    ["cachetest three", "cachetest two"],
+    "both messages should be cached for the second folder"
+  );
+
+  // The cached hits are listed right away.
+  viewWrapper.refresh();
+  Assert.ok(viewWrapper.searching, "the new search should not be complete yet");
+  Assert.deepEqual(
+    get_listed_subjects(viewWrapper),
+    ["cachetest one", "cachetest three", "cachetest two"],
+    "only matching messages should be listed from the cache"
+  );
+  await wait_for_search_done(viewWrapper);
+
+  virtFolder.parent.propagateDelete(virtFolder, true);
+});
