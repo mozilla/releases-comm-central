@@ -95,8 +95,6 @@ interface nsMsgViewCommandType : nsISupports
 [scriptable, uuid(65903eb2-1dd2-11b2-ac45-c5b69c1618d7)]
 interface nsMsgNavigationType : nsISupports
 {
-  const nsMsgNavigationTypeValue nextMessage = 2;
-  const nsMsgNavigationTypeValue previousMessage = 3;
   const nsMsgNavigationTypeValue toggleThreadKilled = 5;
   const nsMsgNavigationTypeValue nextUnreadMessage = 7;
   const nsMsgNavigationTypeValue previousUnreadMessage = 8;

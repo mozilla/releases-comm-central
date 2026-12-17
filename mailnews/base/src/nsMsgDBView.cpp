@@ -4983,17 +4983,6 @@ nsresult nsMsgDBView::NavigateFromPos(nsMsgNavigationTypeValue motion,
   *pResultKey = nsMsgKey_None;
 
   switch (motion) {
-    case nsMsgNavigationType::nextMessage:
-      // Return same index and id on next on last message.
-      *pResultIndex = std::min(startIndex + 1, lastIndex);
-      *pResultKey = m_keys[*pResultIndex];
-      break;
-    case nsMsgNavigationType::previousMessage:
-      if (startIndex != nsMsgViewIndex_None && startIndex > 0) {
-        *pResultIndex = startIndex - 1;
-      }
-      if (IsValidIndex(*pResultIndex)) *pResultKey = m_keys[*pResultIndex];
-      break;
     case nsMsgNavigationType::nextFlagged:
       rv = FindNextFlagged(startIndex + 1, pResultIndex);
       if (IsValidIndex(*pResultIndex)) *pResultKey = m_keys[*pResultIndex];
