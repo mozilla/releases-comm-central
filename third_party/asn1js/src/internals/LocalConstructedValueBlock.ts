@@ -1,13 +1,13 @@
-import * as pvtsutils from "pvtsutils";
+import { toUint8Array } from "@peculiar/utils";
 import type { BaseBlock } from "../BaseBlock";
-import { ValueBlock, ValueBlockParams } from "../ValueBlock";
+import { ValueBlock, type ValueBlockParams } from "../ValueBlock";
 import { ViewWriter } from "../ViewWriter";
 import { createFromBerContext, localFromBERWithChildContext } from "../parser";
 import type { Any } from "../Any";
 import type { FromBerContext } from "../parser";
 import { checkBufferParams } from "./utils";
 import { EMPTY_BUFFER, END_OF_CONTENT_NAME } from "./constants";
-import { LocalBaseBlockJson } from "./LocalBaseBlock";
+import type { LocalBaseBlockJson } from "./LocalBaseBlock";
 
 export type ConstructedItem = BaseBlock | Any;
 
@@ -43,13 +43,8 @@ export class LocalConstructedValueBlock extends ValueBlock implements ILocalCons
     this.isIndefiniteForm = isIndefiniteForm;
   }
 
-  public override fromBER(
-    inputBuffer: ArrayBuffer | Uint8Array,
-    inputOffset: number,
-    inputLength: number,
-    context?: FromBerContext
-  ): number {
-    const view = pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer);
+  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number, context?: FromBerContext): number {
+    const view = toUint8Array(inputBuffer);
     const parseContext = context ?? createFromBerContext();
 
     // Basic check for parameters
@@ -72,7 +67,7 @@ export class LocalConstructedValueBlock extends ValueBlock implements ILocalCons
       const returnObject = localFromBERWithChildContext(view, currentOffset, inputLength, parseContext);
       if (returnObject.offset === -1) {
         this.error = returnObject.result.error;
-        this.warnings.concat(returnObject.result.warnings);
+        this.warnings.push(...returnObject.result.warnings);
 
         return -1;
       }
@@ -118,7 +113,7 @@ export class LocalConstructedValueBlock extends ValueBlock implements ILocalCons
     const object: LocalConstructedValueBlockJson = {
       ...super.toJSON(),
       isIndefiniteForm: this.isIndefiniteForm,
-      value: []
+      value: [],
     };
 
     for (const value of this.value) {

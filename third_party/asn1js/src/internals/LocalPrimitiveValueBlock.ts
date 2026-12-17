@@ -1,5 +1,5 @@
-import { HexBlock, HexBlockJson, HexBlockParams } from "../HexBlock";
-import { ValueBlock, ValueBlockJson, ValueBlockParams } from "../ValueBlock";
+import { HexBlock, type HexBlockJson, type HexBlockParams } from "../HexBlock";
+import { ValueBlock, type ValueBlockJson, type ValueBlockParams } from "../ValueBlock";
 
 export interface LocalPrimitiveValueBlockParams extends HexBlockParams, ValueBlockParams {}
 export interface LocalPrimitiveValueBlockJson extends HexBlockJson, ValueBlockJson {}
@@ -15,10 +15,7 @@ export class LocalPrimitiveValueBlock extends HexBlock(ValueBlock) {
 }
 
 /** @internal */
-export const ORIGINAL_LOCAL_PRIMITIVE_TO_BER = Object.getOwnPropertyDescriptor(
-  Object.getPrototypeOf(LocalPrimitiveValueBlock.prototype),
-  "toBER"
-)?.value as Function;
+export const ORIGINAL_LOCAL_PRIMITIVE_TO_BER = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(LocalPrimitiveValueBlock.prototype), "toBER")?.value as Function;
 
 export interface LocalPrimitiveValueBlock {
   /**

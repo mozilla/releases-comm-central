@@ -1,19 +1,13 @@
-import * as pvtsutils from "pvtsutils";
-import { BaseBlockParams } from "../BaseBlock";
+import { toUint8Array } from "@peculiar/utils";
+import type { BaseBlockParams } from "../BaseBlock";
 import { BaseStringBlock } from "../BaseStringBlock";
-import {
-  LocalSimpleStringValueBlock,
-  LocalSimpleStringValueBlockJson,
-  LocalSimpleStringValueBlockParams
-} from "./LocalSimpleStringValueBlock";
+import { LocalSimpleStringValueBlock, type LocalSimpleStringValueBlockJson, type LocalSimpleStringValueBlockParams } from "./LocalSimpleStringValueBlock";
+import { bytesToString } from "./stringUtils";
 
 export interface LocalSimpleStringBlockParams extends BaseBlockParams, LocalSimpleStringValueBlockParams {}
 export type LocalSimpleStringBlockJson = LocalSimpleStringValueBlockJson;
 
-export class LocalSimpleStringBlock extends BaseStringBlock<
-  LocalSimpleStringValueBlock,
-  LocalSimpleStringValueBlockJson
-> {
+export class LocalSimpleStringBlock extends BaseStringBlock<LocalSimpleStringValueBlock, LocalSimpleStringValueBlockJson> {
   public static override NAME = "SIMPLE STRING";
 
   constructor({ ...parameters }: LocalSimpleStringBlockParams = {}) {
@@ -21,10 +15,7 @@ export class LocalSimpleStringBlock extends BaseStringBlock<
   }
 
   public override fromBuffer(inputBuffer: ArrayBuffer | Uint8Array): void {
-    this.valueBlock.value = String.fromCharCode.apply(
-      null,
-      pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer) as unknown as number[]
-    );
+    this.valueBlock.value = bytesToString(toUint8Array(inputBuffer));
   }
 
   public fromString(inputString: string): void {

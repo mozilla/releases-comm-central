@@ -1,6 +1,5 @@
-import * as pvutils from "pvutils";
 import { typeStore } from "./TypeStore";
-import { IUTCTime, UTCTimeParams, UTCTimeJson, UTCTime, DateStringEncoding } from "./UTCTime";
+import { type IUTCTime, type UTCTimeParams, type UTCTimeJson, UTCTime, type DateStringEncoding } from "./UTCTime";
 
 export interface IGeneralizedTime extends IUTCTime {
   millisecond: number;
@@ -30,21 +29,17 @@ export class GeneralizedTime extends UTCTime {
     this.idBlock.tagNumber = 24; // GeneralizedTime
   }
 
+  protected override checkYear(): void {
+    // GeneralizedTime has a four-digit year, so any year is representable
+  }
+
   public override fromDate(inputDate: Date): void {
     super.fromDate(inputDate);
     this.millisecond = inputDate.getUTCMilliseconds();
   }
 
   public override toDate(): Date {
-    const utcDate = Date.UTC(
-      this.year,
-      this.month - 1,
-      this.day,
-      this.hour,
-      this.minute,
-      this.second,
-      this.millisecond
-    );
+    const utcDate = Date.UTC(this.year, this.month - 1, this.day, this.hour, this.minute, this.second, this.millisecond);
     return new Date(utcDate);
   }
 
@@ -96,8 +91,7 @@ export class GeneralizedTime extends UTCTime {
         differenceString = timeString.substring(differencePosition + 1);
         timeString = timeString.substring(0, differencePosition);
 
-        if (differenceString.length !== 2 && differenceString.length !== 4)
-          throw new Error("Wrong input string for conversion");
+        if (differenceString.length !== 2 && differenceString.length !== 4) throw new Error("Wrong input string for conversion");
 
         let number = parseInt(differenceString.substring(0, 2), 10);
 
@@ -225,16 +219,16 @@ export class GeneralizedTime extends UTCTime {
     if (encoding === "iso") {
       const outputArray = [];
 
-      outputArray.push(pvutils.padNumber(this.year, 4));
-      outputArray.push(pvutils.padNumber(this.month, 2));
-      outputArray.push(pvutils.padNumber(this.day, 2));
-      outputArray.push(pvutils.padNumber(this.hour, 2));
-      outputArray.push(pvutils.padNumber(this.minute, 2));
-      outputArray.push(pvutils.padNumber(this.second, 2));
+      outputArray.push(String(this.year).padStart(4, "0"));
+      outputArray.push(String(this.month).padStart(2, "0"));
+      outputArray.push(String(this.day).padStart(2, "0"));
+      outputArray.push(String(this.hour).padStart(2, "0"));
+      outputArray.push(String(this.minute).padStart(2, "0"));
+      outputArray.push(String(this.second).padStart(2, "0"));
       if (this.millisecond !== 0) {
         outputArray.push(".");
         // DER (X.690 11.7.3) forbids trailing zeros in the fractional seconds
-        outputArray.push(pvutils.padNumber(this.millisecond, 3).replace(/0+$/, ""));
+        outputArray.push(String(this.millisecond).padStart(3, "0").replace(/0+$/, ""));
       }
       outputArray.push("Z");
 
@@ -247,7 +241,7 @@ export class GeneralizedTime extends UTCTime {
   public override toJSON(): GeneralizedTimeJson {
     return {
       ...super.toJSON(),
-      millisecond: this.millisecond
+      millisecond: this.millisecond,
     };
   }
 }

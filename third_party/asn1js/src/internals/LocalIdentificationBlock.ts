@@ -1,9 +1,10 @@
-import * as pvtsutils from "pvtsutils";
-import * as pvutils from "pvutils";
-import { HexBlockJson, HexBlockParams, HexBlock } from "../HexBlock";
+import { toUint8Array } from "@peculiar/utils";
+import { type HexBlockJson, type HexBlockParams, HexBlock } from "../HexBlock";
 import { EMPTY_BUFFER, EMPTY_VIEW } from "./constants";
-import { LocalBaseBlock, LocalBaseBlockJson } from "./LocalBaseBlock";
+import { decodeBase128, encodeBase128 } from "./integerUtils";
+import { LocalBaseBlock, type LocalBaseBlockJson } from "./LocalBaseBlock";
 import { checkBufferParams } from "./utils";
+import type { FromBerContext } from "../parser";
 
 export interface ILocalIdentificationBlock {
   tagClass: number;
@@ -30,9 +31,7 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
     if (idBlock) {
       // Properties from hexBlock class
       this.isHexOnly = idBlock.isHexOnly ?? false;
-      this.valueHexView = idBlock.valueHex
-        ? pvtsutils.BufferSourceConverter.toUint8Array(idBlock.valueHex)
-        : EMPTY_VIEW;
+      this.valueHexView = idBlock.valueHex ? toUint8Array(idBlock.valueHex) : EMPTY_VIEW;
       this.tagClass = idBlock.tagClass ?? -1;
       this.tagNumber = idBlock.tagNumber ?? -1;
       this.isConstructed = idBlock.isConstructed ?? false;
@@ -82,9 +81,13 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
     }
 
     if (!this.isHexOnly) {
-      const encodedBuf = pvutils.utilToBase(this.tagNumber, 7);
-      const encodedView = new Uint8Array(encodedBuf);
-      const size = encodedBuf.byteLength;
+      const encodedView = encodeBase128(this.tagNumber);
+      if (!encodedView) {
+        this.error = "Error during encoding tag number";
+
+        return EMPTY_BUFFER;
+      }
+      const size = encodedView.byteLength;
 
       const retView = new Uint8Array(size + 1);
       retView[0] = firstOctet | 0x1f;
@@ -113,8 +116,8 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
     return retView.buffer;
   }
 
-  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number): number {
-    const inputView = pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer);
+  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number, context?: FromBerContext): number {
+    const inputView = toUint8Array(inputBuffer);
 
     // Basic check for parameters
     if (!checkBufferParams(this, inputView, inputOffset, inputLength)) {
@@ -190,14 +193,15 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
       for (let i = 0; i < count; i++) intTagNumberBuffer[i] = intBuffer[baseIndex + i + 1] & 0x7f;
 
       // Try to convert long tag number to short form
-      if (this.blockLength <= 9) this.tagNumber = pvutils.utilFromBase(intTagNumberBuffer, 7);
+      const tagNumber = this.blockLength <= 9 ? decodeBase128(intTagNumberBuffer) : undefined;
+      if (tagNumber !== undefined) this.tagNumber = tagNumber;
       else {
         this.isHexOnly = true;
         this.warnings.push("Tag too long, represented as hex-coded");
       }
     }
     // Check if constructed encoding was using for primitive type
-    if (this.tagClass === 1 && this.isConstructed) {
+    if (context?.encodingRules !== "DER" && this.tagClass === 1 && this.isConstructed) {
       switch (this.tagNumber) {
         case 1: // Boolean
         case 2: // REAL
@@ -227,7 +231,7 @@ export class LocalIdentificationBlock extends HexBlock(LocalBaseBlock) implement
       ...super.toJSON(),
       tagClass: this.tagClass,
       tagNumber: this.tagNumber,
-      isConstructed: this.isConstructed
+      isConstructed: this.isConstructed,
     };
   }
 }

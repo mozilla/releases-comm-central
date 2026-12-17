@@ -4,14 +4,7 @@ export * from "./types";
 export { ViewWriter } from "./ViewWriter";
 export * from "./HexBlock";
 export * from "./ValueBlock";
-export {
-  BaseBlock,
-  IBaseBlock,
-  BaseBlockParams,
-  ValueBlockConstructor,
-  BaseBlockJson,
-  StringEncoding
-} from "./BaseBlock";
+export { BaseBlock, type IBaseBlock, type BaseBlockParams, type ValueBlockConstructor, type BaseBlockJson, type StringEncoding } from "./BaseBlock";
 export * from "./BaseStringBlock";
 
 export * from "./Primitive";
@@ -61,16 +54,19 @@ export * from "./Repeated";
 // special
 export * from "./RawData";
 
-export {
-  DEFAULT_MAX_CONTENT_LENGTH,
-  DEFAULT_MAX_DEPTH,
-  DEFAULT_MAX_NODES,
-  FromBerOptions,
-  FromBerResult,
-  fromBER
-} from "./parser";
+export { DEFAULT_MAX_CONTENT_LENGTH, DEFAULT_MAX_DEPTH, DEFAULT_MAX_NODES, type EncodingRules, type FromBerOptions, type FromBerResult, fromBER } from "./parser";
+export { fromDER, type FromDerOptions } from "./fromDER";
+export type { DerIssue, DerViolationCode, ParseDiagnostic } from "./diagnostics";
 export * from "./schema";
-export { AsnType } from "./TypeStore";
+export type { AsnType } from "./TypeStore";
+
+import { checkPrimitiveEncoding, checkSetOfOrder, checkSetOrder, compareSetOfElements } from "./der";
+
+/**
+ * Pure DER validators for schema-aware checks of primitive encodings and SET ordering.
+ * These functions inspect the supplied bytes without parsing or changing them.
+ */
+export const der = { checkPrimitiveEncoding, checkSetOfOrder, checkSetOrder, compareSetOfElements };
 
 import { registerBuiltinEncoder } from "./internals/BEREncoder";
 import { registerFastParser } from "./parser";
@@ -113,7 +109,7 @@ registerBuiltinEncoder(
     originalOctetStringToBER: ORIGINAL_LOCAL_OCTET_STRING_TO_BER,
     originalBitStringToBER: ORIGINAL_LOCAL_BIT_STRING_TO_BER,
     originalConstructedToBER: ORIGINAL_LOCAL_CONSTRUCTED_TO_BER,
-    originalPrimitiveToBER: ORIGINAL_LOCAL_PRIMITIVE_TO_BER
-  }
+    originalPrimitiveToBER: ORIGINAL_LOCAL_PRIMITIVE_TO_BER,
+  },
 );
 registerFastParser({ Integer, Null, Sequence });

@@ -1,19 +1,25 @@
-import { ViewWriter } from "../ViewWriter";
-import { ValueBlock, ValueBlockJson, ValueBlockParams } from "../ValueBlock";
-import { IStringConvertible } from "../types";
-import { EMPTY_BUFFER, EMPTY_STRING } from "./constants";
+import type { ViewWriter } from "../ViewWriter";
+import { ValueBlock, type ValueBlockJson, type ValueBlockParams } from "../ValueBlock";
+import type { IStringConvertible } from "../types";
+import { EMPTY_BUFFER } from "./constants";
 import * as utils from "./utils";
-import { LocalRelativeSidValueBlockJson, LocalRelativeSidValueBlock } from "./LocalRelativeSidValueBlock";
+import { type LocalRelativeSidValueBlockJson, LocalRelativeSidValueBlock } from "./LocalRelativeSidValueBlock";
+import { assertStrictOidEncodable, getSidValue, MAX_SAFE_SID, parseOidComponents, resetOidValue, setOidError, setSidValue } from "./oidUtils";
+import { toUint8Array } from "@peculiar/utils";
+import type { FromBerContext } from "../parser";
+import { checkPrimitiveEncoding } from "../der";
+import { report } from "./der";
 
 export interface ILocalRelativeObjectIdentifierValueBlock {
   value: string;
 }
 
-export interface LocalRelativeObjectIdentifierValueBlockParams
-  extends ValueBlockParams, Partial<ILocalRelativeObjectIdentifierValueBlock> {}
+export interface LocalRelativeObjectIdentifierValueBlockParams extends ValueBlockParams, Partial<ILocalRelativeObjectIdentifierValueBlock> {
+  /** Throw on invalid value assignment or encoding. Defaults to `false`. */
+  strict?: boolean;
+}
 
-export interface LocalRelativeObjectIdentifierValueBlockJson
-  extends ValueBlockJson, ILocalRelativeObjectIdentifierValueBlock {
+export interface LocalRelativeObjectIdentifierValueBlockJson extends ValueBlockJson, ILocalRelativeObjectIdentifierValueBlock {
   sidArray: LocalRelativeSidValueBlockJson[];
 }
 
@@ -21,22 +27,36 @@ export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implemen
   public static override NAME = "RelativeObjectIdentifierValueBlock";
 
   public value: LocalRelativeSidValueBlock[] = [];
+  public strict: boolean;
 
-  constructor({ value = EMPTY_STRING, ...parameters }: LocalRelativeObjectIdentifierValueBlockParams = {}) {
+  constructor({ value, strict = false, ...parameters }: LocalRelativeObjectIdentifierValueBlockParams = {}) {
     super(parameters);
+    this.strict = strict;
 
-    if (value) {
+    if (value !== undefined && value !== null && (strict || value !== "")) {
       this.fromString(value);
     }
   }
 
-  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number): number {
+  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number, context?: FromBerContext): number {
+    resetOidValue(this);
+    if (context?.encodingRules === "DER") {
+      const inputView = toUint8Array(inputBuffer);
+      if (!utils.checkBufferParams(this, inputView, inputOffset, inputLength)) return -1;
+      const issue = checkPrimitiveEncoding(13, false, inputView.subarray(inputOffset, inputOffset + inputLength));
+      if (issue) {
+        this.error = report(context, issue);
+        return -1;
+      }
+    }
+
     let resultOffset = inputOffset;
 
     while (inputLength > 0) {
       const sidBlock = new LocalRelativeSidValueBlock();
       resultOffset = sidBlock.fromBER(inputBuffer, resultOffset, inputLength);
       if (resultOffset === -1) {
+        this.value = [];
         this.blockLength = 0;
         this.error = sidBlock.error;
 
@@ -53,12 +73,13 @@ export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implemen
   }
 
   public override toBER(sizeOnly?: boolean, _writer?: ViewWriter): ArrayBuffer {
+    assertStrictOidEncodable(this);
     const retBuffers: ArrayBuffer[] = [];
 
     for (let i = 0; i < this.value.length; i++) {
       const valueBuf = this.value[i].toBER(sizeOnly);
       if (valueBuf.byteLength === 0) {
-        this.error = this.value[i].error;
+        setOidError(this, this.value[i].error || (this.strict ? "Error during encoding SID value" : ""));
 
         return EMPTY_BUFFER;
       }
@@ -70,55 +91,32 @@ export class LocalRelativeObjectIdentifierValueBlock extends ValueBlock implemen
   }
 
   public fromString(string: string): boolean {
-    this.value = []; // Clear existing SID values
+    resetOidValue(this);
 
-    let pos1 = 0;
-    let pos2 = 0;
+    const components = parseOidComponents(string);
+    if (!components) {
+      setOidError(this, "Relative object identifier must contain non-negative decimal components");
+      return false;
+    }
 
-    let sid = "";
-
-    do {
-      pos2 = string.indexOf(".", pos1);
-      if (pos2 === -1) sid = string.substring(pos1);
-      else sid = string.substring(pos1, pos2);
-
-      pos1 = pos2 + 1;
-
-      const sidBlock = new LocalRelativeSidValueBlock();
-      sidBlock.valueDec = parseInt(sid, 10);
-      if (isNaN(sidBlock.valueDec)) return true;
-
-      this.value.push(sidBlock);
-    } while (pos2 !== -1);
-
+    this.value = components.map((value) => {
+      const sid = new LocalRelativeSidValueBlock();
+      if (value <= MAX_SAFE_SID) sid.valueDec = Number(value);
+      else setSidValue(sid, value);
+      return sid;
+    });
     return true;
   }
 
   public override toString(): string {
-    let result = "";
-    let isHexOnly = false;
-
-    for (let i = 0; i < this.value.length; i++) {
-      isHexOnly = this.value[i].isHexOnly;
-
-      let sidStr = this.value[i].toString();
-
-      if (i !== 0) result = `${result}.`;
-
-      if (isHexOnly) {
-        sidStr = `{${sidStr}}`;
-        result += sidStr;
-      } else result += sidStr;
-    }
-
-    return result;
+    return this.value.map((sid) => getSidValue(sid).toString()).join(".");
   }
 
   public override toJSON(): LocalRelativeObjectIdentifierValueBlockJson {
     const object: LocalRelativeObjectIdentifierValueBlockJson = {
       ...super.toJSON(),
       value: this.toString(),
-      sidArray: []
+      sidArray: [],
     };
 
     for (let i = 0; i < this.value.length; i++) object.sidArray.push(this.value[i].toJSON());

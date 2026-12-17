@@ -1,34 +1,27 @@
-import * as pvtsutils from "pvtsutils";
+import { toUint8Array } from "@peculiar/utils";
 import { ViewWriter } from "../ViewWriter";
-import { HexBlockJson, HexBlockParams, HexBlock } from "../HexBlock";
-import { createFromBerContext, localFromBERWithChildContext } from "../parser";
+import { type HexBlockJson, type HexBlockParams, HexBlock } from "../HexBlock";
+import { createFromBerContext, localFromBERWithChildContext, withHeuristic } from "../parser";
 import type { BitString } from "../BitString";
 import type { FromBerContext } from "../parser";
 import { BIT_STRING_NAME, END_OF_CONTENT_NAME } from "./constants";
-import {
-  LocalConstructedValueBlockParams,
-  LocalConstructedValueBlockJson,
-  LocalConstructedValueBlock
-} from "./LocalConstructedValueBlock";
+import { type LocalConstructedValueBlockParams, type LocalConstructedValueBlockJson, LocalConstructedValueBlock } from "./LocalConstructedValueBlock";
 import { checkBufferParams } from "./utils";
+import { checkPrimitiveEncoding } from "../der";
+import { report } from "./der";
 
 export interface ILocalBitStringValueBlock {
   unusedBits: number;
   isConstructed: boolean;
 }
 
-export interface LocalBitStringValueBlockParams
-  extends HexBlockParams, LocalConstructedValueBlockParams, Partial<ILocalBitStringValueBlock> {
+export interface LocalBitStringValueBlockParams extends HexBlockParams, LocalConstructedValueBlockParams, Partial<ILocalBitStringValueBlock> {
   value?: BitString[];
 }
 
-export interface LocalBitStringValueBlockJson
-  extends HexBlockJson, LocalConstructedValueBlockJson, ILocalBitStringValueBlock {}
+export interface LocalBitStringValueBlockJson extends HexBlockJson, LocalConstructedValueBlockJson, ILocalBitStringValueBlock {}
 
-export class LocalBitStringValueBlock
-  extends HexBlock(LocalConstructedValueBlock)
-  implements ILocalBitStringValueBlock
-{
+export class LocalBitStringValueBlock extends HexBlock(LocalConstructedValueBlock) implements ILocalBitStringValueBlock {
   public static override NAME = "BitStringValueBlock";
 
   public unusedBits: number;
@@ -42,12 +35,17 @@ export class LocalBitStringValueBlock
     this.blockLength = this.valueHexView.byteLength;
   }
 
-  public override fromBER(
-    inputBuffer: ArrayBuffer | Uint8Array,
-    inputOffset: number,
-    inputLength: number,
-    context?: FromBerContext
-  ): number {
+  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number, context?: FromBerContext): number {
+    if (context?.encodingRules === "DER") {
+      const inputView = toUint8Array(inputBuffer);
+      if (!checkBufferParams(this, inputView, inputOffset, inputLength)) return -1;
+      const issue = checkPrimitiveEncoding(3, this.isConstructed, inputView.subarray(inputOffset, inputOffset + inputLength));
+      if (issue) {
+        this.error = report(context, issue);
+        return -1;
+      }
+    }
+
     // Ability to decode zero-length BitString value
     if (!inputLength) {
       return inputOffset;
@@ -57,13 +55,7 @@ export class LocalBitStringValueBlock
 
     // If the BIT STRING supposed to be a constructed value
     if (this.isConstructed) {
-      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(
-        this,
-        inputBuffer,
-        inputOffset,
-        inputLength,
-        context
-      );
+      resultOffset = LocalConstructedValueBlock.prototype.fromBER.call(this, inputBuffer, inputOffset, inputLength, context);
       if (resultOffset === -1) return resultOffset;
 
       for (const value of this.value) {
@@ -97,7 +89,7 @@ export class LocalBitStringValueBlock
       return resultOffset;
     }
 
-    const inputView = pvtsutils.BufferSourceConverter.toUint8Array(inputBuffer);
+    const inputView = toUint8Array(inputBuffer);
 
     // If the BitString supposed to be a primitive value
     if (!checkBufferParams(this, inputView, inputOffset, inputLength)) {
@@ -119,8 +111,11 @@ export class LocalBitStringValueBlock
       try {
         if (buf.byteLength) {
           const parseContext = context ?? createFromBerContext();
-          const asn = localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
-          if (asn.offset !== -1 && asn.offset === inputLength - 1) {
+          const asn = withHeuristic(parseContext, () => {
+            parseContext.baseOffset = (parseContext.node?.contentOffset ?? (parseContext.baseOffset ?? 0) + inputOffset) + 1;
+            return localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
+          });
+          if (asn && asn.offset !== -1 && asn.offset === inputLength - 1) {
             this.value = [asn.result as BitString];
           }
         }
@@ -163,7 +158,7 @@ export class LocalBitStringValueBlock
     return {
       ...super.toJSON(),
       unusedBits: this.unusedBits,
-      isConstructed: this.isConstructed
+      isConstructed: this.isConstructed,
     } as LocalBitStringValueBlockJson;
   }
 }

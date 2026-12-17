@@ -1,13 +1,10 @@
-import * as pvtsutils from "pvtsutils";
-import { BaseBlock, BaseBlockJson, BaseBlockParams } from "./BaseBlock";
+import { hex } from "@peculiar/utils";
+import { BaseBlock, type BaseBlockJson, type BaseBlockParams } from "./BaseBlock";
 import { Constructed } from "./Constructed";
-import {
-  LocalOctetStringValueBlockParams,
-  LocalOctetStringValueBlock,
-  LocalOctetStringValueBlockJson
-} from "./internals/LocalOctetStringValueBlock";
+import { type LocalOctetStringValueBlockParams, LocalOctetStringValueBlock, type LocalOctetStringValueBlockJson } from "./internals/LocalOctetStringValueBlock";
 import { OCTET_STRING_NAME } from "./internals/constants";
-import { createFromBerContext, localFromBERWithChildContext } from "./parser";
+import * as utils from "./internals/utils";
+import { createFromBerContext, localFromBERWithChildContext, withHeuristic } from "./parser";
 import { typeStore } from "./TypeStore";
 import type { FromBerContext } from "./parser";
 
@@ -27,27 +24,22 @@ export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOcte
       {
         idBlock: {
           isConstructed: parameters.isConstructed,
-          ...idBlock
+          ...idBlock,
         },
         lenBlock: {
           ...lenBlock,
-          isIndefiniteForm: !!parameters.isIndefiniteForm
+          isIndefiniteForm: !!parameters.isIndefiniteForm,
         },
-        ...parameters
+        ...parameters,
       },
-      LocalOctetStringValueBlock
+      LocalOctetStringValueBlock,
     );
 
     this.idBlock.tagClass = 1; // UNIVERSAL
     this.idBlock.tagNumber = 4; // OctetString
   }
 
-  public override fromBER(
-    inputBuffer: ArrayBuffer | Uint8Array,
-    inputOffset: number,
-    inputLength: number,
-    context?: FromBerContext
-  ): number {
+  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number, context?: FromBerContext): number {
     this.valueBlock.isConstructed = this.idBlock.isConstructed;
     this.valueBlock.isIndefiniteForm = this.lenBlock.isIndefiniteForm;
 
@@ -66,8 +58,11 @@ export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOcte
       try {
         if (buf.byteLength) {
           const parseContext = context ?? createFromBerContext();
-          const asn = localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
-          if (asn.offset !== -1 && asn.offset === inputLength) {
+          const asn = withHeuristic(parseContext, () => {
+            parseContext.baseOffset = parseContext.node?.contentOffset ?? (parseContext.baseOffset ?? 0) + inputOffset;
+            return localFromBERWithChildContext(buf, 0, buf.byteLength, parseContext);
+          });
+          if (asn && asn.offset !== -1 && asn.offset === inputLength) {
             this.valueBlock.value = [asn.result as OctetString];
           }
         }
@@ -85,7 +80,7 @@ export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOcte
     }
 
     const name = (this.constructor as typeof OctetString).NAME;
-    const value = pvtsutils.Convert.ToHex(this.valueBlock.valueHexView);
+    const value = hex.encode(this.valueBlock.valueHexView);
     return `${name} : ${value}`;
   }
 
@@ -106,6 +101,6 @@ export class OctetString extends BaseBlock<LocalOctetStringValueBlock, LocalOcte
       }
     }
 
-    return pvtsutils.BufferSourceConverter.concat(array);
+    return utils.concat(array);
   }
 }

@@ -1,15 +1,22 @@
-import { ValueBlock, ValueBlockJson, ValueBlockParams } from "../ValueBlock";
-import { IStringConvertible } from "../types";
-import { EMPTY_BUFFER, EMPTY_STRING } from "./constants";
+import { ValueBlock, type ValueBlockJson, type ValueBlockParams } from "../ValueBlock";
+import type { IStringConvertible } from "../types";
+import { EMPTY_BUFFER } from "./constants";
 import * as utils from "./utils";
-import { LocalSidValueBlockJson, LocalSidValueBlock } from "./LocalSidValueBlock";
+import { type LocalSidValueBlockJson, LocalSidValueBlock } from "./LocalSidValueBlock";
+import { assertStrictOidEncodable, getSidValue, MAX_SAFE_SID, parseOidComponents, resetOidValue, setOidError } from "./oidUtils";
+import { toUint8Array } from "@peculiar/utils";
+import type { FromBerContext } from "../parser";
+import { checkPrimitiveEncoding } from "../der";
+import { report } from "./der";
 
 export interface ILocalObjectIdentifierValueBlock {
   value: string;
 }
 
-export interface LocalObjectIdentifierValueBlockParams
-  extends ValueBlockParams, Partial<ILocalObjectIdentifierValueBlock> {}
+export interface LocalObjectIdentifierValueBlockParams extends ValueBlockParams, Partial<ILocalObjectIdentifierValueBlock> {
+  /** Throw on invalid value assignment or encoding. Defaults to `false`. */
+  strict?: boolean;
+}
 
 export interface LocalObjectIdentifierValueBlockJson extends ValueBlockJson, ILocalObjectIdentifierValueBlock {
   sidArray: LocalSidValueBlockJson[];
@@ -19,22 +26,36 @@ export class LocalObjectIdentifierValueBlock extends ValueBlock implements IStri
   public static override NAME = "ObjectIdentifierValueBlock";
 
   public value: LocalSidValueBlock[] = [];
+  public strict: boolean;
 
-  constructor({ value = EMPTY_STRING, ...parameters }: LocalObjectIdentifierValueBlockParams = {}) {
+  constructor({ value, strict = false, ...parameters }: LocalObjectIdentifierValueBlockParams = {}) {
     super(parameters);
+    this.strict = strict;
 
-    if (value) {
+    if (value !== undefined && value !== null && (strict || value !== "")) {
       this.fromString(value);
     }
   }
 
-  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number): number {
+  public override fromBER(inputBuffer: ArrayBuffer | Uint8Array, inputOffset: number, inputLength: number, context?: FromBerContext): number {
+    resetOidValue(this);
+    if (context?.encodingRules === "DER") {
+      const inputView = toUint8Array(inputBuffer);
+      if (!utils.checkBufferParams(this, inputView, inputOffset, inputLength)) return -1;
+      const issue = checkPrimitiveEncoding(6, false, inputView.subarray(inputOffset, inputOffset + inputLength));
+      if (issue) {
+        this.error = report(context, issue);
+        return -1;
+      }
+    }
+
     let resultOffset = inputOffset;
 
     while (inputLength > 0) {
       const sidBlock = new LocalSidValueBlock();
       resultOffset = sidBlock.fromBER(inputBuffer, resultOffset, inputLength);
       if (resultOffset === -1) {
+        this.value = [];
         this.blockLength = 0;
         this.error = sidBlock.error;
 
@@ -53,12 +74,13 @@ export class LocalObjectIdentifierValueBlock extends ValueBlock implements IStri
   }
 
   public override toBER(sizeOnly?: boolean): ArrayBuffer {
+    assertStrictOidEncodable(this);
     const retBuffers: ArrayBuffer[] = [];
 
     for (let i = 0; i < this.value.length; i++) {
       const valueBuf = this.value[i].toBER(sizeOnly);
       if (valueBuf.byteLength === 0) {
-        this.error = this.value[i].error;
+        setOidError(this, this.value[i].error || (this.strict ? "Error during encoding SID value" : ""));
 
         return EMPTY_BUFFER;
       }
@@ -70,101 +92,52 @@ export class LocalObjectIdentifierValueBlock extends ValueBlock implements IStri
   }
 
   public fromString(string: string): void {
-    this.value = []; // Clear existing SID values
+    resetOidValue(this);
 
-    let pos1 = 0;
-    let pos2 = 0;
+    const components = parseOidComponents(string);
+    if (!components || components.length < 2) {
+      setOidError(this, "Object identifier must contain at least two non-negative decimal components");
+      return;
+    }
 
-    let sid = "";
+    const [root, second] = components;
+    if (root > 2n || (root < 2n && second > 39n)) {
+      setOidError(this, "Invalid first two object identifier components");
+      return;
+    }
 
-    let flag = false;
-
-    // const sids = string.split(".");
-    // for (const sid of sids) {
-
-    // }
-    do {
-      pos2 = string.indexOf(".", pos1);
-      if (pos2 === -1) sid = string.substring(pos1);
-      else sid = string.substring(pos1, pos2);
-
-      pos1 = pos2 + 1;
-
-      if (flag) {
-        const sidBlock = this.value[0];
-
-        let plus = 0;
-
-        switch (sidBlock.valueDec) {
-          case 0:
-            break;
-          case 1:
-            plus = 40;
-            break;
-          case 2:
-            plus = 80;
-            break;
-          default:
-            this.value = []; // clear SID array
-
-            return;
-        }
-
-        const parsedSID = parseInt(sid, 10);
-        if (isNaN(parsedSID)) return;
-
-        sidBlock.valueDec = parsedSID + plus;
-
-        flag = false;
-      } else {
-        const sidBlock = new LocalSidValueBlock();
-        if ((sid as any) > Number.MAX_SAFE_INTEGER) {
-          // TODO remove as any
-          utils.assertBigInt();
-          const sidValue = BigInt(sid);
-          sidBlock.valueBigInt = sidValue;
-        } else {
-          sidBlock.valueDec = parseInt(sid, 10);
-          if (isNaN(sidBlock.valueDec)) return;
-        }
-
-        if (!this.value.length) {
-          sidBlock.isFirstSid = true;
-          flag = true;
-        }
-
-        this.value.push(sidBlock);
-      }
-    } while (pos2 !== -1);
+    const values = [root * 40n + second, ...components.slice(2)];
+    this.value = values.map((value, index) => {
+      const sid = new LocalSidValueBlock({ isFirstSid: index === 0 });
+      if (value <= MAX_SAFE_SID) sid.valueDec = Number(value);
+      else sid.valueBigInt = value;
+      return sid;
+    });
   }
 
   public override toString(): string {
-    let result = "";
-    let isHexOnly = false;
+    return this.value
+      .map((sid, index) => {
+        const value = getSidValue(sid);
+        if (index !== 0) return value.toString();
+        if (typeof value === "bigint") {
+          if (value < 40n) return `0.${value}`;
+          if (value < 80n) return `1.${value - 40n}`;
+          return `2.${value - 80n}`;
+        }
 
-    for (let i = 0; i < this.value.length; i++) {
-      isHexOnly = this.value[i].isHexOnly;
-
-      let sidStr = this.value[i].toString();
-
-      if (i !== 0) result = `${result}.`;
-
-      if (isHexOnly) {
-        sidStr = `{${sidStr}}`;
-
-        if (this.value[i].isFirstSid) result = `2.{${sidStr} - 80}`;
-        else result += sidStr;
-      } else result += sidStr;
-    }
-
-    return result;
+        if (value < 40) return `0.${value}`;
+        if (value < 80) return `1.${value - 40}`;
+        return `2.${value - 80}`;
+      })
+      .join(".");
   }
 
   public override toJSON(): LocalObjectIdentifierValueBlockJson {
     const object: LocalObjectIdentifierValueBlockJson = {
       ...super.toJSON(),
       value: this.toString(),
-      sidArray: []
+      sidArray: [],
     };
 
     for (let i = 0; i < this.value.length; i++) {
