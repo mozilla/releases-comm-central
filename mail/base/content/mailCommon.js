@@ -132,8 +132,6 @@ var commandController = {
   _navigationCommands: {
     cmd_goForward: Ci.nsMsgNavigationType.forward,
     cmd_goBack: Ci.nsMsgNavigationType.back,
-    cmd_nextFlaggedMsg: Ci.nsMsgNavigationType.nextFlagged,
-    cmd_previousFlaggedMsg: Ci.nsMsgNavigationType.previousFlagged,
   },
   _viewCommands: {
     cmd_markAsNotJunk: Ci.nsMsgViewCommandType.unjunk,
@@ -630,10 +628,6 @@ var commandController = {
       return !isDummyMessage && activeMessageHistory.canPop(relPos);
     }
 
-    if (command in this._navigationCommands) {
-      return !isDummyMessage;
-    }
-
     const numSelectedMessages = isDummyMessage
       ? 1
       : Number(gDBView?.numSelected);
@@ -1097,93 +1091,6 @@ var commandController = {
           window.displayMessage(newMessageURI);
         }
       }
-      return;
-    }
-
-    const resultKey = { value: nsMsgKey_None };
-    const resultIndex = { value: nsMsgViewIndex_None };
-    const threadIndex = {};
-
-    let expandCurrentThread = false;
-    const currentIndex = window.threadTree
-      ? window.threadTree.currentIndex
-      : -1;
-    let addedRowsByViewNavigate = 0;
-
-    // If we're doing next unread, and a collapsed thread is selected, and
-    // the top level message is unread, just set the result manually to
-    // the top level message, without using viewNavigate.
-    if (
-      navigationType == Ci.nsMsgNavigationType.nextUnreadMessage &&
-      currentIndex != -1 &&
-      gViewWrapper.isCollapsedThreadAtIndex(currentIndex) &&
-      !(gDBView.getFlagsAt(currentIndex) & Ci.nsMsgMessageFlags.Read)
-    ) {
-      expandCurrentThread = true;
-      resultIndex.value = currentIndex;
-      resultKey.value = gDBView.getKeyAt(currentIndex);
-    } else {
-      const countBefore = gDBView.rowCount;
-      gDBView.viewNavigate(
-        navigationType,
-        resultKey,
-        resultIndex,
-        threadIndex,
-        true
-      );
-      addedRowsByViewNavigate = gDBView.rowCount - countBefore;
-      if (resultKey.value == nsMsgKey_None) {
-        return;
-      }
-    }
-
-    if (window.threadTree) {
-      if (
-        gDBView.selection.count == 1 &&
-        window.threadTree.selectedIndex == resultIndex.value &&
-        !expandCurrentThread
-      ) {
-        return;
-      }
-      const addedRows = Math.max(
-        addedRowsByViewNavigate,
-        window.threadTree.expandRowAtIndex(resultIndex.value)
-      );
-      // Do an instant scroll before setting the index to avoid animation.
-      window.threadTree.scrollToIndex(resultIndex.value, true);
-      window.threadTree.selectedIndex = resultIndex.value;
-      // If the thread index has not been determined by viewNavigate(), its
-      // return value will be either 0 or nsMsgViewIndex_None.
-      const firstIndex =
-        threadIndex.value == 0 || threadIndex.value == nsMsgViewIndex_None
-          ? resultIndex.value
-          : threadIndex.value;
-      // Scroll the thread to the most reasonable position.
-      window.threadTree.scrollExpandedRowIntoView(
-        resultIndex.value,
-        addedRows,
-        false,
-        firstIndex
-      );
-      // Focus the thread tree, unless the message pane has focus.
-      if (
-        Services.focus.focusedWindow !=
-        window.messageBrowser.contentWindow?.getMessagePaneBrowser()
-          .contentWindow
-      ) {
-        // There's something strange going on here – calling `focus`
-        // immediately can cause the scroll position to return to where it was
-        // before changing folders, which starts a cascade of "scroll" events
-        // until the tree scrolls to the top.
-        setTimeout(() => window.threadTree.table.body.focus());
-      }
-    } else {
-      if (window.gMessage.messageKey == resultKey.value) {
-        return;
-      }
-
-      gDBView.selection.select(resultIndex.value);
-      window.displayMessage(gDBView.URIForFirstSelectedMessage, gViewWrapper);
     }
   },
 };

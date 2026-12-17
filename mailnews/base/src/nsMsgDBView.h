@@ -379,10 +379,6 @@ class nsMsgDBView : public nsIMsgDBView,
                            nsMsgViewIndex startIndex, nsMsgKey* pResultKey,
                            nsMsgViewIndex* pResultIndex,
                            nsMsgViewIndex* pThreadIndex, bool wrap);
-  nsresult FindNextFlagged(nsMsgViewIndex startIndex,
-                           nsMsgViewIndex* pResultIndex);
-  nsresult FindPrevFlagged(nsMsgViewIndex startIndex,
-                           nsMsgViewIndex* pResultIndex);
   bool IsValidIndex(nsMsgViewIndex index);
   bool NonDummyMsgSelected(nsTArray<nsMsgViewIndex> const& selection);
   static void GetString(mozilla::intl::Localization* l10n, nsACString const& id,

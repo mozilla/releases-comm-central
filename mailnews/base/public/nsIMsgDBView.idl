@@ -103,8 +103,6 @@ interface nsMsgNavigationType : nsISupports
    * Go forward to the previous visited message
    */
   const nsMsgNavigationTypeValue forward = 16;
-  const nsMsgNavigationTypeValue nextFlagged = 18;
-  const nsMsgNavigationTypeValue previousFlagged = 19;
 };
 
 /*

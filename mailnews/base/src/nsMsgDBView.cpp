@@ -4936,14 +4936,6 @@ nsresult nsMsgDBView::NavigateFromPos(nsMsgNavigationTypeValue motion,
   *pResultKey = nsMsgKey_None;
 
   switch (motion) {
-    case nsMsgNavigationType::nextFlagged:
-      FindNextFlagged(startIndex + 1, pResultIndex);
-      if (IsValidIndex(*pResultIndex)) *pResultKey = m_keys[*pResultIndex];
-      break;
-    case nsMsgNavigationType::previousFlagged:
-      FindPrevFlagged(startIndex, pResultIndex);
-      if (IsValidIndex(*pResultIndex)) *pResultKey = m_keys[*pResultIndex];
-      break;
     // Check where navigate says this will take us. If we have the message
     // in the view, return it. Otherwise, return an error.
     case nsMsgNavigationType::back:
@@ -4955,54 +4947,6 @@ nsresult nsMsgDBView::NavigateFromPos(nsMsgNavigationTypeValue motion,
     default:
       NS_ERROR("unsupported motion");
       break;
-  }
-
-  return NS_OK;
-}
-
-// Note that these routines do NOT expand collapsed threads! This mimics the
-// old behaviour, but it's also because we don't remember whether a thread
-// contains a flagged message the same way we remember if a thread contains
-// new messages. It would be painful to dive down into each collapsed thread
-// to update navigate status. We could cache this info, but it would still be
-// expensive the first time this status needs to get updated.
-nsresult nsMsgDBView::FindNextFlagged(nsMsgViewIndex startIndex,
-                                      nsMsgViewIndex* pResultIndex) {
-  nsMsgViewIndex lastIndex = (nsMsgViewIndex)GetSize() - 1;
-  nsMsgViewIndex curIndex;
-
-  *pResultIndex = nsMsgViewIndex_None;
-
-  if (GetSize() > 0) {
-    for (curIndex = startIndex; curIndex <= lastIndex; curIndex++) {
-      uint32_t flags = m_flags[curIndex];
-      if (flags & nsMsgMessageFlags::Marked) {
-        *pResultIndex = curIndex;
-        break;
-      }
-    }
-  }
-
-  return NS_OK;
-}
-
-nsresult nsMsgDBView::FindPrevFlagged(nsMsgViewIndex startIndex,
-                                      nsMsgViewIndex* pResultIndex) {
-  nsMsgViewIndex curIndex;
-
-  *pResultIndex = nsMsgViewIndex_None;
-
-  if (GetSize() > 0 && IsValidIndex(startIndex)) {
-    curIndex = startIndex;
-    do {
-      if (curIndex != 0) curIndex--;
-
-      uint32_t flags = m_flags[curIndex];
-      if (flags & nsMsgMessageFlags::Marked) {
-        *pResultIndex = curIndex;
-        break;
-      }
-    } while (curIndex != 0);
   }
 
   return NS_OK;

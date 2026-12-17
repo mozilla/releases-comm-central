@@ -320,3 +320,15 @@ window.commandController.registerCallback(
   },
   canSelectNextOrPrevious
 );
+// TODO: `hasFlagged` isn't a thing. But it should be. Collapsed threads with
+// flagged messages inside will not be opened.
+window.commandController.registerCallback(
+  "cmd_nextFlaggedMsg",
+  () => selectNextOrPrevious(1, "flagged", "hasFlagged", true),
+  canSelectNextOrPrevious
+);
+window.commandController.registerCallback(
+  "cmd_previousFlaggedMsg",
+  () => selectNextOrPrevious(-1, "flagged", "hasFlagged", true),
+  canSelectNextOrPrevious
+);
