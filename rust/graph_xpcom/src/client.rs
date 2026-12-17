@@ -72,14 +72,19 @@ const MAX_BACKOFF: Duration = Duration::from_secs(3600);
 /// for a request that's being throttled/rate-limited.
 const EXP_BACKOFF_FACTOR: u32 = 2;
 
+/// The minimum amount of time to allow for throttling from a Retry-After header
+/// in a response.
+const MIN_THROTTLE: Duration = Duration::from_secs(1);
+
 /// A [`ResponseProcessor`] that calculates the amount of time to wait if the
 /// request is being rate-limited (as indicated by a 429 status code).
 ///
-/// Graph servers don't seem to include any information regarding the amount of
-/// time to wait in 429 responses, so we make the [`OperationSender`] perform
-/// [exponential backoff] instead. This backoff starts at [`MIN_BACKOFF`], and
-/// is capped at [`MAX_BACKOFF`], increasing each time using the multiplication
-/// factor defined in [`EXP_BACKOFF_FACTOR`].
+/// If the response includes a `Retry-After` header expressed in seconds, we
+/// make the [`OperationSender`] wait for that amount of time (capped at
+/// [`MAX_BACKOFF`]). Otherwise, we make it perform [exponential backoff]
+/// instead. This backoff starts at [`MIN_BACKOFF`], and is capped at
+/// [`MAX_BACKOFF`], increasing each time using the multiplication factor
+/// defined in [`EXP_BACKOFF_FACTOR`].
 ///
 /// [exponential backoff]: https://en.wikipedia.org/wiki/Exponential_backoff
 struct GraphResponseProcessor {
@@ -107,6 +112,18 @@ impl GraphResponseProcessor {
 
         backoff_delay
     }
+}
+
+/// Reads the delay specified by the response's `Retry-After` header, if any.
+///
+/// Only the delay-seconds form of the header is supported, since it is the
+/// only one documented for Graph. `None` is returned if the header is missing
+/// or its value can't be parsed.
+fn retry_after_delay(resp: &Response) -> Option<Duration> {
+    let values = resp.header("Retry-After").ok()?;
+    let seconds = values.first()?.trim().parse::<u64>().ok()?;
+
+    Some(Duration::from_secs(seconds))
 }
 
 /// Check if the given error response indicates we should invalidate our sync
@@ -197,14 +214,23 @@ impl ResponseProcessor for GraphResponseProcessor {
     ) -> Result<ControlFlow<Self::ReturnValue, Duration>, Self::Error> {
         let code = resp.status()?;
 
-        // If we're getting rate-limited, calculate the next backoff delay and
+        // If we're getting rate-limited, figure out how long to wait and
         // instruct the `OperationSender` to wait for that amount of time.
         // Otherwise, check if the response code indicates an error and return
         // the response if not.
         let ret = if let StatusCode(429) = code {
-            log::debug!("Rate-limit hit: {name}");
-            let backoff_delay = self.backoff_delay();
-            ControlFlow::Continue(backoff_delay)
+            let delay = match retry_after_delay(&resp) {
+                Some(delay) => {
+                    log::debug!("Rate-limit hit: {name}, server requested a delay of {delay:?}");
+                    // Only allow values in the range [MIN_THROTTLE, MAX_BACKOFF].
+                    cmp::min(cmp::max(delay, MIN_THROTTLE), MAX_BACKOFF)
+                }
+                None => {
+                    log::debug!("Rate-limit hit: {name}, using exponential backoff");
+                    self.backoff_delay()
+                }
+            };
+            ControlFlow::Continue(delay)
         } else {
             log::debug!("Request is not being rate-limited: {name}");
             resp.error_from_status().map(ControlFlow::Break)?

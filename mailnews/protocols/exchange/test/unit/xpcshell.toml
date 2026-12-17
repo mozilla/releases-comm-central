@@ -38,6 +38,8 @@ tags = ["foldernames"]
 
 ["test_getMessage.js"]
 
+["test_graphThrottling.js"]
+
 ["test_httpAuthCache.js"]
 
 ["test_item_operations.js"]

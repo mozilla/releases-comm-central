@@ -43,6 +43,21 @@ export class GraphServer extends MockServer {
   invalidateNextDeltaTokens = 0;
 
   /**
+   * Number of upcoming requests to reject with 429 Too Many Requests.
+   *
+   * @type {number}
+   */
+  throttledResponses = 0;
+
+  /**
+   * The value, in seconds, of the `Retry-After` header to include in throttled
+   * responses. If null, the header is omitted.
+   *
+   * @type {?number}
+   */
+  retryAfter = null;
+
+  /**
    * The mock HTTP server to use to handle Graph requests.
    *
    * @type {HttpServer}
@@ -321,6 +336,16 @@ export class GraphServer extends MockServer {
           return;
         }
       }
+    }
+
+    if (this.throttledResponses > 0) {
+      this.throttledResponses -= 1;
+      response.setStatusLine("1.1", 429, "Too Many Requests");
+      response.setHeader("Cache-Control", "no-store");
+      if (this.retryAfter !== null) {
+        response.setHeader("Retry-After", String(this.retryAfter));
+      }
+      return;
     }
 
     if (!request.path.startsWith("/v1.0")) {
