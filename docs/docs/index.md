@@ -84,6 +84,24 @@ without link), or you get either a `WARNING: unknown document` or
 `WARNING: 'myst' cross-reference target not found` warning when building the
 documentation.
 
+### Embedding JSDoc
+
+Information documented in JavaScript as [JSDoc](https://jsdoc.app/) can be shown
+on documentation pages. This is through
+[sphinx-js](https://github.com/pyodide/sphinx-js), which adds a few macros:
+`{js:autofunction}`, `{js:autoclass}`, and more. To invoke the macros, start a
+code block and put the macro on the same line right after the start. After the
+macro, you usually need to specify the name of the JSDoc thing you want to
+render the documentation for. Some of the macros also allow selecting which
+parts you want to have rendered.
+
+Example:
+``````md
+```{js:autoclass} ReduxTestUtils
+:members:
+```
+``````
+
 ## Building the docs
 
 To build the docs locally, run `../mach tb-doc`. It will build the docs and then
