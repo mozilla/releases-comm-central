@@ -631,10 +631,12 @@ nsMsgCompose::ConvertAndLoadComposeWindow(nsString& aPrefix, nsString& aBuf,
       htmlEditor->BeginningOfDocument();
       htmlEditor->ClearUndoRedo();
 
-      // When forwarding a message as inline, or editing as new (which could
-      // contain unsanitized remote content), tag any embedded objects
-      // with moz-do-not-send=true so they don't get attached upon send.
-      if (isForwarded || mType == nsIMsgCompType::EditAsNew)
+      // When forwarding a message as inline, editing as new (which could
+      // contain unsanitized remote content), or composing from a mailto: URL,
+      // tag any embedded objects with moz-do-not-send=true so they don't get
+      // attached upon send.
+      if (isForwarded || mType == nsIMsgCompType::EditAsNew ||
+          mType == nsIMsgCompType::MailToUrl)
         (void)TagEmbeddedObjects(htmlEditor);
 
       if (!aSignature.IsEmpty()) {
