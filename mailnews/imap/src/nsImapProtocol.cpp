@@ -563,7 +563,9 @@ nsImapProtocol::nsImapProtocol()
   // read in the accept languages preference
   if (!gInitialized) GlobalInitialization();
 
-  intl::LocaleService::GetInstance()->GetAcceptLanguages(mAcceptLanguages);
+  nsTArray<nsCString> acceptLanguages;
+  intl::LocaleService::GetInstance()->GetAcceptLanguages(acceptLanguages);
+  mAcceptLanguages = acceptLanguages[0];
 
   nsCString customDBHeaders;
   Preferences::GetCString("mailnews.customDBHeaders", customDBHeaders);
@@ -5855,34 +5857,29 @@ nsresult nsImapProtocol::BeginCompressing() {
 }
 
 void nsImapProtocol::Language() {
-  // only issue the language request if we haven't done so already...
-  if (!TestFlag(IMAP_ISSUED_LANGUAGE_REQUEST)) {
-    SetFlag(IMAP_ISSUED_LANGUAGE_REQUEST);
-    ProgressEventFunctionUsingName("imapStatusCheckCompat");
-    IncrementCommandTagNumber();
-    nsCString command(GetServerCommandTag());
+  // Only issue the language request once per connection.
+  if (TestFlag(IMAP_ISSUED_LANGUAGE_REQUEST)) {
+    return;
+  }
+  SetFlag(IMAP_ISSUED_LANGUAGE_REQUEST);
 
-    // extract the desired language attribute from prefs
-    nsresult rv = NS_OK;
+  if (mAcceptLanguages.IsEmpty()) {
+    return;
+  }
 
-    // we need to parse out the first language out of this comma separated
-    // list.... i.e if we have en,ja we only want to send en to the server.
-    if (mAcceptLanguages.get()) {
-      int32_t pos = mAcceptLanguages.FindChar(',');
-      if (pos > 0)  // we have a comma separated list of languages...
-        mAcceptLanguages.SetLength(pos);  // truncate everything after the
-                                          // first comma (including the comma)
+  ProgressEventFunctionUsingName("imapStatusCheckCompat");
+  IncrementCommandTagNumber();
 
-      if (mAcceptLanguages.IsEmpty()) return;
+  nsCString command(GetServerCommandTag());
+  command.AppendLiteral(" LANGUAGE ");
+  command.Append(mAcceptLanguages);
+  command.Append(CRLF);
 
-      command.AppendLiteral(" LANGUAGE ");
-      command.Append(mAcceptLanguages);
-      command.Append(CRLF);
-
-      rv = SendData(command.get());
-      if (NS_SUCCEEDED(rv))
-        ParseIMAPandCheckForNewMail(nullptr, true /* ignore bad or no result from the server for this command */);
-    }
+  nsresult rv = SendData(command.get());
+  if (NS_SUCCEEDED(rv)) {
+    ParseIMAPandCheckForNewMail(
+        nullptr,
+        true /* ignore bad or no result from the server for this command */);
   }
 }
 
