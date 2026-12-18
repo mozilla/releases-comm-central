@@ -4420,7 +4420,7 @@ async function addLinkPreview(url) {
             `link[rel='icon']:is(
                [sizes~='any'],
                [sizes~='196x196' i],
-               [sizes~='192x192' i]
+               [sizes~='192x192' i],
                [sizes~='180x180' i],
                [sizes~='128x128' i]
              )`
@@ -4429,6 +4429,9 @@ async function addLinkPreview(url) {
         alt = "";
         imgIsTouchIcon = Boolean(image);
       }
+      const imageURL = image && URL.parse(image, url);
+      image =
+        imageURL && /^https?:$/.test(imageURL.protocol) ? imageURL.href : null;
 
       // Grab our template and fill in the variables.
       const card = document
@@ -4519,7 +4522,7 @@ function onPasteOrDrop(e) {
       const url = dataTransfer.getData(type).split("\n")[0].trim();
       if (/^https?:\/\/\S+$/.test(url)) {
         e.preventDefault(); // We'll handle the pasting manually.
-        getBrowser().contentDocument.execCommand("insertHTML", false, url);
+        getBrowser().contentDocument.execCommand("insertText", false, url);
         addLinkPreview(url);
         return;
       }

@@ -49,6 +49,7 @@ support-files = [
   "data/**",
   "../openpgp/data/**",
   "html/linkpreview.html",
+  "html/linkpreview-nntp.html",
 ]
 
 # Tests in this folder are split across multiple manifests. When adding a test,

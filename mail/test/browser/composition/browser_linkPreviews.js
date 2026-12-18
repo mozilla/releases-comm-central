@@ -34,3 +34,60 @@ add_task(async function previewEnabled() {
 
   await close_compose_window(win);
 });
+
+add_task(async function previewPasteIsText() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["mail.compose.add_link_preview", true]],
+  });
+  const win = await open_compose_new_mail();
+  const pasted = `${url}<a/href=nntp://127.0.0.1:1144/secret/42>sample</a>`;
+  await navigator.clipboard.writeText(pasted);
+
+  const messageEditor = win.document.getElementById("messageEditor");
+  messageEditor.focus();
+
+  EventUtils.synthesizeKey("v", { shiftKey: false, accelKey: true }, win);
+
+  const body = messageEditor.contentDocument.body;
+  await TestUtils.waitForCondition(
+    () => body.querySelector(".moz-card"),
+    "link preview should have appeared"
+  );
+  Assert.ok(
+    body.textContent.includes(pasted),
+    "pasted text should appear in the editor"
+  );
+  Assert.ok(
+    !body.querySelector("a[href^='nntp:']"),
+    "pasted markup should not be turned into a link"
+  );
+
+  await close_compose_window(win);
+});
+
+add_task(async function previewIgnoresNonHttpImage() {
+  await SpecialPowers.pushPrefEnv({
+    set: [["mail.compose.add_link_preview", true]],
+  });
+  const win = await open_compose_new_mail();
+  await navigator.clipboard.writeText(
+    "http://mochi.test:8888/browser/comm/mail/test/browser/composition/html/linkpreview-nntp.html"
+  );
+
+  const messageEditor = win.document.getElementById("messageEditor");
+  messageEditor.focus();
+
+  EventUtils.synthesizeKey("v", { shiftKey: false, accelKey: true }, win);
+
+  const body = messageEditor.contentDocument.body;
+  const card = await TestUtils.waitForCondition(
+    () => body.querySelector(".moz-card"),
+    "link preview should have appeared"
+  );
+  Assert.ok(
+    !card.querySelector("img"),
+    "card should not have an image for a non-http og:image"
+  );
+
+  await close_compose_window(win);
+});

@@ -50,6 +50,7 @@ support-files = [
   "../attachment/data/apple_mail_related_attachments.eml",
   "../openpgp/data/**",
   "html/linkpreview.html",
+  "html/linkpreview-nntp.html",
 ]
 
 # Tests in this folder are split across multiple manifests. When adding a test,
