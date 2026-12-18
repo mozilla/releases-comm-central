@@ -994,64 +994,85 @@ add_task(async function test_joinMeetingButtonUsesConference() {
   const cases = [
     {
       name: "a CONFERENCE URL",
-      conference: conferenceUrl,
+      conferenceUrls: [conferenceUrl],
       description: "",
       expected: conferenceUrl,
     },
     {
+      name: "the first of two CONFERENCE URLs",
+      conferenceUrls: [conferenceUrl, "https://meet.example.com/room-2"],
+      description: zoomUrl,
+      expected: conferenceUrl,
+    },
+    {
       name: "a CONFERENCE URL over a description link",
-      conference: conferenceUrl,
+      conferenceUrls: [conferenceUrl],
       description: zoomUrl,
       expected: conferenceUrl,
     },
     {
       name: "a tel: CONFERENCE over a description link",
-      conference: phoneConference,
+      conferenceUrls: [phoneConference],
       description: zoomUrl,
       expected: phoneConference,
     },
     {
       name: "a description link for a CONFERENCE scheme without a handler",
-      conference: "zoommtg://zoom.us/join?confno=123456789",
+      conferenceUrls: ["zoommtg://zoom.us/join?confno=123456789"],
       description: zoomUrl,
       expected: zoomUrl,
     },
     {
       name: "a description link for an invalid CONFERENCE",
-      conference: invalidConference,
+      conferenceUrls: [invalidConference],
+      description: zoomUrl,
+      expected: zoomUrl,
+    },
+    {
+      name: "a description link when the first CONFERENCE is invalid",
+      conferenceUrls: [invalidConference, conferenceUrl],
       description: zoomUrl,
       expected: zoomUrl,
     },
     {
       name: "a description link for a data: CONFERENCE",
-      conference: "data:text/plain,Dial in on 555-0123",
+      conferenceUrls: ["data:text/plain,Dial in on 555-0123"],
       description: zoomUrl,
       expected: zoomUrl,
     },
     {
       name: "a description link for a blocked CONFERENCE scheme",
-      conference: "webcal://meet.example.com/calendar.ics",
+      conferenceUrls: ["webcal://meet.example.com/calendar.ics"],
       description: zoomUrl,
       expected: zoomUrl,
     },
     {
       name: "no link",
-      conference: invalidConference,
+      conferenceUrls: [invalidConference],
       description: "",
       expected: null,
     },
   ];
   const joinMeetingButton = dialog.querySelector("#joinMeeting");
 
-  for (const { name, conference, description, expected } of cases) {
+  for (const { name, conferenceUrls, description, expected } of cases) {
     const original = await createEvent({
       name: "Conference Event",
       calendar,
       description,
     });
+
     const event = original.clone();
-    event.setProperty("CONFERENCE", conference);
+    const conferences = conferenceUrls.map(url => {
+      const conference = cal.icsService.createIcalProperty("CONFERENCE");
+      conference.value = url;
+
+      return conference;
+    });
+
+    event.setIcalProperties("CONFERENCE", conferences);
     await calendar.modifyItem(event, original);
+
     dialog.setCalendarEvent(event);
     await dialog.show();
 

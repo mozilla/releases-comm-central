@@ -676,15 +676,18 @@ export class CalendarDialog extends CalendarEventDialogSourceMixin(
   }
 
   /**
-   * Sets the join meeting button link in the event dialog. Uses the event's
-   * CONFERENCE property if it is a valid URL whose scheme Thunderbird can open
-   * externally, otherwise parses the description for any meeting links.
+   * Sets the Join Meeting button link.
+   *
+   * If Thunderbird can open the URL from the first `CONFERENCE` property
+   * externally, uses that URL. Otherwise, looks for a meeting link in the
+   * event description.
    *
    * @param {calIEvent} event - The event to read.
    */
   #setJoinMeetingButton(event) {
     const joinMeetingRow = this.querySelector("#joinMeetingRow");
-    const conference = event.getProperty("CONFERENCE")?.trim() ?? "";
+    const [conferenceProperty] = event.getIcalProperties("CONFERENCE");
+    const conference = conferenceProperty?.value.trim() ?? "";
     const scheme = URL.parse(conference)?.protocol.slice(0, -1);
     const canOpenConference =
       scheme &&
