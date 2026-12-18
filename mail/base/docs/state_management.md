@@ -66,6 +66,68 @@ For better separation, consider having a separate module for creating and adding
 your slices to the store. This also ensures slices don't depend on local state
 in a custom element module.
 
+### Best practices
+
+In general, we aim to follow [the style guide put forth by Redux](https://redux.js.org/style-guide/).
+This section is intended to further clarify some of the recommendations and
+maximize the benefits we can get from Redux.
+
+#### Reducers
+
+Reducers should be [a state machine](https://redux.js.org/style-guide/#treat-reducers-as-state-machines)
+that contains [all of the logic](https://redux.js.org/style-guide/#put-as-much-logic-as-possible-in-reducers)
+required to calculate the new state from the action. Sometimes that's not quite
+possible or you want to share some logic between multiple reducers that consume
+an action, which is when a
+[thunk is the right tool](https://redux.js.org/style-guide/#move-complex-logic-outside-components).
+Async thunks can be declared alongside reducers in slices.
+
+If a reducer needs to access part of the state it does not own, use selectors,
+so the reducer does not know about the shape of state unrelated to it. See also
+"[How do I share state between two reducers?](https://redux.js.org/faq/reducers/#how-do-i-share-state-between-two-reducers-do-i-have-to-use-combinereducers)".
+
+#### Actions
+
+The data passed into an action should be purely updated data and be independent
+of the current state. So for example it should be just the new value selected
+and not include the list of available values in the UI. The available values in
+the UI are derived from the current state, so they are already known to the
+reducer handling the action.
+
+Something worth remembering, is that
+[one action can be handled by multiple reducers](https://redux.js.org/style-guide/#allow-many-reducers-to-respond-to-the-same-action)
+or slices.
+
+#### Selectors
+
+The data returned by a reducer should be as little as possible that is needed to
+update the front-end at once. It should be independent of the shape of the state
+and ignore that it could return more information derived from the same part of
+the state. So for example if we have a button that can be disabled and hidden,
+there should be a selector for each of these attributes. They might sometimes
+update together, or they might update individually. If we use independent
+selectors, optimizing the updates is already handled through Redux and the
+`storeObserver`. Thanks to memoization that `createSelector` and `storeObserver`
+add, the main cost of this is memory usage over easier to update code. This is
+the exact tradeoff Redux offers in general.
+
+The consumer of the selected value should have to do very little processing on
+the selected value. An exception is any kind of locale-specific formatting,
+since the selector value might be cached and the format will depend on a locale
+that is not part of the store, the value would not get invalidated correctly if
+we do the locale formatting in the selector.
+
+The result from a selector should never be stored in any longer-lived scope like
+on the custom element instance. It should generally be function-scoped, and is
+usually passed in as a parameter as the result of a state change that requires
+us to update the UI to use the new value.
+
+#### Slices
+
+Slices are mostly independent parts of the overall state machine. As such, they
+should contain parts of the state that heavily depends on each other, while
+weaker dependencies from other parts of the state can be outside the slice.
+
 ## Utilities for using Redux
 
 ### `storeObserver` mixin
@@ -164,7 +226,7 @@ export const xulStoreSlice = createXULStoreSlice(
 For purely in-memory state or state stored by different mechanisms, you will
 have to create your own slice using the Redux Toolkit `createSlice` helper.
 
-You can find the full documentation for the helper in the [Redux Toolkit APIdocs](https://redux-toolkit.js.org/api/createSlice).
+You can find the full documentation for the helper in the [Redux Toolkit API docs](https://redux-toolkit.js.org/api/createSlice).
 The following is a small excerpt for the most common uses.
 
 Slices should be placed in a file with a name ending with `Slice.mjs`, which
