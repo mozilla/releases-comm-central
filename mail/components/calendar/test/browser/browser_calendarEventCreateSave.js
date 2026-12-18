@@ -699,6 +699,12 @@ add_task(async function test_unwritableCalendarErrorAndRetry() {
     return state.value & Ci.nsIAccessibleStates.STATE_INVALID;
   }, "Screen readers should receive the invalid calendar state.");
 
+  Assert.notEqual(
+    message.textContent,
+    "",
+    "The calendar error text should be displayed before the retry."
+  );
+
   calendar.readOnly = readOnly;
 
   const closed = BrowserTestUtils.waitForEvent(dialog, "close");
@@ -709,8 +715,13 @@ add_task(async function test_unwritableCalendarErrorAndRetry() {
 
   Assert.equal(
     doc.l10n.getAttributes(message).id,
-    "calendar-event-save-idle",
-    "Successful retry should clear the calendar error message."
+    null,
+    "Successful retry should clear the status message ID."
+  );
+  Assert.equal(
+    message.textContent,
+    "",
+    "Successful retry should clear the calendar error text."
   );
 
   const clearedSelect = dialog.querySelector(".calendar-selector");

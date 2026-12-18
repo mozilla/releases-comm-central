@@ -441,6 +441,7 @@ add_task(async function test_deleteEventAsksFirst() {
   if (menuButton.hidden) {
     await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
   }
+  const status = dialog.querySelector(".calendar-event-save-status-text");
   let requests = 0;
   const countRequest = () => requests++;
   dialog.addEventListener("deleteevent", countRequest);
@@ -452,7 +453,19 @@ add_task(async function test_deleteEventAsksFirst() {
       null,
       DELETE_PROMPT,
       {
-        callback(win) {
+        async callback(win) {
+          await document.l10n.translateFragment(dialog);
+          Assert.equal(
+            document.l10n.getAttributes(status).id,
+            "calendar-event-deleting",
+            "The status should show Delete progress while the prompt is open."
+          );
+          Assert.notEqual(
+            status.textContent,
+            "",
+            "The Delete progress text should be displayed."
+          );
+
           // Send the command directly, past the disabled menu item, to test
           // the dialog's own check.
           Assert.ok(
@@ -472,6 +485,16 @@ add_task(async function test_deleteEventAsksFirst() {
     await cancelPrompt;
 
     Assert.ok(dialog.open, "Cancel should leave the dialog open.");
+    Assert.equal(
+      document.l10n.getAttributes(status).id,
+      null,
+      "Cancel should clear the status message ID."
+    );
+    Assert.equal(
+      status.textContent,
+      "",
+      "Cancel should clear the Delete progress text."
+    );
     const kept = await calendar.getItem(event.id);
     Assert.ok(kept, "Cancel should keep the event.");
   } finally {

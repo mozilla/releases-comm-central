@@ -58,8 +58,8 @@ const EMPTY_ATTENDEES = Object.freeze([]);
  * @property {boolean} isSaveDisabled - Whether the Save button is disabled.
  * @property {boolean} isCalendarInvalid - Whether the status describes a
  *   calendar error.
- * @property {string} statusMessageId - The Fluent ID for the Save or Delete
- *   status.
+ * @property {?string} statusMessageId - The Fluent ID for the Save or Delete
+ *   status, or null when the status should be empty.
  */
 
 /**
@@ -606,7 +606,7 @@ export const selectSaveViewModel = createSelector(
     const errorCode = operation?.error?.code;
     const isCalendarInvalid =
       errorCode == "event-validation-failed" && hasInvalidCalendar;
-    let statusMessageId = "calendar-event-save-idle";
+    let statusMessageId = null;
 
     if (isSaving) {
       statusMessageId =

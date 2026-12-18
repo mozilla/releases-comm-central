@@ -1105,7 +1105,13 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     }
 
     statusMessage.id = `${this.calendarEventSessionKey}-save-status`;
-    document.l10n.setAttributes(statusMessage, statusMessageId);
+    if (statusMessageId) {
+      document.l10n.setAttributes(statusMessage, statusMessageId);
+    } else {
+      // Removing the ID leaves the previous translation in place.
+      delete statusMessage.dataset.l10nId;
+      statusMessage.textContent = "";
+    }
 
     if (!this.#calendarSelect) {
       return;
