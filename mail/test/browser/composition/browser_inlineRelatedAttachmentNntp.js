@@ -17,7 +17,9 @@ const { ServerTestUtils } = ChromeUtils.importESModule(
 
 const {
   close_compose_window,
+  get_msg_source,
   open_compose_from_draft,
+  open_compose_new_mail,
   open_compose_with_edit_as_new,
   open_compose_with_forward,
   save_compose_message,
@@ -154,6 +156,57 @@ add_task(async function test_forward_keeps_inline_related_attachment() {
   await waitForEmbeddedImage(reopenedCwc);
   await close_compose_window(reopenedCwc);
 });
+
+/**
+ * Test that nntp: links and images are not replaced by the article they point
+ * to, unless the user asked for the source to be attached.
+ */
+add_task(async function test_nntp_url_not_attached() {
+  const articleUrl = `nntp://test.test:119/${GROUP}/1`;
+  const source = await saveDraftWithHTML(
+    "nntp not attached",
+    `<a href="${articleUrl}">link</a><img src="${articleUrl}" alt="">`
+  );
+  Assert.ok(
+    source.includes(articleUrl),
+    "the nntp: URL should be sent as it is"
+  );
+  Assert.ok(
+    !source.includes("Test with Embedded Image"),
+    "the article should not be attached"
+  );
+});
+
+add_task(async function test_nntp_url_attached_on_request() {
+  const articleUrl = `nntp://test.test:119/${GROUP}/1`;
+  const source = await saveDraftWithHTML(
+    "nntp attached",
+    `<a href="${articleUrl}" moz-do-not-send="false">link</a>`
+  );
+  Assert.ok(
+    source.includes("Test with Embedded Image"),
+    "the article should be attached"
+  );
+});
+
+async function saveDraftWithHTML(subject, html) {
+  const cwc = await open_compose_new_mail();
+  cwc.document.getElementById("msgSubject").value = subject;
+  const editor = cwc.document.getElementById("messageEditor");
+  editor.focus();
+  editor.contentDocument.execCommand("insertHTML", false, html);
+  await save_compose_message(cwc);
+  await close_compose_window(cwc);
+
+  let draftMsg;
+  await TestUtils.waitForCondition(() => {
+    draftMsg = [...draftsFolder.messages].find(m => m.subject == subject);
+    return draftMsg;
+  }, "draft should be saved");
+  const source = await get_msg_source(draftMsg);
+  draftsFolder.deleteMessages([draftMsg], null, true, false, null, false);
+  return source;
+}
 
 async function checkPreviewImage() {
   await SpecialPowers.spawn(

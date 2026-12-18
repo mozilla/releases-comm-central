@@ -1504,10 +1504,10 @@ export class MessageSend {
             )) ||
           mozDoNotSend == "false";
       }
-      if (/^(data|nntp):/i.test(url)) {
+      if (/^data:/i.test(url)) {
         shouldEmbed = true;
       }
-      if (/^(news|snews):/i.test(url)) {
+      if (/^(news|snews|nntp):/i.test(url)) {
         shouldEmbed = mozDoNotSend == "false";
       }
       if (!shouldEmbed) {
