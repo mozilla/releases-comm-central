@@ -4,7 +4,7 @@
 
 import { getLazyTemplate } from "../../../base/content/modules/TemplateLoader.mjs";
 import notificationTemplate from "./in-app-notification.html" with { type: "text" };
-import "./in-app-notification-container.mjs"; //eslint-disable-line import-x/no-unassigned-import
+import "./in-app-notification-container.mjs";
 
 /**
  * In app notification.

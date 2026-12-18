@@ -4,7 +4,7 @@
 
 import { getLazyTemplate } from "moz-src:///comm/mail/base/content/modules/TemplateLoader.mjs";
 import templateMarkup from "../../templates/account-hub-step.html" with { type: "text" };
-import "chrome://messenger/content/accountcreation/content/widgets/account-hub-header.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "chrome://messenger/content/accountcreation/content/widgets/account-hub-header.mjs";
 
 /**
  * Account Hub Step Template

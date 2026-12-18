@@ -5,11 +5,11 @@
 import { getLazyTemplate } from "moz-src:///comm/mail/base/content/modules/TemplateLoader.mjs";
 import templateMarkup from "../../templates/email-exchange-type.html" with { type: "text" };
 import { AccountHubStep } from "./account-hub-step.mjs";
-import "chrome://messenger/content/tb-banner.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./account-hub-radio-card-large.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./account-hub-input.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./account-hub-select.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./account-hub-checkbox.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "chrome://messenger/content/tb-banner.mjs";
+import "./account-hub-radio-card-large.mjs";
+import "./account-hub-input.mjs";
+import "./account-hub-select.mjs";
+import "./account-hub-checkbox.mjs";
 
 const { AccountConfig } = ChromeUtils.importESModule(
   "resource:///modules/accountcreation/AccountConfig.sys.mjs"

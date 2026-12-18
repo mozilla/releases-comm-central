@@ -64,17 +64,17 @@ import {
   selectSaveViewModel,
   selectTitleViewModel,
 } from "./state/calendar-event-create-edit-selectors.mjs";
-import "./calendar-dialog-attendee.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-dialog-navigation-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-dialog-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-dialog-subview-manager.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-dialog-toggleable-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-event-description-subview.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-event-category-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-event-video-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-event-guests-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-event-create-edit-location-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./calendar-event-attachments-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "./calendar-dialog-attendee.mjs";
+import "./calendar-dialog-navigation-row.mjs";
+import "./calendar-dialog-row.mjs";
+import "./calendar-dialog-subview-manager.mjs";
+import "./calendar-dialog-toggleable-row.mjs";
+import "./calendar-event-description-subview.mjs";
+import "./calendar-event-category-row.mjs";
+import "./calendar-event-video-row.mjs";
+import "./calendar-event-guests-row.mjs";
+import "./calendar-event-create-edit-location-row.mjs";
+import "./calendar-event-attachments-row.mjs";
 
 import attachmentsSubviewMarkup from "./calendar-event-create-edit-attachments-subview.html" with { type: "text" };
 

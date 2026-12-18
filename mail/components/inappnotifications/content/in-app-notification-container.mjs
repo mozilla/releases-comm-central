@@ -4,8 +4,8 @@
 
 import { getLazyTemplate } from "../../../base/content/modules/TemplateLoader.mjs";
 import containerTemplate from "./in-app-notification-container.html" with { type: "text" };
-import "./in-app-notification-button.mjs"; //eslint-disable-line import-x/no-unassigned-import
-import "./in-app-notification-close-button.mjs"; //eslint-disable-line import-x/no-unassigned-import
+import "./in-app-notification-button.mjs";
+import "./in-app-notification-close-button.mjs";
 
 const attrs = ["cta", "description", "heading", "url", "data-id", "type"];
 

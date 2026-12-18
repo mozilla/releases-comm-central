@@ -34,10 +34,10 @@ const DEFAULT_CONFIG_CHANGE_HELP_TEXT_ID =
 const { assert, gAccountSetupLogger, standardPorts } = AccountCreationUtils;
 
 import { AccountHubStep } from "./account-hub-step.mjs";
-import "chrome://messenger/content/tb-banner.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./account-hub-select.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./account-hub-input.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "./account-hub-checkbox.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "chrome://messenger/content/tb-banner.mjs";
+import "./account-hub-select.mjs";
+import "./account-hub-input.mjs";
+import "./account-hub-checkbox.mjs";
 
 /**
  * Check if a port value should be considered empty.

@@ -5,7 +5,7 @@
 import { getLazyTemplate } from "moz-src:///comm/mail/base/content/modules/TemplateLoader.mjs";
 import templateMarkup from "../../templates/address-book-graph-account-form.html" with { type: "text" };
 import { AccountHubStep } from "./account-hub-step.mjs";
-import "./account-hub-select.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "./account-hub-select.mjs";
 
 /**
  * @typedef {object} GraphCredentials

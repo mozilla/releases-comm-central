@@ -6,7 +6,6 @@ import {
   TreeDataAdapter,
   TreeDataRow,
 } from "chrome://messenger/content/TreeDataAdapter.mjs";
-// eslint-disable-next-line import-x/no-unassigned-import
 import "chrome://messenger/content/checkbox-tree-table-row.mjs";
 
 /**

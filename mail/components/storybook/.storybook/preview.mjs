@@ -5,9 +5,8 @@
 import { setCustomElementsManifest } from "@storybook/web-components";
 import customElementsManifest from "../custom-elements.json";
 import { insertFTLIfNeeded, connectFluent } from "./fluent-utils.mjs";
-// eslint-disable-next-line import-x/no-unassigned-import -- Load global CSS through Vite.
+// Load global CSS through Vite.
 import "chrome://global/skin/global.css";
-// eslint-disable-next-line import-x/no-unassigned-import
 import "mail/themes/shared/mail/colors.css";
 
 // Ensure both individual stories and doc preview boxes have a background

@@ -4,8 +4,8 @@
 
 import { getLazyTemplate } from "moz-src:///comm/mail/base/content/modules/TemplateLoader.mjs";
 import templateMarkup from "../templates/address-book.html" with { type: "text" };
-import "chrome://messenger/content/accountcreation/content/widgets/account-hub-step.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import "chrome://messenger/content/accountcreation/content/widgets/account-hub-footer.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import "chrome://messenger/content/accountcreation/content/widgets/account-hub-step.mjs";
+import "chrome://messenger/content/accountcreation/content/widgets/account-hub-footer.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
