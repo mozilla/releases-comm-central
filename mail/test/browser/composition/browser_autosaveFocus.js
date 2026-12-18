@@ -14,6 +14,19 @@ var { be_in_folder, get_special_folder, press_delete, select_click_row } =
   );
 
 /**
+ * Wait until a save has finished, and the compose window has been unlocked and
+ * has restored its focus. The aftersave event fires before that.
+ *
+ * @param {Window} win
+ */
+async function waitForSaveToFinish(win) {
+  await TestUtils.waitForCondition(
+    () => !win.gWindowLocked && !win.isSendOrSaveInProgress(),
+    "The save should finish"
+  );
+}
+
+/**
  * Check that auto-save doesn't move focus back to a field focused during an
  * earlier manual save. See bug 2082190.
  *
@@ -38,6 +51,7 @@ async function checkAutosaveFocus(manualField, autoField) {
   let savePromise = BrowserTestUtils.waitForEvent(win, "aftersave");
   await win.SaveAsDraft();
   await savePromise;
+  await waitForSaveToFinish(win);
   Assert.equal(
     win.document.activeElement,
     fields[manualField],
@@ -51,6 +65,7 @@ async function checkAutosaveFocus(manualField, autoField) {
   savePromise = BrowserTestUtils.waitForEvent(win, "aftersave");
   await win.AutoSave();
   await savePromise;
+  await waitForSaveToFinish(win);
   Assert.equal(
     win.document.activeElement,
     fields[autoField],
