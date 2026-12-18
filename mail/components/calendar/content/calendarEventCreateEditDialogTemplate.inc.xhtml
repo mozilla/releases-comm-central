@@ -133,18 +133,6 @@
             data-l10n-id="calendar-event-privacy-private"
           ></option>
         </select>
-        <!--
-          aria-busy tells a screen reader that body updates are incomplete.
-          Keep status text outside that body so Save progress can be announced
-          while the body is busy.
-        -->
-        <span
-          class="calendar-event-save-status"
-          role="status"
-          aria-live="polite"
-        >
-          <span class="calendar-event-save-status-text"></span>
-        </span>
         <button
           id="save"
           class="calendar-event-save button button-primary"
@@ -179,4 +167,12 @@
     </calendar-event-description-subview>
     #include calendarEventCreateEditGuestsSubviewTemplate.inc.xhtml
   </calendar-dialog-subview-manager>
+  <!--
+    aria-busy tells a screen reader that body updates are incomplete. Keep
+    status text outside that body so Save progress can be announced while the
+    body is busy. Keep it outside the subviews, so every subview shows it.
+  -->
+  <span class="calendar-event-save-status" role="status" aria-live="polite">
+    <span class="calendar-event-save-status-text"></span>
+  </span>
 </html:template>

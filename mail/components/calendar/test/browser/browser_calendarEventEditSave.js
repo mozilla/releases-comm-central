@@ -812,6 +812,16 @@ add_task(
     await started.promise;
 
     Assert.ok(button.disabled, "Save should be disabled while pending.");
+    Assert.equal(
+      selectEventState(dialog, "selectEventToDelete"),
+      null,
+      "Delete should be unavailable while Save is pending."
+    );
+    Assert.ok(
+      dialog.querySelector("#calendarEventCreateEditDialogDeleteEvent")
+        .disabled,
+      "The Delete menu item should be disabled while Save is pending."
+    );
 
     const service = Cc["@mozilla.org/accessibilityService;1"].getService(
       Ci.nsIAccessibilityService
@@ -953,6 +963,57 @@ add_task(
     );
   }
 );
+
+add_task(async function test_saveFailureShowsStatusInSubview() {
+  // The user opens the Description subview while Save is pending. Save fails.
+  const event = await createEvent({ calendar, name: "A" });
+  await edit(event);
+  dialog.updateDraftSection("title", { title: "A edited" });
+  const started = Promise.withResolvers();
+  const finish = Promise.withResolvers();
+  const realTransaction = transaction;
+  transaction = async () => {
+    started.resolve();
+    await finish.promise;
+    throw new Error("Save failed");
+  };
+  registerCleanupFunction(() => {
+    transaction = realTransaction;
+    finish.resolve();
+  });
+  const status = dialog.querySelector(".calendar-event-save-status-text");
+  const subviewManager = dialog.querySelector(
+    "calendar-dialog-subview-manager"
+  );
+  const descriptionSubview = dialog.querySelector(
+    "#calendarEventCreateEditDescriptionSubview"
+  );
+
+  const pending = dialog.save();
+  await started.promise;
+  subviewManager.showSubview("calendarEventCreateEditDescriptionSubview");
+  finish.resolve();
+  await pending;
+  transaction = realTransaction;
+
+  Assert.equal(
+    doc.l10n.getAttributes(status).id,
+    "calendar-event-save-failed",
+    "The status should show the Save failure."
+  );
+  Assert.ok(
+    !subviewManager.isDefaultSubviewVisible(),
+    "The dialog should stay in the Description subview."
+  );
+  Assert.ok(
+    BrowserTestUtils.isVisible(descriptionSubview),
+    "The Description subview should stay visible."
+  );
+  Assert.ok(
+    BrowserTestUtils.isVisible(status),
+    "The Save error should be visible in the Description subview."
+  );
+});
 
 add_task(async function test_cancelAndMoveNotifications() {
   const original = await createEvent({ calendar, name: "Unchanged" });

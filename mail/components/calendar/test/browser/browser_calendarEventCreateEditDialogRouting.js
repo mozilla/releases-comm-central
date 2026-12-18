@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/* globals createCalendar, createEvent, createEventWithDialog, createTodoWithDialog, modifyEventWithDialog, CalendarTestUtils */
+/* globals createCalendar, createEvent, createEventWithDialog, createTodoWithDialog, modifyEventWithDialog, selectEventState, CalendarTestUtils */
 
 "use strict";
 
@@ -14,6 +14,7 @@ const { CalTodo } = ChromeUtils.importESModule(
 );
 
 const CREATE_EDIT_DIALOG_PREF = "calendar.event.createEditDialog.enabled";
+const DELETE_PROMPT = "chrome://messenger/content/calendarPrompt.xhtml";
 const tabmail = document.getElementById("tabmail");
 let calendar;
 let calendarEvent;
@@ -416,4 +417,513 @@ add_task(async function test_tabEditingAndTodosKeepLegacyRoutes() {
     !getCreateEditDialog()?.open,
     "Tasks do not open the event create/edit dialog"
   );
+});
+
+add_task(async function test_deleteEventAsksFirst() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = await createEvent({ calendar, name: "Create/Edit Delete" });
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(event, false);
+  const dialog = await dialogOpen;
+  const menuButton = dialog.querySelector(
+    "#calendarEventCreateEditDialogMenuButton"
+  );
+  const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
+  const deleteItem = menu.querySelector(
+    "#calendarEventCreateEditDialogDeleteEvent"
+  );
+  if (menuButton.hidden) {
+    await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
+  }
+  let requests = 0;
+  const countRequest = () => requests++;
+  dialog.addEventListener("deleteevent", countRequest);
+
+  try {
+    // The user cancels the prompt. The event and the dialog stay. A second
+    // request while the prompt is open is ignored.
+    const cancelPrompt = BrowserTestUtils.promiseAlertDialogOpen(
+      null,
+      DELETE_PROMPT,
+      {
+        callback(win) {
+          // Send the command directly, past the disabled menu item, to test
+          // the dialog's own check.
+          Assert.ok(
+            deleteItem.disabled,
+            "Delete should be disabled while the prompt is open."
+          );
+          deleteItem.dispatchEvent(new Event("command", { bubbles: true }));
+          Assert.equal(requests, 1, "A second request should be ignored.");
+          win.document.querySelector("#cancel").click();
+        },
+      }
+    );
+    EventUtils.synthesizeMouseAtCenter(menuButton, {}, window);
+    await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+    menu.activateItem(deleteItem);
+    await BrowserTestUtils.waitForPopupEvent(menu, "hidden");
+    await cancelPrompt;
+
+    Assert.ok(dialog.open, "Cancel should leave the dialog open.");
+    const kept = await calendar.getItem(event.id);
+    Assert.ok(kept, "Cancel should keep the event.");
+  } finally {
+    dialog.removeEventListener("deleteevent", countRequest);
+    await closeCreateEditDialog(dialog);
+    const leftover = await calendar.getItem(event.id);
+    if (leftover) {
+      await calendar.deleteItem(leftover);
+    }
+  }
+});
+
+add_task(async function test_deleteEventFailureKeepsDraft() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = await createEvent({ calendar, name: "Create/Edit Delete" });
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(event, false);
+  const dialog = await dialogOpen;
+  const menuButton = dialog.querySelector(
+    "#calendarEventCreateEditDialogMenuButton"
+  );
+  const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
+  const deleteItem = menu.querySelector(
+    "#calendarEventCreateEditDialogDeleteEvent"
+  );
+  const status = dialog.querySelector(".calendar-event-save-status-text");
+  if (menuButton.hidden) {
+    await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
+  }
+
+  // The user opens the More menu and chooses Delete.
+  async function chooseDelete() {
+    EventUtils.synthesizeMouseAtCenter(menuButton, {}, window);
+    await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+    menu.activateItem(deleteItem);
+    await BrowserTestUtils.waitForPopupEvent(menu, "hidden");
+  }
+
+  try {
+    // The user edits the title, then the calendar becomes read-only while the
+    // prompt is open. The delete fails, so the dialog, the unsaved title and
+    // the event stay and the user can try again.
+    dialog.updateDraftSection("title", { title: "Unsaved edit" });
+    const failedPrompt = BrowserTestUtils.promiseAlertDialogOpen(
+      null,
+      DELETE_PROMPT,
+      {
+        callback(win) {
+          calendar.readOnly = true;
+          EventUtils.synthesizeMouseAtCenter(
+            win.document.querySelector("#confirm"),
+            {},
+            win
+          );
+        },
+      }
+    );
+    // The calendar reports the write failure in its own error window.
+    const errorWindow = BrowserTestUtils.promiseAlertDialogOpen(
+      "accept",
+      "chrome://calendar/content/calendar-error-prompt.xhtml"
+    );
+    await chooseDelete();
+    await failedPrompt;
+    await errorWindow;
+    await SimpleTest.promiseFocus(window);
+    await BrowserTestUtils.waitForMutationCondition(
+      status,
+      { attributes: true },
+      () =>
+        document.l10n.getAttributes(status).id ==
+        "calendar-event-delete-failed",
+      { msg: "The dialog should set the Delete failure status." }
+    );
+
+    Assert.ok(dialog.open, "A failed delete should leave the dialog open.");
+    const failed = await calendar.getItem(event.id);
+    Assert.ok(failed, "A failed delete should keep the event.");
+    Assert.equal(
+      selectEventState(dialog, "selectCurrentDraft").title,
+      "Unsaved edit",
+      "A failed delete should keep the unsaved title."
+    );
+    Assert.ok(!deleteItem.disabled, "Delete should be available to retry.");
+
+    // The user tries again after the calendar can be changed. The event is
+    // deleted.
+    calendar.readOnly = false;
+    const confirmPrompt = BrowserTestUtils.promiseAlertDialogOpen(
+      "confirm",
+      DELETE_PROMPT
+    );
+    await chooseDelete();
+    await confirmPrompt;
+    await TestUtils.waitForCondition(
+      async () => !(await calendar.getItem(event.id)),
+      "The event should be deleted."
+    );
+
+    Assert.ok(!dialog.open, "Confirm should close the dialog.");
+  } finally {
+    calendar.readOnly = false;
+    await closeCreateEditDialog(dialog);
+    const leftover = await calendar.getItem(event.id);
+    if (leftover) {
+      await calendar.deleteItem(leftover);
+    }
+  }
+});
+
+add_task(async function test_deleteEventNoLongerAvailable() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = await createEvent({ calendar, name: "Create/Edit Delete" });
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(event, false);
+  const dialog = await dialogOpen;
+  const menuButton = dialog.querySelector(
+    "#calendarEventCreateEditDialogMenuButton"
+  );
+  const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
+  const deleteItem = menu.querySelector(
+    "#calendarEventCreateEditDialogDeleteEvent"
+  );
+  const status = dialog.querySelector(".calendar-event-save-status-text");
+  if (menuButton.hidden) {
+    await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
+  }
+
+  const subviewManager = dialog.querySelector(
+    "calendar-dialog-subview-manager"
+  );
+  const descriptionSubview = dialog.querySelector(
+    "#calendarEventCreateEditDescriptionSubview"
+  );
+
+  try {
+    // The user is in the Description subview. A calendar sync removes the event
+    // while the dialog is open. The user chooses Delete. No prompt opens and the
+    // dialog explains what happened.
+    subviewManager.showSubview("calendarEventCreateEditDescriptionSubview");
+    await calendar.deleteItem(event);
+    EventUtils.synthesizeMouseAtCenter(menuButton, {}, window);
+    await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+    menu.activateItem(deleteItem);
+    await BrowserTestUtils.waitForPopupEvent(menu, "hidden");
+    await BrowserTestUtils.waitForMutationCondition(
+      status,
+      { attributes: true },
+      () =>
+        document.l10n.getAttributes(status).id ==
+        "calendar-event-delete-unavailable",
+      { msg: "The dialog should set the Delete unavailable status." }
+    );
+
+    Assert.ok(
+      dialog.open,
+      "An unavailable event should leave the dialog open."
+    );
+    Assert.ok(
+      !subviewManager.isDefaultSubviewVisible(),
+      "The dialog should stay in the Description subview."
+    );
+    Assert.ok(
+      BrowserTestUtils.isVisible(descriptionSubview),
+      "The Description subview should stay visible."
+    );
+    Assert.ok(
+      BrowserTestUtils.isVisible(status),
+      "The Delete error should be visible in the Description subview."
+    );
+  } finally {
+    await closeCreateEditDialog(dialog);
+  }
+});
+
+add_task(async function test_deleteEventNoPromptByPref() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+      ["calendar.item.promptDelete", false],
+    ],
+  });
+
+  const event = await createEvent({ calendar, name: "Create/Edit Delete" });
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(event, false);
+  const dialog = await dialogOpen;
+  const menuButton = dialog.querySelector(
+    "#calendarEventCreateEditDialogMenuButton"
+  );
+  const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
+  const deleteItem = menu.querySelector(
+    "#calendarEventCreateEditDialogDeleteEvent"
+  );
+  if (menuButton.hidden) {
+    await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
+  }
+
+  try {
+    // The user chooses Delete. No prompt opens and the event is deleted.
+    EventUtils.synthesizeMouseAtCenter(menuButton, {}, window);
+    await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+    menu.activateItem(deleteItem);
+    await TestUtils.waitForCondition(
+      async () => !(await calendar.getItem(event.id)),
+      "The event should be deleted."
+    );
+
+    Assert.ok(!dialog.open, "Delete should close the dialog.");
+  } finally {
+    await closeCreateEditDialog(dialog);
+    const leftover = await calendar.getItem(event.id);
+    if (leftover) {
+      await calendar.deleteItem(leftover);
+    }
+    await SpecialPowers.popPrefEnv();
+  }
+});
+
+add_task(async function test_deleteOccurrenceKeepsSeries() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = await createEvent({
+    calendar,
+    name: "Create/Edit Delete Recurring",
+    repeats: true,
+  });
+  const occurrence = event.recurrenceInfo.getNextOccurrence(event.startDate);
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(occurrence, false);
+  const dialog = await dialogOpen;
+  const menuButton = dialog.querySelector(
+    "#calendarEventCreateEditDialogMenuButton"
+  );
+  const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
+  const deleteItem = menu.querySelector(
+    "#calendarEventCreateEditDialogDeleteEvent"
+  );
+  if (menuButton.hidden) {
+    await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
+  }
+
+  try {
+    // The user keeps "This event" selected and confirms the prompt.
+    const prompt = BrowserTestUtils.promiseAlertDialogOpen(
+      null,
+      DELETE_PROMPT,
+      {
+        callback(win) {
+          const promptDialog = win.document.querySelector("dialog");
+          Assert.ok(
+            BrowserTestUtils.isVisible(
+              promptDialog.querySelector("#calendarPromptRadioOptions")
+            ),
+            "The prompt should offer one or all occurrences."
+          );
+          EventUtils.synthesizeMouseAtCenter(
+            promptDialog.querySelector("#confirm"),
+            {},
+            win
+          );
+        },
+      }
+    );
+    EventUtils.synthesizeMouseAtCenter(menuButton, {}, window);
+    await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+    menu.activateItem(deleteItem);
+    await prompt;
+    await TestUtils.waitForCondition(
+      async () =>
+        (await calendar.getItem(event.id)).recurrenceInfo
+          .getRecurrenceItems()
+          .some(item => item.isNegative),
+      "The occurrence should be excluded."
+    );
+
+    const stored = await calendar.getItem(event.id);
+    const exclusions = stored.recurrenceInfo
+      .getRecurrenceItems()
+      .filter(item => item.isNegative);
+    Assert.equal(exclusions.length, 1, "One occurrence should be excluded.");
+    Assert.equal(
+      exclusions[0].date.compare(occurrence.recurrenceId),
+      0,
+      "The chosen occurrence should be the excluded one."
+    );
+    Assert.ok(
+      stored.recurrenceInfo.getNextOccurrence(occurrence.recurrenceId),
+      "The series should keep its later occurrences."
+    );
+  } finally {
+    await closeCreateEditDialog(dialog);
+    const leftover = await calendar.getItem(event.id);
+    if (leftover) {
+      await calendar.deleteItem(leftover);
+    }
+  }
+});
+
+add_task(async function test_deleteSeriesFromOccurrence() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+      ["calendar.item.promptDelete", false],
+    ],
+  });
+
+  const event = await createEvent({
+    calendar,
+    name: "Create/Edit Delete Recurring",
+    repeats: true,
+  });
+  const occurrence = event.recurrenceInfo.getNextOccurrence(event.startDate);
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(occurrence, false);
+  const dialog = await dialogOpen;
+  const menuButton = dialog.querySelector(
+    "#calendarEventCreateEditDialogMenuButton"
+  );
+  const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
+  const deleteItem = menu.querySelector(
+    "#calendarEventCreateEditDialogDeleteEvent"
+  );
+  if (menuButton.hidden) {
+    await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
+  }
+
+  try {
+    // A recurring event still prompts when `calendar.item.promptDelete` is
+    // false. The user selects "All events" and confirms the prompt.
+    const prompt = BrowserTestUtils.promiseAlertDialogOpen(
+      null,
+      DELETE_PROMPT,
+      {
+        callback(win) {
+          const promptDialog = win.document.querySelector("dialog");
+          EventUtils.synthesizeMouseAtCenter(
+            promptDialog.querySelector("#allEventsRadioOption"),
+            {},
+            win
+          );
+          EventUtils.synthesizeMouseAtCenter(
+            promptDialog.querySelector("#confirm"),
+            {},
+            win
+          );
+        },
+      }
+    );
+    EventUtils.synthesizeMouseAtCenter(menuButton, {}, window);
+    await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+    menu.activateItem(deleteItem);
+    await prompt;
+    await TestUtils.waitForCondition(
+      async () => !(await calendar.getItem(event.id)),
+      "The series should be deleted."
+    );
+  } finally {
+    await closeCreateEditDialog(dialog);
+    const leftover = await calendar.getItem(event.id);
+    if (leftover) {
+      await calendar.deleteItem(leftover);
+    }
+    await SpecialPowers.popPrefEnv();
+  }
+});
+
+add_task(async function test_deleteBlocksRouteChange() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = await createEvent({ calendar, name: "Create/Edit Delete" });
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(event, false);
+  const dialog = await dialogOpen;
+  const menuButton = dialog.querySelector(
+    "#calendarEventCreateEditDialogMenuButton"
+  );
+  const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
+  const deleteItem = menu.querySelector(
+    "#calendarEventCreateEditDialogDeleteEvent"
+  );
+  if (menuButton.hidden) {
+    await BrowserTestUtils.waitForAttributeRemoval("hidden", menuButton);
+  }
+
+  try {
+    // The dialog is asked to show another event while Delete waits for the
+    // prompt. It stays on the event being deleted, which the user confirms.
+    const prompt = BrowserTestUtils.promiseAlertDialogOpen(
+      null,
+      DELETE_PROMPT,
+      {
+        callback(win) {
+          dialog.setCalendarEventRoute({
+            calendarId: calendar.id,
+            eventId: calendarEvent.id,
+          });
+          Assert.equal(
+            dialog.getAttribute("event-id"),
+            event.id,
+            "Delete should keep the dialog on its event."
+          );
+          EventUtils.synthesizeMouseAtCenter(
+            win.document.querySelector("#confirm"),
+            {},
+            win
+          );
+        },
+      }
+    );
+    EventUtils.synthesizeMouseAtCenter(menuButton, {}, window);
+    await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+    menu.activateItem(deleteItem);
+    await BrowserTestUtils.waitForPopupEvent(menu, "hidden");
+    await prompt;
+    await TestUtils.waitForCondition(
+      async () => !(await calendar.getItem(event.id)),
+      "The event should be deleted."
+    );
+
+    const other = await calendar.getItem(calendarEvent.id);
+    Assert.ok(other, "The other event should stay.");
+    Assert.ok(!dialog.open, "Confirm should close the dialog.");
+  } finally {
+    await closeCreateEditDialog(dialog);
+    const leftover = await calendar.getItem(event.id);
+    if (leftover) {
+      await calendar.deleteItem(leftover);
+    }
+  }
 });

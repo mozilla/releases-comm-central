@@ -21,7 +21,10 @@ import {
   calendarEventPrivacySaveField,
   calendarEventVideoSaveField,
 } from "./calendar-event-save-fields.mjs";
-import { availabilityFromTransparency } from "./calendar-event-source-loader.mjs";
+import {
+  availabilityFromTransparency,
+  loadCalendarEventSource,
+} from "./calendar-event-source-loader.mjs";
 import {
   canChangeSourceCalendar,
   loadCalendarOptions,
@@ -38,6 +41,10 @@ import {
 } from "./state/calendarEventDraftSlice.mjs";
 import {
   clearCalendarEventCreateEditSession,
+  operationFailed,
+  operationReleased,
+  operationStarted,
+  operationSucceeded,
   startCreateSession,
   startEditSession,
 } from "./state/calendarEventCreateEditSessionSlice.mjs";
@@ -83,6 +90,9 @@ const { cal } = ChromeUtils.importESModule(
 );
 
 const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  countOccurrences: "resource:///modules/calendar/calRecurrenceUtils.sys.mjs",
+});
 ChromeUtils.defineLazyGetter(lazy, "attachmentsSubviewTemplate", () =>
   getTemplate(attachmentsSubviewMarkup)
 );
@@ -789,6 +799,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       this.#scheduleCloseAfterSave(newValue, oldValue);
     } else if (fieldName == "showMenu") {
       this.#renderMenu(newValue);
+    } else if (fieldName == "deleteIdentity") {
+      this.#renderDeleteItem(newValue);
     } else if (fieldName == "descriptionPreview") {
       this.#renderDescriptionPreview(newValue);
     } else if (fieldName == "calendarControl") {
@@ -1237,6 +1249,22 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   }
 
   /**
+   * Disables the Delete menu item while Delete is unavailable.
+   *
+   * @param {?CalendarEventSourceIdentity} identity - The event to delete, or
+   *   null if Delete is unavailable.
+   */
+  #renderDeleteItem(identity) {
+    // Store updates can arrive before connectedCallback creates the menu.
+    const item = this.querySelector(
+      "#calendarEventCreateEditDialogDeleteEvent"
+    );
+    if (item) {
+      item.disabled = !identity;
+    }
+  }
+
+  /**
    * Returns the button for the event actions menu.
    *
    * @returns {?HTMLButtonElement} The menu button, or null when absent.
@@ -1268,7 +1296,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
   /**
    * Requests deletion of the event currently being edited.
-   * Dispatches `deleteevent` with the source identity in `detail`.
+   * Dispatches `deleteevent` with the source identity in `detail`, then
+   * deletes the event after the user confirms.
    */
   #requestDeleteEvent() {
     const identity = this.selectValue("deleteIdentity");
@@ -1280,6 +1309,100 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     this.dispatchEvent(
       new CustomEvent("deleteevent", { bubbles: true, detail: identity })
     );
+    this.#deleteEvent(identity);
+  }
+
+  /**
+   * Asks the user to confirm in `calendarPrompt.xhtml`, as the read dialog
+   * does. Then deletes the event with `doTransaction`. For a recurring event,
+   * the user chooses between deleting this occurrence and deleting all of them.
+   *
+   * The prompt is always shown for a recurring event. Otherwise it is skipped
+   * if `calendar.item.promptDelete` is false.
+   *
+   * While Delete is pending, the dialog blocks Delete, Save, and closing.
+   * It also ignores route changes. Cancel releases the pending operation.
+   * If the event load or transaction fails, the dialog keeps the draft and
+   * shows an error. A successful transaction closes the dialog.
+   *
+   * @param {CalendarEventSourceIdentity} identity - The event to delete.
+   */
+  async #deleteEvent(identity) {
+    const operation = {
+      sessionKey: this.calendarEventSessionKey,
+      kind: "delete",
+      requestId: Services.uuid.generateUUID().toString(),
+    };
+    this.dispatch(operationStarted(operation));
+
+    let errorCode = "event-delete-unavailable";
+    try {
+      const { event } = await loadCalendarEventSource(identity);
+      const isRecurring =
+        !!event.recurrenceId &&
+        !!event.parentItem.recurrenceInfo &&
+        lazy.countOccurrences(event) != 1;
+
+      const CANCEL = 0;
+      const DELETE_OCCURRENCE = 1;
+      const DELETE_ALL = 3;
+      let response = DELETE_ALL;
+
+      // A recurring event always prompts, because the user chooses between one
+      // occurrence and all of them.
+      const shouldPrompt =
+        isRecurring ||
+        Services.prefs.getBoolPref("calendar.item.promptDelete", true);
+      if (shouldPrompt) {
+        const returnValue = { value: CANCEL, isRecurring, type: "delete" };
+        window.openDialog(
+          "chrome://messenger/content/calendarPrompt.xhtml",
+          "_blank",
+          "centerscreen,chrome,titlebar,modal",
+          returnValue
+        );
+        response = returnValue.value;
+      }
+
+      if (response == CANCEL) {
+        this.dispatch(operationReleased(operation));
+        return;
+      }
+
+      errorCode = "event-delete-failed";
+      const extResponse = { responseMode: Ci.calIItipItem.USER };
+      if (response == DELETE_OCCURRENCE && isRecurring) {
+        const series = event.parentItem.clone();
+        series.recurrenceInfo.removeOccurrenceAt(event.recurrenceId);
+        await window.top.doTransaction(
+          "modify",
+          series,
+          event.calendar,
+          event.parentItem,
+          null,
+          extResponse
+        );
+      } else {
+        await window.top.doTransaction(
+          "delete",
+          event.parentItem,
+          event.calendar,
+          null,
+          null,
+          extResponse
+        );
+      }
+    } catch {
+      // Store only the error code, as Save does.
+      this.dispatch(
+        operationFailed({ ...operation, error: { code: errorCode } })
+      );
+      return;
+    }
+
+    this.dispatch(operationSucceeded(operation));
+    this.close();
+    this.#clearSavedRouteAttributes();
   }
 
   /**

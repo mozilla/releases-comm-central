@@ -58,7 +58,8 @@ const EMPTY_ATTENDEES = Object.freeze([]);
  * @property {boolean} isSaveDisabled - Whether the Save button is disabled.
  * @property {boolean} isCalendarInvalid - Whether the status describes a
  *   calendar error.
- * @property {string} statusMessageId - The Fluent ID for the Save status.
+ * @property {string} statusMessageId - The Fluent ID for the Save or Delete
+ *   status.
  */
 
 /**
@@ -201,13 +202,15 @@ export const selectShowEventMenu = createSelector(
 );
 
 /**
- * Returns the source identity for Delete, or null if Delete is unavailable.
+ * Returns the source identity for Delete, or null if Delete is unavailable or
+ * an operation is pending.
  *
  * @type {CalendarEventCreateEditSelector<?CalendarEventSourceIdentity>}
  */
 export const selectEventToDelete = createSelector(
-  [selectShowEventMenu, selectCalendarEventSourceSession],
-  (showMenu, source) => (showMenu && source?.identity) || null
+  [selectShowEventMenu, selectCalendarEventSourceSession, selectCanCloseDialog],
+  (showMenu, source, canClose) =>
+    (showMenu && canClose && source?.identity) || null
 );
 
 /**
@@ -582,7 +585,7 @@ const selectDraftBaseline = createSelector(
 );
 
 /**
- * Returns the Save button and status for the current draft and operation.
+ * Returns the Save button state and the status message ID for Save or Delete.
  * Create Save can retry field validation while Edit Save uses stored results.
  * Keep Save disabled after success until the dialog closes.
  *
@@ -606,9 +609,16 @@ export const selectSaveViewModel = createSelector(
     let statusMessageId = "calendar-event-save-idle";
 
     if (isSaving) {
-      statusMessageId = "calendar-event-saving";
+      statusMessageId =
+        operation.kind == "delete"
+          ? "calendar-event-deleting"
+          : "calendar-event-saving";
     } else if (errorCode == "event-save-failed") {
       statusMessageId = "calendar-event-save-failed";
+    } else if (errorCode == "event-delete-failed") {
+      statusMessageId = "calendar-event-delete-failed";
+    } else if (errorCode == "event-delete-unavailable") {
+      statusMessageId = "calendar-event-delete-unavailable";
     } else if (isCalendarInvalid) {
       statusMessageId = "calendar-event-calendar-unavailable";
     }

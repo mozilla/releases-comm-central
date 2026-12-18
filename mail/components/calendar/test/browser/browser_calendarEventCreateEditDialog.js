@@ -38,6 +38,10 @@ add_setup(async function () {
   dialog = doc.querySelector('[is="calendar-event-create-edit-dialog"]');
   dialog.container = dialogContainer;
 
+  // This document cannot open the modal Delete prompt. The stub answers Cancel.
+  const { openDialog } = browser.contentWindow;
+  browser.contentWindow.openDialog = () => {};
+
   calendar = createCalendar();
   cal.view.getCompositeCalendar(browser.contentWindow).defaultCalendar =
     calendar;
@@ -59,6 +63,7 @@ add_setup(async function () {
   });
 
   registerCleanupFunction(() => {
+    browser.contentWindow.openDialog = openDialog;
     tabmail.closeOtherTabs(tabmail.tabInfo[0]);
     CalendarTestUtils.removeCalendar(calendar);
   });

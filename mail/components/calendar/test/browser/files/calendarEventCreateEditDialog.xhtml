@@ -365,17 +365,6 @@
                 data-l10n-id="calendar-event-privacy-private"
               ></option>
             </select>
-            <!--
-              Match the event dialog footer. aria-busy can delay announcements from
-              the body, so status text must remain outside that body during Save.
-            -->
-            <span
-              class="calendar-event-save-status"
-              role="status"
-              aria-live="polite"
-            >
-              <span class="calendar-event-save-status-text"></span>
-            </span>
             <button
               id="save"
               class="calendar-event-save button button-primary"
@@ -415,6 +404,13 @@
           <div slot="main"></div>
         </calendar-dialog-subview>
       </calendar-dialog-subview-manager>
+      <!--
+        Match the event dialog. aria-busy can delay announcements from the
+        body, so status text must remain outside that body during Save.
+      -->
+      <span class="calendar-event-save-status" role="status" aria-live="polite">
+        <span class="calendar-event-save-status-text"></span>
+      </span>
     </template>
     <button id="menuCreate" type="button">New Event</button>
     <button id="toolbarCreate" type="button">Create</button>

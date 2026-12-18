@@ -575,6 +575,14 @@ li[is="calendar-dialog-attachment"] {
   }
 }
 
+/* The status sits below the subviews and has no space while it is empty. */
+.calendar-event-save-status-text:not(:empty) {
+  display: block;
+  padding-block-end: calc(var(--space-step) * 4);
+  padding-inline: calc(var(--space-step) * 4);
+  overflow-wrap: anywhere;
+}
+
 [is="calendar-event-create-edit-dialog"] {
   & .calendar-event-create-edit-dialog-body .calendar-event-category-row {
     border-block-start: 0;
