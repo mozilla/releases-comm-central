@@ -102,6 +102,22 @@ Example:
 ```
 ``````
 
+### Linking to Searchfox
+
+Searchfox links can be generated through usage of the `{searchfox}` macro:
+
+```md
+{searchfox}`docs/docs/index.md`
+```
+
+Result: {searchfox}`docs/docs/index.md`
+
+You can also expand the link beyond the path:
+
+```md
+{searchfox}`Some text with the path <docs/docs/index.md> in it.`
+```
+
 ## Building the docs
 
 To build the docs locally, run `../mach tb-doc`. It will build the docs and then

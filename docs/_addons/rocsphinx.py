@@ -63,3 +63,5 @@ def setup(app):
     # documentation.
     manager.generate_docs(app)
     app.srcdir = manager.staging_dir
+
+    return {"parallel_read_safe": True, "parallel_write_safe": True}
