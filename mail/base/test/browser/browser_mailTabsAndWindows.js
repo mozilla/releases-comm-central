@@ -369,6 +369,7 @@ add_task(async function testTabs() {
 
   const thirdMessagePane =
     thirdChromeBrowser.contentDocument.getElementById("messagepane");
+  await ensureBrowserLoaded(thirdMessagePane);
   Assert.equal(thirdMessagePane.currentURI.spec, messageToURL(messagesB[0]));
   Assert.equal(thirdTab.browser, thirdMessagePane);
   Assert.equal(thirdTab.linkedBrowser, thirdMessagePane);
@@ -418,6 +419,7 @@ add_task(async function testTabs() {
 
   const fourthMessagePane =
     fourthChromeBrowser.contentDocument.getElementById("messagepane");
+  await ensureBrowserLoaded(fourthMessagePane);
   Assert.equal(fourthMessagePane.currentURI.spec, messageToURL(messagesB[1]));
   Assert.equal(fourthTab.browser, fourthMessagePane);
   Assert.equal(fourthTab.linkedBrowser, fourthMessagePane);
