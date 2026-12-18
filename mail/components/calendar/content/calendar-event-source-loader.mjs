@@ -367,6 +367,30 @@ export async function loadCalendarEventSource(identity) {
         );
         if (event?.recurrenceId?.compare(occurrenceId) != 0) {
           event = null;
+        } else if (sourceDate && !sourceDate.timezone.isFloating) {
+          // getNextOccurrence gives a rule occurrence the time zone of the
+          // cursor, here UTC, without converting its time. Label it with the
+          // time zone of the series. Converting the cursor instead is wrong
+          // for some times on the day of a daylight saving change. An explicit
+          // recurrence date keeps its own time zone, as in the calendar view.
+          const isRuleOccurrence = event.parentItem.recurrenceInfo
+            .getRecurrenceItems()
+            .some(
+              item =>
+                item instanceof Ci.calIRecurrenceRule &&
+                !item.isNegative &&
+                item
+                  .getNextOccurrence(sourceDate, instantBeforeOccurrence)
+                  ?.compare(occurrenceId) == 0
+            );
+          if (isRuleOccurrence) {
+            const seriesZoneId = event.recurrenceId.clone();
+            seriesZoneId.timezone = sourceDate.timezone;
+            if (seriesZoneId.compare(occurrenceId) == 0) {
+              event =
+                event.parentItem.recurrenceInfo.getOccurrenceFor(seriesZoneId);
+            }
+          }
         }
       }
     } catch (error) {
