@@ -279,19 +279,19 @@
 
   &.link-button {
     background-color: transparent;
-    color: var(--button-link-text-color);
+    color: var(--link-color);
     text-decoration: underline;
     border-color: transparent;
 
     &:hover {
       background-color: transparent;
-      text-decoration-color: var(--button-link-hover-text-color);
+      color: var(--link-color-hover);
       border-color: transparent;
       cursor: pointer;
 
       &:active {
         background-color: transparent;
-        text-decoration-color: var(--button-link-active-text-color);
+        color: var(--link-color-active);
         border-color: transparent;
       }
     }
