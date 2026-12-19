@@ -18,6 +18,7 @@ task-defaults:
             - linux64-cbindgen
             - linux64-clang
             - linux64-dump_syms
+            - linux64-mozmake
             - linux64-nasm
             - linux64-node
             - linux64-pkgconf
