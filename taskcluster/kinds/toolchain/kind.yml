@@ -40,7 +40,6 @@ reference-tasks:
     - linux64-mkbom
     - linux64-mozcheck
     - linux64-mozilla-oci-artifacts-cli
-    - linux64-mozmake
     - linux64-msix-packaging
     - linux64-nasm
     - linux64-node

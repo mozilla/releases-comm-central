@@ -61,7 +61,6 @@ clippy:
             - linux64-clang
             - linux64-rust
             - linux64-cbindgen
-            - linux64-mozmake
             - linux64-nasm
             - linux64-node
             - linux64-pkgconf

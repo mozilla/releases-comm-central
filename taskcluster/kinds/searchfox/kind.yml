@@ -62,7 +62,6 @@ tasks:
                 - linux64-clang
                 - linux64-dump_syms
                 - linux64-libotr
-                - linux64-mozmake
                 - linux64-nasm
                 - linux64-node
                 - linux64-pkgconf
@@ -106,7 +105,6 @@ tasks:
                 - linux64-dump_syms
                 - linux64-hfsplus
                 - linux64-libdmg
-                - linux64-mozmake
                 - linux64-nasm
                 - linux64-node
                 - linux64-rust-analyzer
@@ -150,7 +148,6 @@ tasks:
                 - linux64-cbindgen
                 - linux64-clang
                 - linux64-dump_syms
-                - linux64-mozmake
                 - linux64-nasm
                 - linux64-node
                 - linux64-rust-analyzer
