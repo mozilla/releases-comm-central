@@ -1,11 +1,10 @@
 /**
- * Decodes a binary string using the given encoding format and returns a
- * JavaScript string. Produces mangled output if used with anything but a binary
- * input string.
+ * @manifest_version 3
  */
 function decodeBinaryString(binaryString, inputEncoding = "utf-8") {
   const buffer = new Uint8Array(binaryString.length);
   for (let i = 0; i < binaryString.length; i++) {
+    // Each character of a binary string represents one byte.
     buffer[i] = binaryString.charCodeAt(i) & 0xff;
   }
   const decoder = new TextDecoder(inputEncoding);

@@ -22,6 +22,20 @@
   },
   {
     "namespace": "composeScripts",
+    "examples": [
+      {
+        "text": "The following example registers a compose script and also injects it into the compose windows which are already open, because registered scripts are only applied to newly opened compose windows. The script counts the images wider than 1000 pixels, and the background script cancels sending a message which contains such images:"
+      },
+      {
+        "code": "includes/composeScripts/example.js"
+      },
+      {
+        "code": "includes/composeScripts/image-check.js"
+      },
+      {
+        "note": "The <permission>compose</permission> and <permission>notifications</permission> permissions are required."
+      }
+    ],
     "functions": [
       {
         "name": "register",

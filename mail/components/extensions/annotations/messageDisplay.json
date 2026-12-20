@@ -1,0 +1,23 @@
+[
+  {
+    "namespace": "messageDisplay",
+    "examples": [
+      {
+        "text": "Enables the message display action button only if the displayed message has a List-Unsubscribe header with a https URL. Clicking the button opens that URL in the default browser.",
+        "min_manifest_version": 3
+      },
+      {
+        "code": "includes/messageDisplay/example.js",
+        "min_manifest_version": 3
+      },
+      {
+        "text": "Enables the message display action button only if the displayed message has a List-Unsubscribe header with a https URL. Clicking the button opens that URL in the default browser.",
+        "max_manifest_version": 2
+      },
+      {
+        "code": "includes/messageDisplay/example_mv2.js",
+        "max_manifest_version": 2
+      }
+    ]
+  }
+]

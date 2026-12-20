@@ -6,6 +6,28 @@
         "note": "This API can be used with Thunderbird's main window and popup windows, both of which support web tabs, as well as with other window types like the composer window, which does not. Ensure your code handles each window type appropriately based on its capabilities."
       }
     ],
+    "examples": [
+      {
+        "text": "Opens a popup window over the right edge of the most recently focused window and closes it again as soon as another window gets the focus.",
+        "min_manifest_version": 3
+      },
+      {
+        "code": "includes/windows/example.js",
+        "min_manifest_version": 3
+      },
+      {
+        "note": "The <permission>storage</permission> permission is required to use <var>storage.session</var>, which keeps data while the background page is suspended, but not over a restart of Thunderbird. Use <var>storage.local</var> for data which has to survive a restart.",
+        "min_manifest_version": 3
+      },
+      {
+        "text": "Opens a popup window over the right edge of the most recently focused window and closes it again as soon as another window gets the focus.",
+        "max_manifest_version": 2
+      },
+      {
+        "code": "includes/windows/example_mv2.js",
+        "max_manifest_version": 2
+      }
+    ],
     "types": [
       {
         "id": "WindowType",

@@ -1,6 +1,17 @@
 [
   {
     "namespace": "compose",
+    "examples": [
+      {
+        "text": "Cancels sending if the message has a Word document (.doc or .docx) attached, because it should be sent as PDF, and tells the user which files have to be converted."
+      },
+      {
+        "code": "includes/compose/example.js"
+      },
+      {
+        "note": "The <permission>compose</permission> permission is required. Asynchronous <var>onBeforeSend</var> listeners delay the send process until they return. The <permission>notifications</permission> permission is only used to tell the user why sending was cancelled."
+      }
+    ],
     "functions": [
       {
         "name": "beginNew",
@@ -44,6 +55,14 @@
               }
             }
           }
+        ],
+        "examples": [
+          {
+            "text": "Opens a plain text reply to all recipients, which starts with a prepared greeting followed by the quoted original message. Passing a <var>body</var> to <code>beginReply()</code> would replace the quoted text, so the greeting is added after the compose window has been opened."
+          },
+          {
+            "code": "includes/compose/beginReply.js"
+          }
         ]
       },
       {
@@ -72,6 +91,14 @@
                 ]
               }
             }
+          }
+        ],
+        "examples": [
+          {
+            "text": "Forwards a message as attachment to a reviewer and adds a file with review notes. With <var>forwardAsAttachment</var>, the forwarded message is the first attachment, the attachments given in the details follow in their order."
+          },
+          {
+            "code": "includes/compose/beginForward.js"
           }
         ]
       },
@@ -167,6 +194,28 @@
                 }
               }
             ]
+          }
+        ]
+      },
+      {
+        "name": "addAttachment",
+        "examples": [
+          {
+            "text": "Starts a follow-up message for the recipients of a compose window and carries over all its attachments. Passing an attachment returned by <code>listAttachments()</code> clones it, instead of requiring its content as a <code>File</code> object. A cloned attachment which has been uploaded to a cloud file provider keeps its link."
+          },
+          {
+            "code": "includes/compose/addAttachment.js"
+          }
+        ]
+      },
+      {
+        "name": "getAttachmentFile",
+        "examples": [
+          {
+            "text": "Removes text attachments which contain the word CONFIDENTIAL as soon as they are added to a message. Attachment IDs are only valid as long as the compose window is open."
+          },
+          {
+            "code": "includes/compose/getAttachmentFile.js"
           }
         ]
       }

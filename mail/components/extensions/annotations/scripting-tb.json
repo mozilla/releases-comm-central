@@ -1,6 +1,23 @@
 [
   {
     "namespace": "scripting.compose",
+    "examples": [
+      {
+        "text": "The following example registers a compose script each time the extension starts, and asks it for the number of images wider than 1000 pixels before the message is sent. Such a message is not sent, so the sender can resize the images first:"
+      },
+      {
+        "code": "includes/scripting_compose/example.js"
+      },
+      {
+        "code": "includes/scripting_compose/image-check.js"
+      },
+      {
+        "note": "The <permission>compose</permission>, <permission>scripting</permission> and <permission>notifications</permission> permissions are required."
+      },
+      {
+        "hint": "Registered scripts are not persisted and must be registered each time the extension starts. Registering scripts fails, if one of the given IDs is already registered, so check the registered scripts first."
+      }
+    ],
     "functions": [
       {
         "name": "registerScripts",
@@ -17,6 +34,23 @@
   },
   {
     "namespace": "scripting.messageDisplay",
+    "examples": [
+      {
+        "text": "The following example registers a message display script, which collapses quoted text behind a button, each time the extension starts, and removes it again. Registered scripts are not persisted, and registering fails if the ID is already registered, so the registered scripts are checked first:"
+      },
+      {
+        "code": "includes/scripting_messageDisplay/example.js"
+      },
+      {
+        "code": "includes/scripting_messageDisplay/quote-toggle.js"
+      },
+      {
+        "note": "The <permission>messagesRead</permission> and <permission>scripting</permission> permissions are required."
+      },
+      {
+        "hint": "Registered scripts are only injected into messages which are displayed after the registration."
+      }
+    ],
     "functions": [
       {
         "name": "registerScripts",

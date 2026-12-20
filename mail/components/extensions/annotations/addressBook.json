@@ -1,6 +1,28 @@
 [
   {
     "namespace": "addressBooks",
+    "examples": [
+      {
+        "text": "Creates an address book with contacts for a list of people and opens the address book user interface.",
+        "min_manifest_version": 3
+      },
+      {
+        "code": "includes/addressBooks/example.js",
+        "min_manifest_version": 3
+      },
+      {
+        "note": "Using the <code>ical.js</code> library is best practice for working with vCards. The library has to be bundled with the add-on, and the background script has to be declared as a module to import it.",
+        "min_manifest_version": 3
+      },
+      {
+        "text": "Creates an address book with contacts for a list of people and opens the address book user interface.",
+        "max_manifest_version": 2
+      },
+      {
+        "code": "includes/addressBooks/example_mv2.js",
+        "max_manifest_version": 2
+      }
+    ],
     "types": [
       {
         "id": "NodeType",
@@ -62,7 +84,16 @@
             "text": "Example:"
           },
           {
-            "code": "includes/addressBooks/onSearchRequest.js"
+            "code": "includes/addressBooks/onSearchRequest.js",
+            "min_manifest_version": 3
+          },
+          {
+            "code": "includes/addressBooks/onSearchRequest_mv2.js",
+            "max_manifest_version": 2
+          },
+          {
+            "note": "Using the <code>ical.js</code> library is best practice for working with vCards. The library has to be bundled with the add-on, and the background script has to be declared as a module to import it.",
+            "min_manifest_version": 3
           }
         ],
         "parameters": [
@@ -80,6 +111,28 @@
   },
   {
     "namespace": "contacts",
+    "examples": [
+      {
+        "text": "Adds a note to the vCard of all writable contacts matching a search string.",
+        "min_manifest_version": 3
+      },
+      {
+        "code": "includes/contacts/example.js",
+        "min_manifest_version": 3
+      },
+      {
+        "note": "Using the <code>ical.js</code> library is best practice for working with vCards. The library has to be bundled with the add-on, and the background script has to be declared as a module to import it.",
+        "min_manifest_version": 3
+      },
+      {
+        "text": "Adds a note to all writable contacts matching a search string.",
+        "max_manifest_version": 2
+      },
+      {
+        "code": "includes/contacts/example_mv2.js",
+        "max_manifest_version": 2
+      }
+    ],
     "functions": [
       {
         "name": "create",
@@ -110,6 +163,52 @@
             ]
           }
         ]
+      },
+      {
+        "name": "setPhoto",
+        "examples": [
+          {
+            "text": "Downloads an image and sets it as the photo of a contact. The method requires a <code>File</code> object, a <code>Blob</code> is not accepted. The extension needs host permissions for the URL.",
+            "min_manifest_version": 3
+          },
+          {
+            "code": "includes/contacts/setPhoto.js",
+            "min_manifest_version": 3
+          },
+          {
+            "text": "Downloads an image and sets it as the photo of a contact. The method requires a <code>File</code> object, a <code>Blob</code> is not accepted. The extension needs host permissions for the URL.",
+            "max_manifest_version": 2
+          },
+          {
+            "code": "includes/contacts/setPhoto_mv2.js",
+            "max_manifest_version": 2
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "namespace": "mailingLists",
+    "examples": [
+      {
+        "text": "Creates a mailing list and adds all contacts of an address book, which have an email address at a given domain.",
+        "min_manifest_version": 3
+      },
+      {
+        "code": "includes/mailingLists/example.js",
+        "min_manifest_version": 3
+      },
+      {
+        "note": "Using the <code>ical.js</code> library is best practice for working with vCards. The library has to be bundled with the add-on, and the background script has to be declared as a module to import it.",
+        "min_manifest_version": 3
+      },
+      {
+        "text": "Creates a mailing list and adds all contacts of an address book, which have an email address at a given domain.",
+        "max_manifest_version": 2
+      },
+      {
+        "code": "includes/mailingLists/example_mv2.js",
+        "max_manifest_version": 2
       }
     ]
   }

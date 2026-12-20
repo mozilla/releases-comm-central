@@ -14,6 +14,23 @@
   },
   {
     "namespace": "messageDisplayScripts",
+    "examples": [
+      {
+        "text": "The following example registers a message display script, which looks for links showing a URL as text but linking to a different host. The background script shows the number of such links as badge of the message display action button of the tab:"
+      },
+      {
+        "code": "includes/messageDisplayScripts/example.js"
+      },
+      {
+        "code": "includes/messageDisplayScripts/link-check.js"
+      },
+      {
+        "note": "The badge requires the <var>message_display_action</var> key in the manifest."
+      },
+      {
+        "note": "The <permission>messagesModify</permission> permission is required."
+      }
+    ],
     "types": [
       {
         "id": "RegisteredMessageDisplayScriptOptions",

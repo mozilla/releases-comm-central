@@ -1,6 +1,14 @@
 [
   {
     "namespace": "messengerUtilities",
+    "examples": [
+      {
+        "text": "Builds a readable summary of a message from its parsed author and the formatted sizes of its attachments."
+      },
+      {
+        "code": "includes/messengerUtilities/example.js"
+      }
+    ],
     "types": [
       {
         "id": "MailboxHeaders",

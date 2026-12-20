@@ -44,6 +44,28 @@
       {
         "text": "Thunderbird's commands API is largely the same as the $(url:mdn-commands-api)[Firefox commands API]."
       }
+    ],
+    "examples": [
+      {
+        "text": "Toggles a feature with the command declared in the manifest example and shows the current shortcut, which the user is able to change, in the title of the action button.",
+        "min_manifest_version": 3
+      },
+      {
+        "code": "includes/commands/example.js",
+        "min_manifest_version": 3
+      },
+      {
+        "note": "The <permission>storage</permission> permission is required to use <var>storage.session</var>, which keeps data while the background page is suspended, but not over a restart of Thunderbird. Use <var>storage.local</var> for data which has to survive a restart.",
+        "min_manifest_version": 3
+      },
+      {
+        "text": "Toggles a feature with the command declared in the manifest example and shows the current shortcut, which the user is able to change, in the title of the button of the add-on.",
+        "max_manifest_version": 2
+      },
+      {
+        "code": "includes/commands/example_mv2.js",
+        "max_manifest_version": 2
+      }
     ]
   }
 ]

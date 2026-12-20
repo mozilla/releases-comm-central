@@ -208,6 +208,9 @@
                     "code": "includes/messages/decodeBinaryString.js"
                   },
                   {
+                    "note": "The function decodes a binary string using the given encoding format and returns a JavaScript string. It produces mangled output if used with anything but a binary input string."
+                  },
+                  {
                     "text": "See MDN for $(url:input-encoding)[supported input encodings]."
                   }
                 ]
@@ -234,6 +237,17 @@
             "note": "If no <var>deliveryFormat</var> is specified, the message is saved as plain text when the body contains no HTML formatting."
           }
         ]
+      }
+    ]
+  },
+  {
+    "namespace": "messages.tags",
+    "examples": [
+      {
+        "text": "Creates a tag, if it does not exist yet, and applies it to all messages of a sender."
+      },
+      {
+        "code": "includes/messages_tags/example.js"
       }
     ]
   }

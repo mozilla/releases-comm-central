@@ -1,0 +1,16 @@
+[
+  {
+    "namespace": "spacesToolbar",
+    "examples": [
+      {
+        "text": "Adds a button to the spaces toolbar, which opens a page of the extension, and shows the number of unread messages of all inboxes in its badge."
+      },
+      {
+        "code": "includes/spacesToolbar/example.js"
+      },
+      {
+        "note": "The <permission>accountsRead</permission> permission is required to use the folders API in this example."
+      }
+    ]
+  }
+]

@@ -209,6 +209,14 @@
   },
   {
     "namespace": "action",
+    "examples": [
+      {
+        "text": "Shows the number of unread messages as a badge, disables the button while nothing is unread and opens the first inbox with unread messages on a click."
+      },
+      {
+        "code": "includes/action/example.js"
+      }
+    ],
     "types": [
       {
         "id": "OnClickData",

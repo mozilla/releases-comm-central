@@ -486,6 +486,159 @@ add_task(async function test_annotations_manifest_permissions() {
   assertNoProblems(problems);
 });
 
+/**
+ * Remove comments from JavaScript code. Not a full parser, but good enough for
+ * the snippets, which do not contain comment markers in strings (except
+ * URLs, which are protected by the character in front of the slashes).
+ *
+ * @param {string} code
+ * @returns {string}
+ */
+function stripComments(code) {
+  return code
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/(^|[^:"'`\\])\/\/.*$/gm, "$1");
+}
+
+// All JavaScript files in the includes folder of the annotations are code
+// snippets, which are shown in the documentation. They are not executed, but
+// each of them is checked in a task of its own: It may only
+// use existing APIs, which are looked up in the schemas as they are registered
+// in Thunderbird, including the schemas of APIs which are not part of this
+// directory. Each snippet must start with a header comment, which states the
+// manifest version it is written for. It is used to look up the APIs:
+//   /**
+//    * @manifest_version 3
+//    */
+const EVENT_METHODS = ["addListener", "removeListener", "hasListener"];
+
+// Get the entry of the given name, which is valid for the manifest version.
+// Entries with the same name, but for different manifest versions, are chained.
+// This must not use getNamespace() with a name which may not exist, because
+// that creates an empty namespace.
+function getEntry(namespace, name, manifestVersion) {
+  for (let entry = namespace.get(name); entry; entry = entry.fallbackEntry) {
+    if (
+      manifestVersion >= entry.min_manifest_version &&
+      manifestVersion <= entry.max_manifest_version
+    ) {
+      return entry;
+    }
+  }
+  return null;
+}
+
+/**
+ * Check a snippet and return the problems found.
+ *
+ * @param {string} name - Path relative to the includes folder.
+ * @returns {Promise<string[]>}
+ */
+async function checkSnippet(name) {
+  const code = await IOUtils.readUTF8(
+    do_get_file(`${SNIPPETS_DIR}/${name}`).path
+  );
+  // Each snippet starts with a header comment, which only states the manifest
+  // version. What a snippet does is explained by the annotations, because the
+  // snippet is printed as it is in the documentation.
+  const header = code.match(
+    /^\/\*\*\s*\n\s*\*\s*@manifest_version\s+([23])\s*\n\s*\*\/\n/
+  );
+  if (!header) {
+    return [
+      "must start with a header comment, which only states @manifest_version 2 or @manifest_version 3",
+    ];
+  }
+  const manifestVersion = parseInt(header[1]);
+
+  // Check all references to the APIs, which may be accessed as messenger or browser.
+  const problems = [];
+  for (const [, root, chain] of stripComments(code).matchAll(
+    /\b(messenger|browser)((?:\.[A-Za-z_]\w*)+)/g
+  )) {
+    // Walk through the parts of the reference, which may start with nested
+    // namespaces like messages.tags, followed by a function, event or property.
+    const parts = chain.slice(1).split(".");
+    let namespace = schemaRoot.get(parts[0]);
+    if (typeof namespace?.get != "function") {
+      problems.push(`${root}.${parts[0]} does not exist`);
+      continue;
+    }
+    // Entries do not inherit the manifest versions of their top level
+    // namespace, which is for example not available in manifest version 3.
+    if (
+      manifestVersion < namespace.min_manifest_version ||
+      manifestVersion > namespace.max_manifest_version
+    ) {
+      problems.push(
+        `${root}.${parts[0]} does not exist in manifest version ${manifestVersion}`
+      );
+      continue;
+    }
+    for (let i = 1; i < parts.length; i++) {
+      const entry = getEntry(namespace, parts[i], manifestVersion);
+      const reference = `${root}.${parts.slice(0, i + 1).join(".")}`;
+      if (!entry) {
+        problems.push(
+          `${reference} does not exist in manifest version ${manifestVersion}`
+        );
+        break;
+      }
+      if (entry.constructor.name == "Namespace") {
+        namespace = entry;
+        continue;
+      }
+      if (
+        entry.constructor.name == "Event" &&
+        parts[i + 1] &&
+        !EVENT_METHODS.includes(parts[i + 1])
+      ) {
+        problems.push(`${reference} is an event, but ${parts[i + 1]} is used`);
+      }
+      break;
+    }
+  }
+  return problems;
+}
+
+const snippetNames = getSnippetNames(do_get_file(SNIPPETS_DIR));
+Assert.greater(snippetNames.length, 0, "Should have found code snippets");
+for (const snippetName of snippetNames) {
+  const task = async () => assertNoProblems(await checkSnippet(snippetName));
+  // The name of the function is used as name of the test.
+  Object.defineProperty(task, "name", { value: `test_snippet_${snippetName}` });
+  add_task(task);
+}
+
+add_task(async function test_namespaces_have_examples() {
+  // Collect all namespaces having an example, either in an `examples` array
+  // or as a code annotation. A namespace may be defined in multiple files.
+  const withExample = new Set();
+  const files = await readAllFiles();
+  for (const [, { annotations }] of files) {
+    for (const namespace of annotations) {
+      const json = JSON.stringify(namespace);
+      if (json.includes('"examples":') || json.includes('"code":')) {
+        withExample.add(namespace.namespace);
+      }
+    }
+  }
+  const problems = [];
+  for (const [fileName, { schema }] of files) {
+    for (const namespace of schema) {
+      const hasSupportedFunction = [...iterFunctions(namespace)].some(
+        ({ func }) => !func.unsupported && !func.deprecated
+      );
+      if (hasSupportedFunction && !withExample.has(namespace.namespace)) {
+        problems.push(
+          `schemas/${fileName}: ${namespace.namespace}: namespace has no example`
+        );
+      }
+    }
+  }
+  Assert.deepEqual([...new Set(problems)], [], "Should not find any problems");
+});
+
 add_task(async function test_async_functions_declare_callback() {
   // Async functions either use `"async": true`, which declares that they
   // resolve no value, or `"async": "<name>"` and a callback parameter of that

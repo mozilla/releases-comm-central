@@ -1,6 +1,17 @@
 [
   {
     "namespace": "tabs",
+    "examples": [
+      {
+        "text": "Opens a web page in a new tab, or activates its tab if the page is already open."
+      },
+      {
+        "code": "includes/tabs/example.js"
+      },
+      {
+        "note": "The <permission>tabs</permission> permission is required to find tabs by their URL."
+      }
+    ],
     "types": [
       {
         "id": "Tab",
@@ -30,6 +41,38 @@
       }
     ],
     "functions": [
+      {
+        "name": "connect",
+        "examples": [
+          {
+            "text": "Opens a long-lived connection to the top frame of a tab which reports how far the page has been scrolled. The content script only handles connections with the expected name, and the connection ends when the page is closed or navigated away.",
+            "min_manifest_version": 3
+          },
+          {
+            "code": "includes/tabs/connect.js",
+            "min_manifest_version": 3
+          },
+          {
+            "text": "Opens a long-lived connection to the top frame of a tab which reports how far the page has been scrolled. The content script only handles connections with the expected name, and the connection ends when the page is closed or navigated away.",
+            "max_manifest_version": 2
+          },
+          {
+            "code": "includes/tabs/connect_mv2.js",
+            "max_manifest_version": 2
+          }
+        ]
+      },
+      {
+        "name": "sendMessage",
+        "examples": [
+          {
+            "text": "Asks only the top frame of a tab for the selected text. The returned promise is rejected, if no content script is listening in the tab, for example in tabs which have not loaded a web page. A content script can respond asynchronously by returning a promise."
+          },
+          {
+            "code": "includes/tabs/sendMessage.js"
+          }
+        ]
+      },
       {
         "name": "create",
         "parameters": [

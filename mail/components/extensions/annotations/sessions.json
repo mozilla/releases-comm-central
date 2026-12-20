@@ -8,6 +8,17 @@
       {
         "note": "The Sessions API currently does not require the <permission>sessions</permission> permission, but it will soon. It's recommended to request this permission before it becomes mandatory, to ensure your add-on continues to function properly."
       }
+    ],
+    "examples": [
+      {
+        "text": "Marks the tabs opened by the extension and finds them again later. The id of a tab changes after a restart of Thunderbird, but the values stored with the tab are restored."
+      },
+      {
+        "code": "includes/sessions/example.js"
+      },
+      {
+        "hint": "Only strings can be stored. Use <code>JSON.stringify()</code> and <code>JSON.parse()</code> for structured data."
+      }
     ]
   }
 ]

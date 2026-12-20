@@ -1,6 +1,14 @@
 [
   {
     "namespace": "mailTabs",
+    "examples": [
+      {
+        "text": "Filters the message list to unread messages with attachments and selects the newest one."
+      },
+      {
+        "code": "includes/mailTabs/example.js"
+      }
+    ],
     "types": [
       {
         "id": "FolderMode",

@@ -26,6 +26,24 @@
   },
   {
     "namespace": "messageDisplayAction",
+    "examples": [
+      {
+        "text": "Enables the button only for displayed messages with attachments and shows the number of attachments in the badge.",
+        "min_manifest_version": 3
+      },
+      {
+        "code": "includes/messageDisplayAction/example.js",
+        "min_manifest_version": 3
+      },
+      {
+        "text": "Enables the button only for displayed messages with attachments and shows the number of attachments in the badge.",
+        "max_manifest_version": 2
+      },
+      {
+        "code": "includes/messageDisplayAction/example_mv2.js",
+        "max_manifest_version": 2
+      }
+    ],
     "types": [
       {
         "id": "OnClickData",

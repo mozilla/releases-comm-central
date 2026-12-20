@@ -1,6 +1,14 @@
 [
   {
     "namespace": "accounts",
+    "examples": [
+      {
+        "text": "Creates a folder for newsletters in every newly created account."
+      },
+      {
+        "code": "includes/accounts/example.js"
+      }
+    ],
     "types": [
       {
         "id": "NativeMailAccountType",

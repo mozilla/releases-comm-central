@@ -44,6 +44,14 @@
   },
   {
     "namespace": "composeAction",
+    "examples": [
+      {
+        "text": "Marks compose windows which cannot be sent yet with a badge and a popup, depending on the compose state of each window. The badge shows an exclamation mark and the popup can tell the user why the message cannot be sent. Both are set per tab, so other compose windows are not affected."
+      },
+      {
+        "code": "includes/composeAction/example.js"
+      }
+    ],
     "types": [
       {
         "id": "OnClickData",
