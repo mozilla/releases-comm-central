@@ -593,7 +593,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     "calendar-event-create-edit-location-row"
   );
   const videoRow = dialog.querySelector("calendar-event-video-row");
-  const guestsRow = dialog.querySelector("#guestsNavigationRow");
+  const attendeesRow = dialog.querySelector("#attendeesNavigationRow");
   const descriptionRow = dialog.querySelector("#descriptionNavigationRow");
   const attachmentsRow = dialog.querySelector("calendar-event-attachments-row");
   const availability = dialog.querySelector(".availability-selector");
@@ -608,7 +608,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
 
   Assert.ok(titleInput, "The dialog should have a title input.");
   Assert.ok(availability, "The footer should contain Availability.");
-  Assert.ok(guestsRow, "The dialog should have a Guests row.");
+  Assert.ok(attendeesRow, "The dialog should have a Attendees row.");
   Assert.ok(descriptionRow, "The dialog should have a Description row.");
   Assert.ok(
     descriptionRow.shadowRoot,
@@ -635,7 +635,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, titleInput, "Tab should reach the title."],
     [{}, locationRow, "Tab should reach Location."],
     [{}, videoRow, "Tab should reach Video."],
-    [{}, guestsRow, "Tab should reach Guests."],
+    [{}, attendeesRow, "Tab should reach Attendees."],
     [{}, descriptionRow, "Tab should reach Description."],
     [{}, attachmentsRow, "Tab should reach Attachments."],
     [{}, addCategory, "Tab should reach Add category."],
@@ -663,7 +663,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
       descriptionRow,
       "Shift+Tab should return to Description.",
     ],
-    [{ shiftKey: true }, guestsRow, "Shift+Tab should return to Guests."],
+    [{ shiftKey: true }, attendeesRow, "Shift+Tab should return to Attendees."],
     [{ shiftKey: true }, videoRow, "Shift+Tab should return to Video."],
     [{ shiftKey: true }, locationRow, "Shift+Tab should return to Location."],
     [{ shiftKey: true }, titleInput, "Shift+Tab should return to the title."],
@@ -679,7 +679,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, titleInput, "Tab should reach the title again."],
     [{}, locationRow, "Tab should reach Location again."],
     [{}, videoRow, "Tab should reach Video again."],
-    [{}, guestsRow, "Tab should reach Guests again."],
+    [{}, attendeesRow, "Tab should reach Attendees again."],
     [{}, descriptionRow, "Tab should reach Description again."],
     [{}, attachmentsRow, "Tab should reach Attachments again."],
     [{}, addCategory, "Tab should reach Add category again."],

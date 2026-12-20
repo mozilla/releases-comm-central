@@ -8,7 +8,7 @@ const tabmail = document.getElementById("tabmail");
 let browser;
 let doc;
 let dialog;
-let guestsRow;
+let attendeesRow;
 let calendar;
 let populatedEvent;
 let emptyEvent;
@@ -48,7 +48,7 @@ add_setup(async function () {
   ];
   populatedEvent = await createEventWithOrganizer(attendees);
   snapshotEvent = await createEventWithOrganizer([attendees[0]]);
-  emptyEvent = await createEvent({ calendar, name: "No guests" });
+  emptyEvent = await createEvent({ calendar, name: "No attendees" });
 
   const tab = tabmail.openTab("contentTab", {
     url: "chrome://mochitests/content/browser/comm/mail/components/calendar/test/browser/files/calendarEventCreateEditDialog.xhtml",
@@ -60,7 +60,7 @@ add_setup(async function () {
   await SimpleTest.promiseFocus(browser);
   doc = browser.contentWindow.document;
   dialog = doc.querySelector('[is="calendar-event-create-edit-dialog"]');
-  guestsRow = dialog.querySelector("#guestsNavigationRow");
+  attendeesRow = dialog.querySelector("#attendeesNavigationRow");
 });
 
 async function createEventWithOrganizer(attendees) {
@@ -124,11 +124,11 @@ async function resetToCreate() {
 
 function assertEmptyRow() {
   Assert.ok(
-    BrowserTestUtils.isVisible(guestsRow),
+    BrowserTestUtils.isVisible(attendeesRow),
     "The Add guests row should be visible"
   );
 
-  const label = guestsRow.querySelector(".guests-label");
+  const label = attendeesRow.querySelector(".calendar-event-attendees-label");
   Assert.equal(
     doc.l10n.getAttributes(label).id,
     "calendar-event-add-guests",
@@ -136,18 +136,20 @@ function assertEmptyRow() {
   );
   Assert.ok(BrowserTestUtils.isVisible(label), "Add guests should be visible");
 
-  const summary = guestsRow.querySelector(".guests-summary");
+  const summary = attendeesRow.querySelector(
+    ".calendar-event-attendees-summary"
+  );
   Assert.ok(
     BrowserTestUtils.isHidden(summary),
     "An empty row should not show a stale response summary"
   );
   Assert.equal(
-    guestsRow.querySelector('[slot="content"]'),
+    attendeesRow.querySelector('[slot="content"]'),
     null,
     "An empty Guests row should have no assigned content element"
   );
 
-  const contentSlot = guestsRow.shadowRoot.querySelector(
+  const contentSlot = attendeesRow.shadowRoot.querySelector(
     'slot[name="content"]'
   );
   Assert.deepEqual(
@@ -159,11 +161,11 @@ function assertEmptyRow() {
 
 async function assertPopulatedRow() {
   Assert.ok(
-    BrowserTestUtils.isVisible(guestsRow),
+    BrowserTestUtils.isVisible(attendeesRow),
     "The invited Guests row should be visible"
   );
 
-  const label = guestsRow.querySelector(".guests-label");
+  const label = attendeesRow.querySelector(".calendar-event-attendees-label");
   Assert.deepEqual(
     doc.l10n.getAttributes(label),
     { id: "calendar-event-guests-invited", args: { count: 11 } },
@@ -174,7 +176,9 @@ async function assertPopulatedRow() {
     "The invited count should be visible"
   );
 
-  const summary = guestsRow.querySelector(".guests-summary");
+  const summary = attendeesRow.querySelector(
+    ".calendar-event-attendees-summary"
+  );
   await BrowserTestUtils.waitForMutationCondition(
     summary,
     { childList: true, characterData: true, subtree: true },
@@ -191,12 +195,12 @@ async function assertPopulatedRow() {
     "The response summary should be visible"
   );
   Assert.strictEqual(
-    guestsRow.querySelector('[slot="content"]'),
+    attendeesRow.querySelector('[slot="content"]'),
     summary,
     "The response summary should be assigned as row content"
   );
 
-  const contentSlot = guestsRow.shadowRoot.querySelector(
+  const contentSlot = attendeesRow.shadowRoot.querySelector(
     'slot[name="content"]'
   );
   Assert.deepEqual(
@@ -207,7 +211,9 @@ async function assertPopulatedRow() {
 }
 
 async function waitForPopulatedSummary() {
-  const summary = guestsRow.querySelector(".guests-summary");
+  const summary = attendeesRow.querySelector(
+    ".calendar-event-attendees-summary"
+  );
   await BrowserTestUtils.waitForMutationCondition(
     summary,
     { childList: true, characterData: true, subtree: true },
@@ -221,8 +227,8 @@ async function waitForPopulatedSummary() {
 
 // Checks that the loaded event’s attendees and organizer are copied into the
 // dialog’s snapshot as serializable data.
-add_task(async function test_loadedEventSnapshotContainsGuestData() {
-  Assert.ok(guestsRow, "The dialog should have a Guests navigation row");
+add_task(async function test_loadedEventSnapshotContainsAttendeeData() {
+  Assert.ok(attendeesRow, "The dialog should have a Guests navigation row");
   const snapshot = await loadEvent(snapshotEvent);
 
   Assert.ok(
@@ -265,7 +271,7 @@ add_task(async function test_loadedEventSnapshotContainsGuestData() {
   Assert.deepEqual(
     JSON.parse(JSON.stringify(snapshot)),
     snapshot,
-    "Guest records should survive a JSON round trip without data loss"
+    "Attendee records should survive a JSON round trip without data loss"
   );
 });
 
@@ -276,26 +282,26 @@ add_task(async function test_newEventShowsAddGuests() {
   try {
     await doc.l10n.translateFragment(dialog);
     Assert.ok(
-      guestsRow.querySelector(".guests-label"),
+      attendeesRow.querySelector(".calendar-event-attendees-label"),
       "The Guests row should have a label element"
     );
     Assert.ok(
-      guestsRow.querySelector(".guests-summary"),
+      attendeesRow.querySelector(".calendar-event-attendees-summary"),
       "The Guests row should have a summary container"
     );
     Assert.ok(
-      guestsRow.shadowRoot.querySelector('slot[name="content"]'),
+      attendeesRow.shadowRoot.querySelector('slot[name="content"]'),
       "The Guests row should have a content slot"
     );
     assertEmptyRow();
 
-    const navigationButton = guestsRow.shadowRoot.querySelector("button");
+    const navigationButton = attendeesRow.shadowRoot.querySelector("button");
     Assert.ok(
       navigationButton,
       "The Guests row should have a navigation action"
     );
 
-    const actionIcon = guestsRow.querySelector('[slot="action"]');
+    const actionIcon = attendeesRow.querySelector('[slot="action"]');
     Assert.ok(
       actionIcon.alt,
       "The Guests navigation action should have an accessible label"
@@ -305,7 +311,7 @@ add_task(async function test_newEventShowsAddGuests() {
   }
 });
 
-add_task(async function test_savedEventShowsGuestSummary() {
+add_task(async function test_savedEventShowsAttendeeSummary() {
   await loadEvent(populatedEvent);
   await dialog.show();
 
@@ -316,7 +322,7 @@ add_task(async function test_savedEventShowsGuestSummary() {
   }
 });
 
-add_task(async function test_emptySavedEventClearsGuestSummary() {
+add_task(async function test_emptySavedEventClearsAttendeeSummary() {
   await loadEvent(populatedEvent);
   await dialog.show();
 
@@ -327,13 +333,16 @@ add_task(async function test_emptySavedEventClearsGuestSummary() {
     assertEmptyRow();
 
     Assert.strictEqual(
-      doc.l10n.getAttributes(guestsRow.querySelector(".guests-label")).args,
+      doc.l10n.getAttributes(
+        attendeesRow.querySelector(".calendar-event-attendees-label")
+      ).args,
       null,
       "An empty saved event should clear the invited count arguments"
     );
 
     Assert.equal(
-      guestsRow.querySelector(".guests-summary").textContent,
+      attendeesRow.querySelector(".calendar-event-attendees-summary")
+        .textContent,
       "",
       "An empty saved event should clear the response summary"
     );
@@ -342,7 +351,7 @@ add_task(async function test_emptySavedEventClearsGuestSummary() {
   }
 });
 
-add_task(async function test_createRouteClearsGuestSummary() {
+add_task(async function test_createRouteClearsAttendeeSummary() {
   await loadEvent(populatedEvent);
   await dialog.show();
 
@@ -353,12 +362,15 @@ add_task(async function test_createRouteClearsGuestSummary() {
     assertEmptyRow();
 
     Assert.strictEqual(
-      doc.l10n.getAttributes(guestsRow.querySelector(".guests-label")).args,
+      doc.l10n.getAttributes(
+        attendeesRow.querySelector(".calendar-event-attendees-label")
+      ).args,
       null,
       "Opening 'Create' should clear the invited count arguments"
     );
     Assert.equal(
-      guestsRow.querySelector(".guests-summary").textContent,
+      attendeesRow.querySelector(".calendar-event-attendees-summary")
+        .textContent,
       "",
       "Opening 'Create' should clear the response summary"
     );
@@ -367,7 +379,7 @@ add_task(async function test_createRouteClearsGuestSummary() {
   }
 });
 
-add_task(async function test_backRestoresGuestActionFocus() {
+add_task(async function test_backRestoresAttendeeActionFocus() {
   await resetToCreate();
   await dialog.show();
   registerCleanupFunction(() => dialog.close());
@@ -375,8 +387,10 @@ add_task(async function test_backRestoresGuestActionFocus() {
   const main = dialog.querySelector(
     "#calendarEventCreateEditDialogMainSubview"
   );
-  const subview = dialog.querySelector("#calendarEventCreateEditGuestsSubview");
-  const action = guestsRow.shadowRoot.querySelector("button");
+  const subview = dialog.querySelector(
+    "#calendarEventCreateEditAttendeesSubview"
+  );
+  const action = attendeesRow.shadowRoot.querySelector("button");
   action.click();
 
   Assert.ok(BrowserTestUtils.isHidden(main), "The main view should be hidden");
@@ -396,17 +410,17 @@ add_task(async function test_backRestoresGuestActionFocus() {
   Assert.ok(BrowserTestUtils.isHidden(subview), "Guests should be hidden");
   Assert.strictEqual(
     doc.activeElement,
-    guestsRow,
+    attendeesRow,
     "The Guests row should have focus"
   );
   Assert.strictEqual(
-    guestsRow.shadowRoot.activeElement,
+    attendeesRow.shadowRoot.activeElement,
     action,
     "The Guests action should have focus"
   );
 });
 
-function holdGuestTranslations() {
+function holdAttendeeTranslations() {
   const original = doc.l10n.formatValues;
   const requests = [];
 
@@ -432,9 +446,9 @@ function holdGuestTranslations() {
   return { requests, restore };
 }
 
-add_task(async function test_lateGuestTranslationKeepsCurrentSummary() {
+add_task(async function test_lateAttendeeTranslationKeepsCurrentSummary() {
   await resetToCreate();
-  const { requests, restore } = holdGuestTranslations();
+  const { requests, restore } = holdAttendeeTranslations();
 
   try {
     dialog.setCalendarEventRoute({
@@ -458,8 +472,8 @@ add_task(async function test_lateGuestTranslationKeepsCurrentSummary() {
     requests[1].resolve();
     await TestUtils.waitForCondition(
       () =>
-        guestsRow.querySelector(".guests-summary").textContent ==
-        "1 attending, 2 maybe, 3 declined, 4 pending",
+        attendeesRow.querySelector(".calendar-event-attendees-summary")
+          .textContent == "1 attending, 2 maybe, 3 declined, 4 pending",
       "The replacement summary should render"
     );
 
@@ -467,7 +481,8 @@ add_task(async function test_lateGuestTranslationKeepsCurrentSummary() {
     requests[0].resolve();
     await TestUtils.waitForTick();
     Assert.equal(
-      guestsRow.querySelector(".guests-summary").textContent,
+      attendeesRow.querySelector(".calendar-event-attendees-summary")
+        .textContent,
       "1 attending, 2 maybe, 3 declined, 4 pending",
       "The old translation should not replace the current summary"
     );
@@ -476,9 +491,9 @@ add_task(async function test_lateGuestTranslationKeepsCurrentSummary() {
   }
 });
 
-add_task(async function test_createOpensWhileOldGuestTranslationIsPending() {
+add_task(async function test_createOpensWhileOldAttendeeTranslationIsPending() {
   await resetToCreate();
-  const { requests, restore } = holdGuestTranslations();
+  const { requests, restore } = holdAttendeeTranslations();
 
   try {
     dialog.setCalendarEventRoute({
@@ -499,7 +514,8 @@ add_task(async function test_createOpensWhileOldGuestTranslationIsPending() {
     await TestUtils.waitForTick();
     assertEmptyRow();
     Assert.equal(
-      guestsRow.querySelector(".guests-summary").textContent,
+      attendeesRow.querySelector(".calendar-event-attendees-summary")
+        .textContent,
       "",
       "The old edit translation should not restore a summary"
     );
@@ -508,9 +524,9 @@ add_task(async function test_createOpensWhileOldGuestTranslationIsPending() {
   }
 });
 
-add_task(async function test_editWaitsForGuestSummary() {
+add_task(async function test_editWaitsForAttendeeSummary() {
   await resetToCreate();
-  const { requests, restore } = holdGuestTranslations();
+  const { requests, restore } = holdAttendeeTranslations();
 
   try {
     dialog.setCalendarEventRoute({
@@ -519,7 +535,7 @@ add_task(async function test_editWaitsForGuestSummary() {
     });
     await TestUtils.waitForCondition(
       () => requests.length == 1,
-      "Guest translation should start"
+      "Attendee translation should start"
     );
     const shown = dialog.show();
     await dialog.querySelector("calendar-event-category-row").renderComplete;
@@ -527,7 +543,7 @@ add_task(async function test_editWaitsForGuestSummary() {
     await TestUtils.waitForTick();
     Assert.ok(
       !dialog.open,
-      "The edit dialog should wait for guest translation"
+      "The edit dialog should wait for attendee translation"
     );
 
     await requests[0].values;
@@ -542,7 +558,7 @@ add_task(async function test_editWaitsForGuestSummary() {
 
 add_task(async function test_oldRouteCannotOpenPendingReplacement() {
   await resetToCreate();
-  const { requests, restore } = holdGuestTranslations();
+  const { requests, restore } = holdAttendeeTranslations();
 
   try {
     dialog.setCalendarEventRoute({
@@ -588,13 +604,15 @@ add_task(async function test_oldRouteCannotOpenPendingReplacement() {
 add_task(async function test_translationFailureClearsOldSummary() {
   await resetToCreate();
   await loadEvent(populatedEvent);
-  const summary = guestsRow.querySelector(".guests-summary");
+  const summary = attendeesRow.querySelector(
+    ".calendar-event-attendees-summary"
+  );
   await BrowserTestUtils.waitForMutationCondition(
     summary,
     { childList: true, characterData: true, subtree: true },
     () => summary.textContent.length > 0
   );
-  const { requests, restore } = holdGuestTranslations();
+  const { requests, restore } = holdAttendeeTranslations();
 
   try {
     dialog.setCalendarEventRoute({
@@ -606,12 +624,13 @@ add_task(async function test_translationFailureClearsOldSummary() {
       "Replacement translation should start"
     );
     const shown = dialog.show();
-    requests[0].reject(new Error("Guest translation failed"));
+    requests[0].reject(new Error("Attendee translation failed"));
     await shown;
 
     Assert.ok(dialog.open, "The dialog should open after translation fails");
     Assert.equal(
-      guestsRow.querySelector(".guests-summary").textContent,
+      attendeesRow.querySelector(".calendar-event-attendees-summary")
+        .textContent,
       "",
       "The failed translation should not leave the old summary"
     );

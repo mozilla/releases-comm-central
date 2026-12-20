@@ -2,6 +2,8 @@
 
 ["test_calendarAttachmentUtils.js"]
 
+["test_calendarEventAttendees.js"]
+
 ["test_calendarEventAvailabilityState.js"]
 
 ["test_calendarEventCalendarOptions.js"]
@@ -21,8 +23,6 @@
 ["test_calendarEventEditQueue.js"]
 
 ["test_calendarEventEditSave.js"]
-
-["test_calendarEventGuests.js"]
 
 ["test_calendarEventLocationSave.js"]
 

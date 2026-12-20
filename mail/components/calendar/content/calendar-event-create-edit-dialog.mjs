@@ -79,7 +79,7 @@ import "./calendar-dialog-toggleable-row.mjs";
 import "./calendar-event-description-subview.mjs";
 import "./calendar-event-category-row.mjs";
 import "./calendar-event-video-row.mjs";
-import "./calendar-event-guests-row.mjs";
+import "./calendar-event-attendees-row.mjs";
 import "./calendar-event-create-edit-location-row.mjs";
 import "./calendar-event-attachments-row.mjs";
 
@@ -365,7 +365,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
         this.calendarEventSessionKey
       );
 
-      this.#guestsRow.bindEventSession(this.calendarEventSessionKey);
+      this.#attendeesRow.bindEventSession(this.calendarEventSessionKey);
       this.querySelector("calendar-event-attachments-row").bindEventSession(
         this.calendarEventSessionKey
       );
@@ -1133,8 +1133,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     return this.querySelector("calendar-event-category-row");
   }
 
-  get #guestsRow() {
-    return this.querySelector("calendar-event-guests-row");
+  get #attendeesRow() {
+    return this.querySelector("calendar-event-attendees-row");
   }
 
   /**
@@ -1511,7 +1511,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
   /**
    * Copies the saved event into a draft.
-   * Waits for category controls, guest summary, and dialog text before enabling Save.
+   * Waits for category controls, attendee summary, and dialog text before enabling Save.
    *
    * @param {CalendarEventDialogSource} source - The loaded source data and a
    *   check that the source still belongs to the current route.
@@ -1547,7 +1547,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     await Promise.all([
       this.#categoryRow.renderComplete,
-      this.#guestsRow.renderComplete,
+      this.#attendeesRow.renderComplete,
       this.#initialLocalization,
     ]);
 

@@ -2,9 +2,9 @@
 # License, v. 2.0. If a copy of the MPL was not distributed with this
 # file, You can obtain one at http://mozilla.org/MPL/2.0/.
 
-<calendar-event-guests-row
-  id="guestsNavigationRow"
-  subview-id="calendarEventCreateEditGuestsSubview"
+<calendar-event-attendees-row
+  id="attendeesNavigationRow"
+  subview-id="calendarEventCreateEditAttendeesSubview"
 >
   <img
     slot="icon"
@@ -14,7 +14,7 @@
   />
   <span
     slot="label"
-    class="guests-label"
+    class="calendar-event-attendees-label"
     data-l10n-id="calendar-event-add-guests"
   ></span>
   <img
@@ -23,5 +23,5 @@
     src=""
     data-l10n-id="calendar-event-add-guests-expand-icon"
   />
-  <div class="guests-summary" hidden="hidden"></div>
-</calendar-event-guests-row>
+  <div class="calendar-event-attendees-summary" hidden="hidden"></div>
+</calendar-event-attendees-row>

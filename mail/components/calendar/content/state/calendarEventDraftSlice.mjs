@@ -43,8 +43,8 @@ import { rootReducer } from "moz-src:///comm/mail/base/content/state/store.mjs";
  *   Category order does not count as a change.
  * @property {?CalendarEventDateTimeSnapshot} [start] - The start date and time.
  * @property {?CalendarEventDateTimeSnapshot} [end] - The end date and time.
- * @property {CalendarEventGuestSnapshot[]} [attendees] - The event attendees.
- * @property {?CalendarEventGuestSnapshot} [organizer] - The event organizer.
+ * @property {CalendarEventAttendeeSnapshot[]} [attendees] - The event attendees.
+ * @property {?CalendarEventAttendeeSnapshot} [organizer] - The event organizer.
  */
 
 /**

@@ -68,6 +68,8 @@ subsuite = "thunderbird"
 
 ["browser_calendarDialogToggleableRow.js"]
 
+["browser_calendarEventAttendees.js"]
+
 ["browser_calendarEventAvailabilitySelector.js"]
 
 ["browser_calendarEventCalendarSelector.js"]
@@ -97,8 +99,6 @@ subsuite = "thunderbird"
 ["browser_calendarEventDescriptionRow.js"]
 
 ["browser_calendarEventEditSave.js"]
-
-["browser_calendarEventGuests.js"]
 
 ["browser_calendarEventLocationRow.js"]
 

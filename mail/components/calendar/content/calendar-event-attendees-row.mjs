@@ -6,14 +6,14 @@ import { CalendarDialogNavigationRow } from "./calendar-dialog-navigation-row.mj
 import { calendarEventSessionRow } from "./calendar-event-session-row.mjs";
 import {
   selectCurrentDraft,
-  selectGuestsViewModel,
+  selectAttendeesViewModel,
 } from "./state/calendar-event-create-edit-selectors.mjs";
 
 /**
- * Displays guest counts and opens the guests view.
+ * Displays attendee counts and opens the attendees view.
  * Template ID: #calendarDialogNavigationRowTemplate (inherited)
  *
- * @tagname calendar-event-guests-row
+ * @tagname calendar-event-attendees-row
  * @attribute {string} subview-id - The ID of the subview to show.
  * @slot icon - The row icon.
  * @slot label - The row label.
@@ -22,23 +22,25 @@ import {
  * @fires CustomEvent - Event "calendar-dialog-open-subview" requests that the
  *   parent shows the subview identified by this row's `subview-id`.
  */
-export class CalendarEventGuestsRow extends calendarEventSessionRow(
+export class CalendarEventAttendeesRow extends calendarEventSessionRow(
   CalendarDialogNavigationRow,
   forSession => ({
-    guests: forSession((state, key) =>
-      selectCurrentDraft(state, key) ? selectGuestsViewModel(state, key) : null
+    attendees: forSession((state, key) =>
+      selectCurrentDraft(state, key)
+        ? selectAttendeesViewModel(state, key)
+        : null
     ),
   })
 ) {
   /**
-   * ID for the current guest summary render.
+   * ID for the current attendee summary render.
    *
    * @type {number}
    */
   #renderGeneration = 0;
 
   /**
-   * The completion promise for the current guest summary render.
+   * The completion promise for the current attendee summary render.
    *
    * @type {Promise<void>}
    */
@@ -46,9 +48,9 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
 
   connectedCallback() {
     super.connectedCallback();
-    const guestCounts = this.selectValue("guests");
-    if (guestCounts !== undefined) {
-      this.#startGuestRender(guestCounts);
+    const attendeeCounts = this.selectValue("attendees");
+    if (attendeeCounts !== undefined) {
+      this.#startAttendeeRender(attendeeCounts);
     }
   }
 
@@ -63,21 +65,21 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
   }
 
   get #summarySlot() {
-    return this.querySelector(".guests-summary");
+    return this.querySelector(".calendar-event-attendees-summary");
   }
 
   /**
-   * Returns the completion promise for the current guest summary rendering.
+   * Returns the completion promise for the current attendee summary rendering.
    *
-   * @returns {Promise<void>} The promise for the current guest summary render.
+   * @returns {Promise<void>} The promise for the current attendee summary render.
    */
   get renderComplete() {
     return this.#renderComplete;
   }
 
-  handleStateChange(_fieldName, _previous, guestCounts) {
+  handleStateChange(_fieldName, _previous, attendeeCounts) {
     if (this.isConnected) {
-      this.#startGuestRender(guestCounts);
+      this.#startAttendeeRender(attendeeCounts);
     }
   }
 
@@ -90,25 +92,25 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
   }
 
   /**
-   * Starts a guest summary render or clears the summary when counts are absent.
+   * Starts an attendee summary render or clears the summary when counts are absent.
    *
-   * @param {?CalendarEventGuestsViewModel} guestCounts - The guest counts.
+   * @param {?CalendarEventAttendeesViewModel} attendeeCounts - The attendee counts.
    */
-  #startGuestRender(guestCounts) {
-    if (!guestCounts) {
+  #startAttendeeRender(attendeeCounts) {
+    if (!attendeeCounts) {
       this.#cancelRender();
 
       this.#clearSummary();
 
       document.l10n.setAttributes(
-        this.querySelector(".guests-label"),
+        this.querySelector(".calendar-event-attendees-label"),
         "calendar-event-add-guests"
       );
       return;
     }
 
     const generation = ++this.#renderGeneration;
-    this.#renderComplete = this.#renderGuests(guestCounts, generation);
+    this.#renderComplete = this.#renderAttendees(attendeeCounts, generation);
   }
 
   #clearSummary() {
@@ -120,23 +122,23 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
   }
 
   /**
-   * Updates the guest label and translates the current response counts.
+   * Updates the attendee label and translates the current response counts.
    *
-   * @param {CalendarEventGuestsViewModel} guestCounts - The guest counts.
+   * @param {CalendarEventAttendeesViewModel} attendeeCounts - The attendee counts.
    * @param {number} generation - The render generation.
    * @returns {Promise<void>} Resolves when the render attempt finishes.
    */
-  async #renderGuests(guestCounts, generation) {
+  async #renderAttendees(attendeeCounts, generation) {
     try {
-      const labelMessageId = guestCounts.invited
+      const labelMessageId = attendeeCounts.invited
         ? "calendar-event-guests-invited"
         : "calendar-event-add-guests";
-      const labelMessageArgs = guestCounts.invited
-        ? { count: guestCounts.invited }
+      const labelMessageArgs = attendeeCounts.invited
+        ? { count: attendeeCounts.invited }
         : null;
 
       document.l10n.setAttributes(
-        this.querySelector(".guests-label"),
+        this.querySelector(".calendar-event-attendees-label"),
         labelMessageId,
         labelMessageArgs
       );
@@ -145,7 +147,7 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
         return;
       }
 
-      if (!guestCounts.invited) {
+      if (!attendeeCounts.invited) {
         this.#clearSummary();
         return;
       }
@@ -153,19 +155,19 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
       const messages = [
         {
           id: "calendar-dialog-attendee-summary-going",
-          args: { count: guestCounts.attending },
+          args: { count: attendeeCounts.attending },
         },
         {
           id: "calendar-dialog-attendee-summary-maybe",
-          args: { count: guestCounts.maybe },
+          args: { count: attendeeCounts.maybe },
         },
         {
           id: "calendar-dialog-attendee-summary-declined",
-          args: { count: guestCounts.notAttending },
+          args: { count: attendeeCounts.notAttending },
         },
         {
           id: "calendar-dialog-attendee-summary-pending",
-          args: { count: guestCounts.pending },
+          args: { count: attendeeCounts.pending },
         },
       ];
 
@@ -189,9 +191,12 @@ export class CalendarEventGuestsRow extends calendarEventSessionRow(
       }
 
       this.#clearSummary();
-      console.error("Failed to render calendar guest responses", error);
+      console.error("Failed to render calendar attendee responses", error);
     }
   }
 }
 
-customElements.define("calendar-event-guests-row", CalendarEventGuestsRow);
+customElements.define(
+  "calendar-event-attendees-row",
+  CalendarEventAttendeesRow
+);

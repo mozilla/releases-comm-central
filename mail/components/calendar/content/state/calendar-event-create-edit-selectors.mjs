@@ -131,8 +131,8 @@ const EMPTY_ATTENDEES = Object.freeze([]);
 /**
  * Counts for the Guests row.
  *
- * @typedef {object} CalendarEventGuestsViewModel
- * @property {number} invited - Total guests, including the organizer.
+ * @typedef {object} CalendarEventAttendeesViewModel
+ * @property {number} invited - Total attendees, including the organizer.
  * @property {number} attending - Attendees with an ACCEPTED response.
  * @property {number} notAttending - Attendees with a DECLINED response.
  * @property {number} maybe - Attendees with a TENTATIVE response.
@@ -864,9 +864,9 @@ export const selectLocationControlsDisabled = createSelector(
  * other responses and an organizer outside the attendee list in the
  * invited total only.
  *
- * @type {CalendarEventCreateEditSelector<CalendarEventGuestsViewModel>}
+ * @type {CalendarEventCreateEditSelector<CalendarEventAttendeesViewModel>}
  */
-export const selectGuestsViewModel = createSelector(
+export const selectAttendeesViewModel = createSelector(
   [
     (state, sessionKey) =>
       selectCurrentDraft(state, sessionKey)?.attendees ?? EMPTY_ATTENDEES,

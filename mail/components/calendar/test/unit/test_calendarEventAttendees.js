@@ -8,11 +8,11 @@ const { calendarEventDraftSlice, resetFromSource, updateSection } =
   ChromeUtils.importESModule(
     "moz-src:///comm/mail/components/calendar/content/state/calendarEventDraftSlice.mjs"
   );
-const { selectGuestsViewModel } = ChromeUtils.importESModule(
+const { selectAttendeesViewModel } = ChromeUtils.importESModule(
   "moz-src:///comm/mail/components/calendar/content/state/calendar-event-create-edit-selectors.mjs"
 );
 
-const sessionKey = "calendar-event-guests-test";
+const sessionKey = "calendar-event-attendees-test";
 
 function sourceSnapshot(attendees, organizer) {
   return { event: { attendees, organizer } };
@@ -33,7 +33,7 @@ add_task(function test_responseCountsIncludeUnknownInTotal() {
     draftStoreState.calendarEventDraft,
     updateSection({
       sessionKey,
-      section: "guests",
+      section: "attendees",
       patch: {
         attendees: [
           { id: "mailto:yes@example.com", participationStatus: "ACCEPTED" },
@@ -51,7 +51,7 @@ add_task(function test_responseCountsIncludeUnknownInTotal() {
   );
 
   Assert.deepEqual(
-    selectGuestsViewModel(draftStoreState, sessionKey),
+    selectAttendeesViewModel(draftStoreState, sessionKey),
     { invited: 5, attending: 1, notAttending: 1, maybe: 1, pending: 1 },
     "Unknown responses should count only toward the invited total"
   );
@@ -63,21 +63,27 @@ add_task(function test_organizerCountsOnlyOnce() {
     draftStoreState.calendarEventDraft,
     updateSection({
       sessionKey,
-      section: "guests",
+      section: "attendees",
       patch: {
         attendees: [
-          { id: "mailto:guest@example.com", participationStatus: "DECLINED" },
+          {
+            id: "mailto:attendee@example.com",
+            participationStatus: "DECLINED",
+          },
           { id: "MAILTO:HOST@EXAMPLE.COM", participationStatus: "ACCEPTED" },
         ],
         organizer: { id: "mailto:host@example.com" },
       },
     })
   );
-  const guestsSummary = selectGuestsViewModel(draftStoreState, sessionKey);
+  const attendeesSummary = selectAttendeesViewModel(
+    draftStoreState,
+    sessionKey
+  );
 
-  Assert.equal(guestsSummary.attending, 1, "The organizer is attending");
+  Assert.equal(attendeesSummary.attending, 1, "The organizer is attending");
   Assert.equal(
-    guestsSummary.invited,
+    attendeesSummary.invited,
     2,
     "The organizer should count once when their ID matches an attendee"
   );

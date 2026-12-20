@@ -64,17 +64,17 @@ const { cal } = ChromeUtils.importESModule(
  * @property {string} videoUrl - The URL of the video conference, or an empty
  *   string. A CONFERENCE property without FEATURE=VIDEO gives an empty string.
  * @property {string} location - The LOCATION text, or an empty string.
- * @property {CalendarEventGuestSnapshot[]} attendees - The event attendees.
- * @property {?CalendarEventGuestSnapshot} organizer - The event organizer.
+ * @property {CalendarEventAttendeeSnapshot[]} attendees - The event attendees.
+ * @property {?CalendarEventAttendeeSnapshot} organizer - The event organizer.
  */
 
 /**
- * Serializable guest data for an event snapshot.
+ * Serializable attendee data for an event snapshot.
  *
- * @typedef {object} CalendarEventGuestSnapshot
- * @property {string} id - The guest ID.
- * @property {?string} commonName - The guest's display name.
- * @property {?string} participationStatus - The guest's response.
+ * @typedef {object} CalendarEventAttendeeSnapshot
+ * @property {string} id - The attendee ID.
+ * @property {?string} commonName - The attendee's display name.
+ * @property {?string} participationStatus - The attendee's response.
  */
 
 /**
@@ -144,12 +144,12 @@ function snapshotDateTime(dateTime) {
 }
 
 /**
- * Copies guest values into a plain object.
+ * Copies attendee values into a plain object.
  *
  * @param {calIAttendee} attendee - The attendee or organizer.
- * @returns {CalendarEventGuestSnapshot} The copied guest values.
+ * @returns {CalendarEventAttendeeSnapshot} The copied attendee values.
  */
-function snapshotGuest(attendee) {
+function snapshotAttendee(attendee) {
   return {
     id: attendee.id,
     commonName: attendee.commonName,
@@ -218,8 +218,8 @@ function snapshotEvent(identity, event) {
       ),
       videoUrl: getEventVideoUrl(event),
       location: event.getProperty("LOCATION") ?? "",
-      attendees: event.getAttendees().map(snapshotGuest),
-      organizer: event.organizer ? snapshotGuest(event.organizer) : null,
+      attendees: event.getAttendees().map(snapshotAttendee),
+      organizer: event.organizer ? snapshotAttendee(event.organizer) : null,
     },
   };
 }

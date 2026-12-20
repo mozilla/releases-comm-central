@@ -29,7 +29,7 @@
     ></script>
     <script
       type="module"
-      src="moz-src:///comm/mail/components/calendar/content/calendar-event-guests-row.mjs"
+      src="moz-src:///comm/mail/components/calendar/content/calendar-event-attendees-row.mjs"
     ></script>
     <script
       type="module"
@@ -243,9 +243,9 @@
                     ></button>
                   </div>
                 </calendar-event-video-row>
-                <calendar-event-guests-row
-                  id="guestsNavigationRow"
-                  subview-id="calendarEventCreateEditGuestsSubview"
+                <calendar-event-attendees-row
+                  id="attendeesNavigationRow"
+                  subview-id="calendarEventCreateEditAttendeesSubview"
                 >
                   <img
                     slot="icon"
@@ -255,7 +255,7 @@
                   />
                   <span
                     slot="label"
-                    class="guests-label"
+                    class="calendar-event-attendees-label"
                     data-l10n-id="calendar-event-add-guests"
                   ></span>
                   <img
@@ -264,8 +264,8 @@
                     src=""
                     data-l10n-id="calendar-event-add-guests-expand-icon"
                   />
-                  <div class="guests-summary" hidden="hidden"></div>
-                </calendar-event-guests-row>
+                  <div class="calendar-event-attendees-summary" hidden="hidden"></div>
+                </calendar-event-attendees-row>
                 <calendar-dialog-navigation-row
                   id="descriptionNavigationRow"
                   subview-id="calendarEventCreateEditDescriptionSubview"
@@ -398,7 +398,7 @@
           </div>
         </calendar-event-description-subview>
         <calendar-dialog-subview
-          id="calendarEventCreateEditGuestsSubview"
+          id="calendarEventCreateEditAttendeesSubview"
           hidden="hidden"
         >
           <div slot="main"></div>

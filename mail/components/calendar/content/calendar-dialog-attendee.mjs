@@ -7,18 +7,18 @@ import templateMarkup from "./calendar-dialog-attendee.html" with { type: "text"
 
 /**
  * @typedef {object} AttendeeRowData
- * @property {string} email - The guest's email address, or an empty string.
- * @property {string} [displayName] - The guest's name. When omitted or empty,
+ * @property {string} email - The attendee's email address, or an empty string.
+ * @property {string} [displayName] - The attendee's name. When omitted or empty,
  *   the email address is the primary text.
- * @property {"required"|"optional"} [role="required"] - The guest's role.
- * @property {boolean} [isOrganizer=false] - Whether the guest is the organizer.
- * @property {string} [rsvpStatus] - The guest's RSVP status. Only recognized
+ * @property {"required"|"optional"} [role="required"] - The attendee's role.
+ * @property {boolean} [isOrganizer=false] - Whether the attendee is the organizer.
+ * @property {string} [rsvpStatus] - The attendee's RSVP status. Only recognized
  *   statuses show an icon.
  * @property {boolean} [isEditable=false] - Whether to show the edit controls.
  */
 
 /**
- * Shows a guest. Edit mode shows Menu and Remove actions.
+ * Shows an attendee. Edit mode shows Menu and Remove actions.
  *
  * @tagname calendar-dialog-attendee
  */
@@ -116,10 +116,10 @@ class CalendarDialogAttendee extends HTMLElement {
   }
 
   /**
-   * Updates the guest's identity, role label, RSVP indicator, and controls.
+   * Updates the attendee's identity, role label, RSVP indicator, and controls.
    * Stores the data if the row hasn't connected yet, for rendering on connect.
    *
-   * @param {AttendeeRowData} attendeeData - The guest details and display options.
+   * @param {AttendeeRowData} attendeeData - The attendee details and display options.
    */
   setAttendee(attendeeData) {
     if (!this.shadowRoot) {
@@ -154,11 +154,11 @@ class CalendarDialogAttendee extends HTMLElement {
   }
 
   /**
-   * Shows Organizer if the guest is the organizer. Otherwise, shows Optional
-   * if the guest is optional. Hides and clears the label if neither applies.
+   * Shows Organizer if the attendee is the organizer. Otherwise, shows Optional
+   * if the attendee is optional. Hides and clears the label if neither applies.
    *
-   * @param {boolean} [isOrganizer] - Whether the guest is the organizer.
-   * @param {"required"|"optional"} [role] - The guest's role.
+   * @param {boolean} [isOrganizer] - Whether the attendee is the organizer.
+   * @param {"required"|"optional"} [role] - The attendee's role.
    */
   #updateLabel(isOrganizer, role) {
     let labelMessage;
@@ -182,7 +182,7 @@ class CalendarDialogAttendee extends HTMLElement {
   /**
    * Shows a localized icon for a recognized RSVP status.
    *
-   * @param {string} [rsvpStatus] - The guest's RSVP status.
+   * @param {string} [rsvpStatus] - The attendee's RSVP status.
    */
   #updateRsvp(rsvpStatus) {
     let statusClass;

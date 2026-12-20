@@ -74,7 +74,7 @@
           <div class="calendar-event-create-edit-dialog-rows">
             #include calendarEventCreateEditLocationRow.inc.xhtml
             #include calendarEventVideoRowTemplate.inc.xhtml
-            #include calendarEventGuestsRowTemplate.inc.xhtml
+            #include calendarEventAttendeesRowTemplate.inc.xhtml
             <calendar-dialog-navigation-row
               id="descriptionNavigationRow"
               subview-id="calendarEventCreateEditDescriptionSubview"
@@ -165,7 +165,7 @@
         ></div>
       </div>
     </calendar-event-description-subview>
-    #include calendarEventCreateEditGuestsSubviewTemplate.inc.xhtml
+    #include calendarEventCreateEditAttendeesSubviewTemplate.inc.xhtml
   </calendar-dialog-subview-manager>
   <!--
     aria-busy tells a screen reader that body updates are incomplete. Keep

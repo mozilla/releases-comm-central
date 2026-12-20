@@ -45,7 +45,7 @@ add_setup(async function () {
   }
 });
 
-add_task(function test_displaysGuestNameAndEmail() {
+add_task(function test_displaysAttendeeNameAndEmail() {
   attendeeElement.setAttendee({
     displayName: "Jordan",
     email: "jordan@example.com",
@@ -67,7 +67,7 @@ add_task(function test_displaysGuestNameAndEmail() {
   );
 });
 
-add_task(function test_usesEmailWhenGuestHasNoName() {
+add_task(function test_usesEmailWhenAttendeeHasNoName() {
   attendeeElement.setAttendee({ email: "jordan@example.com" });
 
   Assert.equal(
@@ -85,7 +85,7 @@ add_task(function test_usesEmailWhenGuestHasNoName() {
   );
 });
 
-add_task(function test_hidesRoleLabelForRequiredGuest() {
+add_task(function test_hidesRoleLabelForRequiredAttendee() {
   const email = "jordan@example.com";
   attendeeElement.setAttendee({ email, role: "optional" });
 
@@ -98,7 +98,7 @@ add_task(function test_hidesRoleLabelForRequiredGuest() {
 
   Assert.ok(
     BrowserTestUtils.isHidden(roleLabel),
-    "The role label should be hidden for a required guest"
+    "The role label should be hidden for a required attendee"
   );
   Assert.strictEqual(
     fixtureDocument.l10n.getAttributes(roleLabel).id,
@@ -107,7 +107,7 @@ add_task(function test_hidesRoleLabelForRequiredGuest() {
   );
 });
 
-add_task(function test_showsOptionalLabelForOptionalGuest() {
+add_task(function test_showsOptionalLabelForOptionalAttendee() {
   attendeeElement.setAttendee({
     email: "jordan@example.com",
     role: "optional",
@@ -207,8 +207,8 @@ add_task(function test_hidesUnavailableRsvpStatus() {
 });
 
 add_task(function test_showsControlsForRemovingAttendees() {
-  const guest = { email: "jordan@example.com" };
-  attendeeElement.setAttendee({ ...guest, isEditable: true });
+  const attendee = { email: "jordan@example.com" };
+  attendeeElement.setAttendee({ ...attendee, isEditable: true });
 
   Assert.ok(
     BrowserTestUtils.isVisible(menuButton),
@@ -229,7 +229,7 @@ add_task(function test_showsControlsForRemovingAttendees() {
     "The Remove button should use the Remove message"
   );
 
-  attendeeElement.setAttendee(guest);
+  attendeeElement.setAttendee(attendee);
 
   Assert.ok(
     BrowserTestUtils.isHidden(menuButton),
