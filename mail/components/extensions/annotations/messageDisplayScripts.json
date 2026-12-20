@@ -1,5 +1,18 @@
 [
   {
+    "namespace": "manifest",
+    "types": [
+      {
+        "$extend": "WebExtensionManifest",
+        "properties": {
+          "message_display_scripts": {
+            "permissions": ["messagesModify"]
+          }
+        }
+      }
+    ]
+  },
+  {
     "namespace": "messageDisplayScripts",
     "types": [
       {

@@ -9,6 +9,14 @@
             "note": "The <var>run_at</var> option is not supported for compose scripts, because the compose editor does not load content in the same way as a regular web page."
           }
         ]
+      },
+      {
+        "$extend": "WebExtensionManifest",
+        "properties": {
+          "compose_scripts": {
+            "permissions": ["compose"]
+          }
+        }
       }
     ]
   },
