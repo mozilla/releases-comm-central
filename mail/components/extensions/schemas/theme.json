@@ -426,7 +426,7 @@
             "optional": true,
             "patternProperties": {
               "^[1-9]\\d*$": {
-                "type": "string"
+                "$ref": "ExtensionFileUrl"
               }
             },
             "description": "Icons shown in the Add-ons Manager."
