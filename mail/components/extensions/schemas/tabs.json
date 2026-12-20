@@ -679,7 +679,7 @@
         "name": "reload",
         "type": "function",
         "description": "Reload a tab. Only applicable for tabs which display a content page.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "type": "integer",
@@ -699,12 +699,6 @@
                 "description": "Whether using any local cache. Default is false."
               }
             }
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -712,7 +706,7 @@
         "name": "remove",
         "type": "function",
         "description": "Closes one or more tabs.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "name": "tabIds",
@@ -730,12 +724,6 @@
                 }
               }
             ]
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },

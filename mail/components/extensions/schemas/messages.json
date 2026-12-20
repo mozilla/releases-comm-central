@@ -1951,7 +1951,7 @@
         "name": "create",
         "type": "function",
         "description": "Creates a new message tag and returns the associated key. Tagging a message will store the tag's key in the user's message. Throws if the specified tag key is used already.",
-        "async": true,
+        "async": "callback",
         "permissions": ["messagesTags"],
         "parameters": [
           {

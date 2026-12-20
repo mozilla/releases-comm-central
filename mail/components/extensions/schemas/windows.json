@@ -418,18 +418,12 @@
         "name": "remove",
         "type": "function",
         "description": "Removes (closes) a window, and all the tabs inside it.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "type": "integer",
             "name": "windowId",
             "minimum": -2
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },

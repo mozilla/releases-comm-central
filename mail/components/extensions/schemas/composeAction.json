@@ -134,7 +134,7 @@
         "name": "setTitle",
         "type": "function",
         "description": "Sets the title of the composeAction button. Is used as tooltip and as the label.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "name": "details",
@@ -165,12 +165,6 @@
                 "description": "Will throw an error if used."
               }
             }
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -216,7 +210,7 @@
         "name": "setLabel",
         "type": "function",
         "description": "Sets the label of the composeAction button. Can be used to set different values for the tooltip (defined by the title) and the label. Additionally, the label can be set to an empty string, not showing any label at all.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "name": "details",
@@ -247,12 +241,6 @@
                 "description": "Will throw an error if used."
               }
             }
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -305,7 +293,7 @@
         "name": "setIcon",
         "type": "function",
         "description": "Sets the icon for the composeAction button. Either the <var>path</var> or the <var>imageData</var> property must be specified.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "name": "details",
@@ -342,12 +330,6 @@
                 "description": "Will throw an error if used."
               }
             }
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -355,7 +337,7 @@
         "name": "setPopup",
         "type": "function",
         "description": "Sets the html document to be opened as a popup when the user clicks on the composeAction button.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "name": "details",
@@ -386,12 +368,6 @@
                 "description": "Will throw an error if used."
               }
             }
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -437,7 +413,7 @@
         "name": "setBadgeText",
         "type": "function",
         "description": "Sets the badge text for the composeAction button. The badge is displayed on top of the icon.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "name": "details",
@@ -468,12 +444,6 @@
                 "description": "Will throw an error if used."
               }
             }
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -598,7 +568,7 @@
         "name": "setBadgeBackgroundColor",
         "type": "function",
         "description": "Sets the background color for the badge.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "name": "details",
@@ -632,12 +602,6 @@
                 "description": "Will throw an error if used."
               }
             }
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -683,7 +647,7 @@
         "name": "enable",
         "type": "function",
         "description": "Enables the composeAction button for a specific tab (if a <var>tabId</var> is provided), or for all tabs which do not have a custom enable state. Once the enable state of a tab has been updated individually, all further changes to its state have to be done individually as well. By default, a composeAction button is enabled.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "type": "integer",
@@ -691,12 +655,6 @@
             "name": "tabId",
             "minimum": 0,
             "description": "The id of the tab for which you want to modify the composeAction button."
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
@@ -704,7 +662,7 @@
         "name": "disable",
         "type": "function",
         "description": "Disables the composeAction button for a specific tab (if a <var>tabId</var> is provided), or for all tabs which do not have a custom enable state. Once the enable state of a tab has been updated individually, all further changes to its state have to be done individually as well.",
-        "async": "callback",
+        "async": true,
         "parameters": [
           {
             "type": "integer",
@@ -712,12 +670,6 @@
             "name": "tabId",
             "minimum": 0,
             "description": "The id of the tab for which you want to modify the composeAction button."
-          },
-          {
-            "type": "function",
-            "name": "callback",
-            "optional": true,
-            "parameters": []
           }
         ]
       },
