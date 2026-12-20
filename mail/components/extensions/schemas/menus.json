@@ -403,7 +403,7 @@
             "pattern": "^(moz-extension|blob|http|https):.*$"
           }
         ],
-        "description": "The path for a menu icon may be a relative path to an icon file, a <var>moz-extension:</var> URL, an image <var>data:</var> URL, a <var>blob:</var> URL, or a remote <var>http(s):</var> URL."
+        "description": "The path for a menu icon may be a relative path to an icon file, a <var>moz-extension:</var> URL, an image <var>data:</var> URL, a <var>blob:</var> URL, or a remote <var>http(s):</var> URL. Remote icons are loaded asynchronously, without requiring host permissions, and are shown once available. If loading fails, the icon is not shown."
       },
       {
         "id": "MenuIconDictionary",
