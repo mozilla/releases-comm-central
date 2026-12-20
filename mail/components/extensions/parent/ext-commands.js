@@ -5,7 +5,8 @@
 "use strict";
 
 ChromeUtils.defineESModuleGetters(this, {
-  MailExtensionShortcuts: "resource:///modules/MailExtensionShortcuts.sys.mjs",
+  MailExtensionShortcuts:
+    "moz-src:///comm/mail/components/extensions/MailExtensionShortcuts.sys.mjs",
 });
 
 this.commands = class extends ExtensionAPIPersistent {

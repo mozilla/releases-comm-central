@@ -35,7 +35,8 @@ ChromeUtils.defineESModuleGetters(lazy, {
   cal: "resource:///modules/calendar/calUtils.sys.mjs",
   ChatCore: "resource:///modules/chatHandler.sys.mjs",
   ExtensionSupport: "resource:///modules/ExtensionSupport.sys.mjs",
-  checkInstalledExtensions: "resource:///modules/ExtensionUtilities.sys.mjs",
+  checkInstalledExtensions:
+    "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs",
   ExtensionsUI: "resource:///modules/ExtensionsUI.sys.mjs",
   MailUtils: "resource:///modules/MailUtils.sys.mjs",
   InAppNotifications:

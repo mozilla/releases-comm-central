@@ -7,7 +7,8 @@ const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
   AddonManager: "resource://gre/modules/AddonManager.sys.mjs",
   ExtensionSupport: "resource:///modules/ExtensionSupport.sys.mjs",
-  ViewPopup: "resource:///modules/ExtensionPopups.sys.mjs",
+  ViewPopup:
+    "moz-src:///comm/mail/components/extensions/ExtensionPopups.sys.mjs",
 });
 
 import { ExtensionCommon } from "resource://gre/modules/ExtensionCommon.sys.mjs";

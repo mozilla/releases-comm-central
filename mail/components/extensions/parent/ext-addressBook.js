@@ -10,7 +10,7 @@ var { AddrBookDirectory } = ChromeUtils.importESModule(
   "resource:///modules/AddrBookDirectory.sys.mjs"
 );
 var { secureFetch } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionUtilities.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs"
 );
 
 XPCOMUtils.defineLazyGlobalGetters(this, ["fetch", "File", "FileReader"]);

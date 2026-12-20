@@ -6,7 +6,9 @@ var { MailServices } = ChromeUtils.importESModule(
   "resource:///modules/MailServices.sys.mjs"
 );
 var { CachedAccount, convertMailIdentity, getMailAccounts } =
-  ChromeUtils.importESModule("resource:///modules/ExtensionAccounts.sys.mjs");
+  ChromeUtils.importESModule(
+    "moz-src:///comm/mail/components/extensions/ExtensionAccounts.sys.mjs"
+  );
 
 /**
  * @implements {nsIObserver}

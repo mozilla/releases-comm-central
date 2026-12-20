@@ -8,13 +8,13 @@ import { EventEmitter } from "resource://gre/modules/EventEmitter.sys.mjs";
 import { ExtensionUtils } from "resource://gre/modules/ExtensionUtils.sys.mjs";
 import { XPCOMUtils } from "resource://gre/modules/XPCOMUtils.sys.mjs";
 import { clearTimeout, setTimeout } from "resource://gre/modules/Timer.sys.mjs";
-import { NOTIFICATION_COLLAPSE_TIME } from "resource:///modules/ExtensionUtilities.sys.mjs";
+import { NOTIFICATION_COLLAPSE_TIME } from "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs";
 
 import {
   getFolder,
   getMailAccounts,
   getWildcardVirtualFolders,
-} from "resource:///modules/ExtensionAccounts.sys.mjs";
+} from "moz-src:///comm/mail/components/extensions/ExtensionAccounts.sys.mjs";
 
 import {
   MimeTreeEmitter,

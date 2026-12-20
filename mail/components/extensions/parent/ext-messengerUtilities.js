@@ -14,7 +14,7 @@ var { MailUtils } = ChromeUtils.importESModule(
 );
 
 var { MAILBOX_HEADERS, parseEncodedAddrHeader } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionMessages.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionMessages.sys.mjs"
 );
 
 var parserUtils = Cc["@mozilla.org/parserutils;1"].getService(

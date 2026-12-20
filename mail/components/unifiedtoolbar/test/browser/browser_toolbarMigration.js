@@ -15,7 +15,7 @@ const { EXTENSION_PREFIX } = ChromeUtils.importESModule(
 );
 const { getCachedAllowedSpaces, setCachedAllowedSpaces } =
   ChromeUtils.importESModule(
-    "resource:///modules/ExtensionToolbarButtons.sys.mjs"
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs"
   );
 const MESSENGER_WINDOW = "chrome://messenger/content/messenger.xhtml";
 const EXTENSION_ID = "thunderbird-compact-light@mozilla.org";

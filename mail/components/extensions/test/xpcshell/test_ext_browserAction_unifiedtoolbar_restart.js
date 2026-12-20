@@ -6,7 +6,7 @@
 
 var { getCachedAllowedSpaces, setCachedAllowedSpaces } =
   ChromeUtils.importESModule(
-    "resource:///modules/ExtensionToolbarButtons.sys.mjs"
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs"
   );
 var { storeState, getState } = ChromeUtils.importESModule(
   "resource:///modules/CustomizationState.mjs"

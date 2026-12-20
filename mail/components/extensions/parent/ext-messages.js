@@ -26,17 +26,23 @@ var {
   MAILBOX_HEADERS,
   MessageQuery,
   MsgHdrProcessor,
-} = ChromeUtils.importESModule("resource:///modules/ExtensionMessages.sys.mjs");
+} = ChromeUtils.importESModule(
+  "moz-src:///comm/mail/components/extensions/ExtensionMessages.sys.mjs"
+);
 
 var { findAccountForIdentity, findIdentity, folderPathToURI, getFolder } =
-  ChromeUtils.importESModule("resource:///modules/ExtensionAccounts.sys.mjs");
+  ChromeUtils.importESModule(
+    "moz-src:///comm/mail/components/extensions/ExtensionAccounts.sys.mjs"
+  );
 
 var { MailStringUtils } = ChromeUtils.importESModule(
   "resource:///modules/MailStringUtils.sys.mjs"
 );
 
 var { enforceSendSaveGap, recordSend: recordSendActivity } =
-  ChromeUtils.importESModule("resource:///modules/MessagesSendTracker.sys.mjs");
+  ChromeUtils.importESModule(
+    "moz-src:///comm/mail/components/extensions/MessagesSendTracker.sys.mjs"
+  );
 
 XPCOMUtils.defineLazyGlobalGetters(this, ["File", "DOMParser"]);
 

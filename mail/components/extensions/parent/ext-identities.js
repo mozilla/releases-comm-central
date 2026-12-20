@@ -11,11 +11,11 @@ ChromeUtils.defineESModuleGetters(this, {
 });
 
 var { convertMailIdentity, getMailAccounts } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionAccounts.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionAccounts.sys.mjs"
 );
 
 var { NOTIFICATION_COLLAPSE_TIME } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionUtilities.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs"
 );
 
 function findIdentityAndAccount(identityId) {

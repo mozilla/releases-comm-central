@@ -7,7 +7,8 @@ import { EventEmitter } from "resource://gre/modules/EventEmitter.sys.mjs";
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
-  parseManifest: "resource:///modules/ExtensionUtilities.sys.mjs",
+  parseManifest:
+    "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs",
   AMTelemetry: "resource://gre/modules/AddonManager.sys.mjs",
   AddonManager: "resource://gre/modules/AddonManager.sys.mjs",
   AddonManagerPrivate: "resource://gre/modules/AddonManager.sys.mjs",

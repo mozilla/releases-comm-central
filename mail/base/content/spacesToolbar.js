@@ -1336,6 +1336,8 @@ var gSpacesToolbar = {
 };
 
 ChromeUtils.defineESModuleGetters(gSpacesToolbar, {
-  getSpaceButtonIdForTab: "resource:///modules/ExtensionSpaces.sys.mjs",
-  setSpaceButtonIdForTab: "resource:///modules/ExtensionSpaces.sys.mjs",
+  getSpaceButtonIdForTab:
+    "moz-src:///comm/mail/components/extensions/ExtensionSpaces.sys.mjs",
+  setSpaceButtonIdForTab:
+    "moz-src:///comm/mail/components/extensions/ExtensionSpaces.sys.mjs",
 });

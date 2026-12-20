@@ -186,16 +186,7 @@ comm/mail/components/enterprise/EnterpriseHandler.sys.mjs
 comm/mail/components/enterprise/EnterpriseShutdown.sys.mjs
 comm/mail/components/enterprisepolicies/helpers/ProxyPolicies.sys.mjs
 comm/mail/components/enterprisepolicies/Policies.sys.mjs
-comm/mail/components/extensions/ExtensionAccounts.sys.mjs
 comm/mail/components/extensions/ExtensionBrowsingData.sys.mjs
-comm/mail/components/extensions/ExtensionMailTabs.sys.mjs
-comm/mail/components/extensions/ExtensionMessages.sys.mjs
-comm/mail/components/extensions/ExtensionPopups.sys.mjs
-comm/mail/components/extensions/ExtensionSpaces.sys.mjs
-comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs
-comm/mail/components/extensions/ExtensionUtilities.sys.mjs
-comm/mail/components/extensions/MailExtensionShortcuts.sys.mjs
-comm/mail/components/extensions/MessagesSendTracker.sys.mjs
 comm/mail/components/im/IMIncomingServer.sys.mjs
 comm/mail/components/im/IMProtocolInfo.sys.mjs
 comm/mail/components/im/modules/ChatEncryption.sys.mjs

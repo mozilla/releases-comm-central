@@ -10,9 +10,12 @@ ChromeUtils.defineESModuleGetters(this, {
   registerExtension: "resource:///modules/CustomizableItems.sys.mjs",
   unregisterExtension: "resource:///modules/CustomizableItems.sys.mjs",
   EXTENSION_PREFIX: "resource:///modules/CustomizableItems.sys.mjs",
-  ToolbarButtonAPI: "resource:///modules/ExtensionToolbarButtons.sys.mjs",
-  getCachedAllowedSpaces: "resource:///modules/ExtensionToolbarButtons.sys.mjs",
-  setCachedAllowedSpaces: "resource:///modules/ExtensionToolbarButtons.sys.mjs",
+  ToolbarButtonAPI:
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs",
+  getCachedAllowedSpaces:
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs",
+  setCachedAllowedSpaces:
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs",
 });
 
 var { makeWidgetId } = ExtensionCommon;

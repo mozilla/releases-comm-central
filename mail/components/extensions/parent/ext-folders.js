@@ -14,7 +14,7 @@ ChromeUtils.defineESModuleGetters(this, {
 });
 
 var { NOTIFICATION_COLLAPSE_TIME } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionUtilities.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs"
 );
 
 var {
@@ -26,7 +26,9 @@ var {
   getWildcardVirtualFolders,
   sortFoldersByTime,
   specialUseMap,
-} = ChromeUtils.importESModule("resource:///modules/ExtensionAccounts.sys.mjs");
+} = ChromeUtils.importESModule(
+  "moz-src:///comm/mail/components/extensions/ExtensionAccounts.sys.mjs"
+);
 
 /**
  * Tracks folder events.

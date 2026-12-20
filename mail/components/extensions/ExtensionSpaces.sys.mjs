@@ -5,8 +5,8 @@
 import { ExtensionCommon } from "resource://gre/modules/ExtensionCommon.sys.mjs";
 import { ExtensionParent } from "resource://gre/modules/ExtensionParent.sys.mjs";
 import { ExtensionUtils } from "resource://gre/modules/ExtensionUtils.sys.mjs";
-import { getMessageManagerGroup } from "resource:///modules/ExtensionUtilities.sys.mjs";
-import { getIconData } from "resource:///modules/ExtensionToolbarButtons.sys.mjs";
+import { getMessageManagerGroup } from "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs";
+import { getIconData } from "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs";
 
 var { ExtensionError } = ExtensionUtils;
 

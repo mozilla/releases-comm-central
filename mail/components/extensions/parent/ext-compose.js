@@ -19,11 +19,11 @@ var parserUtils = Cc["@mozilla.org/parserutils;1"].getService(
 );
 
 var { findIdentity, getFolder } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionAccounts.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionAccounts.sys.mjs"
 );
 
 var { CachedMsgHeader, parseEncodedAddrHeader } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionMessages.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionMessages.sys.mjs"
 );
 
 const deliveryFormats = [

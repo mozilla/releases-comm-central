@@ -7,7 +7,7 @@
 /* globals getUtilsJS, contentTabOpenPromise, makeIconSet, closeMenuPopup */
 
 var ExtensionSpaces = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionSpaces.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionSpaces.sys.mjs"
 );
 
 /**

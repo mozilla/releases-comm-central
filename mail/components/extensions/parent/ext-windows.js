@@ -6,7 +6,9 @@
 /* import-globals-from ext-mail.js */
 
 var { getMessageManagerGroup, getTriggeringPrincipalForTabCreate } =
-  ChromeUtils.importESModule("resource:///modules/ExtensionUtilities.sys.mjs");
+  ChromeUtils.importESModule(
+    "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs"
+  );
 var { openLinkExternally } = ChromeUtils.importESModule(
   "resource:///modules/LinkHelper.sys.mjs"
 );

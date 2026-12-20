@@ -5,7 +5,8 @@
 "use strict";
 
 ChromeUtils.defineESModuleGetters(this, {
-  ToolbarButtonAPI: "resource:///modules/ExtensionToolbarButtons.sys.mjs",
+  ToolbarButtonAPI:
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs",
 });
 
 const composeActionMap = new WeakMap();

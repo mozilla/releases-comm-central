@@ -9,10 +9,10 @@ var { MailUtils } = ChromeUtils.importESModule(
   "resource:///modules/MailUtils.sys.mjs"
 );
 var { getMsgStreamUrl } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionMessages.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionMessages.sys.mjs"
 );
 var { getActualSelectedMessages } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionMailTabs.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionMailTabs.sys.mjs"
 );
 
 /**

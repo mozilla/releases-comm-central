@@ -8,7 +8,9 @@ var { ExtensionParent } = ChromeUtils.importESModule(
   "resource://gre/modules/ExtensionParent.sys.mjs"
 );
 var { getNativeButtonProperties, getNativeTabProperties } =
-  ChromeUtils.importESModule("resource:///modules/ExtensionSpaces.sys.mjs");
+  ChromeUtils.importESModule(
+    "moz-src:///comm/mail/components/extensions/ExtensionSpaces.sys.mjs"
+  );
 
 var windowURLs = ["chrome://messenger/content/messenger.xhtml"];
 

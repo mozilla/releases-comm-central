@@ -19,8 +19,10 @@ const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
   ExtensionCommon: "resource://gre/modules/ExtensionCommon.sys.mjs",
-  getCachedAllowedSpaces: "resource:///modules/ExtensionToolbarButtons.sys.mjs",
-  setCachedAllowedSpaces: "resource:///modules/ExtensionToolbarButtons.sys.mjs",
+  getCachedAllowedSpaces:
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs",
+  setCachedAllowedSpaces:
+    "moz-src:///comm/mail/components/extensions/ExtensionToolbarButtons.sys.mjs",
 });
 
 /**

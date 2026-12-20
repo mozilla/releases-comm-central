@@ -14,7 +14,7 @@ var { SelectionUtils } = ChromeUtils.importESModule(
   "resource://gre/modules/SelectionUtils.sys.mjs"
 );
 var { secureFetch } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionUtilities.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs"
 );
 
 ChromeUtils.defineESModuleGetters(this, {

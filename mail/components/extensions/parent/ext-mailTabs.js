@@ -12,15 +12,17 @@ ChromeUtils.defineESModuleGetters(this, {
 });
 
 var { getFolder } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionAccounts.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionAccounts.sys.mjs"
 );
 var {
   getActualSelectedFolders,
   getActualSelectedMessages,
   getMsgHdrsForIndex,
-} = ChromeUtils.importESModule("resource:///modules/ExtensionMailTabs.sys.mjs");
+} = ChromeUtils.importESModule(
+  "moz-src:///comm/mail/components/extensions/ExtensionMailTabs.sys.mjs"
+);
 var { sortMessages } = ChromeUtils.importESModule(
-  "resource:///modules/ExtensionMessages.sys.mjs"
+  "moz-src:///comm/mail/components/extensions/ExtensionMessages.sys.mjs"
 );
 var { ThreadPaneColumns } = ChromeUtils.importESModule(
   "chrome://messenger/content/ThreadPaneColumns.mjs"
