@@ -25,6 +25,13 @@
         "description": "Indicates the type of a Node."
       },
       {
+        "id": "VCardString",
+        "type": "string",
+        "min_manifest_version": 3,
+        "description": "A vCard in its text format (<code>BEGIN:VCARD</code> to <code>END:VCARD</code>). Further information can be found in $(doc:guides/vcard).",
+        "pattern": "(?i)^\\s*BEGIN:VCARD\\s(?:[\\s\\S]*\\s)?END:VCARD\\s*$"
+      },
+      {
         "id": "AddressBookNode",
         "type": "object",
         "description": "A node representing an address book.",
@@ -269,7 +276,7 @@
         "parameters": [
           {
             "name": "node",
-            "$ref": "AddressBookNode"
+            "$ref": "addressBooks.AddressBookNode"
           },
           {
             "name": "searchString",
@@ -314,7 +321,7 @@
             "results": {
               "type": "array",
               "items": {
-                "$ref": "ContactProperties"
+                "$ref": "contacts.ContactProperties"
               }
             },
             "isCompleteResult": {
@@ -331,7 +338,7 @@
         "parameters": [
           {
             "name": "node",
-            "$ref": "AddressBookNode"
+            "$ref": "addressBooks.AddressBookNode"
           },
           {
             "name": "searchString",
@@ -376,7 +383,7 @@
             "results": {
               "type": "array",
               "items": {
-                "$ref": "ContactProperties"
+                "$ref": "addressBooks.VCardString"
               }
             },
             "isCompleteResult": {
@@ -519,7 +526,7 @@
           },
           "vCard": {
             "min_manifest_version": 3,
-            "type": "string"
+            "$ref": "addressBooks.VCardString"
           }
         }
       },
@@ -785,7 +792,7 @@
           {
             "name": "vCard",
             "min_manifest_version": 3,
-            "type": "string",
+            "$ref": "addressBooks.VCardString",
             "description": "The vCard for the new contact. If it includes an (optional) id and an existing contact has this id already, an exception is thrown."
           },
           {
@@ -832,7 +839,7 @@
           },
           {
             "name": "vCard",
-            "type": "string",
+            "$ref": "addressBooks.VCardString",
             "description": "The updated vCard for the contact."
           }
         ],
@@ -870,7 +877,7 @@
         "parameters": [
           {
             "name": "node",
-            "$ref": "AddressBookNode"
+            "$ref": "addressBooks.AddressBookNode"
           }
         ]
       },
@@ -902,7 +909,7 @@
           },
           {
             "name": "oldVCard",
-            "type": "string"
+            "$ref": "addressBooks.VCardString"
           }
         ]
       },

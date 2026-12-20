@@ -2876,7 +2876,7 @@ add_task(async function test_addressBooks_mv3() {
       for (const operation of ["get", "update", "delete"]) {
         const args = [newContactId];
         if (operation == "update") {
-          args.push("");
+          args.push("BEGIN:VCARD\r\nVERSION:4.0\r\nEND:VCARD\r\n");
         }
 
         try {
