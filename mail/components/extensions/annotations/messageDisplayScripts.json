@@ -1,32 +1,5 @@
 [
   {
-    "namespace": "manifest",
-    "types": [
-      {
-        "id": "ComposeScript",
-        "annotations": [
-          {
-            "note": "The <var>run_at</var> option is not supported for compose scripts, because the compose editor does not load content in the same way as a regular web page."
-          }
-        ]
-      }
-    ]
-  },
-  {
-    "namespace": "composeScripts",
-    "functions": [
-      {
-        "name": "register",
-        "annotations": [
-          {
-            "max_manifest_version": 2,
-            "note": "Registered scripts will only be applied to newly opened message composer tabs. To apply the script to already open message composer tab, manually inject your script by calling $(ref:tabs.executeScript) for each of the open <var>messageCompose</var> tabs."
-          }
-        ]
-      }
-    ]
-  },
-  {
     "namespace": "messageDisplayScripts",
     "types": [
       {

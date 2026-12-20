@@ -15,6 +15,8 @@ MOZ_SRC_FILES += [
     "ExtensionMailTabs.sys.mjs",
     "ExtensionMessages.sys.mjs",
     "ExtensionPopups.sys.mjs",
+    "ExtensionScripts.sys.mjs",
+    "ExtensionScriptsChild.sys.mjs",
     "ExtensionSpaces.sys.mjs",
     "ExtensionToolbarButtons.sys.mjs",
     "ExtensionUtilities.sys.mjs",

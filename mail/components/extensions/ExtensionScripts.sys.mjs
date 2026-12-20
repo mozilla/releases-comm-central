@@ -2,9 +2,15 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this file,
  * You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-"use strict";
+/**
+ * Shared implementation of the composeScripts and messageDisplayScripts APIs
+ * in the main process.
+ */
 
-var { getUniqueId } = ExtensionUtils;
+import { ExtensionSupport } from "resource:///modules/ExtensionSupport.sys.mjs";
+import { ExtensionUtils } from "resource://gre/modules/ExtensionUtils.sys.mjs";
+
+var { ExtensionError, getUniqueId } = ExtensionUtils;
 
 const scripts = new Set();
 
@@ -70,10 +76,10 @@ ExtensionSupport.registerWindowListener("ext-messageDisplayScripts", {
  *        has registered the script.
  * @param {RegisteredScriptOptions} details
  *        The options object related to the registered script
- *        (which has the properties described in the extensionScripts.json
- *        JSON API schema file).
+ *        (which has the properties described in the composeScripts.json and
+ *        messageDisplayScripts.json JSON API schema files).
  */
-class ExtensionScriptParent {
+export class ExtensionScriptParent {
   /**
    * @param {"compose"|"messageDisplay"} type - Type of script.
    * @param {object} contextOrExtension - Either a ProxyContextParent (for
@@ -176,86 +182,89 @@ class ExtensionScriptParent {
   }
 }
 
-this.extensionScripts = class extends ExtensionAPI {
-  onManifestEntry(entryName) {
-    const scriptType =
-      entryName === "compose_scripts" ? "compose" : "messageDisplay";
-    const entries = this.extension.manifest[entryName];
-    if (!entries) {
-      return;
-    }
-    if (!this._manifestScripts) {
-      this._manifestScripts = [];
-      // Use callOnClose on the extension to ensure scripts are removed from
-      // the scripts Set before the extension policy is destroyed, preventing
-      // injection attempts into a torn-down extension.
-      this.extension.callOnClose({
-        close: () => {
-          for (const script of this._manifestScripts) {
-            scripts.delete(script);
-          }
-          this._manifestScripts = null;
-        },
-      });
-    }
-    for (const entry of entries) {
-      // Manifest entries use ExtensionURL (strings), but _convertOptions
-      // expects { file, code } objects.
-      const details = {
-        js: (entry.js || []).map(file => ({ file })),
-        css: (entry.css || []).map(file => ({ file })),
-        runAt: entry.run_at || "document_idle",
-      };
-      const script = new ExtensionScriptParent(
-        scriptType,
-        this.extension,
-        details
-      );
-      this._manifestScripts.push(script);
-    }
+/**
+ * Creates the scripts defined in a manifest entry (compose_scripts or
+ * message_display_scripts) and removes them again, when the extension is
+ * closed.
+ *
+ * @param {Extension} extension
+ * @param {"compose"|"messageDisplay"} type - Type of the scripts.
+ * @param {object[]} entries - The manifest entries.
+ */
+export function addManifestScripts(extension, type, entries) {
+  if (!entries) {
+    return;
   }
-
-  getAPI(context) {
-    // Map of the script registered from the extension context.
-    //
-    // Map<scriptId -> ExtensionScriptParent>
-    const parentScriptsMap = new Map();
-
-    // Unregister all the scriptId related to a context when it is closed.
-    context.callOnClose({
-      close() {
-        for (const script of parentScriptsMap.values()) {
-          script.destroy();
-        }
-        parentScriptsMap.clear();
-      },
-    });
-
-    return {
-      extensionScripts: {
-        async register(type, details) {
-          const script = new ExtensionScriptParent(type, context, details);
-          const { scriptId } = script;
-          parentScriptsMap.set(scriptId, script);
-          return scriptId;
-        },
-
-        // This method is not available to the extension code, the extension code
-        // doesn't have access to the internally used scriptId, on the contrary
-        // the extension code will call script.unregister on the script API object
-        // that is resolved from the register API method returned promise.
-        async unregister(scriptId) {
-          const script = parentScriptsMap.get(scriptId);
-          if (!script) {
-            console.error(new ExtensionError(`No such script ID: ${scriptId}`));
-
-            return;
-          }
-
-          parentScriptsMap.delete(scriptId);
-          script.destroy();
-        },
-      },
+  const manifestScripts = [];
+  // Use callOnClose on the extension to ensure scripts are removed from
+  // the scripts Set before the extension policy is destroyed, preventing
+  // injection attempts into a torn-down extension.
+  extension.callOnClose({
+    close: () => {
+      for (const script of manifestScripts) {
+        scripts.delete(script);
+      }
+      manifestScripts.length = 0;
+    },
+  });
+  for (const entry of entries) {
+    // Manifest entries use ExtensionURL (strings), but _convertOptions
+    // expects { file, code } objects.
+    const details = {
+      js: (entry.js || []).map(file => ({ file })),
+      css: (entry.css || []).map(file => ({ file })),
+      runAt: entry.run_at || "document_idle",
     };
+    manifestScripts.push(new ExtensionScriptParent(type, extension, details));
   }
-};
+}
+
+/**
+ * Creates the internal parent API used by the child process to register and
+ * unregister scripts of the given type.
+ *
+ * @param {ProxyContextParent} context
+ * @param {"compose"|"messageDisplay"} type - Type of the scripts.
+ * @returns {{register: Function, unregister: Function}}
+ */
+export function createScriptRegistry(context, type) {
+  // Map of the script registered from the extension context.
+  //
+  // Map<scriptId -> ExtensionScriptParent>
+  const parentScriptsMap = new Map();
+
+  // Unregister all the scriptId related to a context when it is closed.
+  context.callOnClose({
+    close() {
+      for (const script of parentScriptsMap.values()) {
+        script.destroy();
+      }
+      parentScriptsMap.clear();
+    },
+  });
+
+  return {
+    async register(details) {
+      const script = new ExtensionScriptParent(type, context, details);
+      const { scriptId } = script;
+      parentScriptsMap.set(scriptId, script);
+      return scriptId;
+    },
+
+    // This method is not available to the extension code, the extension code
+    // doesn't have access to the internally used scriptId, on the contrary
+    // the extension code will call script.unregister on the script API object
+    // that is resolved from the register API method returned promise.
+    async unregister(scriptId) {
+      const script = parentScriptsMap.get(scriptId);
+      if (!script) {
+        console.error(new ExtensionError(`No such script ID: ${scriptId}`));
+
+        return;
+      }
+
+      parentScriptsMap.delete(scriptId);
+      script.destroy();
+    },
+  };
+}

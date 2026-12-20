@@ -5,10 +5,15 @@
 "use strict";
 
 extensions.registerModules({
-  extensionScripts: {
-    url: "chrome://messenger/content/child/ext-extensionScripts.js",
+  composeScripts: {
+    url: "chrome://messenger/content/child/ext-composeScripts.js",
     scopes: ["addon_child"],
-    paths: [["composeScripts"], ["messageDisplayScripts"]],
+    paths: [["composeScripts"]],
+  },
+  messageDisplayScripts: {
+    url: "chrome://messenger/content/child/ext-messageDisplayScripts.js",
+    scopes: ["addon_child"],
+    paths: [["messageDisplayScripts"]],
   },
   identity: {
     url: "chrome://extensions/content/child/ext-identity.js",

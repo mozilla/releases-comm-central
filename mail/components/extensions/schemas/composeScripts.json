@@ -1,0 +1,100 @@
+// This Source Code Form is subject to the terms of the Mozilla Public
+// License, v. 2.0. If a copy of the MPL was not distributed with this
+// file, you can obtain one at http://mozilla.org/MPL/2.0/.
+[
+  {
+    "namespace": "manifest",
+    "types": [
+      {
+        "id": "ComposeScript",
+        "type": "object",
+        "description": "A script and/or CSS to inject into compose windows via the manifest.",
+        "properties": {
+          "js": {
+            "type": "array",
+            "optional": true,
+            "description": "The list of JavaScript files to inject.",
+            "items": { "$ref": "ExtensionURL" }
+          },
+          "css": {
+            "type": "array",
+            "optional": true,
+            "description": "The list of CSS files to inject.",
+            "items": { "$ref": "ExtensionURL" }
+          }
+        },
+        "additionalProperties": { "$ref": "UnrecognizedProperty" }
+      },
+      {
+        "$extend": "WebExtensionManifest",
+        "properties": {
+          "compose_scripts": {
+            "type": "array",
+            "optional": true,
+            "description": "Scripts and CSS to inject into compose windows.",
+            "items": { "$ref": "ComposeScript" }
+          }
+        }
+      }
+    ]
+  },
+  {
+    "namespace": "composeScripts",
+    "description": "The composeScripts API allows to register and unregister scripts for the message compose window.",
+    "permissions": ["compose"],
+    "max_manifest_version": 2,
+    "types": [
+      {
+        "id": "RegisteredComposeScriptOptions",
+        "type": "object",
+        "description": "Details of a compose script registered programmatically.",
+        "properties": {
+          "css": {
+            "type": "array",
+            "optional": true,
+            "description": "The list of CSS files to inject.",
+            "items": {
+              "$ref": "extensionTypes.ExtensionFileOrCode"
+            }
+          },
+          "js": {
+            "type": "array",
+            "optional": true,
+            "description": "The list of JavaScript files to inject.",
+            "items": {
+              "$ref": "extensionTypes.ExtensionFileOrCode"
+            }
+          }
+        }
+      },
+      {
+        "id": "RegisteredComposeScript",
+        "type": "object",
+        "description": "An object that represents a compose script registered programmatically.",
+        "functions": [
+          {
+            "name": "unregister",
+            "type": "function",
+            "description": "Unregister a compose script registered programmatically.",
+            "async": true,
+            "parameters": []
+          }
+        ]
+      }
+    ],
+    "functions": [
+      {
+        "name": "register",
+        "type": "function",
+        "description": "Register a compose script programmatically.",
+        "async": true,
+        "parameters": [
+          {
+            "name": "composeScriptOptions",
+            "$ref": "RegisteredComposeScriptOptions"
+          }
+        ]
+      }
+    ]
+  }
+]
