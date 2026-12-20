@@ -554,8 +554,6 @@ add_task(async function test_scrollingCheckboxes() {
       pref: "general.smoothScroll",
     }
   );
-
-  ({ prefsWindow, prefsDocument } = await openNewPrefsTab("paneAppearance"));
 });
 
 add_task(async function test_alwaysShowScrollbarsCheckbox() {
@@ -566,6 +564,24 @@ add_task(async function test_alwaysShowScrollbarsCheckbox() {
     prefValues: [true, false],
   });
 }).skip(!AppConstants.MOZ_WIDGET_GTK);
+
+add_task(async function test_graphicsAccelerationCheckbox() {
+  await closePrefsTab();
+
+  await SpecialPowers.pushPrefEnv({
+    set: [["preferences.force-disable.check.once.policy", true]],
+  });
+
+  try {
+    await testCheckboxes("paneAppearance", "performanceAndMotionGroup", {
+      checkboxID: "allowHWAccel",
+      pref: "layers.acceleration.disabled",
+      prefValues: [true, false],
+    });
+  } finally {
+    await SpecialPowers.popPrefEnv();
+  }
+});
 
 add_task(async function test_darkModeCheckboxes() {
   // Checkbox test wants no open prefs tab.
@@ -583,6 +599,4 @@ add_task(async function test_darkModeCheckboxes() {
       pref: "mail.dark-reader.show-toggle",
     }
   );
-
-  ({ prefsWindow, prefsDocument } = await openNewPrefsTab("paneAppearance"));
 });

@@ -128,6 +128,15 @@
 #endif
   </html:fieldset>
 
+  <html:fieldset id="performanceAndMotionGroup" data-category="paneAppearance">
+    <html:legend data-l10n-id="performance-and-motion-legend"></html:legend>
+    <hbox>
+      <checkbox id="allowHWAccel"
+                preference="layers.acceleration.disabled"
+                data-l10n-id="appearance-allow-graphics-accel" />
+    </hbox>
+  </html:fieldset>
+
 #ifdef NIGHTLY_BUILD
   <html:div
     class="settings-callout"

@@ -107,7 +107,6 @@ Preferences.addAll([
   { id: "browser.cache.disk.capacity", type: "int" },
   { id: "browser.cache.disk.smart_size.enabled", inverted: true, type: "bool" },
   { id: "privacy.clearOnShutdown.cache", type: "bool" },
-  { id: "layers.acceleration.disabled", type: "bool", inverted: true },
   { id: "layout.css.always_underline_links", type: "bool" },
   { id: "searchintegration.enable", type: "bool" },
   { id: "mail.folder_widget.recent_sort_order", type: "int" },
@@ -1475,18 +1474,6 @@ var gGeneralPane = {
     Services.prefs.setCharPref("mail.serverDefaultStoreContractID", storeID);
   },
 
-  /**
-   * When the user toggles the layers.acceleration.disabled pref,
-   * sync its new value to the gfx.direct2d.disabled pref too.
-   * Note that layers.acceleration.disabled is inverted.
-   */
-  updateHardwareAcceleration() {
-    if (AppConstants.platform == "win") {
-      const preference = Preferences.get("layers.acceleration.disabled");
-      Services.prefs.setBoolPref("gfx.direct2d.disabled", !preference.value);
-    }
-  },
-
   _minUpdatePrefDisableTime: 1000,
   /**
    * Selects the correct item in the update radio group
@@ -2847,10 +2834,6 @@ Preferences.get("mailnews.mark_message_read.delay").on(
 Preferences.get("mail.prompt_purge_threshold").on(
   "change",
   gGeneralPane.updateCompactOptions
-);
-Preferences.get("layers.acceleration.disabled").on(
-  "change",
-  gGeneralPane.updateHardwareAcceleration
 );
 if (AppConstants.platform == "win") {
   Preferences.get("mail.closeToTray").on(

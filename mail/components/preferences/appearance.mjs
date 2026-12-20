@@ -25,6 +25,7 @@ Preferences.addAll([
   { id: "general.smoothScroll", type: "bool" },
   { id: "widget.gtk.overlay-scrollbars.enabled", type: "bool", inverted: true },
   { id: "mail.threadpane.table.horizontal_scroll", type: "bool" },
+  { id: "layers.acceleration.disabled", type: "bool", inverted: true },
 ]);
 
 ChromeUtils.defineLazyGetter(lazy, "notification", () => {

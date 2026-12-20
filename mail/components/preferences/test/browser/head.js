@@ -101,9 +101,10 @@ async function closePrefsTab() {
 }
 
 /**
- * Tests a checkbox sets the preference is set in the right state when the preferences tab opens,
- * that the preference it relates to is set properly, and any UI elements that should be disabled
- * by it are disabled.
+ * Checks that each checkbox reflects its preference when the tab opens.
+ * Checks that toggling the checkbox updates its preference and related controls.
+ *
+ * Closes the preferences tab and restores the preferences after each pass.
  *
  * Each of the tests arguments is an object describing a test, containing:
  *   checkboxID - the ID of the checkbox to test
@@ -119,102 +120,104 @@ async function testCheckboxes(paneID, scrollPaneTo, ...tests) {
   for (const initiallyChecked of [true, false]) {
     info(`Opening ${paneID} with prefs set to ${initiallyChecked}`);
 
-    for (const test of tests) {
+    const prefsToSet = tests.map(test => {
       let wantedValue = initiallyChecked;
       if (test.prefValues) {
         wantedValue = wantedValue ? test.prefValues[1] : test.prefValues[0];
       }
-      await SpecialPowers.pushPrefEnv({
-        set: [[test.pref, wantedValue]],
-      });
-    }
+      return [test.pref, wantedValue];
+    });
+    // eslint-disable-next-line no-unused-vars
+    await using _prefs = await SpecialPowers.prefEnv({ set: prefsToSet });
 
-    const { prefsDocument, prefsWindow } = await openNewPrefsTab(
-      paneID,
-      scrollPaneTo
-    );
-
-    const testUIState = function (test, checked) {
-      let wantedValue = checked;
-      if (test.prefValues) {
-        wantedValue = wantedValue ? test.prefValues[1] : test.prefValues[0];
-      }
-      const checkbox = prefsDocument.getElementById(test.checkboxID);
-      is(
-        checkbox.checked,
-        checked,
-        wantedValue,
-        `Checkbox #${test.checkboxID} should ` +
-          (checked ? "be" : "") +
-          " checked"
+    try {
+      const { prefsDocument, prefsWindow } = await openNewPrefsTab(
+        paneID,
+        scrollPaneTo
       );
-      if (typeof wantedValue == "number") {
-        is(
-          Services.prefs.getIntPref(test.pref, -999),
-          wantedValue,
-          `Pref ${test.pref} should be ${wantedValue}`
-        );
-      } else {
-        is(
-          Services.prefs.getBoolPref(test.pref),
-          wantedValue,
-          `Pref ${test.pref} should be ${wantedValue}`
-        );
-      }
 
-      if (test.enabledElements) {
-        let disabled = checked;
-        if (test.enabledInverted) {
-          disabled = !disabled;
+      const testUIState = function (test, checked) {
+        let wantedValue = checked;
+        if (test.prefValues) {
+          wantedValue = wantedValue ? test.prefValues[1] : test.prefValues[0];
         }
-        for (const selector of test.enabledElements) {
-          const elements = prefsDocument.querySelectorAll(selector);
-          Assert.greaterOrEqual(
-            elements.length,
-            1,
-            `At least one element matched '${selector}'`
+        const checkbox = prefsDocument.getElementById(test.checkboxID);
+        is(
+          checkbox.checked,
+          checked,
+          wantedValue,
+          `Checkbox #${test.checkboxID} should ` +
+            (checked ? "be" : "") +
+            " checked"
+        );
+        if (typeof wantedValue == "number") {
+          is(
+            Services.prefs.getIntPref(test.pref, -999),
+            wantedValue,
+            `Pref ${test.pref} should be ${wantedValue}`
           );
-          for (const element of elements) {
-            is(
-              element.disabled,
-              !disabled,
-              "Element " + (disabled ? "isn't" : "is") + " disabled"
+        } else {
+          is(
+            Services.prefs.getBoolPref(test.pref),
+            wantedValue,
+            `Pref ${test.pref} should be ${wantedValue}`
+          );
+        }
+
+        if (test.enabledElements) {
+          let disabled = checked;
+          if (test.enabledInverted) {
+            disabled = !disabled;
+          }
+          for (const selector of test.enabledElements) {
+            const elements = prefsDocument.querySelectorAll(selector);
+            Assert.greaterOrEqual(
+              elements.length,
+              1,
+              `At least one element matched '${selector}'`
             );
+            for (const element of elements) {
+              is(
+                element.disabled,
+                !disabled,
+                "Element " + (disabled ? "isn't" : "is") + " disabled"
+              );
+            }
           }
         }
+      };
+
+      const testUnaffected = function (ids, states) {
+        ids.forEach((sel, index) => {
+          const isOk =
+            prefsDocument.querySelector(sel).disabled === states[index];
+          is(isOk, true, `Element "${sel}" is unaffected`);
+        });
+      };
+
+      for (const test of tests) {
+        info(`Checking ${test.checkboxID}`);
+
+        const unaffectedSelectors = test.unaffectedElements || [];
+        const unaffectedStates = unaffectedSelectors.map(
+          sel => prefsDocument.querySelector(sel).disabled
+        );
+
+        const checkbox = prefsDocument.getElementById(test.checkboxID);
+        checkbox.scrollIntoView({ block: "end", behavior: "instant" });
+        testUIState(test, initiallyChecked);
+
+        EventUtils.synthesizeMouseAtCenter(checkbox, {}, prefsWindow);
+        testUIState(test, !initiallyChecked);
+        testUnaffected(unaffectedSelectors, unaffectedStates);
+
+        EventUtils.synthesizeMouseAtCenter(checkbox, {}, prefsWindow);
+        testUIState(test, initiallyChecked);
+        testUnaffected(unaffectedSelectors, unaffectedStates);
       }
-    };
-
-    const testUnaffected = function (ids, states) {
-      ids.forEach((sel, index) => {
-        const isOk =
-          prefsDocument.querySelector(sel).disabled === states[index];
-        is(isOk, true, `Element "${sel}" is unaffected`);
-      });
-    };
-
-    for (const test of tests) {
-      info(`Checking ${test.checkboxID}`);
-
-      const unaffectedSelectors = test.unaffectedElements || [];
-      const unaffectedStates = unaffectedSelectors.map(
-        sel => prefsDocument.querySelector(sel).disabled
-      );
-
-      const checkbox = prefsDocument.getElementById(test.checkboxID);
-      checkbox.scrollIntoView({ block: "end", behavior: "instant" });
-      testUIState(test, initiallyChecked);
-
-      EventUtils.synthesizeMouseAtCenter(checkbox, {}, prefsWindow);
-      testUIState(test, !initiallyChecked);
-      testUnaffected(unaffectedSelectors, unaffectedStates);
-
-      EventUtils.synthesizeMouseAtCenter(checkbox, {}, prefsWindow);
-      testUIState(test, initiallyChecked);
-      testUnaffected(unaffectedSelectors, unaffectedStates);
+    } finally {
+      await closePrefsTab();
     }
-
-    await closePrefsTab();
   }
 }
 

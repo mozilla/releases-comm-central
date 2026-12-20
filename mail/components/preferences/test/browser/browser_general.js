@@ -54,19 +54,10 @@ add_task(async () => {
 });
 
 add_task(async () => {
-  await testCheckboxes(
-    "paneGeneral",
-    "enableGloda",
-    {
-      checkboxID: "enableGloda",
-      pref: "mailnews.database.global.indexer.enabled",
-    },
-    {
-      checkboxID: "allowHWAccel",
-      pref: "layers.acceleration.disabled",
-      prefValues: [true, false],
-    }
-  );
+  await testCheckboxes("paneGeneral", "enableGloda", {
+    checkboxID: "enableGloda",
+    pref: "mailnews.database.global.indexer.enabled",
+  });
 });
 
 add_task(async () => {

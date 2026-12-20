@@ -68,7 +68,7 @@ general-updates-header = Updates
 
 general-network-and-storage-header = Network and storage
 
-general-search-performance-label = Search & performance
+general-search-label = Search
 
 compose-writing-emails-header = Writing emails
 
@@ -294,9 +294,11 @@ date-time-regional-locale =
 
 display-language-legend = Display language
 
-allow-graphics-accel =
+performance-and-motion-legend = Performance and motion
+
+appearance-allow-graphics-accel =
     .label = Use graphics acceleration for smoother scrolling and performance
-    .accesskey = h
+    .accesskey = f
 
 storage-format-label =
     .value = Storage format for new accounts:
