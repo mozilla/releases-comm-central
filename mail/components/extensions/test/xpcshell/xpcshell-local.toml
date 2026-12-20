@@ -65,3 +65,9 @@ prefs = ["dom.security.https_first=false"]
 
 ["test_ext_oauth_provider.js"]
 tags = ["oauth"]
+
+["test_ext_schemas_conventions.js"]
+support-files = [
+  "../../annotations/**",
+  "../../schemas/**",
+]
