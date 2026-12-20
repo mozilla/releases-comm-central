@@ -56,21 +56,6 @@ add_task(async () => {
 add_task(async () => {
   await testCheckboxes(
     "paneGeneral",
-    "scrollingGroup",
-    {
-      checkboxID: "useAutoScroll",
-      pref: "general.autoScroll",
-    },
-    {
-      checkboxID: "useSmoothScrolling",
-      pref: "general.smoothScroll",
-    }
-  );
-});
-
-add_task(async () => {
-  await testCheckboxes(
-    "paneGeneral",
     "enableGloda",
     {
       checkboxID: "enableGloda",

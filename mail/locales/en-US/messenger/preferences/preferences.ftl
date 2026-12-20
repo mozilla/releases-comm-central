@@ -311,9 +311,13 @@ scrolling-legend = Scrolling
 enable-autoscroll-label =
     .label = Enable auto-scrolling
     .accesskey = g
-smooth-scrolling-label =
+enable-autoscroll-description = Middle-click, then move the pointer to scroll. The farther the pointer moves, the faster it scrolls. Click again or press Esc to stop.
+
+appearance-smooth-scrolling-label =
     .label = Use smooth scrolling
-    .accesskey = m
+    .accesskey = U
+smooth-scrolling-description = Scrolls seamlessly, instead of moving in sudden stops
+
 browsing-gtk-use-non-overlay-scrollbars =
     .label = Always show scrollbars
     .accesskey = c

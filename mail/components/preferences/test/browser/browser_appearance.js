@@ -537,9 +537,35 @@ add_task(async function test_layoutCheckboxes() {
       pref: "mail.tabs.autoHide",
     }
   );
+});
+
+add_task(async function test_scrollingCheckboxes() {
+  await closePrefsTab();
+
+  await testCheckboxes(
+    "paneAppearance",
+    "scrollingGroup",
+    {
+      checkboxID: "useAutoScroll",
+      pref: "general.autoScroll",
+    },
+    {
+      checkboxID: "useSmoothScrolling",
+      pref: "general.smoothScroll",
+    }
+  );
 
   ({ prefsWindow, prefsDocument } = await openNewPrefsTab("paneAppearance"));
 });
+
+add_task(async function test_alwaysShowScrollbarsCheckbox() {
+  await closePrefsTab();
+  await testCheckboxes("paneAppearance", "scrollingGroup", {
+    checkboxID: "useOverlayScrollbars",
+    pref: "widget.gtk.overlay-scrollbars.enabled",
+    prefValues: [true, false],
+  });
+}).skip(!AppConstants.MOZ_WIDGET_GTK);
 
 add_task(async function test_darkModeCheckboxes() {
   // Checkbox test wants no open prefs tab.

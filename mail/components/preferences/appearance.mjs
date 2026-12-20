@@ -21,6 +21,9 @@ Preferences.addAll([
   { id: "mailnews.default_sort_order", type: "int" },
   { id: "mail.tabs.drawInTitlebar", type: "bool" },
   { id: "mail.tabs.autoHide", type: "bool" },
+  { id: "general.autoScroll", type: "bool" },
+  { id: "general.smoothScroll", type: "bool" },
+  { id: "widget.gtk.overlay-scrollbars.enabled", type: "bool", inverted: true },
   { id: "mail.threadpane.table.horizontal_scroll", type: "bool" },
 ]);
 

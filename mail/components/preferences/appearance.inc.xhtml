@@ -84,6 +84,50 @@
     </hbox>
   </html:fieldset>
 
+  <html:fieldset id="scrollingGroup" data-category="paneAppearance">
+    <html:legend data-l10n-id="scrolling-legend"></html:legend>
+    <hbox>
+      <vbox>
+        <checkbox
+          id="useAutoScroll"
+          aria-describedby="useAutoScrollDescription"
+          data-l10n-id="enable-autoscroll-label"
+          preference="general.autoScroll"
+        />
+        <description
+          id="useAutoScrollDescription"
+          class="indent tip-caption"
+          data-l10n-id="enable-autoscroll-description"
+        />
+      </vbox>
+    </hbox>
+    <hbox>
+      <vbox>
+        <checkbox
+          id="useSmoothScrolling"
+          aria-describedby="useSmoothScrollingDescription"
+          data-l10n-id="appearance-smooth-scrolling-label"
+          preference="general.smoothScroll"
+        />
+        <description
+          id="useSmoothScrollingDescription"
+          class="indent tip-caption"
+          data-l10n-id="smooth-scrolling-description"
+        />
+      </vbox>
+    </hbox>
+#ifdef MOZ_WIDGET_GTK
+    <hbox>
+      <checkbox
+        id="useOverlayScrollbars"
+        data-l10n-id="browsing-gtk-use-non-overlay-scrollbars"
+        preference="widget.gtk.overlay-scrollbars.enabled"
+      />
+      <spacer flex="1"/>
+    </hbox>
+#endif
+  </html:fieldset>
+
 #ifdef NIGHTLY_BUILD
   <html:div
     class="settings-callout"
