@@ -104,23 +104,36 @@ export var isupportBase = {
 
       // By default, use rfc1459 type case mapping.
       const value = aMessage.isupport.useDefault
-        ? "rfc1493"
+        ? "rfc1459"
         : aMessage.isupport.value;
 
       // Set the normalize function of the account to use the proper case
       // mapping.
-      if (value == "ascii") {
-        // The ASCII characters 97 to 122 (decimal) are the lower-case
-        // characters of ASCII 65 to 90 (decimal).
-        this.normalizeExpression = generateNormalize(65, 90);
-      } else if (value == "rfc1493") {
-        // The ASCII characters 97 to 126 (decimal) are the lower-case
-        // characters of ASCII 65 to 94 (decimal).
-        this.normalizeExpression = generateNormalize(65, 94);
-      } else if (value == "strict-rfc1459") {
-        // The ASCII characters 97 to 125 (decimal) are the lower-case
-        // characters of ASCII 65 to 93 (decimal).
-        this.normalizeExpression = generateNormalize(65, 93);
+      switch (value) {
+        case "ascii":
+          // The ASCII characters a to z are the lower-case characters of ASCII
+          // A - Z.
+          this.normalizeExpression = generateNormalize(65, 90);
+          break;
+        case "rfc1459":
+          // The ASCII characters a to z, {, }, |, ~ are the lower-case
+          // characters of ASCII A to Z, [, ], \, ^.
+          this.normalizeExpression = generateNormalize(65, 94);
+          break;
+        // Different sources cite strict- vs. -strict, but they're the same.
+        case "strict-rfc1459":
+        case "rfc1459-strict":
+          // The ASCII characters a to z, {, }, | are the lower-case
+          // characters of ASCII A to Z, [, ], \.
+          this.normalizeExpression = generateNormalize(65, 93);
+          break;
+        // Other partially-specified values are rfc3454, rfc7613, rfc7700,
+        // rfc8265, rfc8266 which handle Unicode.
+        // Other seen values are hu_HU.iso88592, ko_KR.utf8, and utf8.
+        default:
+          this.WARN("Unexpected ISUPPORT casemapping: " + value);
+          // Falling back to a more limited set should be safe. Equivalent to "ascii"".
+          this.normalizeExpression = generateNormalize(65, 90);
       }
       return true;
     },

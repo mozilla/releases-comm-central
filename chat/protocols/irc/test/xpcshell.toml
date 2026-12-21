@@ -16,6 +16,8 @@
 
 ["test_ircCommands.js"]
 
+["test_ircISUPPORT.js"]
+
 ["test_ircMessage.js"]
 
 ["test_ircNonStandard.js"]
