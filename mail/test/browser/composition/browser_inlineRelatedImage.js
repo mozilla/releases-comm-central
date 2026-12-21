@@ -24,7 +24,6 @@ const {
   get_special_folder,
   press_delete,
   select_click_row,
-  wait_for_blank_content_pane,
 } = ChromeUtils.importESModule(
   "resource://testing-common/mail/FolderDisplayHelpers.sys.mjs"
 );
@@ -124,7 +123,10 @@ add_task(async function test_pasted_image_reconstruction() {
   await close_compose_window(win);
   await be_in_folder(draftsFolder);
   // The checker can land on the card layout inside the selectable row.
-  AccessibilityUtils.setEnv({ mustHaveAccessibleRule: false });
+  AccessibilityUtils.setEnv({
+    mustHaveAccessibleRule: false,
+    focusableRule: false,
+  });
   const draft = await select_click_row(0);
   AccessibilityUtils.resetEnv();
   await assert_selected_and_displayed(window, draft);
@@ -277,10 +279,9 @@ add_task(async function test_imap_image_reconstruction() {
   registerCleanupFunction(async () => {
     // Clear the displayed IMAP URI while its account still exists.
     await be_in_folder(draftsFolder);
-    await wait_for_blank_content_pane();
-    Assert.equal(
-      get_about_message().getMessagePaneBrowser().currentURI.spec,
-      "about:blank",
+    const browser = get_about_message().getMessagePaneBrowser();
+    await TestUtils.waitForCondition(
+      () => browser.currentURI?.spec == "about:blank",
       "The IMAP message should be cleared before removing its account"
     );
     account.incomingServer.closeCachedConnections();
@@ -291,7 +292,10 @@ add_task(async function test_imap_image_reconstruction() {
   );
   await server.addMessages(inbox, [], true);
   await be_in_folder(inbox);
-  AccessibilityUtils.setEnv({ mustHaveAccessibleRule: false });
+  AccessibilityUtils.setEnv({
+    mustHaveAccessibleRule: false,
+    focusableRule: false,
+  });
   const message = await select_click_row(0);
   AccessibilityUtils.resetEnv();
   await assert_selected_and_displayed(window, message);
