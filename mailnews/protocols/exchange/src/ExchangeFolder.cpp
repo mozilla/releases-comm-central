@@ -1495,8 +1495,16 @@ nsresult ExchangeFolder::SyncMessages(nsIUrlListener* urlListener) {
       }
 
       // Tell the AutoSyncState about the newly-added messages,
-      // to queue them for potential offline download.
-      self->AutoSyncState()->OnNewHeaderFetchCompleted(newKeys);
+      // to queue them for potential offline download. Filters that need the
+      // body wait for that download, even if autosync is disabled.
+      bool autoSyncOfflineStores = false;
+      nsCOMPtr<nsIMsgIncomingServer> server;
+      if (NS_SUCCEEDED(self->GetServer(getter_AddRefs(server)))) {
+        server->GetAutoSyncOfflineStores(&autoSyncOfflineStores);
+      }
+      if (autoSyncOfflineStores || incomingFiltersRequireBody) {
+        self->AutoSyncState()->OnNewHeaderFetchCompleted(newKeys);
+      }
     }
 
     self->NotifyFolderEvent(kFolderLoaded);
