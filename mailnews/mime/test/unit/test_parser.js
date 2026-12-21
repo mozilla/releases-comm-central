@@ -322,3 +322,35 @@ add_task(async function testit() {
     test_header(test[0], test[1], test[2]);
   }
 });
+
+add_task(function testExtractHeaders() {
+  const headers = MimeParser.extractHeaders(
+    "Subject: outer\r\nContent-Type: multipart/mixed; boundary=X\r\n\r\n" +
+      "--X\r\nContent-Type: message/rfc822\r\n\r\nSubject: inner\r\n\r\n" +
+      "body\r\n--X--\r\n"
+  );
+  Assert.equal(
+    headers.get("subject"),
+    "outer",
+    "Subject should be the top one"
+  );
+  Assert.equal(
+    headers.contentType.type,
+    "multipart/mixed",
+    "Content-Type should be the top one"
+  );
+  Assert.equal(
+    MimeParser.extractHeaders("Subject: lf\n\nSubject: body\n").get("subject"),
+    "lf",
+    "headers should end at an empty line with LF line breaks"
+  );
+  Assert.equal(
+    MimeParser.extractHeaders("Subject: no body\r\n").get("subject"),
+    "no body",
+    "headers without a body should be extracted"
+  );
+  Assert.ok(
+    !MimeParser.extractHeaders("\r\nSubject: body\r\n").has("subject"),
+    "a message starting with an empty line should have no headers"
+  );
+});

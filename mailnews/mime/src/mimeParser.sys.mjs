@@ -183,8 +183,13 @@ export var MimeParser = {
    * @param {string} input - A string of text to parse.
    */
   extractHeaders(input) {
+    // Parse only the headers, the way jsmime finds their end.
+    const end = /^\r?\n|(\r?\n)\1/.exec(input);
     var emitter = Object.create(ExtractHeadersEmitter);
-    MimeParser.parseSync(input, emitter, { pruneat: "", bodyformat: "none" });
+    MimeParser.parseSync(end ? input.slice(0, end.index) : input, emitter, {
+      pruneat: "",
+      bodyformat: "none",
+    });
     return emitter.headers;
   },
 
