@@ -27,6 +27,9 @@ const BODY_LINE =
 const BODY_LINES = 1200; // ~70 KB.
 
 const SUBJECTS = [
+  // Selected during setup, so that no test loads a message that was already
+  // fetched.
+  "setup",
   "null-consumer",
   "own-pane",
   "other-pane",
@@ -115,6 +118,10 @@ add_setup(async function () {
       ["mailnews.mark_message_read.auto", true],
       ["mailnews.mark_message_read.delay", false],
       ["mail.server.default.fetch_by_chunks", true],
+      // Autosync and completed display fetches would otherwise store the
+      // messages offline, and loading a stored message doesn't go to the
+      // server, so there is nothing to interrupt.
+      ["mail.server.default.offline_download", false],
       ["mail.imap.testing.chunk_size", CHUNK_SIZE],
     ],
   });
@@ -158,6 +165,7 @@ add_setup(async function () {
         ?.browsingContext?.isActive,
     "waiting for the message pane to become active"
   );
+  await messageLoadedIn(about3Pane.messageBrowser);
 
   messageService = MailServices.messageServiceFromURI("imap-message://");
 
