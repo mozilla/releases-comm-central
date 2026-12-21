@@ -2195,16 +2195,20 @@ const JsMIMEmimeparser = function () {
     // ending (RFC 5322 section 2.2).
     // 2. Eliminate empty packets.
 
-    // Add in previously saved data. That has no line break, so if the new data
-    // has none either, there's nothing to deliver yet. Don't search the saved
-    // data again then.
+    // Complete the previously saved data, which has no line break, with the
+    // first line of the new data. If the new data has no line break either,
+    // there's nothing to deliver yet. Deliver the completed line on its own,
+    // so that the new data isn't copied into one string with it.
     if (this._holdData) {
-      if (!buffer.includes("\n")) {
+      const lineEnd = buffer.indexOf("\n");
+      if (lineEnd == -1) {
         this._holdData += buffer;
         return;
       }
-      buffer = this._holdData + buffer;
+      const line = this._holdData + buffer.substring(0, lineEnd + 1);
       this._holdData = "";
+      this.deliverData(line);
+      buffer = buffer.substring(lineEnd + 1);
     }
 
     // Condition the input, so that we get the multiline-buffering mentioned in
@@ -2443,6 +2447,16 @@ const JsMIMEmimeparser = function () {
         this._callEmitter("deliverPartData", partNum, buffer);
       }
     } else if (this._state == SEND_TO_SUBPARSER) {
+      if (this._splitRegex && this._savedBuffer) {
+        // No boundary followed the line withheld from the subpart. Deliver it
+        // on its own, so that the data isn't copied into one string with it.
+        this._subparser._dispatchData(
+          this._subPartNum,
+          this._savedBuffer,
+          true
+        );
+        this._savedBuffer = "";
+      }
       buffer = this._applyDataConversion(buffer, "binarystring");
       if (buffer.length > 0) {
         this._subparser._dispatchData(this._subPartNum, buffer, true);
