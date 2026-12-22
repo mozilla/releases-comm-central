@@ -437,8 +437,8 @@ add_task(async function test_maxNotificationsPerDay() {
 
   notificationManager._MAX_MS_BETWEEN_NOTIFICATIONS = 100;
   NotificationManager._PER_TIME_UNIT = 1000 * 10;
-  notificationManager.updatedNotifications(notifications);
   const startTime = Date.now();
+  notificationManager.updatedNotifications(notifications);
 
   for (let i = 0; i <= 5; i++) {
     ({ detail: notification } = await newNotificationEvent);
@@ -472,9 +472,10 @@ add_task(async function test_maxNotificationsPerDay() {
   );
 
   Assert.ok(true, "Scheduled notification shown");
+  // Timers may fire slightly early, and Date.now() is truncated to whole ms.
   Assert.greaterOrEqual(
     Date.now(),
-    startTime + 1000 * 10,
+    startTime + 1000 * 10 - 10,
     "Message should not show early"
   );
 
