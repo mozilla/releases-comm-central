@@ -997,9 +997,7 @@ dependencies = [
  "serde_json",
  "thiserror 2.0.12",
  "uniffi",
- "url",
  "uuid",
- "viaduct",
 ]
 
 [[package]]
@@ -7905,6 +7903,7 @@ dependencies = [
  "wgpu-hal",
  "wgpu-types",
  "windows",
+ "xpcom",
 ]
 
 [[package]]
