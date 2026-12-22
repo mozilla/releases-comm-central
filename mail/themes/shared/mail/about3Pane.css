@@ -143,7 +143,7 @@ body {
   grid-area: threads;
   box-sizing: border-box;
   background-color: var(--color-surface-base);
-  min-block-size: 110px;
+  min-block-size: 12.5em; /* header bar, the column header and a few rows. */
   min-inline-size: 300px;
   display: flex;
   flex-direction: column;
