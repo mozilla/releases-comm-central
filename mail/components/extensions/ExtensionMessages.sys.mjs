@@ -1103,6 +1103,7 @@ export class MessageTracker extends EventEmitter {
     this._messages = new Map();
     this._messageIds = new Map();
     this._listenerCount = 0;
+    this._newMessagesListeners = new Set();
     this._pendingKeyChanges = new Map();
     this._dummyMessageHeaders = new Map();
     this._windowTracker = windowTracker;
@@ -1137,6 +1138,20 @@ export class MessageTracker extends EventEmitter {
         MailServices.mfn.msgsMoveCopyCompleted |
         MailServices.mfn.msgKeyChanged
     );
+  }
+
+  on(event, listener) {
+    if (event == "messages-received") {
+      this._newMessagesListeners.add(listener);
+    }
+    super.on(event, listener);
+  }
+
+  off(event, listener) {
+    if (event == "messages-received") {
+      this._newMessagesListeners.delete(listener);
+    }
+    super.off(event, listener);
   }
 
   /**
@@ -1526,21 +1541,31 @@ export class MessageTracker extends EventEmitter {
    * @param {nsIMsgDBHdr} msgHdr
    */
   msgAdded(msgHdr) {
+    // An IMAP copy/move operation may be waiting for a newly added header.
+    const hash = this._headerPromises.size
+      ? `folderURI: ${msgHdr.folder.URI}, headerMessageId: ${msgHdr.messageId}`
+      : null;
+    const headerPromise = hash && this._headerPromises.get(hash);
+    // If this is a new message, add it to the next messages-received event.
+    const reportAsNew =
+      this._newMessagesListeners.size &&
+      msgHdr.flags & Ci.nsMsgMessageFlags.New;
+    // Messages are added one by one, possibly many thousands of them while a
+    // folder is synchronised, so only copy the header if something uses it.
+    if (!headerPromise && !reportAsNew) {
+      return;
+    }
+
     // Do not add the cached header of the new message unnecessarily to the
     // message tracker. It will be added once it is actually used.
     const cachedHdr = new CachedMsgHeader(this, msgHdr, {
       addToMessageTracker: false,
     });
-    // An IMAP copy/move operation may be waiting for a newly added header.
-    const hash = `folderURI: ${cachedHdr.folder.URI}, headerMessageId: ${cachedHdr.messageId}`;
-
-    if (this._headerPromises.has(hash)) {
-      this._headerPromises.get(hash).resolve(cachedHdr);
+    if (headerPromise) {
+      headerPromise.resolve(cachedHdr);
       this._headerPromises.delete(hash);
     }
-
-    // If this is a new message, add it to the next messages-received event.
-    if (cachedHdr.flags & Ci.nsMsgMessageFlags.New) {
+    if (reportAsNew) {
       this.addPendingNewMessage(cachedHdr);
     }
   }
