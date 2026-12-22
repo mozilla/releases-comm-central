@@ -38,7 +38,7 @@ body {
   flex-direction: column;
 }
 
-#titlebar {
+:root:not([lwtheme]) #titlebar {
   background-color: var(--color-surface-lower);
 }
 
