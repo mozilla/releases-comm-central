@@ -70,18 +70,6 @@ support-files = [
 ]
 tags = ["contextmenu"]
 
-["browser_ext_menus_icons_action_menu.js"]
-support-files = ["data/content.html"]
-tags = ["contextmenu"]
-
-["browser_ext_menus_icons_message_list.js"]
-support-files = [
-  "data/content.html",
-  "data/redirect.sjs",
-  "data/tb-logo.png",
-]
-tags = ["contextmenu"]
-
 ["browser_ext_menus_context_message_panes.js"]
 support-files = [
   "data/content.html",
@@ -109,6 +97,18 @@ tags = ["contextmenu"]
 ["browser_ext_menus_getTargetElement.js"]
 support-files = [
   "data/content.html",
+]
+tags = ["contextmenu"]
+
+["browser_ext_menus_icons_action_menu.js"]
+support-files = ["data/content.html"]
+tags = ["contextmenu"]
+
+["browser_ext_menus_icons_message_list.js"]
+support-files = [
+  "data/content.html",
+  "data/icon.sjs",
+  "data/tb-logo.png",
 ]
 tags = ["contextmenu"]
 

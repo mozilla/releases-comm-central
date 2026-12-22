@@ -13,16 +13,13 @@ var { ExtensionParent } = ChromeUtils.importESModule(
 var { SelectionUtils } = ChromeUtils.importESModule(
   "resource://gre/modules/SelectionUtils.sys.mjs"
 );
-var { secureFetch } = ChromeUtils.importESModule(
-  "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs"
-);
 
 ChromeUtils.defineESModuleGetters(this, {
   assignAutoAccessKeys: "chrome://global/content/elements/auto-accesskey.mjs",
   ExtensionMenus: "resource://gre/modules/ExtensionMenus.sys.mjs",
 });
 
-XPCOMUtils.defineLazyGlobalGetters(this, ["FileReader"]);
+XPCOMUtils.defineLazyGlobalGetters(this, ["fetch", "FileReader"]);
 
 var { makeWidgetId } = ExtensionCommon;
 var { DefaultMap } = ExtensionUtils;
@@ -46,6 +43,11 @@ var gShownMenuItems = new DefaultMap(() => []);
 // A DefaultMap (keyed by extension) which keeps track of the
 // contexts with a subscribed onShown event listener.
 var gOnShownSubscribers = new DefaultMap(() => new Set());
+
+// Map[Extension -> Map[URL -> Promise<?string>]]
+// Remote menu icons currently being fetched, resolving to their data url, or
+// null if loading failed.
+var gPendingIconFetches = new DefaultMap(() => new Map());
 
 // If id is not specified for an item we use an integer.
 var gNextMenuItemID = 0;
@@ -704,12 +706,14 @@ function getContextViewType(contextData) {
  * Fetches a remote resource and returns a data: url.
  *
  * @param {string} url
- * @param {Extension} extension - The extension requesting the resource. It
- *   needs host permission for the url and all its redirects.
  * @returns {Promise<string>}
  */
-async function fetchDataUrl(url, extension) {
-  const blob = await secureFetch(url, extension);
+async function fetchDataUrl(url) {
+  const response = await fetch(url, { credentials: "omit" });
+  if (!response.ok) {
+    throw new Error(`HTTP status ${response.status}`);
+  }
+  const blob = await response.blob();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onerror = reject;
@@ -719,29 +723,28 @@ async function fetchDataUrl(url, extension) {
 }
 
 /**
- * Takes a menu API createProperties or updateProperties object and replaces any
- * remote icon urls with data urls.
+ * Returns the data url for a remote menu icon. Concurrent requests for the
+ * same url share a single fetch, repeated ones are left to the HTTP cache.
  *
- * @param {createProperties|updateProperties} properties
  * @param {Extension} extension
- * @see mail/components/extensions/schemas/menus.json
+ * @param {string} url
+ * @returns {Promise<?string>} The data url, or null if loading failed.
  */
-async function fetchRemoteIcons(properties, extension) {
-  if (!properties.icons) {
-    return;
+function getRemoteIconDataUrl(extension, url) {
+  const fetches = gPendingIconFetches.get(extension);
+  let promise = fetches.get(url);
+  if (!promise) {
+    promise = fetchDataUrl(url)
+      .catch(error => {
+        console.warn(
+          `Failed to load menu icon ${url} for ${extension.id}: ${error}`
+        );
+        return null;
+      })
+      .finally(() => fetches.delete(url));
+    fetches.set(url, promise);
   }
-  if (typeof properties.icons == "string") {
-    properties.icons = { 16: properties.icons };
-  }
-  const re = new RegExp("^https?://", "i");
-  for (const size in properties.icons) {
-    if (re.test(properties.icons[size])) {
-      properties.icons[size] = await fetchDataUrl(
-        properties.icons[size],
-        extension
-      );
-    }
-  }
+  return promise;
 }
 
 async function addMenuEventInfo(
@@ -877,6 +880,14 @@ async function addMenuEventInfo(
 }
 
 class MenuItem {
+  /**
+   * The remote icons currently being loaded, by size. Replaced when the icons
+   * change, so a superseded load is discarded.
+   *
+   * @type {?Record<string, string>}
+   */
+  #pendingRemoteIcons = null;
+
   constructor(extension, createProperties, isRoot = false) {
     this.extension = extension;
     this.children = [];
@@ -897,6 +908,11 @@ class MenuItem {
   }
 
   setProps(createProperties) {
+    if (createProperties.icons) {
+      createProperties = this.#takeRemoteIcons(createProperties);
+    } else if ("icons" in createProperties) {
+      this.#pendingRemoteIcons = null;
+    }
     ExtensionMenus.mergeMenuProperties(this, createProperties);
 
     if (createProperties.documentUrlPatterns != null) {
@@ -921,6 +937,74 @@ class MenuItem {
     if (createProperties.parentId && !createProperties.contexts) {
       this.contexts = this.parent.contexts;
     }
+  }
+
+  /**
+   * Remote icons are not loaded directly by the menu. Splits them off, to be
+   * loaded asynchronously and added once available.
+   *
+   * @param {object} createProperties - Not modified.
+   * @returns {object} The properties without remote icons, with the icons
+   *   always given by size.
+   */
+  #takeRemoteIcons(createProperties) {
+    const icons =
+      typeof createProperties.icons == "string"
+        ? { 16: createProperties.icons }
+        : createProperties.icons;
+    const localIcons = {};
+    const remoteIcons = {};
+    for (const [size, url] of Object.entries(icons)) {
+      if (/^https?:\/\//i.test(url)) {
+        remoteIcons[size] = url;
+      } else {
+        localIcons[size] = url;
+      }
+    }
+    const properties = { ...createProperties, icons };
+    if (!Object.keys(remoteIcons).length) {
+      this.#pendingRemoteIcons = null;
+      return properties;
+    }
+
+    if (Object.keys(localIcons).length) {
+      properties.icons = localIcons;
+    } else {
+      delete properties.icons;
+    }
+    this.#loadRemoteIcons(localIcons, remoteIcons);
+    return properties;
+  }
+
+  async #loadRemoteIcons(localIcons, remoteIcons) {
+    this.#pendingRemoteIcons = remoteIcons;
+    const loadedIcons = {};
+    await Promise.all(
+      Object.entries(remoteIcons).map(async ([size, url]) => {
+        const dataUrl = await getRemoteIconDataUrl(this.extension, url);
+        if (dataUrl) {
+          loadedIcons[size] = dataUrl;
+        }
+      })
+    );
+    if (
+      this.#pendingRemoteIcons != remoteIcons ||
+      gMenuMap.get(this.extension)?.get(this.id) != this
+    ) {
+      return;
+    }
+    this.#pendingRemoteIcons = null;
+
+    const icons = { ...localIcons, ...loadedIcons };
+    this.icons = Object.keys(icons).length ? icons : null;
+    // Failed icons keep their remote url, to be retried on the next start.
+    if (Object.keys(loadedIcons).length) {
+      ExtensionMenus.updateMenu(this.extension, this.id, {
+        icons: { ...localIcons, ...remoteIcons, ...loadedIcons },
+      });
+    }
+    // Used for testing.
+    this.extension.emit("webext-menu-icons-loaded", this.id);
   }
 
   setDefaults() {
@@ -1377,6 +1461,7 @@ this.menus = class extends ExtensionAPIPersistent {
       gRootItems.delete(extension);
       gShownMenuItems.delete(extension);
       gOnShownSubscribers.delete(extension);
+      gPendingIconFetches.delete(extension);
       if (!gMenuMap.size) {
         menuTracker.unregister();
       }
@@ -1545,9 +1630,6 @@ this.menus = class extends ExtensionAPIPersistent {
             }
           }
 
-          // Pre-fetch the icon from http(s) and replace it by a data: uri.
-          await fetchRemoteIcons(createProperties, extension);
-
           // Note that the id is required by the schema. If the addon did not set
           // it, the implementation of menus.create in the child will add it for
           // extensions with persistent backgrounds, but not otherwise.
@@ -1566,9 +1648,6 @@ this.menus = class extends ExtensionAPIPersistent {
           if (!menuItem) {
             return;
           }
-
-          // Pre-fetch the icon from http(s) and replace it by a data: uri.
-          await fetchRemoteIcons(updateProperties, extension);
 
           menuItem.setProps(updateProperties);
           ExtensionMenus.updateMenu(extension, id, updateProperties);

@@ -5,6 +5,7 @@
 "use strict";
 
 const lazy = XPCOMUtils.declareLazy({
+  ExtensionMenus: "resource://gre/modules/ExtensionMenus.sys.mjs",
   SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
 });
 
@@ -56,7 +57,7 @@ add_task(async function test_root_icon() {
   const extension = ExtensionTestUtils.loadExtension({
     manifest: {
       name: "menus icons",
-      permissions: ["menus", "http://mochi.test/*"],
+      permissions: ["menus"],
       browser_specific_settings: { gecko: { id: "menu-icons@mochi.test" } },
       icons: {
         18: "extension.png",
@@ -133,10 +134,15 @@ add_task(async function test_root_icon() {
     },
   });
 
+  const remoteIconLoaded = waitForRemoteIconsOnStartup(
+    "menu-icons@mochi.test",
+    ["remoteUrl"]
+  );
   await extension.startup();
   for (let i = 0; i < 5; i++) {
     await extension.awaitMessage("menu ready");
   }
+  await remoteIconLoaded;
 
   const tabmail = document.getElementById("tabmail");
   const about3Pane = tabmail.currentAbout3Pane;
@@ -235,72 +241,143 @@ add_task(async function test_root_icon() {
   await extension.unload();
 });
 
-add_task(async function test_remote_icon_host_permissions() {
+add_task(async function test_remote_icons() {
   const extension = ExtensionTestUtils.loadExtension({
     manifest: {
-      permissions: ["menus", "http://mochi.test/*"],
+      permissions: ["menus"],
+      browser_specific_settings: { gecko: { id: "remote-icons@mochi.test" } },
     },
     async background() {
-      const dataPath =
-        "/browser/comm/mail/components/extensions/test/browser/data";
-      const allowedIcon = `http://mochi.test:8888${dataPath}/tb-logo.png`;
-      const deniedIcon = `https://example.org${dataPath}/redirect.sjs?hit`;
-      const redirectedIcon = `http://mochi.test:8888${dataPath}/redirect.sjs?${deniedIcon}`;
+      const iconUrl = query =>
+        `https://example.org/browser/comm/mail/components/extensions/test/browser/data/icon.sjs?${query}`;
 
-      const create = createProperties =>
-        new Promise(resolve => {
-          browser.menus.create(createProperties, () =>
-            resolve(browser.runtime.lastError?.message)
-          );
-        });
+      await browser.menus.create({
+        id: "first",
+        title: "first",
+        icons: iconUrl("shared"),
+      });
+      await browser.menus.create({
+        id: "second",
+        title: "second",
+        icons: { 16: iconUrl("shared"), 32: iconUrl("large") },
+      });
+      await browser.menus.create({
+        id: "missing",
+        title: "missing",
+        icons: iconUrl("missing"),
+      });
+      browser.test.succeed(
+        "menus.create() should not fail for a remote icon which fails to load"
+      );
+      await browser.menus.create({
+        id: "partial",
+        title: "partial",
+        icons: { 16: iconUrl("shared"), 32: iconUrl("missing-large") },
+      });
 
-      browser.test.assertEq(
-        `Missing host permission for url: ${deniedIcon}`,
-        await create({ id: "denied", title: "denied", icons: deniedIcon }),
-        "menus.create() should reject an icon url without host permission"
-      );
-      browser.test.assertEq(
-        `Missing host permission for url: ${redirectedIcon}`,
-        await create({
-          id: "redirected",
-          title: "redirected",
-          icons: redirectedIcon,
-        }),
-        "menus.create() should reject an icon url redirecting to a host without host permission"
-      );
-      browser.test.assertEq(
-        undefined,
-        await create({ id: "allowed", title: "allowed", icons: allowedIcon }),
-        "menus.create() should accept an icon url with host permission"
-      );
+      // Change the local icons while the remote icon is still loading.
+      const redPixel =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAMSURBVBhXY3growIAAycBLhVrvukAAAAASUVORK5CYII=";
+      const greenPixel =
+        "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAMSURBVBhXY5CeYAMAAbEA6ASxSWcAAAAASUVORK5CYII=";
+      await browser.menus.create({
+        id: "mixed",
+        title: "mixed",
+        icons: { 16: redPixel, 32: iconUrl("slow") },
+      });
+      await browser.menus.update("mixed", {
+        icons: { 32: iconUrl("slow"), 64: greenPixel },
+      });
 
-      await browser.test.assertRejects(
-        browser.menus.update("allowed", { icons: deniedIcon }),
-        `Missing host permission for url: ${deniedIcon}`,
-        "menus.update() should reject an icon url without host permission"
-      );
-      await browser.test.assertRejects(
-        browser.menus.update("allowed", { icons: redirectedIcon }),
-        `Missing host permission for url: ${redirectedIcon}`,
-        "menus.update() should reject an icon url redirecting to a host without host permission"
-      );
-      await browser.menus.update("allowed", { icons: allowedIcon });
-
-      const hits = await fetch(
-        `http://mochi.test:8888${dataPath}/redirect.sjs?hits`,
-        { cache: "no-store" }
-      ).then(response => response.text());
-      browser.test.assertEq(
-        "0",
-        hits,
-        "A host without host permission should never be contacted"
-      );
-
-      browser.test.notifyPass("remoteIconHostPermissions");
+      browser.test.onMessage.addListener(async message => {
+        if (message == "update") {
+          await browser.menus.update("first", { icons: iconUrl("shared") });
+          browser.test.sendMessage("updated");
+          return;
+        }
+        const counts = {};
+        for (const name of [
+          "shared",
+          "large",
+          "missing",
+          "missing-large",
+          "slow",
+        ]) {
+          counts[name] = await fetch(iconUrl(`count=${name}`), {
+            cache: "no-store",
+          }).then(response => response.text());
+        }
+        browser.test.sendMessage("counts", counts);
+      });
+      browser.test.sendMessage("created");
     },
   });
 
+  const iconsLoaded = waitForRemoteIconsOnStartup("remote-icons@mochi.test", [
+    "first",
+    "second",
+    "missing",
+    "partial",
+    "mixed",
+  ]);
   await extension.startup();
-  await extension.awaitFinish("remoteIconHostPermissions");
+  await extension.awaitMessage("created");
+  const realExtension = await iconsLoaded;
+
+  const menus = lazy.ExtensionMenus.getMenus(realExtension);
+  Assert.stringMatches(
+    menus.get("first").icons[16],
+    /^data:image\/png;base64,/,
+    "The remote icon should be replaced by a data url"
+  );
+  Assert.stringMatches(
+    menus.get("second").icons[32],
+    /^data:image\/png;base64,/,
+    "All remote icon sizes should be replaced by data urls"
+  );
+  Assert.equal(
+    menus.get("missing").icons,
+    "https://example.org/browser/comm/mail/components/extensions/test/browser/data/icon.sjs?missing",
+    "A remote icon which failed to load should be kept, to retry on the next start"
+  );
+  Assert.stringMatches(
+    menus.get("partial").icons[16],
+    /^data:image\/png;base64,/,
+    "The loaded size of a partially loaded icon should be a data url"
+  );
+  Assert.equal(
+    menus.get("partial").icons[32],
+    "https://example.org/browser/comm/mail/components/extensions/test/browser/data/icon.sjs?missing-large",
+    "The failed size of a partially loaded icon should be kept, to retry on the next start"
+  );
+  Assert.deepEqual(
+    Object.keys(menus.get("mixed").icons),
+    ["32", "64"],
+    "Icons changed while a remote icon was loading should be kept"
+  );
+  Assert.stringMatches(
+    menus.get("mixed").icons[32],
+    /^data:image\/png;base64,/,
+    "The remote icon should be added to the changed icons"
+  );
+
+  const updated = waitForRemoteIcons(realExtension, ["first"]);
+  extension.sendMessage("update");
+  await extension.awaitMessage("updated");
+  await updated;
+
+  extension.sendMessage("counts");
+  Assert.deepEqual(
+    await extension.awaitMessage("counts"),
+    {
+      shared: "1",
+      large: "1",
+      missing: "1",
+      "missing-large": "1",
+      slow: "1",
+    },
+    "Each remote icon url should only be requested once"
+  );
+
   await extension.unload();
 });

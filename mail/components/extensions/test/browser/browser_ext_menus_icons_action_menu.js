@@ -65,7 +65,6 @@ async function subtest_action_menu_icons(
         gecko: { id: "menus-icons@mochi.test" },
       },
       permissions: ["menus"],
-      host_permissions: ["http://mochi.test/*"],
       ...manifest,
     },
     files: {
@@ -146,8 +145,17 @@ async function subtest_action_menu_icons(
     useAddonManager: "temporary",
   });
 
+  const remoteIconsLoaded = waitForRemoteIconsOnStartup(
+    "menus-icons@mochi.test",
+    [
+      "remote_action_menu",
+      "remote_message_display_action_menu",
+      "remote_compose_action_menu",
+    ]
+  );
   await extension.startup();
   await extension.awaitMessage("menus-created");
+  await remoteIconsLoaded;
 
   const element = testWindow.document.querySelector(elementSelector);
   Assert.ok(element, `Action button should exist: ${elementSelector}`);
