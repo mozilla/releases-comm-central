@@ -18,6 +18,13 @@ origin:
 
   license-file: license.txt
 
+updatebot:
+  maintainer-bz: ebaginski@thunderbird.net
+  maintainer-phab: "#thunderbird-reviewers"
+  tasks:
+    - type: vendoring
+      enabled: true
+
 vendoring:
   url: https://github.com/randombit/botan
   source-hosting: github
@@ -43,9 +50,9 @@ vendoring:
         - action: fetch
 
         - action: replace-in-file-regex
-          file: '{yaml_dir}/../README.botan'
+          file: "{yaml_dir}/../README.botan"
           pattern: '\[tag [0-9\.]+\]'
-          with: '[tag {revision}]'
+          with: "[tag {revision}]"
 
         - action: apply-patches
           patches:
