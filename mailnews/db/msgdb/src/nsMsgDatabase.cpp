@@ -697,37 +697,20 @@ void nsMsgDatabase::ClearEntry(PLDHashTable* aTable, PLDHashEntryHdr* aEntry) {
 
 nsresult nsMsgDatabase::AddHdrToUseCache(nsIMsgDBHdr* hdr, nsMsgKey key) {
   if (!m_headersInUse) {
-    mdb_count numHdrs = MSG_HASH_SIZE;
-    if (m_mdbAllMsgHeadersTable) {
-      m_mdbAllMsgHeadersTable->GetCount(GetEnv(), &numHdrs);
-    }
-
-    m_headersInUse =
-        new PLDHashTable(&gMsgDBHashTableOps, sizeof(struct MsgHdrHashElement),
-                         std::max((mdb_count)MSG_HASH_SIZE, numHdrs));
+    m_headersInUse = new PLDHashTable(
+        &gMsgDBHashTableOps, sizeof(struct MsgHdrHashElement), MSG_HASH_SIZE);
   }
 
-  if (m_headersInUse) {
-    if (key == nsMsgKey_None) {
-      hdr->GetMessageKey(&key);
-    }
-
-    PLDHashEntryHdr* entry =
-        m_headersInUse->Add((void*)(uintptr_t)key, mozilla::fallible);
-    if (!entry) {
-      return NS_ERROR_OUT_OF_MEMORY;  // XXX out of memory
-    }
-
-    MsgHdrHashElement* element = static_cast<MsgHdrHashElement*>(entry);
-    element->mHdr = hdr;
-    element->mKey = key;
-    // the hash table won't add ref, we'll do it ourselves
-    // stand for the addref that CreateMsgHdr normally does.
-    NS_ADDREF(hdr);
-    return NS_OK;
+  PLDHashEntryHdr* entry =
+      m_headersInUse->Add((void*)(uintptr_t)key, mozilla::fallible);
+  if (!entry) {
+    return NS_ERROR_OUT_OF_MEMORY;  // XXX out of memory
   }
 
-  return NS_ERROR_OUT_OF_MEMORY;
+  MsgHdrHashElement* element = static_cast<MsgHdrHashElement*>(entry);
+  element->mHdr = hdr;
+  element->mKey = key;
+  return NS_OK;
 }
 
 nsresult nsMsgDatabase::ClearUseHdrCache() {
@@ -753,11 +736,11 @@ nsresult nsMsgDatabase::ClearUseHdrCache() {
 
 nsresult nsMsgDatabase::RemoveHdrFromUseCache(nsIMsgDBHdr* hdr, nsMsgKey key) {
   if (m_headersInUse) {
-    if (key == nsMsgKey_None) {
-      hdr->GetMessageKey(&key);
+    auto* element = static_cast<MsgHdrHashElement*>(
+        m_headersInUse->Search((const void*)(uintptr_t)key));
+    if (element && element->mHdr == hdr) {
+      m_headersInUse->RemoveEntry(element);
     }
-
-    m_headersInUse->Remove((void*)(uintptr_t)key);
   }
   return NS_OK;
 }
@@ -773,12 +756,10 @@ nsresult nsMsgDatabase::CreateMsgHdr(nsIMdbRow* hdrRow, nsMsgKey key,
     return rv;
   }
 
-  nsMsgHdr* msgHdr = new nsMsgHdr(this, hdrRow);
+  RefPtr<nsMsgHdr> msgHdr = new nsMsgHdr(this, hdrRow);
   msgHdr->SetMessageKey(key);
-  // don't need to addref here; GetHdrFromUseCache addrefs.
-  *result = msgHdr;
-
   AddHdrToCache(msgHdr, key);
+  msgHdr.forget(result);
 
   return NS_OK;
 }

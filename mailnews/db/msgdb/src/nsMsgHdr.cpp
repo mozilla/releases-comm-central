@@ -31,6 +31,7 @@ nsMsgHdr::nsMsgHdr(nsMsgDatabase* db, nsIMdbRow* dbRow) {
     mdbOid outOid;
     if (dbRow && NS_SUCCEEDED(dbRow->GetOid(m_mdb->GetEnv(), &outOid))) {
       m_messageKey = outOid.mOid_Id;
+      m_useCacheKey = m_messageKey;
       m_mdb->AddHdrToUseCache((nsIMsgDBHdr*)this, m_messageKey);
     }
   }
@@ -39,6 +40,7 @@ nsMsgHdr::nsMsgHdr(nsMsgDatabase* db, nsIMdbRow* dbRow) {
 void nsMsgHdr::Init() {
   m_initedValues = 0;
   m_messageKey = nsMsgKey_None;
+  m_useCacheKey = nsMsgKey_None;
   m_messageSize = 0;
   m_date = 0;
   m_flags = 0;
@@ -89,7 +91,7 @@ nsMsgHdr::~nsMsgHdr() {
   if (m_mdbRow) {
     if (m_mdb) {
       NS_RELEASE(m_mdbRow);
-      m_mdb->RemoveHdrFromUseCache((nsIMsgDBHdr*)this, m_messageKey);
+      m_mdb->RemoveHdrFromUseCache((nsIMsgDBHdr*)this, m_useCacheKey);
     }
   }
   NS_IF_RELEASE(m_mdb);

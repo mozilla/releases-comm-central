@@ -73,6 +73,8 @@ class nsMsgHdr : public nsIMsgDBHdr {
   nsMsgKey m_threadId;
   nsMsgKey m_messageKey;    // Unique id of message in msgDB.
   nsMsgKey m_threadParent;  // message this is a reply to, in thread.
+  // Key this header is registered under in the db's in-use cache.
+  nsMsgKey m_useCacheKey;
   PRTime m_date;
   uint32_t m_messageSize;  // lines for news articles, bytes for mail messages
   uint32_t m_flags;

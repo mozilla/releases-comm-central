@@ -142,6 +142,81 @@ add_task(function test_stale_delete_cache() {
   }
 });
 
+/**
+ * Add a header and change its key. No strong reference to the header outlives
+ * this function; only the returned weak reference does.
+ *
+ * @param {nsIMsgDatabase} db
+ * @returns {{oldKey: nsMsgKey, weakHdr: xpcIJSWeakReference}}
+ */
+function addRekeyedHeader(db) {
+  const hdr = db.createNewHdr();
+  hdr.messageId = "rekeyed@example.invalid";
+  db.addNewHdrToDB(hdr, false);
+  const oldKey = hdr.messageKey;
+  const newKey = oldKey + 1000;
+  hdr.messageKey = newKey;
+  // Lookups go by row, not by the header's current key.
+  Assert.equal(db.getMsgHdrForKey(oldKey), hdr, "old key should return header");
+  Assert.equal(db.getMsgHdrForKey(newKey), null, "new key should return null");
+  return { oldKey, weakHdr: Cu.getWeakReference(hdr) };
+}
+
+/*
+ * Check that a header whose messageKey changed after creation is removed from
+ * the in-use cache under its original row key when freed, so a subsequent
+ * lookup creates a fresh header instead of reusing a dangling entry.
+ */
+add_task(function test_rekeyed_header_lookup() {
+  localAccountUtils.loadLocalMailAccount();
+  try {
+    const db = localAccountUtils.inboxFolder.msgDatabase;
+    const { oldKey, weakHdr } = addRekeyedHeader(db);
+    db.clearCachedHdrs();
+    // A single GC frees the header synchronously. Nothing may allocate
+    // between it and the lookup.
+    Cu.forceGC();
+    const hdr = db.getMsgHdrForKey(oldKey);
+    Assert.equal(weakHdr.get(), null, "original header should be freed");
+    Assert.equal(hdr.messageKey, oldKey, "fresh header should keep old key");
+    Assert.equal(
+      hdr.messageId,
+      "rekeyed@example.invalid",
+      "fresh header should read old row"
+    );
+  } finally {
+    localAccountUtils.clearAll();
+  }
+});
+
+/*
+ * Check that closing the database after a re-keyed header is freed does not
+ * dereference a stale entry in the in-use cache.
+ */
+add_task(function test_rekeyed_header_close() {
+  localAccountUtils.loadLocalMailAccount();
+  try {
+    const folder = localAccountUtils.inboxFolder;
+    const db = folder.msgDatabase;
+    const { oldKey, weakHdr } = addRekeyedHeader(db);
+    db.clearCachedHdrs();
+    Cu.forceGC();
+    db.forceClosed();
+    folder.msgDatabase = null;
+    Assert.equal(weakHdr.get(), null, "original header should be freed");
+
+    const hdr = folder.msgDatabase.getMsgHdrForKey(oldKey);
+    Assert.equal(hdr.messageKey, oldKey, "reopened header should keep old key");
+    Assert.equal(
+      hdr.messageId,
+      "rekeyed@example.invalid",
+      "reopened header should read old row"
+    );
+  } finally {
+    localAccountUtils.clearAll();
+  }
+});
+
 /*
  * Check that a listener added during the post-change notification of a
  * property change doesn't make that notification run off the end of the
