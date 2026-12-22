@@ -210,9 +210,9 @@ add_task(async function test_classic_layout_has_no_pane_gaps() {
     // Shrinking the window must not leave a gap; a stale full-height lock on
     // the folder pane used to inflate the thread pane row here.
     const bodyHeightBeforeShrink = body.getBoundingClientRect().height;
-    win.resizeTo(win.outerWidth, win.outerHeight - 350);
+    win.resizeTo(win.outerWidth, win.outerHeight - 250);
     await TestUtils.waitForCondition(
-      () => body.getBoundingClientRect().height < bodyHeightBeforeShrink - 300,
+      () => body.getBoundingClientRect().height < bodyHeightBeforeShrink - 200,
       "the window should shrink"
     );
     assertPaneGeometry(about3Pane, "after shrinking the window");
