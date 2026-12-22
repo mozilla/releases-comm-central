@@ -19,6 +19,8 @@ class TestCommParameters(unittest.TestCase):
         "base_repository": "base_repository",
         "base_ref": "base_ref",
         "base_rev": "base_rev",
+        "bugbug_confidence_threshold": "low",
+        "bugbug_num_pushes": 1,
         "build_date": 0,
         "build_number": 0,
         "comm_base_repository": "comm_base_repository",
