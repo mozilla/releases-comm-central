@@ -105,6 +105,30 @@
                     "note": "The naming pattern of the built-in cookie stores was deliberately not changed for Thunderbird, but kept for compatibility reasons."
                   }
                 ]
+              },
+              "url": {
+                "annotations": [
+                  {
+                    "max_strict_version": "164",
+                    "note": "The <permission>tabs</permission> permission is required to match tabs by this property."
+                  },
+                  {
+                    "min_strict_version": "165",
+                    "note": "Following Firefox, the permission is no longer required to match tabs which display a page belonging to the extension itself, or a page the extension has been granted host permission for."
+                  }
+                ]
+              },
+              "title": {
+                "annotations": [
+                  {
+                    "max_strict_version": "164",
+                    "note": "The <permission>tabs</permission> permission is required to match tabs by this property."
+                  },
+                  {
+                    "min_strict_version": "165",
+                    "note": "Following Firefox, the permission is no longer required to match tabs which display a page belonging to the extension itself, or a page the extension has been granted host permission for."
+                  }
+                ]
               }
             }
           }

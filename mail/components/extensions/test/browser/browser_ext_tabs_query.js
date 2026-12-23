@@ -123,6 +123,48 @@ add_task(async function testQuery() {
           "Id of mail tab should be correct"
         );
 
+        // Query the content tab by its OWN moz-extension:// page URL. This must
+        // succeed WITHOUT the "tabs" permission, because every extension has
+        // implicit host permission for its own pages.
+        const ownUrl = browser.runtime.getURL("test.html");
+        tabs = await browser.tabs.query({ url: ownUrl });
+        browser.test.assertEq(
+          1,
+          tabs.length,
+          "Should have found the content tab by own-page url without tabs permission"
+        );
+        browser.test.assertEq(
+          contentTab.id,
+          tabs[0].id,
+          "Id of content tab found by own-page url should be correct"
+        );
+
+        // currentWindow + own-page url (the exact pattern the reference add-on
+        // uses) must also resolve without the "tabs" permission.
+        tabs = await browser.tabs.query({ url: ownUrl, currentWindow: true });
+        browser.test.assertEq(
+          1,
+          tabs.length,
+          "Should have found the content tab by own-page url in current window"
+        );
+
+        // Querying a URL the extension has NO permission for must NOT throw. It
+        // silently returns no matches (Firefox parity / silent filtering).
+        tabs = await browser.tabs.query({ url: "https://example.com/*" });
+        browser.test.assertEq(
+          0,
+          tabs.length,
+          "An unpermitted url query should return no matches and should not throw"
+        );
+
+        // A malformed url pattern must still reject (input validation is
+        // unchanged and independent of the tabs permission).
+        await browser.test.assertRejects(
+          browser.tabs.query({ url: "://bad pattern" }),
+          /Invalid url pattern/,
+          "Malformed url pattern should reject"
+        );
+
         await browser.tabs.remove(contentTab.id);
         browser.test.notifyPass();
       },
