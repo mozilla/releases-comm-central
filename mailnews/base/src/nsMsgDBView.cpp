@@ -975,6 +975,8 @@ nsresult nsMsgDBView::RestoreSelection(nsMsgKey aCurrentMsgKey,
   if (currentViewPosition != nsMsgViewIndex_None) {
     if (mJSTree) {
       mJSTree->EnsureRowIsVisible(currentViewPosition);
+    } else if (mTree) {
+      mTree->EnsureRowIsVisible(currentViewPosition);
     }
   }
 
@@ -1781,8 +1783,8 @@ nsMsgDBView::CellDataForColumns(int32_t aRow,
 
 NS_IMETHODIMP
 nsMsgDBView::SetTree(mozilla::dom::XULTreeElement* tree) {
-  // This class is never used with a XUL tree.
-  return NS_ERROR_NOT_IMPLEMENTED;
+  mTree = tree;
+  return NS_OK;
 }
 
 NS_IMETHODIMP
@@ -1934,8 +1936,10 @@ nsMsgDBView::Close() {
 
   // This needs to happen after we remove all the keys, since RowCountChanged()
   // will call our GetRowCount().
+  if (mTree) mTree->RowCountChanged(0, -oldSize);
   if (mJSTree) mJSTree->RowCountChanged(0, -oldSize);
 
+  mTree = nullptr;
   mJSTree = nullptr;
 
   ClearHdrCache();
@@ -2070,6 +2074,7 @@ nsMsgDBView::DoCommand(nsMsgViewCommandTypeValue command) {
       rv = ExpandAll();
       m_viewFlags |= nsMsgViewFlagsType::kExpandAll;
       SetViewFlags(m_viewFlags);
+      if (mTree) mTree->Invalidate();
       if (mJSTree) mJSTree->Invalidate();
 
       break;
@@ -2077,6 +2082,7 @@ nsMsgDBView::DoCommand(nsMsgViewCommandTypeValue command) {
       rv = CollapseAll();
       m_viewFlags &= ~nsMsgViewFlagsType::kExpandAll;
       SetViewFlags(m_viewFlags);
+      if (mTree) mTree->Invalidate();
       if (mJSTree) mJSTree->Invalidate();
 
       break;
@@ -2197,6 +2203,13 @@ nsresult nsMsgDBView::ListCollapsedChildren(
 }
 
 bool nsMsgDBView::OperateOnMsgsInCollapsedThreads() {
+  if (!mJSTree && mTreeSelection) {
+    RefPtr<mozilla::dom::XULTreeElement> selTree;
+    mTreeSelection->GetTree(getter_AddRefs(selTree));
+    // No tree means stand-alone message window.
+    if (!selTree) return false;
+  }
+
   return mozilla::StaticPrefs::mail_operate_on_msgs_in_collapsed_threads();
 }
 
@@ -3736,6 +3749,7 @@ nsresult nsMsgDBView::ToggleExpansion(nsMsgViewIndex index,
 }
 
 nsresult nsMsgDBView::ExpandAll() {
+  if (mTree) mTree->BeginUpdateBatch();
   if (mJSTree) mJSTree->BeginUpdateBatch();
 
   for (int32_t i = GetSize() - 1; i >= 0; i--) {
@@ -3744,6 +3758,7 @@ nsresult nsMsgDBView::ExpandAll() {
     if (flags & nsMsgMessageFlags::Elided) ExpandByIndex(i, &numExpanded);
   }
 
+  if (mTree) mTree->EndUpdateBatch();
   if (mJSTree) mJSTree->EndUpdateBatch();
 
   SelectionChangedXPCOM();
@@ -4695,6 +4710,7 @@ nsMsgDBView::OnAnnouncerGoingAway(nsIDBChangeAnnouncer* instigator) {
   m_levels.Clear();
 
   // Tell the tree all the rows have gone away.
+  if (mTree) mTree->RowCountChanged(0, -saveSize);
   if (mJSTree) mJSTree->RowCountChanged(0, -saveSize);
 
   return NS_OK;
@@ -4736,11 +4752,15 @@ nsMsgDBView::GetSuppressChangeNotifications(
 
 void nsMsgDBView::NoteChange(nsMsgViewIndex firstLineChanged,
                              int32_t numChanged, eNotificationCode changeType) {
-  if (mJSTree && !mSuppressChangeNotification) {
+  if ((mTree || mJSTree) && !mSuppressChangeNotification) {
     switch (changeType) {
       case eNotificationCode::none:
         break;
       case eNotificationCode::changed:
+        if (mTree) {
+          mTree->InvalidateRange(firstLineChanged,
+                                 firstLineChanged + numChanged - 1);
+        }
         if (mJSTree) {
           mJSTree->InvalidateRange(firstLineChanged,
                                    firstLineChanged + numChanged - 1);
@@ -4751,6 +4771,7 @@ void nsMsgDBView::NoteChange(nsMsgViewIndex firstLineChanged,
 
         // The caller needs to have adjusted m_keys before getting here, since
         // RowCountChanged() will call our GetRowCount().
+        if (mTree) mTree->RowCountChanged(firstLineChanged, numChanged);
         if (mJSTree) mJSTree->RowCountChanged(firstLineChanged, numChanged);
         mRemovingRow = false;
         [[fallthrough]];
@@ -5216,13 +5237,14 @@ NS_IMETHODIMP
 nsMsgDBView::OnDeleteCompleted(bool aSucceeded) {
   if (m_deletingRows && aSucceeded) {
     uint32_t numIndices = mIndicesToNoteChange.Length();
-    if (numIndices && mJSTree) {
+    if (numIndices && (mTree || mJSTree)) {
       if (numIndices > 1) mIndicesToNoteChange.Sort();
 
       // The call to NoteChange() has to happen after we are done removing the
       // keys as NoteChange() will call RowCountChanged() which will call our
       // GetRowCount().
       if (numIndices > 1) {
+        if (mTree) mTree->BeginUpdateBatch();
         if (mJSTree) mJSTree->BeginUpdateBatch();
       }
 
@@ -5231,6 +5253,7 @@ nsMsgDBView::OnDeleteCompleted(bool aSucceeded) {
                    eNotificationCode::insertOrDelete);
 
       if (numIndices > 1) {
+        if (mTree) mTree->EndUpdateBatch();
         if (mJSTree) mJSTree->EndUpdateBatch();
       }
     }
@@ -5296,6 +5319,7 @@ nsresult nsMsgDBView::AdjustRowCount(int32_t rowCountBeforeSort,
         numSelected == 0,
         "it is not safe to call AdjustRowCount() when you have a selection");
 
+    if (mTree) mTree->RowCountChanged(0, rowChange);
     if (mJSTree) mJSTree->RowCountChanged(0, rowChange);
   }
 

@@ -12,6 +12,7 @@
 #include "MailNewsTypes.h"
 #include "nsIDBChangeListener.h"
 #include "nsITreeView.h"
+#include "mozilla/dom/XULTreeElement.h"
 #include "nsITreeSelection.h"
 #include "nsIMsgFolder.h"
 #include "nsIMsgThread.h"
@@ -163,6 +164,7 @@ class nsMsgDBView : public nsIMsgDBView,
 
   static mozilla::StaticAutoPtr<nsString> sAndOthersString;
 
+  RefPtr<mozilla::dom::XULTreeElement> mTree;
   nsCOMPtr<nsIMsgJSTree> mJSTree;
   nsCOMPtr<nsITreeSelection> mTreeSelection;
   // Set when we're telling the outline a row is being removed. Used to

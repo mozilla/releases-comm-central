@@ -656,6 +656,7 @@ nsMsgSearchDBView::OnNewSearch() {
 
   // Needs to happen after we remove the keys, since RowCountChanged() will
   // call our GetRowCount().
+  if (mTree) mTree->RowCountChanged(0, -oldSize);
   if (mJSTree) mJSTree->RowCountChanged(0, -oldSize);
 
   // mSearchResults->Clear();
@@ -931,6 +932,7 @@ NS_IMETHODIMP nsMsgSearchDBView::Sort(nsMsgViewSortTypeValue sortType,
   rv = AdjustRowCount(rowCountBeforeSort, GetSize());
 
   RestoreSelection(preservedKey, preservedSelection);
+  if (mTree) mTree->Invalidate();
   if (mJSTree) mJSTree->Invalidate();
 
   NS_ENSURE_SUCCESS(rv, rv);
@@ -1179,6 +1181,12 @@ nsMsgSearchDBView::OnDeleteCompleted(bool aSucceeded) {
   if (m_deletingRows) {
     SetSuppressChangeNotifications(false);
     m_deletingRows = false;
+    if (mTree) {
+      mTree->BeginUpdateBatch();
+      // This seems to be the easiest way to update the row count of the
+      // XUL tree and invalidate it.
+      mTree->EndUpdateBatch();
+    }
     if (mJSTree) mJSTree->InvalidateRange(0, GetSize() - 1);
   }
   return NS_OK;

@@ -317,6 +317,7 @@ nsMsgThreadedDBView::Sort(nsMsgViewSortTypeValue sortType,
         rv = AdjustRowCount(rowCountBeforeSort, GetSize());
 
         RestoreSelection(preservedKey, preservedSelection);
+        if (mTree) mTree->Invalidate();
         if (mJSTree) mJSTree->Invalidate();
 
         return NS_OK;
@@ -334,6 +335,7 @@ nsMsgThreadedDBView::Sort(nsMsgViewSortTypeValue sortType,
         rv = AdjustRowCount(rowCountBeforeSort, GetSize());
 
         RestoreSelection(preservedKey, preservedSelection);
+        if (mTree) mTree->Invalidate();
         if (mJSTree) mJSTree->Invalidate();
 
         return NS_OK;
@@ -380,6 +382,7 @@ nsMsgThreadedDBView::Sort(nsMsgViewSortTypeValue sortType,
   rv = AdjustRowCount(rowCountBeforeSort, GetSize());
 
   RestoreSelection(preservedKey, preservedSelection);
+  if (mTree) mTree->Invalidate();
   if (mJSTree) mJSTree->Invalidate();
 
   NS_ENSURE_SUCCESS(rv, rv);
@@ -581,6 +584,9 @@ nsresult nsMsgThreadedDBView::OnNewHeader(nsIMsgDBHdr* newHdr,
     if (!changesDisabled) {
       SetSuppressChangeNotifications(false);
       // Always Invalidate to ensure the screen reflects the final array state.
+      if (mTree) {
+        mTree->Invalidate();
+      }
       if (mJSTree) {
         mJSTree->InvalidateRange(0, GetSize() - 1);
       }
@@ -705,6 +711,9 @@ nsresult nsMsgThreadedDBView::RemoveByIndex(nsMsgViewIndex index) {
         SetSuppressChangeNotifications(false);
         // Always Invalidate to ensure the screen reflects the final array
         // state.
+        if (mTree) {
+          mTree->Invalidate();
+        }
         if (mJSTree) {
           mJSTree->InvalidateRange(0, GetSize() - 1);
         }
