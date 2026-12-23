@@ -5782,6 +5782,11 @@ var threadPane = {
     document.getElementById(`${column}Button`).focus();
   },
 
+  /**
+   * Update the order of columns based on the users' selection.
+   *
+   * @param {object} data - The detail object of the bubbled event.
+   */
   onColumnsReordered(data) {
     this.columns = data.columns;
 
