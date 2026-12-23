@@ -544,38 +544,4 @@ function run_test() {
   assertSelectionRanges([]);
   assertShiftPivot(-1);
   assertCurrentIndex(-1);
-
-  // duplicateSelection (please keep this right at the end, as this modifies
-  // sel)
-  // no guarantees for the shift pivot yet, so don't test that
-  const oldSel = sel;
-  const newSel = new TreeSelection(null);
-  newSel.view = fakeView;
-  // multiple selections
-  oldSel.rangedSelect(1, 3, false);
-  oldSel.rangedSelect(5, 5, true);
-  oldSel.rangedSelect(10, 10, true);
-  oldSel.rangedSelect(6, 7, true);
-
-  oldSel.duplicateSelection(newSel);
-  // from now on we're only going to be checking newSel
-  sel = newSel;
-  assertSelectionRanges([
-    [1, 3],
-    [5, 7],
-    [10, 10],
-  ]);
-  assertCurrentIndex(7);
-
-  // single selection
-  oldSel.select(4);
-  oldSel.duplicateSelection(newSel);
-  assertSelectionRanges([[4, 4]]);
-  assertCurrentIndex(4);
-
-  // nothing selected
-  oldSel.clearSelection();
-  oldSel.duplicateSelection(newSel);
-  assertSelectionRanges([]);
-  assertCurrentIndex(4);
 }

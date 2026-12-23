@@ -550,50 +550,10 @@ export class TreeSelection {
     return [null, this._ranges.length];
   }
 
-  /**
-   * When present, a list of calls made to adjustSelection.  See
-   *  |logAdjustSelectionForReplay| and |replayAdjustSelectionLog|.
-   */
-  _adjustSelectionLog = null;
-  /**
-   * Start logging calls to adjustSelection made against this instance.  You
-   *  would do this because you are replacing an existing selection object
-   *  with this instance for the purposes of creating a transient selection.
-   *  Of course, you want the original selection object to be up-to-date when
-   *  you go to put it back, so then you can call replayAdjustSelectionLog
-   *  with that selection object and everything will be peachy.
-   */
-  logAdjustSelectionForReplay() {
-    this._adjustSelectionLog = [];
-  }
-  /**
-   * Stop logging calls to adjustSelection and replay the existing log against
-   *  selection.
-   *
-   * @param {nsITreeSelection} selection
-   */
-  replayAdjustSelectionLog(selection) {
-    if (this._adjustSelectionLog.length) {
-      // Temporarily disable selection events because adjustSelection is going
-      //  to generate an event each time otherwise, and better 1 event than
-      //  many.
-      selection.selectEventsSuppressed = true;
-      for (const [index, count] of this._adjustSelectionLog) {
-        selection.adjustSelection(index, count);
-      }
-      selection.selectEventsSuppressed = false;
-    }
-    this._adjustSelectionLog = null;
-  }
-
   adjustSelection(index, count) {
     // nothing to do if there is no actual change
     if (!count) {
       return;
-    }
-
-    if (this._adjustSelectionLog) {
-      this._adjustSelectionLog.push([index, count]);
     }
 
     // adjust our points
@@ -721,32 +681,5 @@ export class TreeSelection {
 
   get shiftSelectPivot() {
     return this._shiftSelectPivot != null ? this._shiftSelectPivot : -1;
-  }
-
-  /*
-   * Functions after this aren't part of the nsITreeSelection interface.
-   */
-
-  /**
-   * Duplicate this selection on another nsITreeSelection. This is useful
-   * when you would like to discard this selection for a real tree selection.
-   * We assume that both selections are for the same tree.
-   *
-   * NOTE: We don't transfer the correct shiftSelectPivot over.
-   * NOTE: This will fire a selectionChanged event on the tree view.
-   *
-   * @param {nsITreeSelection} selection - An nsITreeSelection to duplicate
-   *   this selection onto.
-   */
-  duplicateSelection(selection) {
-    selection.selectEventsSuppressed = true;
-    selection.clearSelection();
-    for (const [iTupe, [low, high]] of this._ranges.entries()) {
-      selection.rangedSelect(low, high, iTupe > 0);
-    }
-
-    selection.currentIndex = this.currentIndex;
-    // This will fire a selectionChanged event
-    selection.selectEventsSuppressed = false;
   }
 }
