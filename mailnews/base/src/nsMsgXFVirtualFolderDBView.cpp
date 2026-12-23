@@ -357,7 +357,6 @@ nsMsgXFVirtualFolderDBView::OnNewSearch() {
 
   // Needs to happen after we remove the keys, since RowCountChanged() will
   // call our GetRowCount().
-  if (mTree) mTree->RowCountChanged(0, -oldSize);
   if (mJSTree) mJSTree->RowCountChanged(0, -oldSize);
 
   // To use the search results cache, we'll need to iterate over the scopes
@@ -386,7 +385,6 @@ nsMsgXFVirtualFolderDBView::OnNewSearch() {
   m_doingQuickSearch = !onlyVirtualFolderTerms;
 
   if (!m_doingQuickSearch) {
-    if (mTree) mTree->BeginUpdateBatch();
     if (mJSTree) mJSTree->BeginUpdateBatch();
   }
 
@@ -439,7 +437,6 @@ nsMsgXFVirtualFolderDBView::OnNewSearch() {
   }
 
   if (!m_doingQuickSearch) {
-    if (mTree) mTree->EndUpdateBatch();
     if (mJSTree) mJSTree->EndUpdateBatch();
   }
 
