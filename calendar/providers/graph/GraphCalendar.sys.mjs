@@ -296,6 +296,16 @@ export class GraphCalendar extends cal.provider.BaseClass {
       item.startDate.timezone = item.endDate.timezone = cal.dtz.defaultTimezone;
     }
 
+    const attendeeEmailAddresses = [];
+    const attendeeCommonNames = [];
+    const attendeeTypes = [];
+
+    for (const attendee of item.getAttendees({})) {
+      attendeeEmailAddresses.push(cal.email.removeMailTo(attendee.id));
+      attendeeCommonNames.push(attendee.commonName || "");
+      attendeeTypes.push(mapAttendeeRole(attendee.role));
+    }
+
     client.createCalendarEvent(
       this.id,
       item.title,
@@ -305,6 +315,9 @@ export class GraphCalendar extends cal.provider.BaseClass {
       item.endDate.timezone.toString(),
       item.startDate.isDate,
       new GraphEventDescription(item.descriptionHTML),
+      attendeeEmailAddresses,
+      attendeeCommonNames,
+      attendeeTypes,
       listener
     );
     const newIds = await listener.getNewIds();
@@ -784,5 +797,23 @@ function mapGraphType(graphType) {
       return "OPT-PARTICIPANT";
     default:
       return "NON-PARTICIPANT";
+  }
+}
+
+/**
+ * Map from calIAttendee role strings to Graph API attendee type strings.
+ *
+ * @param {string} attendeeRole
+ * @returns {string}
+ */
+function mapAttendeeRole(attendeeRole) {
+  switch (attendeeRole) {
+    case "REQ-PARTICIPANT":
+    case "CHAIR":
+      return "required";
+    case "OPT-PARTICIPANT":
+      return "optional";
+    default:
+      return "resource";
   }
 }

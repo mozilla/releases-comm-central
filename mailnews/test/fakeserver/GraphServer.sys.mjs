@@ -11,6 +11,7 @@ import {
 
 import {
   EmailAddress,
+  GraphCalendarAttendee,
   GraphCalendarBody,
   GraphCalendarEvent,
   GraphMessage,
@@ -1330,10 +1331,15 @@ export class GraphServer extends MockServer {
         dateTime: parsedReq.start.dateTime,
         timeZone: parsedReq.start.timeZone,
       },
-      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timeZone },
-      // Current tests don't rely on attendees being properly persisted on the
-      // server, but we'll probably want to revisit this in the future.
-      [],
+      { dateTime: parsedReq.end.dateTime, timeZone: parsedReq.end.timezone },
+      parsedReq.attendees.map(
+        a =>
+          new GraphCalendarAttendee(
+            new EmailAddress(a.emailAddress.name, a.emailAddress.address),
+            "none",
+            a.type
+          )
+      ),
       new GraphCalendarBody(parsedReq.body.content, parsedReq.body.contentType)
     );
 

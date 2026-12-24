@@ -638,6 +638,9 @@ impl XpcomGraphBridge {
         end_timezone: *const nsACString,
         is_all_day: bool,
         description: *const IGraphEventDescription,
+        attendee_email_addresses: *const ThinVec<nsCString>,
+        attendee_common_names: *const ThinVec<nsCString>,
+        attendee_types: *const ThinVec<nsCString>,
         listener: *const IExchangeSimpleOperationListener
     ));
     fn create_calendar_event(
@@ -650,6 +653,9 @@ impl XpcomGraphBridge {
         end_timezone: &nsACString,
         is_all_day: bool,
         description: &IGraphEventDescription,
+        attendee_email_addresses: &ThinVec<nsCString>,
+        attendee_common_names: &ThinVec<nsCString>,
+        attendee_types: &ThinVec<nsCString>,
         listener: &IExchangeSimpleOperationListener,
     ) -> Result<(), nsresult> {
         let client = self.client.clone();
@@ -668,6 +674,18 @@ impl XpcomGraphBridge {
                 end_timezone.to_string(),
                 is_all_day,
                 description,
+                attendee_email_addresses
+                    .iter()
+                    .map(|s| s.to_utf8().into_owned())
+                    .collect::<Vec<_>>(),
+                attendee_common_names
+                    .iter()
+                    .map(|s| s.to_utf8().into_owned())
+                    .collect::<Vec<_>>(),
+                attendee_types
+                    .iter()
+                    .map(|s| s.to_utf8().into_owned())
+                    .collect::<Vec<_>>(),
                 listener,
             ),
         )

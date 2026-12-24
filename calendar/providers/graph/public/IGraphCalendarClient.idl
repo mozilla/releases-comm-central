@@ -39,6 +39,10 @@ interface IGraphCalendarClient : nsISupports
      * Valid time zone values are documented at
      * https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone?view=graph-rest-1.0
      * https://learn.microsoft.com/en-us/graph/api/resources/datetimetimezone?view=graph-rest-1.0#additional-time-zones
+     *
+     * @param attendeeEmailAddresses - Array of attendee email addresses
+     * @param attendeeCommonNames - Array of attendee common names (same length as attendeeEmailAddresses)
+     * @param attendeeTypes - Array of attendee types (required, optional, or resource) (same length as attendeeEmailAddresses)
      */
     void createCalendarEvent(
         in AUTF8String calendarId,
@@ -49,6 +53,9 @@ interface IGraphCalendarClient : nsISupports
         in AUTF8String endTimeZone,
         in boolean isAllDay,
         in IGraphEventDescription description,
+        in Array<AUTF8String> attendeeEmailAddresses,
+        in Array<AUTF8String> attendeeCommonNames,
+        in Array<AUTF8String> attendeeTypes,
         in IExchangeSimpleOperationListener listener);
 };
 
