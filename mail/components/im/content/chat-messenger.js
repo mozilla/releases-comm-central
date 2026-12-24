@@ -2021,9 +2021,6 @@ chatLogTreeView.prototype = {
     }
     this._rowMap = [];
 
-    const placesBundle = Services.strings.createBundle(
-      "chrome://places/locale/places.properties"
-    );
     const dateFormat = new Intl.DateTimeFormat(undefined, {
       dateStyle: "short",
     });
@@ -2092,13 +2089,7 @@ chatLogTreeView.prototype = {
         if (!(groupID in groups)) {
           let groupname;
           if (logDate.getFullYear() == nowDate.getFullYear()) {
-            if (logDate.getMonth() == nowDate.getMonth()) {
-              groupname = placesBundle.GetStringFromName(
-                "finduri-AgeInMonths-is-0"
-              );
-            } else {
-              groupname = monthFormat.format(logDate);
-            }
+            groupname = monthFormat.format(logDate);
           } else {
             groupname = monthYearFormat.format(logDate);
           }
