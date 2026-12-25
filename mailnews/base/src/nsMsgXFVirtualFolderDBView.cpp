@@ -125,6 +125,12 @@ nsresult nsMsgXFVirtualFolderDBView::OnNewHeader(nsIMsgDBHdr* newHdr,
       m_doingSearch = false;
       OnSearchHit(newHdr, folder);
       m_doingSearch = saveDoingSearch;
+
+      if (m_doingSearch && folder) {
+        nsMsgKey key;
+        newHdr->GetMessageKey(&key);
+        mNewKeysDuringSearch.LookupOrInsert(folder).Insert(key);
+      }
     }
   }
   return NS_OK;
@@ -247,6 +253,20 @@ nsMsgXFVirtualFolderDBView::OnSearchHit(nsIMsgDBHdr* aMsgHdr,
     m_curFolderStartKeyIndex = m_keys.Length();
   }
 
+  // These are used to refresh the cache of the folder being searched, but
+  // OnNewHeader() also gets here for messages arriving in other folders.
+  if (aFolder == m_curFolderGettingHits) m_hdrHits.AppendObject(aMsgHdr);
+
+  // If the message arrived during this search, then OnNewHeader() has already
+  // added it to the view and the total.
+  if (m_doingSearch) {
+    if (auto newKeys = mNewKeysDuringSearch.Lookup(aFolder)) {
+      nsMsgKey key;
+      aMsgHdr->GetMessageKey(&key);
+      if (newKeys->Contains(key)) return NS_OK;
+    }
+  }
+
   bool hdrInCache = false;
   if (!m_doingQuickSearch) {
     nsCOMPtr<nsIMsgDatabase> dbToUse;
@@ -269,9 +289,6 @@ nsMsgXFVirtualFolderDBView::OnSearchHit(nsIMsgDBHdr* aMsgHdr,
       AddHdrFromFolder(aMsgHdr, aFolder);
   }
 
-  // These are used to refresh the cache of the folder being searched, but
-  // OnNewHeader() also gets here for messages arriving in other folders.
-  if (aFolder == m_curFolderGettingHits) m_hdrHits.AppendObject(aMsgHdr);
   m_totalMessagesInView++;
 
   return NS_OK;
@@ -298,6 +315,7 @@ nsMsgXFVirtualFolderDBView::OnSearchDone(nsresult status) {
   }
 
   m_doingSearch = false;
+  mNewKeysDuringSearch.Clear();
 
   if (foundAllHits) {
     nsCOMPtr<nsIMsgDatabase> virtDatabase;
@@ -349,6 +367,7 @@ nsMsgXFVirtualFolderDBView::OnNewSearch() {
 
   RemovePendingDBListeners();
   m_doingSearch = true;
+  mNewKeysDuringSearch.Clear();
   m_totalMessagesInView = 0;
   m_folders.Clear();
   m_keys.Clear();

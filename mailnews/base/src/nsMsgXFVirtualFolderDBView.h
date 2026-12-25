@@ -8,6 +8,9 @@
 #include "nsMsgSearchDBView.h"
 #include "nsIMsgSearchNotify.h"
 #include "nsCOMArray.h"
+#include "nsHashKeys.h"
+#include "nsTHashMap.h"
+#include "nsTHashSet.h"
 
 class nsMsgGroupThread;
 
@@ -55,6 +58,10 @@ class nsMsgXFVirtualFolderDBView : public nsMsgSearchDBView {
   bool m_doingSearch;
   // Are we doing a quick search on top of the virtual folder search?
   bool m_doingQuickSearch;
+  // Messages OnNewHeader() added to the view during the current search, by
+  // folder. The search may still find them.
+  nsTHashMap<nsRefPtrHashKey<nsIMsgFolder>, nsTHashSet<nsMsgKey>>
+      mNewKeysDuringSearch;
 };
 
 #endif  // COMM_MAILNEWS_BASE_SRC_NSMSGXFVIRTUALFOLDERDBVIEW_H_

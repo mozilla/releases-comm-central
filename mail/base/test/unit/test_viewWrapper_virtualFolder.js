@@ -1188,3 +1188,163 @@ add_task(async function test_messageArrivingDuringSearchKeepsOtherCache() {
 
   virtFolder.parent.propagateDelete(virtFolder, true);
 });
+
+/**
+ * Create a virtual folder that searches all folders of all accounts, like the
+ * ones for tags in the unified folders.
+ *
+ * @param {nsIMsgFolder} parent - The parent of the new folder.
+ * @param {string} subject - The word to search for in subjects.
+ * @returns {nsIMsgFolder} The virtual folder.
+ */
+function make_virtual_folder_of_all_folders(parent, subject) {
+  const virtFolder = parent
+    .QueryInterface(Ci.nsIMsgLocalMailFolder)
+    .createLocalSubfolder(`all ${subject}`);
+  virtFolder.setFlag(Ci.nsMsgFolderFlags.Virtual);
+
+  const { msgDatabase } = virtFolder;
+  const folderInfo = msgDatabase.dBFolderInfo;
+  folderInfo.setCharProperty("searchStr", `AND (subject,contains,${subject})`);
+  folderInfo.setCharProperty("searchFolderUri", "*");
+  folderInfo.setBooleanProperty("searchOnline", false);
+  msgDatabase.summaryValid = true;
+  msgDatabase.close(true);
+
+  parent.notifyFolderAdded(virtFolder);
+  VWTU_testHelper.onVirtualFolderCreated(virtFolder);
+  return virtFolder;
+}
+
+/**
+ * Check that a message arriving while a virtual folder is being searched, in a
+ * folder the search hasn't reached yet, is listed and counted only once. Both
+ * the new header notification and the search tell the db view about it.
+ *
+ * @param {DBViewWrapper} viewWrapper - The view wrapper, with the virtual folder
+ *   open and its search complete.
+ * @param {nsIMsgFolder} pendingFolder - The folder to add the message to. The
+ *   virtual folder must search another folder before this one.
+ * @param {string} newSubject - The subject of the message to add.
+ * @param {integer} initialTotal - The number of messages in the virtual folder.
+ */
+async function subtest_message_arriving_during_search(
+  viewWrapper,
+  pendingFolder,
+  newSubject,
+  initialTotal
+) {
+  const virtFolder = viewWrapper.displayedFolder;
+  viewWrapper.showUnthreaded = true;
+  const initialSubjects = get_listed_subjects(viewWrapper);
+  const expectedSubjects = [...initialSubjects, newSubject].sort();
+  Assert.equal(
+    virtFolder.getTotalMessages(false),
+    initialTotal,
+    "total count should be correct before the message arrives"
+  );
+
+  // The search session searches the first folder before refresh() returns, and
+  // the other folders later.
+  viewWrapper.refresh();
+  Assert.ok(viewWrapper.searching, "the search should not be complete yet");
+  add_message(pendingFolder, newSubject);
+  Assert.ok(
+    viewWrapper.searching,
+    "the message should have arrived during the search"
+  );
+  Assert.equal(
+    get_listed_subjects(viewWrapper).filter(s => s == newSubject).length,
+    1,
+    "the new message should be listed when it arrives"
+  );
+
+  await wait_for_search_done(viewWrapper);
+  Assert.deepEqual(
+    get_listed_subjects(viewWrapper),
+    expectedSubjects,
+    "each message should be listed once after the search"
+  );
+  // The virtual folder's totals are refreshed asynchronously.
+  await TestUtils.waitForTick();
+  Assert.equal(
+    virtFolder.getTotalMessages(false),
+    initialTotal + 1,
+    "the new message should be counted once after the search"
+  );
+
+  // The next search has to find the message again.
+  viewWrapper.refresh();
+  await wait_for_search_done(viewWrapper);
+  Assert.deepEqual(
+    get_listed_subjects(viewWrapper),
+    expectedSubjects,
+    "each message should be listed once after searching again"
+  );
+
+  virtFolder.parent.propagateDelete(virtFolder, true);
+}
+
+add_task(async function test_messageArrivingDuringSearch() {
+  const viewWrapper = make_view_wrapper();
+  const [folders, set] = await messageInjection.makeFoldersWithSets(2, [
+    { subject: "listedscope" },
+  ]);
+  const virtFolder = messageInjection.makeVirtualFolder(folders, {
+    subject: "listedscope",
+  });
+  await view_open(viewWrapper, virtFolder);
+  await wait_for_search_done(viewWrapper);
+  verify_messages_in_view(set, viewWrapper);
+
+  await subtest_message_arriving_during_search(
+    viewWrapper,
+    folders[1],
+    "listedscope arriving",
+    set.synMessages.length
+  );
+});
+
+add_task(async function test_messageArrivingDuringSearchOfAllFolders() {
+  const viewWrapper = make_view_wrapper();
+  const [folders, set] = await messageInjection.makeFoldersWithSets(2, [
+    { subject: "allscope" },
+  ]);
+  const virtFolder = make_virtual_folder_of_all_folders(
+    folders[0].parent,
+    "allscope"
+  );
+  await view_open(viewWrapper, virtFolder);
+  await wait_for_search_done(viewWrapper);
+  verify_messages_in_view(set, viewWrapper);
+
+  await subtest_message_arriving_during_search(
+    viewWrapper,
+    folders[1],
+    "allscope arriving",
+    set.synMessages.length
+  );
+});
+
+add_task(async function test_messageArrivingDuringSearchWithQuickFilter() {
+  const viewWrapper = make_view_wrapper();
+  const [folders, fooBarSet, fooSet] =
+    await messageInjection.makeFoldersWithSets(2, [
+      { subject: "filteredscope bar" },
+      { subject: "filteredscope" },
+    ]);
+  const virtFolder = messageInjection.makeVirtualFolder(folders, {
+    subject: "filteredscope",
+  });
+  await view_open(viewWrapper, virtFolder);
+  await wait_for_search_done(viewWrapper);
+  await view_set_user_terms(viewWrapper, [make_subject_term("bar")]);
+  verify_messages_in_view(fooBarSet, viewWrapper);
+
+  await subtest_message_arriving_during_search(
+    viewWrapper,
+    folders[1],
+    "filteredscope bar arriving",
+    fooBarSet.synMessages.length + fooSet.synMessages.length
+  );
+});
