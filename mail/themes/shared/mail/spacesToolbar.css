@@ -109,7 +109,7 @@
   background: var(--spaces-bg-color);
   padding: var(--spaces-padding);
   box-shadow: var(--space-box-shadow);
-  border-radius: var(--spaces-border-radius);
+  border-radius: calc(var(--spaces-border-radius) - var(--container-padding));
 }
 
 .spaces-toolbar-container {
@@ -131,7 +131,7 @@
   opacity: var(--spaces-button-opacity);
   color: var(--spaces-button-text-color);
   outline: none;
-  border-radius: var(--spaces-border-radius);
+  border-radius: calc(var(--spaces-border-radius) - var(--spaces-padding));
   /* TODO: enable this once corner-shape is enabled on release. */
   /* corner-shape: squircle; */
 

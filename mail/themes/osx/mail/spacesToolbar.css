@@ -10,6 +10,10 @@
   }
 }
 
+.spaces-toolbar {
+  border-radius: var(--spaces-border-radius);
+}
+
 :root:not([sizemode="fullscreen"]) #spacesToolbar:not([hidden]) {
   margin-block-start: 0;
 }
