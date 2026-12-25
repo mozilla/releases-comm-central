@@ -172,22 +172,21 @@ class ExchangeMessageSyncHandler : public IExchangeMessageSyncListener,
   NS_IMETHOD OnMessageCreated(const nsACString& ewsId,
                               IHeaderBlock* headerBlock, uint32_t messageSize,
                               bool isRead, bool isFlagged,
-                              const nsACString& preview) override {
-    // If a message with this EWS ID already exists, log a warning and exit
-    // successfully.
+                              const nsACString& preview,
+                              bool hasAttachments) override {
+    // The header may already exist if Thunderbird created the message locally.
     RefPtr<nsIMsgDBHdr> existingHdr;
     nsresult rv =
         mDB->GetMsgHdrForEwsItemID(ewsId, getter_AddRefs(existingHdr));
     NS_ENSURE_SUCCESS(rv, rv);
     if (existingHdr) {
-      // Not clear if this is something that we would have to deal with on a
-      // real server. But to be safe we'll log and ignore.
       MOZ_LOG_FMT(
           gExchangeLog, mozilla::LogLevel::Warning,
           "ExchangeMessageSync onMessageCreated() - message already exists "
           "(ewsId={})",
           ewsId);
-      return NS_OK;  // Keep running.
+      MOZ_TRY(existingHdr->MarkHasAttachments(hasAttachments));
+      return mDB->Commit(nsMsgDBCommitType::kLargeCommit);
     }
 
     // Build up DB entry from header block.
@@ -206,6 +205,9 @@ class ExchangeMessageSyncHandler : public IExchangeMessageSyncListener,
     }
     if (isFlagged) {
       raw.flags |= nsMsgMessageFlags::Marked;
+    }
+    if (hasAttachments) {
+      raw.flags |= nsMsgMessageFlags::Attachment;
     }
 
     // Add to database.
@@ -240,7 +242,8 @@ class ExchangeMessageSyncHandler : public IExchangeMessageSyncListener,
   NS_IMETHOD OnMessageUpdated(const nsACString& ewsId,
                               IHeaderBlock* headerBlock, uint32_t messageSize,
                               bool isRead, bool isFlagged,
-                              const nsACString& preview) override {
+                              const nsACString& preview,
+                              bool hasAttachments) override {
     RefPtr<nsIMsgDBHdr> msgHdr;
     nsresult rv = mDB->GetMsgHdrForEwsItemID(ewsId, getter_AddRefs(msgHdr));
     NS_ENSURE_SUCCESS(rv, rv);
@@ -285,6 +288,11 @@ class ExchangeMessageSyncHandler : public IExchangeMessageSyncListener,
       flags |= nsMsgMessageFlags::Marked;
     } else {
       flags &= ~nsMsgMessageFlags::Marked;
+    }
+    if (hasAttachments) {
+      flags |= nsMsgMessageFlags::Attachment;
+    } else {
+      flags &= ~nsMsgMessageFlags::Attachment;
     }
     // Use the parsed subject for HasRe, but ignore X-Mozilla-Status for all
     // other flags.

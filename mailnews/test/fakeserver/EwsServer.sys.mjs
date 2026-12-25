@@ -1423,6 +1423,13 @@ export class EwsServer extends MockServer {
         isReadEl.textContent = item.syntheticMessage.metaState.read;
         messageEl.appendChild(isReadEl);
 
+        const { hasAttachments } = item.syntheticMessage.metaState;
+        if (hasAttachments !== undefined) {
+          const hasAttachmentsEl = resDoc.createElement("t:HasAttachments");
+          hasAttachmentsEl.textContent = hasAttachments;
+          messageEl.appendChild(hasAttachmentsEl);
+        }
+
         const sizeEl = resDoc.createElement("t:Size");
         sizeEl.textContent = item.syntheticMessage.toMessageString().length;
         messageEl.appendChild(sizeEl);

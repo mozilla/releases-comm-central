@@ -402,13 +402,15 @@ interface IExchangeMessageSyncListener : nsISupports
    * @param isRead - Is the message "Read" on the server?
    * @param isFlagged - Is the message "Marked" on the server?
    * @param preview - A short text preview of the message body?
+   * @param hasAttachments - Does the message have attachments on the server?
    */
   void onMessageCreated(in AUTF8String id,
                         in IHeaderBlock headerBlock,
                         in unsigned long messageSize,
                         in boolean isRead,
                         in boolean isFlagged,
-                        in AUTF8String preview);
+                        in AUTF8String preview,
+                        in boolean hasAttachments);
 
   /**
    * Called when an existing message has been updated on the server.
@@ -421,13 +423,15 @@ interface IExchangeMessageSyncListener : nsISupports
    * @param isRead - Is the message "Read" on the server?
    * @param isFlagged - Is the message "Marked" on the server?
    * @param preview - A short text preview of the message body
+   * @param hasAttachments - Does the message have attachments on the server?
    */
   void onMessageUpdated(in AUTF8String id,
                         in IHeaderBlock headerblock,
                         in unsigned long messageSize,
                         in boolean isRead,
                         in boolean isFlagged,
-                        in AUTF8String preview);
+                        in AUTF8String preview,
+                        in boolean hasAttachments);
 
   /**
    * Called when the read/unread flag was changed for a specific message.

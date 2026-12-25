@@ -14,30 +14,34 @@ use super::{SafeListener, SafeListenerWrapper};
 /// See [`SafeListenerWrapper`].
 pub type SafeExchangeMessageSyncListener = SafeListenerWrapper<IExchangeMessageSyncListener>;
 
+pub struct MessageSyncDetails<'a> {
+    pub message_id: &'a str,
+    pub header_block: RefPtr<IHeaderBlock>,
+    pub message_size: u32,
+    pub is_read: bool,
+    pub is_flagged: bool,
+    pub preview_text: &'a str,
+    pub has_attachments: bool,
+}
+
 impl SafeExchangeMessageSyncListener {
     /// Convert types and forward to
     /// [`IExchangeMessageSyncListener::OnMessageCreated`].
-    pub fn on_message_created<S: AsRef<str>>(
-        &self,
-        message_id: S,
-        header_block: RefPtr<IHeaderBlock>,
-        message_size: u32,
-        is_read: bool,
-        is_flagged: bool,
-        preview_text: &str,
-    ) -> Result<(), nsresult> {
-        let ews_id = nsCString::from(message_id.as_ref());
-        let preview = nsCString::from(preview_text);
+    pub fn on_message_created(&self, message: &MessageSyncDetails<'_>) -> Result<(), nsresult> {
+        let message_id = nsCString::from(message.message_id);
+        let preview = nsCString::from(message.preview_text);
+
         // SAFETY: We have converted all of the inputs into the appropriate
         // types to cross the Rust/C++ boundary.
         unsafe {
             self.0.OnMessageCreated(
-                &raw const *ews_id,
-                header_block.coerce(),
-                message_size,
-                is_read,
-                is_flagged,
+                &raw const *message_id,
+                message.header_block.coerce(),
+                message.message_size,
+                message.is_read,
+                message.is_flagged,
                 &raw const *preview,
+                message.has_attachments,
             )
         }
         .to_result()
@@ -45,28 +49,21 @@ impl SafeExchangeMessageSyncListener {
 
     /// Convert types and forward to
     /// [`IExchangeMessageSyncListener::OnMessageUpdated`].
-    pub fn on_message_updated<S: AsRef<str>>(
-        &self,
-        message_id: S,
-        header_block: RefPtr<IHeaderBlock>,
-        message_size: u32,
-        is_read: bool,
-        is_flagged: bool,
-        preview_text: &str,
-    ) -> Result<(), nsresult> {
-        let ews_id = nsCString::from(message_id.as_ref());
-        let preview = nsCString::from(preview_text);
+    pub fn on_message_updated(&self, message: &MessageSyncDetails<'_>) -> Result<(), nsresult> {
+        let message_id = nsCString::from(message.message_id);
+        let preview = nsCString::from(message.preview_text);
 
         // SAFETY: We have converted all of the inputs into the appropriate
         // types to cross the Rust/C++ boundary.
         unsafe {
             self.0.OnMessageUpdated(
-                &raw const *ews_id,
-                header_block.coerce(),
-                message_size,
-                is_read,
-                is_flagged,
+                &raw const *message_id,
+                message.header_block.coerce(),
+                message.message_size,
+                message.is_read,
+                message.is_flagged,
                 &raw const *preview,
+                message.has_attachments,
             )
         }
         .to_result()

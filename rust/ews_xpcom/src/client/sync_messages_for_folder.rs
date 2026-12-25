@@ -7,7 +7,7 @@ use ews::{
     server_version::ExchangeServerVersion,
     sync_folder_items::{self, SyncFolderItems},
 };
-use protocol_shared::safe_xpcom::SafeExchangeMessageSyncListener;
+use protocol_shared::safe_xpcom::{MessageSyncDetails, SafeExchangeMessageSyncListener};
 use protocol_shared::{EXCHANGE_MAX_PAGE_SIZE, client::DoOperation};
 use std::{
     collections::{HashMap, HashSet},
@@ -185,14 +185,16 @@ impl<ServerT: ServerType> DoOperation<XpComEwsClient<ServerT>, XpComEwsError>
                             None => "",
                         };
 
-                        self.listener.on_message_created(
-                            item_id,
-                            headers,
+                        let details = MessageSyncDetails {
+                            message_id: item_id,
+                            header_block: headers,
                             message_size,
                             is_read,
                             is_flagged,
-                            preview,
-                        )?;
+                            preview_text: preview,
+                            has_attachments: msg.has_attachments.unwrap_or_default(),
+                        };
+                        self.listener.on_message_created(&details)?;
                     }
 
                     sync_folder_items::Change::Update { item } => {
@@ -232,14 +234,16 @@ impl<ServerT: ServerType> DoOperation<XpComEwsClient<ServerT>, XpComEwsError>
                             None => "",
                         };
 
-                        let result = self.listener.on_message_updated(
-                            item_id,
-                            headers.clone(),
+                        let details = MessageSyncDetails {
+                            message_id: item_id,
+                            header_block: headers,
                             message_size,
                             is_read,
                             is_flagged,
-                            preview,
-                        );
+                            preview_text: preview,
+                            has_attachments: msg.has_attachments.unwrap_or_default(),
+                        };
+                        let result = self.listener.on_message_updated(&details);
                         if let Err(rv) = result {
                             if rv != nserror::NS_MSG_MESSAGE_NOT_FOUND {
                                 return Ok(result?);
@@ -249,14 +253,7 @@ impl<ServerT: ServerType> DoOperation<XpComEwsClient<ServerT>, XpComEwsError>
                             log::warn!(
                                 "Tried to update a message not in the DB. Creating as new message instead. ewsId={item_id}"
                             );
-                            self.listener.on_message_created(
-                                item_id,
-                                headers,
-                                message_size,
-                                is_read,
-                                is_flagged,
-                                preview,
-                            )?;
+                            self.listener.on_message_created(&details)?;
                         }
                     }
 

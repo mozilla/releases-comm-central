@@ -157,6 +157,84 @@ add_task(async function testReplySubjectsGraph() {
   await testReplySubjects(graphServer, incomingGraphServer);
 });
 
+add_task(async function testSyncAttachmentFlagEws() {
+  await testSyncAttachmentFlag(ewsServer, incomingEwsServer);
+});
+
+add_task(async function testSyncAttachmentFlagGraph() {
+  await testSyncAttachmentFlag(graphServer, incomingGraphServer);
+});
+
+async function testSyncAttachmentFlag(mockServer, incomingServer) {
+  const folderName = `${incomingServer.type}_attachment_flag`;
+  mockServer.appendRemoteFolder(
+    new RemoteFolder(folderName, "root", folderName, folderName)
+  );
+  const rootFolder = incomingServer.rootFolder;
+  await syncFolder(incomingServer, rootFolder);
+  const folder = rootFolder.getChildNamed(folderName);
+
+  const [attached, plain] = generator.makeMessages({ count: 2 });
+  attached.metaState.hasAttachments = true;
+  plain.metaState.hasAttachments = false;
+  mockServer.addMessages(folderName, [attached, plain]);
+  await syncFolder(incomingServer, folder);
+
+  const getHeaderFor = message =>
+    folder.msgDatabase.getMsgHdrForMessageID(message.messageId);
+  const hasAttachments = message =>
+    !!(getHeaderFor(message).flags & Ci.nsMsgMessageFlags.Attachment);
+  Assert.ok(hasAttachments(attached), "Flag is set before downloading MIME");
+  Assert.ok(!hasAttachments(plain), "Flag is clear for the other message");
+
+  async function syncChange(message, kind, attachmentStatus) {
+    message.metaState.hasAttachments = attachmentStatus;
+    mockServer.itemChanges.push({
+      kind,
+      parentId: folderName,
+      id: message.messageId,
+    });
+    await syncFolder(incomingServer, folder);
+  }
+
+  await syncChange(attached, "update", false);
+  Assert.ok(!hasAttachments(attached), "An update can clear the flag");
+  await syncChange(attached, "update", true);
+  Assert.ok(hasAttachments(attached), "An update can set the flag");
+  await syncChange(attached, "update", undefined);
+  Assert.ok(
+    !hasAttachments(attached),
+    "Missing status clears the flag on Update"
+  );
+
+  const originalHeader = getHeaderFor(plain);
+  await getMessageText(originalHeader);
+  const { messageKey, storeToken } = originalHeader;
+  Assert.ok(storeToken, "The message has been stored offline");
+  Assert.ok(originalHeader.flags & Ci.nsMsgMessageFlags.Offline);
+
+  await syncChange(plain, "create", true);
+  Assert.ok(hasAttachments(plain), "A repeated Create can set the flag");
+  await syncChange(plain, "create", false);
+  Assert.ok(!hasAttachments(plain), "A repeated Create can clear the flag");
+  await syncChange(plain, "create", true);
+  await syncChange(plain, "create", undefined);
+  Assert.ok(!hasAttachments(plain), "Missing status clears the flag on Create");
+
+  const header = getHeaderFor(plain);
+  Assert.equal(header.messageKey, messageKey, "The local row was reused");
+  if (incomingServer.type == "graph") {
+    Assert.ok(
+      !(header.flags & Ci.nsMsgMessageFlags.Offline),
+      "Graph invalidates the offline copy on a message update"
+    );
+  } else {
+    Assert.equal(header.storeToken, storeToken, "The offline copy was kept");
+    Assert.ok(header.flags & Ci.nsMsgMessageFlags.Offline);
+  }
+  Assert.equal(folder.getTotalMessages(false), 2, "No duplicate was created");
+}
+
 add_task(async function testSyncRecipientsEws() {
   await testSyncRecipients(ewsServer, incomingEwsServer);
 });
@@ -609,6 +687,7 @@ async function testSyncChangesWithRealFolder(mockServer, incomingServer) {
   );
 
   const messages = generator.makeMessages({ count: 6 });
+  messages[5].metaState.hasAttachments = true;
   mockServer.addMessages(folderName, messages);
 
   // Initial sync.
@@ -633,6 +712,10 @@ async function testSyncChangesWithRealFolder(mockServer, incomingServer) {
   const messageIdToUpdate = messages[5].messageId;
   const originalMessage = folder.msgDatabase.getMsgHdrForMessageID(
     messages[5].messageId
+  );
+  Assert.ok(
+    originalMessage.flags & Ci.nsMsgMessageFlags.Attachment,
+    "Attachment flag is available before downloading MIME"
   );
   const originalMessageText = await getMessageText(originalMessage);
   const originalGreeting = originalMessageText.match(/Hello (\w+ \w+)!/);

@@ -1128,6 +1128,13 @@ export class GraphServer extends MockServer {
       // updates, they all appear the same in delta responses.
       if (kind == "create" || kind == "update" || kind == "readflag") {
         const itemData = itemToJSON(parentId, id);
+        if (
+          odataType == "message" &&
+          params.has("$select") &&
+          !params.get("$select").split(",").includes("hasAttachments")
+        ) {
+          delete itemData.hasAttachments;
+        }
         this.#appendExpandedSingleValueExtendedProperties(
           itemData,
           id,
@@ -1407,6 +1414,7 @@ export class GraphServer extends MockServer {
         .toMessageString()
         .slice(0, 10),
       isRead: item.syntheticMessage.metaState.read,
+      hasAttachments: item.syntheticMessage.metaState.hasAttachments,
       flag: {
         flagStatus:
           item.syntheticMessage.metaState.graphFlagStatus ??
