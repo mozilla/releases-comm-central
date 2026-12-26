@@ -1010,18 +1010,19 @@ nsresult nsMsgSearchTerm::MatchString(const nsAString& utf16StrToMatch,
 
   // Only strip diacritics off the haystack when they aren't significant for
   // this term, otherwise "för" would also find "for".
-  bool ignoreDiacritics;
-  switch (mozilla::StaticPrefs::mail_matchdiacritics()) {
-    case 1:  // Always match diacritics.
-      ignoreDiacritics = false;
-      break;
-    case 0:  // Never match diacritics.
-      ignoreDiacritics = true;
-      break;
-    default:  // Auto: significant only if the user typed some.
-      ignoreDiacritics =
-          m_value.utf16StringNoDiacritics.Equals(m_value.utf16String);
-      break;
+  bool ignoreDiacritics = false;
+  if (!mForceMatchDiacritics) {
+    switch (mozilla::StaticPrefs::mail_matchdiacritics()) {
+      case 1:  // Always match diacritics.
+        break;
+      case 0:  // Never match diacritics.
+        ignoreDiacritics = true;
+        break;
+      default:  // Auto: significant only if the user typed some.
+        ignoreDiacritics =
+            m_value.utf16StringNoDiacritics.Equals(m_value.utf16String);
+        break;
+    }
   }
 
   const nsAString& needle =
@@ -1636,6 +1637,8 @@ nsMsgSearchTerm::SetHdrProperty(const nsACString& aValue) {
 
 NS_IMPL_GETSET(nsMsgSearchTerm, BeginsGrouping, bool, mBeginsGrouping)
 NS_IMPL_GETSET(nsMsgSearchTerm, EndsGrouping, bool, mEndsGrouping)
+NS_IMPL_GETSET(nsMsgSearchTerm, ForceMatchDiacritics, bool,
+               mForceMatchDiacritics)
 
 //
 // Certain possible standard values of a message database row also sometimes

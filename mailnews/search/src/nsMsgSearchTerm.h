@@ -85,6 +85,7 @@ class nsMsgSearchTerm : public nsIMsgSearchTerm {
 
   bool mBeginsGrouping;
   bool mEndsGrouping;
+  bool mForceMatchDiacritics = false;
 };
 
 #endif  // COMM_MAILNEWS_SEARCH_SRC_NSMSGSEARCHTERM_H_

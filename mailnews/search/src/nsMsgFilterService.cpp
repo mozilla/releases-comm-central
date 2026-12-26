@@ -424,6 +424,8 @@ nsresult nsMsgFilterAfterTheFact::RunNextFilter() {
 
     nsMsgSearchScopeValue searchScope = nsMsgSearchScope::offlineMail;
     for (nsIMsgSearchTerm* term : searchTerms) {
+      // Match exactly, like nsMsgFilter::MatchHdr().
+      term->SetForceMatchDiacritics(true);
       rv = m_searchSession->AppendTerm(term);
       BREAK_IF_FAILURE(rv, "Could not append search term");
     }

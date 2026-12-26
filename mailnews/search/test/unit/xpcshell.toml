@@ -18,6 +18,8 @@ head = "head_mailbase.js"
 
 ["test_filterCopyFailure.js"]
 
+["test_filterDiacritics.js"]
+
 ["test_filterNoTargetFolder.js"]
 
 ["test_filterPartialCopyFailure.js"]

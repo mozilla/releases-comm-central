@@ -31,8 +31,8 @@
   value: 0
   mirror: always
 
-# How search, quick filter and filters treat diacritics. Mirrors the meaning of
-# findbar.matchdiacritics.
+# How search and quick filter treat diacritics. Mirrors the meaning of
+# findbar.matchdiacritics. Message filters always match diacritics exactly.
 # - 0: never, i.e. always ignore diacritics ("för" also finds "for")
 # - 1: always, i.e. diacritics must match exactly
 # - other: auto, ignore diacritics unless the search term itself has some, so

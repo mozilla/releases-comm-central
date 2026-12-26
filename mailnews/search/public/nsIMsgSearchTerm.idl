@@ -33,6 +33,13 @@ interface nsIMsgSearchTerm : nsISupports {
     attribute boolean endsGrouping;
 
     /**
+     * Overrides the mail.matchdiacritics pref for this term. If true, diacritics
+     * must always match exactly. If false (the default), the pref is followed.
+     * Set to true for terms used by message filters.
+     */
+    attribute boolean forceMatchDiacritics;
+
+    /**
      * Match the value against one of the emails found in the incoming
      * 2047-encoded string.
      */

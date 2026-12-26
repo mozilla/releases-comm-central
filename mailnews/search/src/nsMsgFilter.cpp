@@ -594,6 +594,11 @@ nsMsgFilter::MatchHdr(nsIMsgDBHdr* msgHdr, nsIMsgFolder* folder,
   nsCString folderCharset = "UTF-8"_ns;
   nsCOMPtr<nsIMsgNewsFolder> newsfolder(do_QueryInterface(folder));
   if (newsfolder) newsfolder->GetCharset(folderCharset);
+  // Filters act on messages unattended, so they must not match loosely. This
+  // can't be done in AppendTerm(), as saved searches use that as well.
+  for (nsIMsgSearchTerm* term : m_termList) {
+    term->SetForceMatchDiacritics(true);
+  }
   return nsMsgSearchOfflineMail::MatchTermsForFilter(
       msgHdr, m_termList, folderCharset.get(), m_scope, db, headers,
       &m_expressionTree, pResult);
