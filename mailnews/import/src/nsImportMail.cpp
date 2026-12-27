@@ -14,6 +14,7 @@
 #include "plstr.h"
 #include "nsThreadUtils.h"
 #include "mozilla/Components.h"
+#include "mozilla/Maybe.h"
 #include "msgCore.h"
 
 static void ImportMailThread(void* stuff);
@@ -458,6 +459,10 @@ static void ImportMailThread(void* stuff) {
 
   bool exists;
 
+  // Depth of the last mailbox whose folder could not be created. The mailboxes
+  // below it are skipped, as there is no folder to create them in.
+  mozilla::Maybe<uint32_t> failedDepth;
+
   nsString success;
   nsString error;
 
@@ -481,6 +486,12 @@ static void ImportMailThread(void* stuff) {
     rv = box->GetImport(&doImport);
     if (doImport) rv = box->GetSize(&size);
     rv = box->GetDepth(&newDepth);
+    if (failedDepth) {
+      if (newDepth > *failedDepth) {
+        continue;
+      }
+      failedDepth.reset();
+    }
     if (newDepth > depth) {
       // OK, we are going to add a subfolder under the last/previous folder we
       // processed, so find this folder (stored in 'lastName') who is going to
@@ -489,7 +500,7 @@ static void ImportMailThread(void* stuff) {
                   NS_ConvertUTF16toUTF8(lastName).get());
       rv = ProxyGetChildNamed(curFolder, NS_ConvertUTF16toUTF8(lastName),
                               getter_AddRefs(subFolder));
-      if (NS_FAILED(rv)) {
+      if (NS_FAILED(rv) || !subFolder) {
         IMPORT_LOG1(
             "*** ImportMailThread: Failed to get the interface for child "
             "folder '%s'.",
@@ -578,16 +589,18 @@ static void ImportMailThread(void* stuff) {
 
     rv = ProxyGetChildNamed(curFolder, NS_ConvertUTF16toUTF8(lastName),
                             getter_AddRefs(newFolder));
-    if (NS_FAILED(rv)) {
+    if (NS_FAILED(rv) || !newFolder) {
       IMPORT_LOG1(
           "*** ImportMailThread: Failed to locate subfolder '%s' after it's "
           "been created.",
           NS_ConvertUTF16toUTF8(lastName).get());
       nsImportGenericMail::ReportError(IMPORT_ERROR_MB_CREATE, lastName.get(),
                                        &error, pData->stringBundle);
+      failedDepth = mozilla::Some(depth);
+      continue;
     }
 
-    if (size && doImport && newFolder && NS_SUCCEEDED(rv)) {
+    if (size && doImport) {
       bool fatalError = false;
       pData->currentSize = size;
       char16_t* pSuccess = nullptr;

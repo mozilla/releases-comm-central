@@ -28,6 +28,8 @@ support-files = [
 
 ["test_extractZip.js"]
 
+["test_importMailFolderHierarchy.js"]
+
 ["test_outlook_settings.js"]
 run-if = [
   "os == 'win'",
