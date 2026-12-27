@@ -3,8 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /*
- * Tests that the "(was: Old topic)" part of a subject is only removed when
- * replying, and not e.g. when a saved draft is opened again.
+ * Tests the subject of new messages that are based on another message: The
+ * "(was: Old topic)" part is only removed when replying, and not e.g. when a
+ * saved draft is opened again. Reply prefixes are kept.
  */
 
 const { Reply, ReplyAll, ReplyToSender, ReplyToGroup } = Ci.nsIMsgCompType;
@@ -52,14 +53,24 @@ function addMessage(subject, reference) {
 }
 
 /**
- * Start composing based on a message.
+ * Start composing based on a message in a folder.
  *
  * @param {nsIMsgDBHdr} msgHdr
  * @param {MSG_ComposeType} type
  * @returns {string} The subject of the new message.
  */
 function getComposeSubject(msgHdr, type) {
-  const uri = msgHdr.folder.getUriForMsg(msgHdr);
+  return getComposeSubjectForURI(msgHdr.folder.getUriForMsg(msgHdr), type);
+}
+
+/**
+ * Start composing based on a message.
+ *
+ * @param {string} uri - Message URI, or the file URL of an .eml file.
+ * @param {MSG_ComposeType} type
+ * @returns {string} The subject of the new message.
+ */
+function getComposeSubjectForURI(uri, type) {
   const fields = Cc[
     "@mozilla.org/messengercompose/composefields;1"
   ].createInstance(Ci.nsIMsgCompFields);
@@ -144,4 +155,63 @@ add_task(function test_keepWhenForwarding() {
       `${name} should keep the old topic`
     );
   }
+});
+
+add_task(function test_keepReplyPrefix() {
+  for (const prefix of ["Re:", "RE:", "Re[2]:"]) {
+    const msgHdr = addMessage(`${prefix} Topic`);
+    Assert.equal(
+      getComposeSubject(msgHdr, Redirect),
+      "Re: Topic",
+      `Redirect should keep the reply prefix "${prefix}"`
+    );
+    for (const [name, type] of Object.entries(FORWARD_TYPES)) {
+      Assert.equal(
+        getComposeSubject(msgHdr, type),
+        "Fwd: Re: Topic",
+        `${name} should keep the reply prefix "${prefix}"`
+      );
+    }
+  }
+});
+
+add_task(function test_noReplyPrefixAdded() {
+  const msgHdr = addMessage("Topic");
+  Assert.equal(
+    getComposeSubject(msgHdr, Redirect),
+    "Topic",
+    "Redirect should not add a reply prefix"
+  );
+  for (const [name, type] of Object.entries(FORWARD_TYPES)) {
+    Assert.equal(
+      getComposeSubject(msgHdr, type),
+      "Fwd: Topic",
+      `${name} should not add a reply prefix`
+    );
+  }
+});
+
+add_task(async function test_replyPrefixFromFile() {
+  // The subject of an .eml file still includes the reply prefix.
+  const path = PathUtils.join(PathUtils.profileDir, "reply.eml");
+  await IOUtils.writeUTF8(
+    path,
+    "From: sender@example.invalid\r\n" +
+      "To: recipient@example.invalid\r\n" +
+      "Subject: Re: Topic\r\n" +
+      "Message-ID: <file@example.invalid>\r\n" +
+      "\r\n" +
+      "Body\r\n"
+  );
+  const uri = PathUtils.toFileURI(path) + "?type=application/x-message-display";
+  Assert.equal(
+    getComposeSubjectForURI(uri, Redirect),
+    "Re: Topic",
+    "Redirect should not add a second reply prefix for an .eml file"
+  );
+  Assert.equal(
+    getComposeSubjectForURI(uri, ForwardInline),
+    "Fwd: Re: Topic",
+    "ForwardInline should not add a second reply prefix for an .eml file"
+  );
 });

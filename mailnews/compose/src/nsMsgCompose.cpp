@@ -1528,6 +1528,21 @@ static void StripOldSubject(nsIMsgDBHdr* msgHdr, nsString& subject) {
   subject.Truncate(wasOffset);
 }
 
+/**
+ * Add "Re: " to a subject from the message database if the message is a reply.
+ * The database stores subjects without reply prefixes.
+ *
+ * @param[in] msgHdr - The message the subject belongs to.
+ * @param[in,out] subject - The decoded subject of that message.
+ */
+static void RestoreReplyPrefix(nsIMsgDBHdr* msgHdr, nsString& subject) {
+  uint32_t flags = 0;
+  msgHdr->GetFlags(&flags);
+  if (flags & nsMsgMessageFlags::HasRe) {
+    subject.InsertLiteral(u"Re: ", 0);
+  }
+}
+
 nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
                                      MSG_ComposeType type,
                                      nsIMsgCompFields* compFields) {
@@ -1693,6 +1708,7 @@ nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
       if (type == nsIMsgCompType::ForwardInline) {
         nsString subject;
         msgHdr->GetMime2DecodedSubject(subject);
+        RestoreReplyPrefix(msgHdr, subject);
         nsCString fwdPrefix = "Fwd"_ns;
         Preferences::GetCString("mail.forward_subject_prefix", fwdPrefix);
         nsString unicodeFwdPrefix;
@@ -1759,11 +1775,7 @@ nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
             break;
           }
           // Otherwise, set up the subject from db, with possible modifications.
-          uint32_t flags;
-          msgHdr->GetFlags(&flags);
-          if (flags & nsMsgMessageFlags::HasRe) {
-            subject.InsertLiteral(u"Re: ", 0);
-          }
+          RestoreReplyPrefix(msgHdr, subject);
           // Set subject from db, where it's already decrypted. The raw
           // header may be encrypted.
           m_compFields->SetSubject(subject);
@@ -1809,10 +1821,7 @@ nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
             m_compFields->SetReferences(references.get());
           }
 
-          uint32_t flags;
-          msgHdr->GetFlags(&flags);
-          if (flags & nsMsgMessageFlags::HasRe)
-            subject.InsertLiteral(u"Re: ", 0);
+          RestoreReplyPrefix(msgHdr, subject);
 
           // Setup quoting callbacks for later...
           mQuotingToFollow =
@@ -1862,6 +1871,7 @@ nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
           // original From: header...
           nsAutoCString author;
           msgHdr->GetAuthor(author);
+          RestoreReplyPrefix(msgHdr, subject);
           m_compFields->SetSubject(subject);
           m_compFields->SetReplyTo(author.get());
 
