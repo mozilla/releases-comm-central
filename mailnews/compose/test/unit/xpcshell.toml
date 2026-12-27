@@ -142,6 +142,8 @@ requesttimeoutfactor = 2
 
 ["test_staleTemporaryFileCleanup.js"]
 
+["test_subjectWas.js"]
+
 ["test_telemetry_compose.js"]
 
 ["test_temporaryFilesRemoved.js"]

@@ -1482,6 +1482,52 @@ nsresult nsMsgCompose::GetWrapLength(int32_t* aWrapLength) {
   return Preferences::GetInt("mailnews.wraplength", aWrapLength);
 }
 
+/**
+ * Strip the old subject from a subject like "New topic (was: Old topic)", for
+ * use in a reply. RFC 1849, section 5.4, asks posters to use this exact form
+ * for subject changes, so it isn't localized.
+ *
+ * The subject is left alone if the message starts a thread, or if the first
+ * message of the thread is in the same folder and already has an old subject.
+ *
+ * @param[in] msgHdr - The message being replied to.
+ * @param[in,out] subject - The decoded subject of that message.
+ */
+static void StripOldSubject(nsIMsgDBHdr* msgHdr, nsString& subject) {
+  int32_t wasOffset = subject.RFind(u" (was:"_ns);
+  if (wasOffset == kNotFound) {
+    return;
+  }
+
+  uint16_t numRef = 0;
+  msgHdr->GetNumReferences(&numRef);
+  if (!numRef) {
+    return;
+  }
+
+  nsCOMPtr<nsIMsgFolder> folder;
+  msgHdr->GetFolder(getter_AddRefs(folder));
+  nsCOMPtr<nsIMsgDatabase> db;
+  if (folder) {
+    folder->GetMsgDatabase(getter_AddRefs(db));
+  }
+  if (db) {
+    nsAutoCString reference;
+    msgHdr->GetStringReference(0, reference);
+    nsCOMPtr<nsIMsgDBHdr> refHdr;
+    db->GetMsgHdrForMessageID(reference, getter_AddRefs(refHdr));
+    if (refHdr) {
+      nsAutoCString refSubject;
+      if (NS_SUCCEEDED(refHdr->GetSubject(refSubject)) &&
+          refSubject.Find(" (was:") != kNotFound) {
+        return;
+      }
+    }
+  }
+
+  subject.Truncate(wasOffset);
+}
+
 nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
                                      MSG_ComposeType type,
                                      nsIMsgCompFields* compFields) {
@@ -1700,50 +1746,6 @@ nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
       rv = msgHdr->GetMime2DecodedSubject(subject);
       if (NS_FAILED(rv)) return rv;
 
-      // Check if (was: is present in the subject
-      int32_t wasOffset = subject.RFind(u" (was:"_ns);
-      bool strip = true;
-
-      if (wasOffset >= 0) {
-        // Check the number of references, to check if was: should be stripped
-        // First, assume that it should be stripped; the variable will be set to
-        // false later if stripping should not happen.
-        uint16_t numRef;
-        msgHdr->GetNumReferences(&numRef);
-        if (numRef) {
-          // If there are references, look for the first message in the thread
-          // firstly, get the database via the folder
-          nsCOMPtr<nsIMsgFolder> folder;
-          msgHdr->GetFolder(getter_AddRefs(folder));
-          if (folder) {
-            nsCOMPtr<nsIMsgDatabase> db;
-            folder->GetMsgDatabase(getter_AddRefs(db));
-
-            if (db) {
-              nsAutoCString reference;
-              msgHdr->GetStringReference(0, reference);
-
-              nsCOMPtr<nsIMsgDBHdr> refHdr;
-              db->GetMsgHdrForMessageID(reference, getter_AddRefs(refHdr));
-
-              if (refHdr) {
-                nsCString refSubject;
-                rv = refHdr->GetSubject(refSubject);
-                if (NS_SUCCEEDED(rv)) {
-                  if (refSubject.Find(" (was:") >= 0) strip = false;
-                }
-              }
-            }
-          }
-        } else
-          strip = false;
-      }
-
-      if (strip && wasOffset >= 0) {
-        // Strip off the "(was: old subject)" part
-        subject.Assign(Substring(subject, 0, wasOffset));
-      }
-
       switch (type) {
         default:
           break;
@@ -1780,6 +1782,7 @@ nsresult nsMsgCompose::CreateMessage(const nsACString& originalMsgURI,
           }
           mQuotingToFollow = true;
 
+          StripOldSubject(msgHdr, subject);
           subject.InsertLiteral(u"Re: ", 0);
           m_compFields->SetSubject(subject);
 
