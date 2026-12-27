@@ -35,6 +35,7 @@ import {
 	ERR_ABORT_CHECK_PASSWORD,
 	getRandomValues
 } from "./common-crypto.js";
+import { encodeText } from "./../util/encode-text.js";
 
 const HEADER_LENGTH = 12;
 
@@ -48,9 +49,9 @@ class ZipCryptoDecryptionStream extends TransformStream {
 			transform(chunk, controller) {
 				const zipCrypto = this;
 				if (zipCrypto.password || zipCrypto.rawPassword) {
-					const decryptedHeader = decrypt(zipCrypto, chunk.subarray(0, HEADER_LENGTH));
+					const header = chunk.subarray(0, HEADER_LENGTH);
 					zipCrypto.password = zipCrypto.rawPassword = null;
-					if ((decryptedHeader[HEADER_LENGTH - 1] ^ zipCrypto.passwordVerification) != 0) {
+					if (!checkHeader(zipCrypto, header) && (rawPassword || !checkLegacyHeader(zipCrypto, header, password))) {
 						throw new Error(ERR_INVALID_PASSWORD);
 					}
 					chunk = chunk.subarray(HEADER_LENGTH);
@@ -77,11 +78,9 @@ class ZipCryptoEncryptionStream extends TransformStream {
 				let output;
 				let offset;
 				if (zipCrypto.password || zipCrypto.rawPassword) {
-					zipCrypto.password = zipCrypto.rawPassword = null;
-					const header = getRandomValues(new Uint8Array(HEADER_LENGTH));
-					header[HEADER_LENGTH - 1] = zipCrypto.passwordVerification;
+					const header = createEncryptedHeader(zipCrypto);
 					output = new Uint8Array(chunk.length + header.length);
-					output.set(encrypt(zipCrypto, header), 0);
+					output.set(header, 0);
 					offset = HEADER_LENGTH;
 				} else {
 					output = new Uint8Array(chunk.length);
@@ -89,6 +88,12 @@ class ZipCryptoEncryptionStream extends TransformStream {
 				}
 				output.set(encrypt(zipCrypto, chunk), offset);
 				controller.enqueue(output);
+			},
+			flush(controller) {
+				const zipCrypto = this;
+				if (zipCrypto.password || zipCrypto.rawPassword) {
+					controller.enqueue(createEncryptedHeader(zipCrypto));
+				}
 			}
 		});
 	}
@@ -105,7 +110,32 @@ function initZipCrypto(zipCrypto, password, rawPassword, passwordVerification) {
 		rawPassword,
 		passwordVerification
 	});
-	createKeys(zipCrypto, password, rawPassword);
+	createKeys(zipCrypto, rawPassword || encodeText(password));
+}
+
+function checkHeader(zipCrypto, header) {
+	const decryptedHeader = decrypt(zipCrypto, header);
+	return decryptedHeader[HEADER_LENGTH - 1] == zipCrypto.passwordVerification;
+}
+
+function checkLegacyHeader(zipCrypto, header, password) {
+	createKeys(zipCrypto, encodeLegacyPassword(password));
+	return checkHeader(zipCrypto, header);
+}
+
+function encodeLegacyPassword(password) {
+	const rawPassword = new Uint8Array(password.length);
+	for (let index = 0; index < password.length; index++) {
+		rawPassword[index] = password.charCodeAt(index);
+	}
+	return rawPassword;
+}
+
+function createEncryptedHeader(zipCrypto) {
+	zipCrypto.password = zipCrypto.rawPassword = null;
+	const header = getRandomValues(new Uint8Array(HEADER_LENGTH));
+	header[HEADER_LENGTH - 1] = zipCrypto.passwordVerification;
+	return encrypt(zipCrypto, header);
 }
 
 function decrypt(target, input) {
@@ -126,21 +156,15 @@ function encrypt(target, input) {
 	return output;
 }
 
-function createKeys(target, password, rawPassword) {
+function createKeys(target, rawPassword) {
 	const cryptoKeys = [0x12345678, 0x23456789, 0x34567890];
 	Object.assign(target, {
 		cryptoKeys,
 		crcKey0: new Crc32(cryptoKeys[0]),
 		crcKey2: new Crc32(cryptoKeys[2])
 	});
-	if (rawPassword) {
-		for (let index = 0; index < rawPassword.length; index++) {
-			updateKeys(target, rawPassword[index]);
-		}
-	} else {
-		for (let index = 0; index < password.length; index++) {
-			updateKeys(target, password.charCodeAt(index));
-		}
+	for (let index = 0; index < rawPassword.length; index++) {
+		updateKeys(target, rawPassword[index]);
 	}
 }
 

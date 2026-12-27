@@ -264,7 +264,7 @@ const ERR_INVALID_ENTRY_COMMENT = "File entry comment exceeds 64KB";
 const ERR_INVALID_ENTRY_COMMENT_TYPE = "Invalid file entry comment (must be a string)";
 const ERR_INVALID_DATE = "Invalid date (must be a valid Date instance)";
 const ERR_INVALID_ENTRY_NAME = "File entry name exceeds 64KB";
-const ERR_INVALID_VERSION = "Version exceeds 65535";
+const ERR_INVALID_VERSION = "Invalid version (must be integer 0..65535)";
 const ERR_INVALID_ENCRYPTION_STRENGTH = "The strength must equal 1, 2, or 3";
 const ERR_UNSUPPORTED_ENCRYPTION_USDZ = "Encryption is not supported in USDZ files";
 const ERR_UNSUPPORTED_SPLIT_USDZ = "Split zip files are not supported in USDZ files";
@@ -291,12 +291,15 @@ const ERR_INVALID_UNIX_MODE = "Invalid UNIX mode (must be integer 0..65535)";
 const ERR_INVALID_UNIX_EXTRA_FIELD_TYPE = "Invalid unixExtraFieldType (must be 'infozip' or 'unix')";
 const ERR_INVALID_UNIX_ID_SIZE = "uid/gid must be 0..65535 for unixExtraFieldType 'unix' (use 'infozip' for larger ids)";
 const ERR_INVALID_MSDOS_ATTRIBUTES = "Invalid msdosAttributesRaw (must be integer 0..255)";
+const ERR_INVALID_EXTERNAL_FILE_ATTRIBUTES = "Invalid externalFileAttributes (must be a 32-bit integer)";
+const ERR_INVALID_INTERNAL_FILE_ATTRIBUTES = "Invalid internalFileAttributes (must be integer 0..65535)";
 const ERR_INVALID_MSDOS_DATA = "Invalid msdosAttributes (must be an object with boolean flags)";
 const ERR_INVALID_LEVEL = "Invalid level (must be integer 0..9)";
 const ERR_INVALID_UNCOMPRESSED_SIZE_OPTION = "Invalid uncompressedSize option (must be a non-negative integer)";
 const ERR_INVALID_SIGNATURE_DATA = "Signature data exceeds 64KB";
 const ERR_INVALID_ENTRY = "Invalid entry option (must be an entry returned by ZipReader#getEntries())";
 const ERR_ZIP_CRYPTO_LAST_MOD_DATE = "The last modification date of an entry encrypted with ZipCrypto cannot be changed when passThrough is set";
+const MIN_INT32 = -0x80000000;
 const WARNING_COMPRESSION_UNAVAILABLE = "compression unavailable";
 const WARNING_CLAMPED_LAST_MODIFICATION_DATE = "clamped last modification date";
 
@@ -311,9 +314,6 @@ const INFOZIP_EXTRA_FIELD_TYPE = "infozip";
 const UNIX_EXTRA_FIELD_TYPE = "unix";
 const LEVEL_BY_BITFLAG_LEVEL = [8, 9, 5, 3];
 const MAX_LEVEL = 9;
-
-let workers = 0;
-const pendingEntries = [];
 
 class ZipWriter {
 
@@ -336,6 +336,8 @@ class ZipWriter {
 			initialOffset: options[OPTION_OFFSET] === UNDEFINED_VALUE ? 0 : options[OPTION_OFFSET] - (writer.size || writer.writable.size || 0),
 			pendingAddFileCalls: new Set(),
 			pendingErrors: [],
+			activeEntries: 0,
+			pendingEntries: [],
 			warnings: [],
 			bufferedWrites: 0,
 			directWrites: 0,
@@ -680,10 +682,10 @@ async function addFileEntry(zipWriter, name, reader, options) {
 		throw new Error(ERR_DUPLICATED_NAME);
 	}
 	zipWriter.filenames.add(name);
-	if (workers < getConfiguration().maxWorkers) {
-		workers++;
+	if (zipWriter.activeEntries < getConfiguration().maxWorkers) {
+		zipWriter.activeEntries++;
 	} else {
-		await new Promise(resolve => pendingEntries.push(resolve));
+		await new Promise(resolve => zipWriter.pendingEntries.push(resolve));
 	}
 	try {
 		return await addFile(zipWriter, name, reader, options);
@@ -691,11 +693,11 @@ async function addFileEntry(zipWriter, name, reader, options) {
 		zipWriter.filenames.delete(name);
 		throw error;
 	} finally {
-		const pendingEntry = pendingEntries.shift();
+		const pendingEntry = zipWriter.pendingEntries.shift();
 		if (pendingEntry) {
 			pendingEntry();
 		} else {
-			workers--;
+			zipWriter.activeEntries--;
 		}
 	}
 }
@@ -757,6 +759,8 @@ export {
 	ERR_INVALID_UNIX_EXTRA_FIELD_TYPE,
 	ERR_INVALID_UNIX_ID_SIZE,
 	ERR_INVALID_MSDOS_ATTRIBUTES,
+	ERR_INVALID_EXTERNAL_FILE_ATTRIBUTES,
+	ERR_INVALID_INTERNAL_FILE_ATTRIBUTES,
 	ERR_INVALID_MSDOS_DATA,
 	ERR_INVALID_LEVEL,
 	ERR_INVALID_UNCOMPRESSED_SIZE_OPTION,
@@ -931,7 +935,7 @@ function getDosTimeHighByte(lastModDate) {
 
 function resolveAttributes(zipWriter, name, options) {
 	let msDosCompatible = getOptionValue(zipWriter, options, PROPERTY_NAME_MS_DOS_COMPATIBLE);
-	let versionMadeBy = getOptionValue(zipWriter, options, PROPERTY_NAME_VERSION_MADE_BY, msDosCompatible ? VERSION_MADE_BY_MSDOS : VERSION_MADE_BY_UNIX);
+	let versionMadeBy = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_VERSION_MADE_BY, msDosCompatible ? VERSION_MADE_BY_MSDOS : VERSION_MADE_BY_UNIX);
 	const executable = getOptionValue(zipWriter, options, PROPERTY_NAME_EXECUTABLE);
 	const uid = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_UID);
 	const gid = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_GID);
@@ -940,6 +944,7 @@ function resolveAttributes(zipWriter, name, options) {
 	let setuid = getOptionValue(zipWriter, options, PROPERTY_NAME_SETUID);
 	let setgid = getOptionValue(zipWriter, options, PROPERTY_NAME_SETGID);
 	let sticky = getOptionValue(zipWriter, options, PROPERTY_NAME_STICKY);
+	checkInteger(versionMadeBy, MAX_16_BITS, ERR_INVALID_VERSION);
 	checkIntegerOption(uid, MAX_32_BITS, ERR_INVALID_UID);
 	checkIntegerOption(gid, MAX_32_BITS, ERR_INVALID_GID);
 	checkIntegerOption(unixMode, MAX_16_BITS, ERR_INVALID_UNIX_MODE);
@@ -954,7 +959,7 @@ function resolveAttributes(zipWriter, name, options) {
 		unixExtraFieldType = INFOZIP_EXTRA_FIELD_TYPE;
 	}
 	let msdosAttributesRaw = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_MSDOS_ATTRIBUTES_RAW);
-	let msdosAttributes = getOptionValue(zipWriter, options, PROPERTY_NAME_MSDOS_ATTRIBUTES);
+	let msdosAttributes = getOptionValue(zipWriter, options, PROPERTY_NAME_MSDOS_ATTRIBUTES) || UNDEFINED_VALUE;
 	const hasUnixMetadata = uid !== UNDEFINED_VALUE || gid !== UNDEFINED_VALUE || unixMode !== UNDEFINED_VALUE || unixExtraFieldType || executable;
 	const hasMsDosProvided = msdosAttributesRaw !== UNDEFINED_VALUE || msdosAttributes !== UNDEFINED_VALUE;
 	if (hasUnixMetadata) {
@@ -968,14 +973,12 @@ function resolveAttributes(zipWriter, name, options) {
 	if (msdosAttributes && (typeof msdosAttributes !== OBJECT_TYPE || Array.isArray(msdosAttributes))) {
 		throw new Error(ERR_INVALID_MSDOS_DATA);
 	}
-	if (versionMadeBy > MAX_16_BITS) {
-		throw new Error(ERR_INVALID_VERSION);
-	}
-	let externalFileAttributes = getOptionValue(zipWriter, options, PROPERTY_NAME_EXTERNAL_FILE_ATTRIBUTES);
+	let externalFileAttributes = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_EXTERNAL_FILE_ATTRIBUTES);
 	const externalFileAttributesProvided = externalFileAttributes !== UNDEFINED_VALUE;
-	if (!externalFileAttributesProvided) {
-		externalFileAttributes = 0;
+	if (externalFileAttributesProvided && (!Number.isInteger(externalFileAttributes) || externalFileAttributes < MIN_INT32 || externalFileAttributes > MAX_32_BITS)) {
+		throw new Error(ERR_INVALID_EXTERNAL_FILE_ATTRIBUTES);
 	}
+	externalFileAttributes >>>= 0;
 	if (!options[PROPERTY_NAME_DIRECTORY] && name.endsWith(DIRECTORY_SIGNATURE)) {
 		options[PROPERTY_NAME_DIRECTORY] = true;
 	}
@@ -1022,13 +1025,18 @@ function resolveAttributes(zipWriter, name, options) {
 			} else if (!(unixMode & FILE_ATTR_UNIX_TYPE_MASK)) {
 				unixMode |= FILE_ATTR_UNIX_TYPE_FILE;
 			}
-			externalFileAttributes = ((unixMode & MAX_16_BITS) << 16) | (externalFileAttributes & MAX_16_BITS);
+			externalFileAttributes = (((unixMode & MAX_16_BITS) << 16) | (externalFileAttributes & MAX_16_BITS)) >>> 0;
 		}
 	}
-	({ msdosAttributesRaw, msdosAttributes } = normalizeMsdosAttributes(msdosAttributesRaw, msdosAttributes));
 	if (hasMsDosProvided) {
-		externalFileAttributes = (externalFileAttributes & MAX_32_BITS) | (msdosAttributesRaw & MAX_8_BITS);
+		if (msdosAttributesRaw === UNDEFINED_VALUE) {
+			msdosAttributesRaw = encodeMsdosAttributes(msdosAttributes);
+		}
+		const preservedBits = directory ? ~MAX_8_BITS | FILE_ATTR_MSDOS_DIR_MASK : ~MAX_8_BITS;
+		externalFileAttributes = ((externalFileAttributes & preservedBits) | msdosAttributesRaw) >>> 0;
 	}
+	msdosAttributesRaw = externalFileAttributes & MAX_8_BITS;
+	msdosAttributes = decodeMsdosAttributes(msdosAttributesRaw);
 	const unixExternalUpper = (externalFileAttributes >> 16) & MAX_16_BITS;
 	const symlink = unixMode !== UNDEFINED_VALUE && ((unixMode & FILE_ATTR_UNIX_TYPE_MASK) == FILE_ATTR_UNIX_TYPE_SYMLINK);
 	return {
@@ -1073,15 +1081,14 @@ function resolveMetadata(zipWriter, name, options) {
 	if (getLength(rawComment) > MAX_16_BITS) {
 		throw new Error(ERR_INVALID_ENTRY_COMMENT);
 	}
-	const version = getOptionValue(zipWriter, options, PROPERTY_NAME_VERSION);
-	if (version !== UNDEFINED_VALUE && version > MAX_16_BITS) {
-		throw new Error(ERR_INVALID_VERSION);
-	}
+	const version = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_VERSION);
+	checkIntegerOption(version, MAX_16_BITS, ERR_INVALID_VERSION);
 	const lastModDate = getDateOptionValue(zipWriter, options, PROPERTY_NAME_LAST_MODIFICATION_DATE, new Date());
 	const rawLastModDate = getOptionValue(zipWriter, options, PROPERTY_NAME_RAW_LAST_MODIFICATION_DATE);
 	const lastAccessDate = getDateOptionValue(zipWriter, options, PROPERTY_NAME_LAST_ACCESS_DATE);
 	const creationDate = getDateOptionValue(zipWriter, options, PROPERTY_NAME_CREATION_DATE);
-	const internalFileAttributes = getOptionValue(zipWriter, options, PROPERTY_NAME_INTERNAL_FILE_ATTRIBUTES, 0);
+	const internalFileAttributes = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_INTERNAL_FILE_ATTRIBUTES, 0);
+	checkInteger(internalFileAttributes, MAX_16_BITS, ERR_INVALID_INTERNAL_FILE_ATTRIBUTES);
 	const passThrough = checkPassThroughOption(getOptionValue(zipWriter, options, OPTION_PASS_THROUGH));
 	const passThroughCompression = Boolean(passThrough);
 	const passThroughEncryption = passThrough === true;
@@ -2045,29 +2052,22 @@ function packUnixId(id) {
 	return dataArray.subarray(0, length);
 }
 
-function normalizeMsdosAttributes(msdosAttributesRaw, msdosAttributes) {
-	if (msdosAttributesRaw !== UNDEFINED_VALUE) {
-		msdosAttributesRaw = msdosAttributesRaw & MAX_8_BITS;
-	} else if (msdosAttributes !== UNDEFINED_VALUE) {
-		const { readOnly, hidden, system, directory: msdDir, archive } = msdosAttributes;
-		let raw = 0;
-		if (readOnly) raw |= FILE_ATTR_MSDOS_READONLY_MASK;
-		if (hidden) raw |= FILE_ATTR_MSDOS_HIDDEN_MASK;
-		if (system) raw |= FILE_ATTR_MSDOS_SYSTEM_MASK;
-		if (msdDir) raw |= FILE_ATTR_MSDOS_DIR_MASK;
-		if (archive) raw |= FILE_ATTR_MSDOS_ARCHIVE_MASK;
-		msdosAttributesRaw = raw & MAX_8_BITS;
-	}
-	if (msdosAttributes === UNDEFINED_VALUE) {
-		msdosAttributes = {
-			readOnly: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_READONLY_MASK),
-			hidden: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_HIDDEN_MASK),
-			system: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_SYSTEM_MASK),
-			directory: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_DIR_MASK),
-			archive: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_ARCHIVE_MASK)
-		};
-	}
-	return { msdosAttributesRaw, msdosAttributes };
+function encodeMsdosAttributes({ readOnly, hidden, system, directory, archive }) {
+	return (readOnly ? FILE_ATTR_MSDOS_READONLY_MASK : 0) |
+		(hidden ? FILE_ATTR_MSDOS_HIDDEN_MASK : 0) |
+		(system ? FILE_ATTR_MSDOS_SYSTEM_MASK : 0) |
+		(directory ? FILE_ATTR_MSDOS_DIR_MASK : 0) |
+		(archive ? FILE_ATTR_MSDOS_ARCHIVE_MASK : 0);
+}
+
+function decodeMsdosAttributes(msdosAttributesRaw) {
+	return {
+		readOnly: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_READONLY_MASK),
+		hidden: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_HIDDEN_MASK),
+		system: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_SYSTEM_MASK),
+		directory: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_DIR_MASK),
+		archive: Boolean(msdosAttributesRaw & FILE_ATTR_MSDOS_ARCHIVE_MASK)
+	};
 }
 
 function getDataDescriptorInfo({
