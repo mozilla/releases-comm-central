@@ -439,10 +439,6 @@ static void ImportMailThread(void* stuff) {
 
   nsresult rv = NS_OK;
 
-  if (!pData->destRoot) {
-    IMPORT_LOG0("ImportMailThread: Error. No destRoot.");
-    return;
-  }
   nsCOMPtr<nsIMsgFolder> destRoot(pData->destRoot);
 
   uint32_t count = pData->boxes.Length();
@@ -512,12 +508,6 @@ static void ImportMailThread(void* stuff) {
         break;
       }
       curFolder = subFolder;
-      // Make sure this new parent folder obj has the correct subfolder list
-      // so far.
-      rv = ProxyGetSubFolders(curFolder);
-      if (NS_WARN_IF(NS_FAILED(rv))) {
-        continue;
-      }
     } else if (newDepth < depth) {
       rv = NS_OK;
       while ((newDepth < depth) && NS_SUCCEEDED(rv)) {
@@ -564,7 +554,12 @@ static void ImportMailThread(void* stuff) {
     exists = false;
     rv = ProxyContainsChildNamed(curFolder, NS_ConvertUTF16toUTF8(lastName),
                                  &exists);
-    if (NS_WARN_IF(NS_FAILED(rv))) {
+    if (NS_FAILED(rv)) {
+      IMPORT_LOG1("*** ImportMailThread: Failed to look for subfolder '%s'.",
+                  NS_ConvertUTF16toUTF8(lastName).get());
+      nsImportGenericMail::ReportError(IMPORT_ERROR_MB_CREATE, lastName.get(),
+                                       &error, pData->stringBundle);
+      failedDepth = mozilla::Some(depth);
       continue;
     }
 
