@@ -21,6 +21,9 @@ tags = ["archive"]
 
 ["test_columns.js"]
 
+["test_connectionNotifications.js"]
+tags = ["notifications"]
+
 ["test_copyFileMessage.js"]
 
 ["test_darkReader.js"]

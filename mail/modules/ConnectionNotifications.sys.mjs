@@ -74,7 +74,11 @@ export const ConnectionNotifications = {
         text: errorMessage,
         silent: true,
       });
-      alertsService.showAlert(alert, null);
+      try {
+        alertsService.showAlert(alert, null);
+      } catch (error) {
+        console.error("Could not show connection failure notification:", error);
+      }
     }
   },
 
@@ -85,6 +89,10 @@ export const ConnectionNotifications = {
    *   be the same identifier passed to `connectionFailed`.
    */
   connectionRestored(id) {
-    alertsService.closeAlert(id);
+    try {
+      alertsService.closeAlert(id);
+    } catch (error) {
+      console.error("Could not close connection failure notification:", error);
+    }
   },
 };
