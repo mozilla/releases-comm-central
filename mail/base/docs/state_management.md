@@ -100,16 +100,16 @@ or slices.
 
 #### Selectors
 
-The data returned by a reducer should be as little as possible that is needed to
-update the front-end at once. It should be independent of the shape of the state
-and ignore that it could return more information derived from the same part of
-the state. So for example if we have a button that can be disabled and hidden,
-there should be a selector for each of these attributes. They might sometimes
-update together, or they might update individually. If we use independent
-selectors, optimizing the updates is already handled through Redux and the
-`storeObserver`. Thanks to memoization that `createSelector` and `storeObserver`
-add, the main cost of this is memory usage over easier to update code. This is
-the exact tradeoff Redux offers in general.
+The data returned by a selector should be as little as possible that is needed
+to update the front-end at once. It should be independent of the shape of the
+state and ignore that it could return more information derived from the same
+part of the state. So for example if we have a button that can be disabled and
+hidden, there should be a selector for each of these attributes. They might
+sometimes update together, or they might update individually. If we use
+independent selectors, optimizing the updates is already handled through Redux
+and the `storeObserver`. Thanks to memoization that `createSelector` and
+`storeObserver` add, the main cost of this is memory usage over easier to update
+code. This is the exact tradeoff Redux offers in general.
 
 The consumer of the selected value should have to do very little processing on
 the selected value. An exception is any kind of locale-specific formatting,
@@ -125,7 +125,7 @@ us to update the UI to use the new value.
 #### Slices
 
 Slices are mostly independent parts of the overall state machine. As such, they
-should contain parts of the state that heavily depends on each other, while
+should contain parts of the state that heavily depend on each other, while
 weaker dependencies from other parts of the state can be outside the slice.
 
 ## Utilities for using Redux
