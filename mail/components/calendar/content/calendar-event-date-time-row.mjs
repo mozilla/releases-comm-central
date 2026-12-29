@@ -6,6 +6,10 @@ import { getLazyTemplate } from "moz-src:///comm/mail/base/content/modules/Templ
 import { CalendarDialogRow } from "./calendar-dialog-row.mjs";
 import templateMarkup from "./calendar-event-date-time-row.xhtml" with { type: "text" };
 import "./calendar-dialog-navigation-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
+import {
+  getRepeatPreset,
+  getRepeatSummaryL10nId,
+} from "./calendar-event-repeat.mjs";
 import { calendarEventSessionRow } from "./calendar-event-session-row.mjs";
 import {
   changeDateTime,
@@ -706,13 +710,16 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
   #renderRecurrence(state) {
     const action = this.querySelector(".calendar-event-repeat-action");
     const row = this.querySelector(".calendar-event-repeat-row");
+    const preset = getRepeatPreset(state.rule);
 
     row.hidden = !state.enabled;
+    action.disabled = state.disabled;
+
     document.l10n.setAttributes(
       row.querySelector('[slot="label"]'),
-      "calendar-event-repeat"
+      getRepeatSummaryL10nId(preset)
     );
-    action.disabled = state.disabled;
+
     document.l10n.setAttributes(
       action,
       state.enabled

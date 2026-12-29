@@ -361,7 +361,28 @@ calendar-event-repeat-add =
 calendar-event-repeat-remove =
     .label = Remove recurrence
 
+calendar-event-repeat-preset =
+    .aria-label = Repeat schedule
+
+calendar-event-repeat-daily = Daily
+calendar-event-repeat-weekdays = Daily on weekdays
+calendar-event-repeat-weekly = Weekly
+calendar-event-repeat-biweekly = Every 2 weeks
+calendar-event-repeat-monthly = Monthly
+calendar-event-repeat-quarterly = Quarterly
+calendar-event-repeat-yearly = Yearly
+calendar-event-repeat-custom = Custom
+
 calendar-event-repeat-invalid-end = The repeat schedule ends before the event starts.
+
+calendar-event-repeat-summary-daily = Every day
+calendar-event-repeat-summary-weekdays = Every weekday
+calendar-event-repeat-summary-weekly = Every week
+calendar-event-repeat-summary-biweekly = Every 2 weeks
+calendar-event-repeat-summary-monthly = Every month
+calendar-event-repeat-summary-quarterly = Every 3 months
+calendar-event-repeat-summary-yearly = Every year
+calendar-event-repeat-summary-custom = Custom repeat schedule
 
 ## Description controls in the event create/edit dialog.
 

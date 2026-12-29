@@ -357,6 +357,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       this.querySelector("calendar-event-date-time-row").bindEventSession(
         this.calendarEventSessionKey
       );
+      this.querySelector("calendar-event-repeat-subview").bindEventSession(
+        this.calendarEventSessionKey
+      );
       this.#calendarSelect = this.querySelector(".calendar-selector");
       this.#availabilitySelect = this.querySelector(".availability-selector");
       this.#privacySelect = this.querySelector("#privacySelect");

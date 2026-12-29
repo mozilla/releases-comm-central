@@ -563,6 +563,21 @@ li[is="calendar-dialog-attachment"] {
   display: grid;
   gap: var(--calendar-dialog-row-padding-inline);
   font-size: 1.18rem;
+
+  & .select,
+  & p {
+    margin: 0;
+  }
+
+  & .select {
+    box-sizing: border-box;
+    block-size: 32px;
+
+    @media not (prefers-contrast) {
+      --button-background-color: var(--color-surface-lower);
+      --button-border-color: var(--color-surface-border);
+    }
+  }
 }
 
 .calendar-event-repeat-heading {

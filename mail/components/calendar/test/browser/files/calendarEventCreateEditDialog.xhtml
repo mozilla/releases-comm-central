@@ -406,6 +406,17 @@
         >
           <div slot="main"></div>
         </calendar-dialog-subview>
+        <calendar-event-repeat-subview
+          id="calendarEventRepeatSubview"
+          hidden="hidden"
+        >
+          <div slot="main">
+            <div class="calendar-event-repeat-fields">
+              <select class="calendar-event-repeat-preset"></select>
+            </div>
+            <p class="calendar-event-repeat-summary"></p>
+          </div>
+        </calendar-event-repeat-subview>
       </calendar-dialog-subview-manager>
       <!--
         Match the event dialog. aria-busy can delay announcements from the

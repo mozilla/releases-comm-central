@@ -252,6 +252,37 @@ add_task(async function test_repeatSubview() {
     "The Repeat header should have no Back button"
   );
 
+  const preset = subview.querySelector(".calendar-event-repeat-preset");
+  Assert.equal(
+    preset.value,
+    "weekly",
+    "The subview should show the weekly preset"
+  );
+
+  preset.value = "quarterly";
+  preset.dispatchEvent(new Event("change", { bubbles: true }));
+
+  Assert.deepEqual(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule,
+    { FREQ: "MONTHLY", INTERVAL: "3" },
+    "Quarterly should repeat once every three months"
+  );
+
+  const quarterlySummaryId = "calendar-event-repeat-summary-quarterly";
+  const repeatSummary = subview.querySelector(".calendar-event-repeat-summary");
+  const repeatRowLabel = repeatRow.querySelector('[slot="label"]');
+
+  Assert.equal(
+    document.l10n.getAttributes(repeatSummary).id,
+    quarterlySummaryId,
+    "The Repeat subview should use the Quarterly summary message"
+  );
+  Assert.equal(
+    document.l10n.getAttributes(repeatRowLabel).id,
+    quarterlySummaryId,
+    "The Repeat row should use the Quarterly summary message"
+  );
+
   const backButton = subview.shadowRoot.querySelector(".back-button");
 
   Assert.ok(
@@ -271,6 +302,22 @@ add_task(async function test_repeatSubview() {
     "Back should return focus to the Repeat row"
   );
 
+  repeatButton.click();
+  const reopenedPreset = subview.querySelector(".calendar-event-repeat-preset");
+
+  Assert.strictEqual(
+    reopenedPreset,
+    preset,
+    "Reopening Repeat after Back should reuse the same preset control"
+  );
+  Assert.equal(
+    reopenedPreset.value,
+    "quarterly",
+    "Reopening Repeat should show the selected Quarterly preset"
+  );
+
+  EventUtils.synthesizeMouseAtCenter(backButton, {}, window);
+
   EventUtils.synthesizeMouseAtCenter(options, {}, window);
   await BrowserTestUtils.waitForPopupEvent(menu, "shown");
 
@@ -281,8 +328,8 @@ add_task(async function test_repeatSubview() {
     "Removing Repeat should hide its row"
   );
   Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.FREQ,
-    "WEEKLY",
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.INTERVAL,
+    "3",
     "Removing Repeat should retain the rule in the draft"
   );
 

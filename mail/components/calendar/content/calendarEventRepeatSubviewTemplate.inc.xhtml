@@ -18,5 +18,21 @@
         tabindex="-1"
       ></h2>
     </div>
+    <div class="calendar-event-repeat-fields">
+      <select
+        class="select calendar-event-repeat-preset"
+        data-l10n-id="calendar-event-repeat-preset"
+      >
+        <option value="daily" data-l10n-id="calendar-event-repeat-daily"></option>
+        <option value="weekdays" data-l10n-id="calendar-event-repeat-weekdays"></option>
+        <option value="weekly" data-l10n-id="calendar-event-repeat-weekly"></option>
+        <option value="biweekly" data-l10n-id="calendar-event-repeat-biweekly"></option>
+        <option value="monthly" data-l10n-id="calendar-event-repeat-monthly"></option>
+        <option value="quarterly" data-l10n-id="calendar-event-repeat-quarterly"></option>
+        <option value="yearly" data-l10n-id="calendar-event-repeat-yearly"></option>
+        <option value="custom" data-l10n-id="calendar-event-repeat-custom" disabled="disabled"></option>
+      </select>
+    </div>
+    <p class="calendar-event-repeat-summary"></p>
   </div>
 </calendar-event-repeat-subview>
