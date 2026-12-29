@@ -229,7 +229,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   /**
    * Maps each field section to the helper that checks and copies its values.
    * Each helper lists draft properties in `keys` and copies them to an event
-   * with `apply`. This dialog registers Availability, Categories, and Video.
+   * with `apply`.
    *
    * Create Save uses helpers for all fields, including title and dates. Helpers
    * can supply `validate` to check input and display errors. Edit Save uses

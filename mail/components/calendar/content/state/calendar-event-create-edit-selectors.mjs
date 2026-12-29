@@ -13,6 +13,11 @@ import {
   selectCalendarChoices,
   selectCalendarSelection,
 } from "./calendarEventCalendarSlice.mjs";
+import {
+  getRepeatPreset,
+  getRepeatSummaryL10nId,
+  isRepeatEndBeforeStart,
+} from "../calendar-event-repeat.mjs";
 import { descriptionToPlainText } from "../calendar-event-description-format.mjs";
 import {
   getDateTimeTimezoneOptions,
@@ -688,7 +693,9 @@ export const selectEndDateTimeViewModel = createSelector(
  * @property {?CalendarEventDraft} baseline - Identifies the current draft.
  * @property {boolean} disabled - True if this event cannot change its repeat rule.
  * @property {boolean} enabled - True if the event repeats.
+ * @property {boolean} isOccurrence - True when editing one occurrence.
  * @property {?CalendarEventRepeatRule} rule - The retained repeat rule.
+ * @property {?CalendarEventDateTimeSnapshot} start - The event's start date and time.
  */
 
 /**
@@ -704,12 +711,57 @@ export const selectRecurrenceViewModel = createSelector(
       !!selectCalendarEventSourceSession(state, key)?.identity?.recurrenceId,
     selectDraftBaseline,
     selectDraftControlsDisabled,
+    (state, key) => selectCurrentDraft(state, key)?.start ?? null,
   ],
-  (rule, enabled, isOccurrence, baseline, disabled) => ({
+  (rule, enabled, isOccurrence, baseline, disabled, start) => ({
     rule,
     enabled,
     baseline,
     disabled: disabled || isOccurrence,
+    start,
+    isOccurrence,
+  })
+);
+
+/**
+ * Returns whether the active Repeat rule has an end before the event starts.
+ *
+ * @type {CalendarEventCreateEditSelector<boolean>}
+ */
+export const selectIsRepeatEndInvalid = createSelector(
+  [selectRecurrenceViewModel],
+  ({ enabled, isOccurrence, rule, start, baseline }) =>
+    enabled &&
+    !isOccurrence &&
+    isRepeatEndBeforeStart(rule, start, baseline?.start)
+);
+
+/**
+ * The Repeat entry and menu item in the Date and Time row.
+ *
+ * @typedef {object} CalendarEventRepeatRowViewModel
+ * @property {boolean} hidden - Whether to hide the Repeat entry.
+ * @property {boolean} disabled - Whether the Repeat action is disabled.
+ * @property {string} labelId - The Fluent ID for the Repeat action.
+ * @property {string} summary - The Fluent ID for the Repeat summary.
+ * @property {boolean} hasInvalidEnd - Whether to show the end date error.
+ */
+
+/**
+ * Returns the Repeat row values and the same end error that blocks Save.
+ *
+ * @type {CalendarEventCreateEditSelector<CalendarEventRepeatRowViewModel>}
+ */
+export const selectRepeatRowViewModel = createSelector(
+  [selectRecurrenceViewModel, selectIsRepeatEndInvalid],
+  ({ enabled, disabled, rule }, hasInvalidEnd) => ({
+    hidden: !enabled,
+    disabled,
+    labelId: enabled
+      ? "calendar-event-repeat-remove"
+      : "calendar-event-repeat-add",
+    summary: getRepeatSummaryL10nId(getRepeatPreset(rule)),
+    hasInvalidEnd,
   })
 );
 
@@ -747,6 +799,7 @@ export const selectSaveViewModel = createSelector(
     (state, key) => selectCurrentDraft(state, key) !== null,
     selectCanSave,
     selectIsCalendarInvalid,
+    selectIsRepeatEndInvalid,
     (state, key) =>
       selectCalendarEventDraftState(state, key)?.validation.dateTime?.valid !==
       false,
@@ -758,6 +811,7 @@ export const selectSaveViewModel = createSelector(
     hasDraft,
     canSave,
     hasInvalidCalendar,
+    isRepeatEndInvalid,
     hasValidDateTime,
     isEditReady
   ) => {
@@ -787,7 +841,10 @@ export const selectSaveViewModel = createSelector(
     return {
       isSaving,
       isSaveDisabled:
-        !canEnableSave || isSaving || operation?.status == "success",
+        !canEnableSave ||
+        isRepeatEndInvalid ||
+        isSaving ||
+        operation?.status == "success",
       isCalendarInvalid,
       statusMessageId,
     };

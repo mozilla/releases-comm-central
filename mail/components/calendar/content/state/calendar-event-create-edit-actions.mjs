@@ -19,6 +19,7 @@ import {
   selectCalendarId,
   selectCreateCalendar,
   selectDateTimeState,
+  selectIsRepeatEndInvalid,
   selectRecurrenceViewModel,
   selectDialogMode,
 } from "./calendar-event-create-edit-selectors.mjs";
@@ -386,7 +387,13 @@ export function saveCalendarEvent({
       return { status: "invalid" };
     }
 
-    const mode = selectDialogMode(getState(), sessionKey);
+    const state = getState();
+
+    if (selectIsRepeatEndInvalid(state, sessionKey)) {
+      return { status: "invalid" };
+    }
+
+    const mode = selectDialogMode(state, sessionKey);
     const store = { dispatch, getState };
 
     if (mode == "create") {

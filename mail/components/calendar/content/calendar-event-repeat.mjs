@@ -29,6 +29,7 @@ const PRESETS = {
 /**
  * The parts of an iCalendar repeat rule, stored as text in the event draft.
  * Keys include FREQ (frequency), INTERVAL, BYDAY (weekdays), COUNT and UNTIL.
+ * A newly selected end date uses the key endDate and the form YYYY-MM-DD.
  *
  * @typedef {Record<string, string>} CalendarEventRepeatRule
  */
@@ -61,7 +62,8 @@ export function readRepeatRule(recurrence) {
 /**
  * Writes a repeat rule to the mutable event copy used by Save.
  * Replaces only the first positive rule. Keeps any added or excluded dates
- * and any edited occurrences.
+ * and any edited occurrences. Uses the event start's time zone for a newly
+ * selected end date. Skips single occurrences and events without a rule.
  *
  * @param {calIEvent} event - The event copy that Save will write.
  * @param {?CalendarEventRepeatRule} parts - The rule to write, if there is one.
@@ -71,7 +73,16 @@ export function applyRepeatRule(event, parts) {
     return;
   }
 
-  const value = Object.entries(parts)
+  const { endDate, ...ruleParts } = parts;
+
+  if (endDate) {
+    ruleParts.UNTIL = repeatUntilDate(
+      endDate.replaceAll("-", ""),
+      event.startDate
+    ).icalString;
+  }
+
+  const value = Object.entries(ruleParts)
     .map(([key, part]) => `${key}=${part}`)
     .join(";");
   const rule = cal.createRecurrenceRule(`RRULE:${value}`);
@@ -90,6 +101,96 @@ export function applyRepeatRule(event, parts) {
 
   recurrence.deleteRecurrenceItemAt(index);
   recurrence.insertRecurrenceItemAt(rule, index);
+}
+
+/**
+ * Returns an inclusive iCalendar repeat end in the form required by the start.
+ * Timed rules with a zone use UTC. Floating events use local clock time.
+ *
+ * @param {string} day - The last day to repeat, as YYYYMMDD.
+ * @param {calIDateTime} start - The event start.
+ * @returns {calIDateTime} The last date or instant included by the rule.
+ */
+export function repeatUntilDate(day, start) {
+  const until = cal.createDateTime(day);
+
+  if (start.isDate) {
+    return until;
+  }
+
+  until.isDate = false;
+  until.timezone = start.timezone;
+  until.hour = 23;
+  until.minute = 59;
+  until.second = 59;
+
+  return until.timezone.isFloating ? until : until.getInTimezone(cal.dtz.UTC);
+}
+
+/**
+ * Checks whether a repeat cutoff precedes the event start. Checks a saved
+ * cutoff only after the start changes so imported events can still load.
+ *
+ * @param {?CalendarEventRepeatRule} rule - The current repeat rule.
+ * @param {?CalendarEventDateTimeSnapshot} start - The event's start.
+ * @param {?CalendarEventDateTimeSnapshot} original - The start before editing.
+ * @returns {boolean} True if saving would put the cutoff before the start.
+ */
+export function isRepeatEndBeforeStart(rule, start, original) {
+  if (!rule || !start) {
+    return false;
+  }
+
+  if (rule.endDate) {
+    return rule.endDate.replaceAll("-", "") < start.icalString.slice(0, 8);
+  }
+
+  if (
+    !rule.UNTIL ||
+    (start.icalString == original?.icalString &&
+      start.timezoneId == original?.timezoneId)
+  ) {
+    return false;
+  }
+
+  const cutoff = cal.createDateTime(rule.UNTIL);
+  const isFloatingStart = start.timezoneId == "floating";
+  const wasFloatingStart = original?.timezoneId == "floating";
+  const changesCutoffFormat =
+    original &&
+    (start.isDate != original.isDate || isFloatingStart != wasFloatingStart);
+
+  if (changesCutoffFormat || start.isDate || cutoff.isDate) {
+    // Save keeps the last repeat day in the original time zone when the
+    // cutoff changes format.
+    let timezone;
+
+    if (original?.timezoneDefinition) {
+      const { CalTimezone } = ChromeUtils.importESModule(
+        "resource:///modules/CalTimezone.sys.mjs"
+      );
+      const { default: ICAL } = ChromeUtils.importESModule(
+        "resource:///modules/calendar/Ical.sys.mjs"
+      );
+
+      timezone = new CalTimezone(
+        ICAL.Timezone.fromData({ component: original.timezoneDefinition })
+      );
+    } else {
+      timezone = cal.timezoneService.getTimezone(original?.timezoneId);
+    }
+
+    const localCutoff =
+      timezone && !cutoff.isDate ? cutoff.getInTimezone(timezone) : cutoff;
+
+    return localCutoff.icalString.slice(0, 8) < start.icalString.slice(0, 8);
+  }
+
+  if (isFloatingStart || cutoff.timezone.isFloating) {
+    return cutoff.icalString.slice(0, 15) < start.icalString.slice(0, 15);
+  }
+
+  return cutoff.nativeTime < Number(start.nativeTime);
 }
 
 /**

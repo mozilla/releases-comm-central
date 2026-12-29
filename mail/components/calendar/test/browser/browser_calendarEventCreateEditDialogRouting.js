@@ -336,6 +336,53 @@ add_task(async function test_repeatSubview() {
   await closeCreateEditDialog(dialog);
 });
 
+add_task(async function test_repeatEndsBeforeMovedStart() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = new CalEvent();
+  event.title = "Series with an end date";
+  event.startDate = cal.createDateTime("20261212T103500Z");
+  event.endDate = cal.createDateTime("20261212T110500Z");
+  event.recurrenceInfo = new CalRecurrenceInfo(event);
+  event.recurrenceInfo.appendRecurrenceItem(
+    cal.createRecurrenceRule("RRULE:FREQ=DAILY;UNTIL=20261213T235959Z")
+  );
+
+  const saved = await calendar.addItem(event);
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(saved, false);
+  const dialog = await dialogOpen;
+  const startDate = dialog.querySelector(".event-start-date");
+
+  startDate.value = "2026-12-14";
+  startDate.dispatchEvent(new Event("input", { bubbles: true }));
+
+  Assert.ok(
+    BrowserTestUtils.isVisible(
+      dialog.querySelector(".calendar-event-repeat-error")
+    ),
+    "The dialog should show an error when the repeat cutoff precedes the new start"
+  );
+  Assert.ok(
+    dialog.querySelector(".calendar-event-save").disabled,
+    "Save should be disabled while Repeat ends before the event starts"
+  );
+
+  const result = await dialog.save();
+  Assert.equal(
+    result.status,
+    "invalid",
+    "Save should reject a start moved past the end of a series"
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
 add_task(async function test_newEventControlsRouteToDialog() {
   await SpecialPowers.pushPrefEnv({
     set: [

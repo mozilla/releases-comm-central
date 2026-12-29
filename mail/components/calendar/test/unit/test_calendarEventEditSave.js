@@ -1660,10 +1660,16 @@ add_task(async function test_livePermissionsAndUnavailableSource() {
 
 add_task(async function test_dateChangesAndWholeSeriesShift() {
   const original = await createEvent(true);
+  const withEndDate = original.clone();
+  withEndDate.recurrenceInfo.setRecurrenceItems([
+    cal.createRecurrenceRule("RRULE:FREQ=DAILY;UNTIL=20261013T235959Z"),
+  ]);
+
+  const series = await calendar.modifyItem(withEndDate, original);
   const recurrenceId = String(
     cal.createDateTime("20261011T100000Z").nativeTime
   );
-  await startEdit(original, sessionKey, recurrenceId);
+  await startEdit(series, sessionKey, recurrenceId);
   const draft = selectCalendarEventDraftState(
     store.getState(),
     sessionKey
@@ -1696,6 +1702,11 @@ add_task(async function test_dateChangesAndWholeSeriesShift() {
     stored.endDate.icalString,
     "20261009T130000Z",
     "The series end should move to 13:00 on its original date."
+  );
+  Assert.equal(
+    stored.recurrenceInfo.getRecurrenceItems()[0].untilDate.icalString,
+    "20261013T235959Z",
+    "Changing the start time should preserve the date when repetition ends."
   );
 
   await startEdit(stored);

@@ -6,10 +6,6 @@ import { getLazyTemplate } from "moz-src:///comm/mail/base/content/modules/Templ
 import { CalendarDialogRow } from "./calendar-dialog-row.mjs";
 import templateMarkup from "./calendar-event-date-time-row.xhtml" with { type: "text" };
 import "./calendar-dialog-navigation-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
-import {
-  getRepeatPreset,
-  getRepeatSummaryL10nId,
-} from "./calendar-event-repeat.mjs";
 import { calendarEventSessionRow } from "./calendar-event-session-row.mjs";
 import {
   changeDateTime,
@@ -19,7 +15,7 @@ import {
 import {
   selectDateTimeViewModel,
   selectEndDateTimeViewModel,
-  selectRecurrenceViewModel,
+  selectRepeatRowViewModel,
   selectStartDateTimeViewModel,
 } from "./state/calendar-event-create-edit-selectors.mjs";
 
@@ -132,7 +128,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     end: forSession(selectEndDateTimeViewModel),
     // Set the input values before the layout can hide an input.
     dateTime: forSession(selectDateTimeViewModel),
-    recurrence: forSession(selectRecurrenceViewModel),
+    recurrence: forSession(selectRepeatRowViewModel),
   })
 ) {
   /**
@@ -212,9 +208,9 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
    * Renders the current values, control availability, and validation.
    *
    * @param {"start"|"end"|"dateTime"|"recurrence"} selectorName - The selector name.
-   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|CalendarEventRecurrenceViewModel|undefined} previous
+   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|CalendarEventRepeatRowViewModel|undefined} previous
    *   - The prior values.
-   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|CalendarEventRecurrenceViewModel} state
+   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|CalendarEventRepeatRowViewModel} state
    *   - The current values.
    */
   handleStateChange(selectorName, previous, state) {
@@ -705,27 +701,17 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
   /**
    * Shows Repeat only when enabled and sets the corresponding menu action.
    *
-   * @param {CalendarEventRecurrenceViewModel} state - The repeat field state.
+   * @param {CalendarEventRepeatRowViewModel} viewModel - The Repeat display values.
    */
-  #renderRecurrence(state) {
+  #renderRecurrence({ hidden, disabled, summary, labelId, hasInvalidEnd }) {
     const action = this.querySelector(".calendar-event-repeat-action");
     const row = this.querySelector(".calendar-event-repeat-row");
-    const preset = getRepeatPreset(state.rule);
 
-    row.hidden = !state.enabled;
-    action.disabled = state.disabled;
-
-    document.l10n.setAttributes(
-      row.querySelector('[slot="label"]'),
-      getRepeatSummaryL10nId(preset)
-    );
-
-    document.l10n.setAttributes(
-      action,
-      state.enabled
-        ? "calendar-event-repeat-remove"
-        : "calendar-event-repeat-add"
-    );
+    row.hidden = hidden;
+    action.disabled = disabled;
+    this.querySelector(".calendar-event-repeat-error").hidden = !hasInvalidEnd;
+    document.l10n.setAttributes(row.querySelector('[slot="label"]'), summary);
+    document.l10n.setAttributes(action, labelId);
   }
 
   /**
