@@ -188,7 +188,188 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
     String(occurrence.recurrenceId.nativeTime),
     "Occurrence edit sets the exact recurrence ID"
   );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").start.icalString,
+    occurrence.startDate.icalString,
+    "The draft should load the selected occurrence's start date"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").end.icalString,
+    occurrence.endDate.icalString,
+    "The draft should load the selected occurrence's end date"
+  );
+
   await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_editLoadsFirstOccurrenceInItsTimeZone() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const timezone = cal.timezoneService.getTimezone("America/New_York");
+  const event = new CalEvent();
+  event.title = "Evening series";
+  // Both times fall on the next calendar day in UTC.
+  event.startDate = cal.createDateTime("20261212T193000");
+  event.startDate.timezone = timezone;
+  event.endDate = cal.createDateTime("20261212T200000");
+  event.endDate.timezone = timezone;
+  event.recurrenceInfo = new CalRecurrenceInfo(event);
+  event.recurrenceInfo.appendRecurrenceItem(
+    cal.createRecurrenceRule("RRULE:FREQ=DAILY;COUNT=2")
+  );
+
+  const savedEvent = await calendar.addItem(event);
+  const occurrence = savedEvent.recurrenceInfo.getOccurrenceFor(
+    savedEvent.startDate
+  );
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(occurrence, false);
+  const dialog = await dialogOpen;
+  const { start, end } = selectEventState(dialog, "selectCurrentDraft");
+
+  Assert.deepEqual(
+    [start.icalString, end.icalString],
+    ["20261212T193000", "20261212T200000"],
+    "The draft should keep the first occurrence's local dates and times"
+  );
+  Assert.deepEqual(
+    [start.timezoneId, end.timezoneId],
+    [timezone.tzid, timezone.tzid],
+    "The draft should keep the first occurrence's time zone at both ends"
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_editLoadsDateTimeValues() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = new CalEvent();
+  event.title = "Two days";
+  event.startDate = cal.createDateTime("20261212T103500Z");
+  event.endDate = cal.createDateTime("20261213T112000");
+  event.endDate.timezone = cal.timezoneService.getTimezone("America/New_York");
+
+  const savedEvent = await calendar.addItem(event);
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(savedEvent, false);
+  const dialog = await dialogOpen;
+
+  Assert.deepEqual(
+    selectEventState(dialog, "selectCurrentDraft").end,
+    {
+      icalString: "20261213T112000",
+      isDate: false,
+      nativeTime: String(savedEvent.endDate.nativeTime),
+      timezoneId: "America/New_York",
+    },
+    "The draft should keep the end date, wall time and time zone in plain data"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").start.timezoneId,
+    "UTC",
+    "The draft should keep the separate start time zone"
+  );
+  Assert.ok(
+    !selectEventState(dialog, "selectIsDirty"),
+    "Loading dates should leave the edit draft clean"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-start-date").value,
+    "2026-12-12",
+    "The field should show the saved start date"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-end-date").value,
+    "2026-12-13",
+    "The field should show the saved end date"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-start-time").value,
+    "10:35",
+    "The start field should show the saved time in its own time zone"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-end-time").value,
+    "11:20",
+    "The end field should show the saved time in its own time zone"
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_editShowsSavedAllDayDates() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = new CalEvent();
+  event.title = "Three all-day dates";
+  event.startDate = cal.createDateTime("20261212");
+  event.endDate = cal.createDateTime("20261215");
+
+  const savedEvent = await calendar.addItem(event);
+  const dialogOpen = waitForCreateEditDialogOpen();
+  modifyEventWithDialog(savedEvent, false);
+  const dialog = await dialogOpen;
+  const { start, end } = selectEventState(dialog, "selectCurrentDraft");
+
+  Assert.ok(
+    start.isDate && end.isDate,
+    "The draft should load both dates as all-day"
+  );
+  Assert.equal(
+    end.icalString,
+    "20261215",
+    "The draft should keep the exclusive end date"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-start-date").value,
+    "2026-12-12",
+    "The start field should show the first saved day"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-end-date").value,
+    "2026-12-14",
+    "The end field should show the last included day"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-start-time").value,
+    "",
+    "The start time field should be empty for an all-day event"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-end-time").value,
+    "",
+    "The end time field should be empty for an all-day event"
+  );
+
+  await closeCreateEditDialog(dialog);
+
+  const storedEvent = await calendar.getItem(savedEvent.id);
+  Assert.equal(
+    storedEvent.startDate.icalString,
+    "20261212",
+    "Opening and closing Edit should keep the stored start date"
+  );
+  Assert.equal(
+    storedEvent.endDate.icalString,
+    "20261215",
+    "Opening and closing Edit should keep the stored end date"
+  );
 });
 
 add_task(async function test_newEventControlsRouteToDialog() {

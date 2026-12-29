@@ -15,6 +15,10 @@ import {
 } from "./calendarEventCalendarSlice.mjs";
 import { selectCalendarEventSourceSession } from "./calendar-event-source-state.mjs";
 import { descriptionToPlainText } from "../calendar-event-description-format.mjs";
+import {
+  projectDateTimeControls,
+  projectDateTimeEndpoint,
+} from "./calendar-event-date-time.mjs";
 import { selectCategoryOptions } from "./calendarEventCategorySlice.mjs";
 
 const EMPTY_ATTENDEES = Object.freeze([]);
@@ -119,13 +123,31 @@ const EMPTY_ATTENDEES = Object.freeze([]);
 /**
  * Data for the date and time fields.
  *
- * @typedef {object} CalendarEventDateTimeViewModel
+ * @typedef {object} CalendarEventDateTimeState
+ * @property {?CalendarEventDraft} baseline - Identifies the current draft.
+ * @property {boolean} disabled - True while loading or saving.
  * @property {?CalendarEventDateTimeSnapshot} start - The start date and time,
  *   or null when absent.
  * @property {?CalendarEventDateTimeSnapshot} end - The end date and time,
  *   or null when absent.
- * @property {?CalendarEventDraftSectionValidity} validity - The validation
- *   result, or null when absent.
+ */
+
+/**
+ * The display values for the Date and Time row.
+ *
+ * @typedef {object} CalendarEventDateTimeViewModel
+ * @property {?CalendarEventDraft} baseline - Identifies the current draft.
+ * @property {Record<string, {value: string, disabled: boolean}>} fields
+ *   - Native date and time field values, keyed by control name.
+ */
+
+/**
+ * The display values for one endpoint of the event.
+ *
+ * @typedef {object} CalendarEventDateTimeEndpointViewModel
+ * @property {?CalendarEventDraft} baseline - Identifies the current draft.
+ * @property {boolean} disabled - True while loading or saving.
+ * @property {{date: string, time: string}} fields - The native input values.
  */
 
 /**
@@ -540,17 +562,85 @@ export const selectCalendarViewModel = createSelector(
 );
 
 /**
- * Returns start, end, and validation values for the date and time fields.
+ * Returns the starting values that identify the current draft lifetime.
+ * Ordinary field edits preserve this object; resetting the draft replaces it.
+ *
+ * @type {CalendarEventCreateEditSelector<?CalendarEventDraft>}
+ */
+export const selectDraftBaseline = createSelector(
+  [selectCalendarEventDraftState],
+  draft => draft?.baseline ?? null
+);
+
+/**
+ * Returns whether editable fields are unavailable during loading or Save.
+ *
+ * @type {CalendarEventCreateEditSelector<boolean>}
+ */
+const selectDraftControlsDisabled = createSelector(
+  [selectCurrentDraft, selectCurrentOperation],
+  (draft, operation) =>
+    !draft || operation?.status == "pending" || operation?.status == "success"
+);
+
+/**
+ * Returns the date and time values and draft identity.
+ *
+ * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeState>}
+ */
+export const selectDateTimeState = createSelector(
+  [
+    (state, key) => selectCurrentDraft(state, key)?.start ?? null,
+    (state, key) => selectCurrentDraft(state, key)?.end ?? null,
+    selectDraftBaseline,
+    selectDraftControlsDisabled,
+  ],
+  (start, end, baseline, disabled) => ({
+    start,
+    end,
+    baseline,
+    disabled,
+  })
+);
+
+/**
+ * Returns the values for the Date and Time controls.
  *
  * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeViewModel>}
  */
 export const selectDateTimeViewModel = createSelector(
-  [selectCurrentDraft, selectCalendarEventDraftState],
-  (draft, draftState) => ({
-    end: draft?.end ?? null,
-    start: draft?.start ?? null,
-    validity: draftState?.validation.dateTime ?? null,
-  })
+  [selectDateTimeState],
+  projectDateTimeControls
+);
+
+/**
+ * Returns the Date and Time inputs for the start of the event.
+ *
+ * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeEndpointViewModel>}
+ */
+export const selectStartDateTimeViewModel = createSelector(
+  [
+    (state, key) => selectCurrentDraft(state, key)?.start ?? null,
+    selectDraftBaseline,
+    selectDraftControlsDisabled,
+  ],
+  (value, baseline, disabled) =>
+    projectDateTimeEndpoint(value, baseline, disabled)
+);
+
+/**
+ * Returns the Date and Time inputs for the end of the event.
+ *
+ * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeEndpointViewModel>}
+ */
+export const selectEndDateTimeViewModel = createSelector(
+  [
+    (state, key) => selectCurrentDraft(state, key)?.end ?? null,
+    selectDraftBaseline,
+    selectDraftControlsDisabled,
+  ],
+  (value, baseline, disabled) =>
+    projectDateTimeEndpoint(value, baseline, disabled, true)
 );
 
 /**
@@ -571,17 +661,6 @@ export const selectAvailability = createSelector(
 export const selectPrivacy = createSelector(
   [selectCurrentDraft],
   draft => draft?.privacy ?? null
-);
-
-/**
- * Returns the starting values that identify the current draft lifetime.
- * Ordinary field edits preserve this object; resetting the draft replaces it.
- *
- * @type {CalendarEventCreateEditSelector<?CalendarEventDraft>}
- */
-const selectDraftBaseline = createSelector(
-  [selectCalendarEventDraftState],
-  draft => draft?.baseline ?? null
 );
 
 /**
@@ -680,17 +759,6 @@ export function selectCanCloseAfterSave(
 }
 
 /**
- * Returns whether an input is unavailable during loading or Save.
- *
- * @type {CalendarEventCreateEditSelector<boolean>}
- */
-const selectInputDisabled = createSelector(
-  [selectCurrentDraft, selectCurrentOperation],
-  (draft, operation) =>
-    !draft || operation?.status == "pending" || operation?.status == "success"
-);
-
-/**
  * Returns stable values for the availability control and its draft lifetime.
  * The baseline is an identity token, not a source of availability defaults.
  *
@@ -699,7 +767,7 @@ const selectInputDisabled = createSelector(
  * }>}
  */
 export const selectAvailabilityControl = createSelector(
-  [selectAvailability, selectDraftBaseline, selectInputDisabled],
+  [selectAvailability, selectDraftBaseline, selectDraftControlsDisabled],
   (value, baseline, disabled) => ({ value, baseline, disabled })
 );
 
@@ -712,7 +780,7 @@ export const selectAvailabilityControl = createSelector(
  * }>}
  */
 export const selectPrivacyControl = createSelector(
-  [selectPrivacy, selectDraftBaseline, selectInputDisabled],
+  [selectPrivacy, selectDraftBaseline, selectDraftControlsDisabled],
   (value, baseline, disabled) => ({ value, baseline, disabled })
 );
 

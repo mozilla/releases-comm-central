@@ -31,6 +31,8 @@ const { cal } = ChromeUtils.importESModule(
  * @property {boolean} isDate - True for a date without a time.
  * @property {string} nativeTime - The exact microsecond time value.
  * @property {?string} timezoneId - The time zone ID, if one exists.
+ * @property {string} [timezoneDefinition] - The iCalendar definition of a time
+ *   zone absent from the shared time zone database.
  */
 
 /**
@@ -133,13 +135,21 @@ function snapshotDateTime(dateTime) {
     return null;
   }
 
+  const timezone = dateTime.timezone;
+  const timezoneId = timezone?.tzid ?? null;
+  const component =
+    timezone && !cal.timezoneService.timezoneIds.includes(timezoneId)
+      ? timezone.icalComponent
+      : null;
+
   return {
     icalString: dateTime.icalString,
     isDate: dateTime.isDate,
     // nativeTime is a signed 64-bit microsecond value. Number can lose data.
     // BigInt cannot go in a JSON-compatible Redux snapshot. Keep the string.
     nativeTime: String(dateTime.nativeTime),
-    timezoneId: dateTime.timezone?.tzid ?? null,
+    timezoneId,
+    ...(component && { timezoneDefinition: component.serializeToICS() }),
   };
 }
 
@@ -351,8 +361,9 @@ export async function loadCalendarEventSource(identity) {
         // the original date even if the user moved its start. Load the stored
         // exception by that ID instead of searching by its new start time.
         event = exception;
-      } else if (event.recurrenceStartDate?.compare(occurrenceId) == 0) {
-        event = event.recurrenceInfo?.getOccurrenceFor(occurrenceId);
+      } else if (sourceDate?.compare(occurrenceId) == 0) {
+        // Use the series start so the first occurrence keeps its time zone.
+        event = event.recurrenceInfo?.getOccurrenceFor(sourceDate);
       } else {
         // getOccurrenceFor creates a proxy for any recurrence ID, including
         // IDs that the item's rules do not produce. Find the next real
