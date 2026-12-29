@@ -514,6 +514,12 @@ li[is="calendar-dialog-attachment"] {
       color: var(--color-text-critical);
     }
   }
+
+  &:has(calendar-event-repeat-subview:not([hidden])) {
+    & .calendar-actions > :is(.expand-control, .more-actions) {
+      display: none;
+    }
+  }
 }
 
 .calendar-event-create-edit-dialog-body {
@@ -553,6 +559,29 @@ li[is="calendar-dialog-attachment"] {
   }
 }
 
+.calendar-event-repeat-content {
+  display: grid;
+  gap: var(--calendar-dialog-row-padding-inline);
+  font-size: 1.18rem;
+}
+
+.calendar-event-repeat-heading {
+  display: flex;
+  align-items: center;
+  gap: var(--calendar-dialog-gap);
+
+  & h2 {
+    margin: 0;
+    font-size: inherit;
+  }
+
+  & > .icon-recurrence {
+    content: var(--icon-recurrence-sm);
+    inline-size: var(--icon-size);
+    block-size: var(--icon-size);
+  }
+}
+
 .calendar-event-create-edit-dialog-main-subview > .calendar-event-create-edit-dialog-footer {
   padding-block-end: calc(var(--space-step) * 6);
   padding-inline: calc(var(--space-step) * 4);
@@ -587,6 +616,16 @@ li[is="calendar-dialog-attachment"] {
   padding-block-end: calc(var(--space-step) * 4);
   padding-inline: calc(var(--space-step) * 4);
   overflow-wrap: anywhere;
+}
+
+.calendar-event-create-edit-dialog-footer > :is(.calendar-event-save, .back-button) {
+  @media not (prefers-contrast) {
+    --button-primary-background-color: var(--color-primary-default);
+    --button-primary-hover-background-color: var(--color-primary-hover);
+    --button-primary-active-background-color: var(--color-primary-pressed);
+    --button-primary-text-color: var(--color-text-base-inverted);
+    --button-primary-border-color: var(--color-primary-hover);
+  }
 }
 
 [is="calendar-event-create-edit-dialog"] {

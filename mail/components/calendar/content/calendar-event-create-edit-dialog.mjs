@@ -80,6 +80,7 @@ import "./calendar-event-attendees-row.mjs";
 import "./calendar-event-create-edit-location-row.mjs";
 import "./calendar-event-attachments-row.mjs";
 import "./calendar-event-date-time-row.mjs";
+import "./calendar-event-repeat-subview.mjs";
 
 import attachmentsSubviewMarkup from "./calendar-event-create-edit-attachments-subview.html" with { type: "text" };
 

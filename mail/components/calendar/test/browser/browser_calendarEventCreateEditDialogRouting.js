@@ -188,6 +188,107 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
   await closeCreateEditDialog(dialog);
 });
 
+add_task(async function test_repeatSubview() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const dialogOpen = waitForCreateEditDialogOpen();
+  createEventWithDialog(calendar, cal.createDateTime("20261212T103500Z"));
+  const dialog = await dialogOpen;
+  const options = dialog.querySelector(".date-time-options-button");
+  const menu = dialog.querySelector(".calendar-event-date-time-options");
+  const repeatAction = menu.querySelector(".calendar-event-repeat-action");
+  const repeatRow = dialog.querySelector(".calendar-event-repeat-row");
+  const subview = dialog.querySelector("#calendarEventRepeatSubview");
+
+  Assert.ok(
+    BrowserTestUtils.isHidden(repeatRow),
+    "A new event should start without a Repeat row"
+  );
+
+  EventUtils.synthesizeMouseAtCenter(options, {}, window);
+  await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+
+  Assert.lessOrEqual(
+    menu.getBoundingClientRect().right,
+    dialog.getBoundingClientRect().right,
+    "The Repeat options menu should fit inside the dialog"
+  );
+  Assert.equal(
+    menu.scrollWidth,
+    menu.clientWidth,
+    "The Repeat options menu should fit its items without horizontal scrolling"
+  );
+
+  await BrowserTestUtils.activateMenuItem(repeatAction);
+
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.FREQ,
+    "WEEKLY",
+    "Adding recurrence should start with a weekly rule"
+  );
+
+  const repeatButton = repeatRow.shadowRoot.querySelector("button");
+  repeatButton.click();
+
+  Assert.ok(
+    BrowserTestUtils.isVisible(subview),
+    "The Repeat subview should open"
+  );
+  Assert.equal(
+    document.activeElement.id,
+    "calendarEventRepeatHeading",
+    "The Repeat heading should receive focus on entry"
+  );
+
+  Assert.ok(
+    !dialog.querySelector(
+      ".calendar-event-create-edit-dialog-header .back-button"
+    ),
+    "The Repeat header should have no Back button"
+  );
+
+  const backButton = subview.shadowRoot.querySelector(".back-button");
+
+  Assert.ok(
+    BrowserTestUtils.isVisible(backButton),
+    "The Repeat subview should show Back in the footer"
+  );
+
+  EventUtils.synthesizeMouseAtCenter(backButton, {}, window);
+
+  Assert.ok(
+    BrowserTestUtils.isHidden(subview),
+    "Back should hide the Repeat subview"
+  );
+  Assert.equal(
+    repeatRow.shadowRoot.activeElement,
+    repeatButton,
+    "Back should return focus to the Repeat row"
+  );
+
+  EventUtils.synthesizeMouseAtCenter(options, {}, window);
+  await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+
+  await BrowserTestUtils.activateMenuItem(repeatAction);
+
+  Assert.ok(
+    BrowserTestUtils.isHidden(repeatRow),
+    "Removing Repeat should hide its row"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.FREQ,
+    "WEEKLY",
+    "Removing Repeat should retain the rule in the draft"
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
 add_task(async function test_newEventControlsRouteToDialog() {
   await SpecialPowers.pushPrefEnv({
     set: [

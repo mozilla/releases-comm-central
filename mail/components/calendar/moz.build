@@ -50,6 +50,7 @@ MOZ_SRC_FILES += [
     "content/calendar-event-dialog-route-controller.mjs",
     "content/calendar-event-dialog-source-mixin.mjs",
     "content/calendar-event-edit-save.mjs",
+    "content/calendar-event-repeat-subview.mjs",
     "content/calendar-event-repeat.mjs",
     "content/calendar-event-save-fields.mjs",
     "content/calendar-event-session-row.mjs",
