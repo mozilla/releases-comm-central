@@ -62,6 +62,20 @@ export function getCanvasAsImgContainer(canvas, width, height) {
 }
 
 class SystemTrayBadgeManagerImpl {
+  /**
+   * The most recently drawn tray badge, to be reused with an unchanged key.
+   *
+   * @type {?imgIContainer}
+   */
+  #lastBadge = null;
+
+  /**
+   * The text and icon size that #lastBadge was drawn with, e.g. "99+/16".
+   *
+   * @type {?string}
+   */
+  #lastBadgeKey = null;
+
   /** @protected */
   _getCurrentWindow() {
     return Services.wm.getMostRecentBrowserWindow();
@@ -163,18 +177,22 @@ class SystemTrayBadgeManagerImpl {
     // Prevent negative values; sometimes, TB doesn't seem to correctly compute
     // the number of unread items and can produce a negative value
     unreadCount = Math.max(unreadCount, 0);
-    let badge = window.document.createElement("canvas");
-
+    const text = unreadCount < 100 ? `${unreadCount}` : "99+";
     const iconSize = this._getBadgeSize(window);
+    const badgeKey = `${text}/${iconSize}`;
+    if (this.#lastBadgeKey == badgeKey) {
+      return this.#lastBadge;
+    }
+
+    let badge = window.document.createElement("canvas");
     badge.width = badge.height = iconSize * this._badgeRatio;
     badge.style.width = badge.style.height = `${badge.width}px`;
 
-    this._createModernBadgeStyle(
-      badge,
-      unreadCount < 100 ? `${unreadCount}` : "99+"
-    );
+    this._createModernBadgeStyle(badge, text);
     badge = this._postProcess(window, badge);
-    return getCanvasAsImgContainer(badge, iconSize, iconSize);
+    this.#lastBadge = getCanvasAsImgContainer(badge, iconSize, iconSize);
+    this.#lastBadgeKey = badgeKey;
+    return this.#lastBadge;
   }
 }
 

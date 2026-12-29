@@ -391,8 +391,13 @@ impl SystemTray {
         tooltip: String,
         img_container: Option<&imgIContainer>,
     ) {
+        // Counts of 100 or more unread messages all render as 99+, so there's nothing new to draw.
+        let same_badge = count.min(100) == self.unread_count.min(100);
         self.unread_count = count;
         self.tooltip = tooltip;
+        if same_badge && !self.icon_pixmap.is_empty() {
+            return;
+        }
         self.icon_pixmap = Default::default();
         if count > 0 {
             if let Some(icon_pixmap) = self.get_icon_pixmap_with_badge(img_container) {
