@@ -3,6 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { applyDescription } from "./calendar-event-description-format.mjs";
+import { applyRepeatRule } from "./calendar-event-repeat.mjs";
 
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
@@ -286,6 +287,22 @@ export const calendarEventDateTimeSaveField = {
   apply(event, { start, end }) {
     event.startDate = dateTimeFromSnapshot(start);
     event.endDate = dateTimeFromSnapshot(end);
+  },
+};
+
+/**
+ * Updates Repeat on the event copy used by a create or edit transaction.
+ * On edit, the Save controller skips this field when its draft is unchanged.
+ *
+ * @type {CalendarEventSaveField}
+ */
+export const calendarEventRecurrenceSaveField = {
+  keys: ["recurrenceRule"],
+  apply: (event, { recurrenceRule }) => applyRepeatRule(event, recurrenceRule),
+  remove(event) {
+    if (!event.recurrenceId) {
+      event.recurrenceInfo = null;
+    }
   },
 };
 

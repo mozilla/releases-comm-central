@@ -9,11 +9,13 @@ import "./calendar-dialog-navigation-row.mjs"; // eslint-disable-line import-x/n
 import { calendarEventSessionRow } from "./calendar-event-session-row.mjs";
 import {
   changeDateTime,
+  toggleRepeat,
   validateDateTime,
 } from "./state/calendar-event-create-edit-actions.mjs";
 import {
   selectDateTimeViewModel,
   selectEndDateTimeViewModel,
+  selectRecurrenceViewModel,
   selectStartDateTimeViewModel,
 } from "./state/calendar-event-create-edit-selectors.mjs";
 
@@ -126,6 +128,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     end: forSession(selectEndDateTimeViewModel),
     // Set the input values before the layout can hide an input.
     dateTime: forSession(selectDateTimeViewModel),
+    recurrence: forSession(selectRecurrenceViewModel),
   })
 ) {
   /**
@@ -204,14 +207,20 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
   /**
    * Renders the current values, control availability, and validation.
    *
-   * @param {"start"|"end"|"dateTime"} endpoint - The selector name.
-   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|undefined} previous
+   * @param {"start"|"end"|"dateTime"|"recurrence"} selectorName - The selector name.
+   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|CalendarEventRecurrenceViewModel|undefined} previous
    *   - The prior values.
-   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel} state
+   * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|CalendarEventRecurrenceViewModel} state
    *   - The current values.
    */
-  handleStateChange(endpoint, previous, state) {
-    if (endpoint == "dateTime") {
+  handleStateChange(selectorName, previous, state) {
+    if (selectorName == "recurrence") {
+      this.#renderRecurrence(state);
+
+      return;
+    }
+
+    if (selectorName == "dateTime") {
       this.#updateLayout(previous, state);
 
       return;
@@ -221,12 +230,12 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     const draftChanged = previous?.baseline !== baseline;
     const fieldEntries = Object.entries(fields);
 
-    if (draftChanged && endpoint == "start") {
+    if (draftChanged && selectorName == "start") {
       this.#timeFormat = createTimeFormat();
     }
 
     for (const [field, value] of fieldEntries) {
-      const input = this.querySelector(`.event-${endpoint}-${field}`);
+      const input = this.querySelector(`.event-${selectorName}-${field}`);
 
       // Keep unfinished edits in the field when another value changes.
       if (!draftChanged && previous.fields[field] === value) {
@@ -490,11 +499,17 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
         this.#handleFocusOut(target, event.relatedTarget);
         break;
       case "command":
-        if (target.matches("menuitem[data-date-option]:not([disabled])")) {
+        if (target.disabled) {
+          break;
+        }
+
+        if (target.matches("menuitem[data-date-option]")) {
           this.dispatchSessionAction(changeDateTime, {
             field: target.dataset.dateOption,
           });
           this.#validateInputs();
+        } else if (target.matches("menuitem.calendar-event-repeat-action")) {
+          this.dispatchSessionAction(toggleRepeat, {});
         }
         break;
       case "popupshown":
@@ -649,6 +664,10 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     this.#shouldHighlightFirstOption =
       event.mozInputSource == MouseEvent.MOZ_SOURCE_KEYBOARD;
 
+    // Let the button receive a second click and close the open popup.
+    menu.setAttribute("norolluponanchor", "true");
+    menu.setAttribute("consumeoutsideclicks", "never");
+
     button.focus();
     menu.openPopup(button, { position: "after_end", triggerEvent: event });
   }
@@ -677,6 +696,29 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
       item.toggleAttribute("checked", checked);
       item.disabled = disabled;
     }
+  }
+
+  /**
+   * Shows Repeat only when enabled and sets the corresponding menu action.
+   *
+   * @param {CalendarEventRecurrenceViewModel} state - The repeat field state.
+   */
+  #renderRecurrence(state) {
+    const action = this.querySelector(".calendar-event-repeat-action");
+    const row = this.querySelector(".calendar-event-repeat-row");
+
+    row.hidden = !state.enabled;
+    document.l10n.setAttributes(
+      row.querySelector('[slot="label"]'),
+      "calendar-event-repeat"
+    );
+    action.disabled = state.disabled;
+    document.l10n.setAttributes(
+      action,
+      state.enabled
+        ? "calendar-event-repeat-remove"
+        : "calendar-event-repeat-add"
+    );
   }
 
   /**

@@ -9,6 +9,7 @@ import {
 } from "./calendar-event-calendar-options.mjs";
 import { descriptionFromSource } from "./calendar-event-description-format.mjs";
 import { getEventVideoUrl } from "./calendar-event-save-fields.mjs";
+import { readRepeatRule } from "./calendar-event-repeat.mjs";
 
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
@@ -56,6 +57,8 @@ const { cal } = ChromeUtils.importESModule(
  * @property {?string} recurrenceId - The optional occurrence ID.
  * @property {?CalendarEventDateTimeSnapshot} start - The start data.
  * @property {?CalendarEventDateTimeSnapshot} end - The end data.
+ * @property {CalendarEventRepeatRule|null} [recurrenceRule] - The repeat rule.
+ *   Present with a null value if the event repeats using explicit dates only.
  * @property {string} title - The event title.
  * @property {CalendarEventAvailability} availability - The saved availability.
  * @property {CalendarEventPrivacy} privacy - The privacy set for the event.
@@ -187,6 +190,7 @@ function snapshotAttendee(attendee) {
  *   source permission checks at the time of loading.
  */
 function snapshotEvent(identity, event) {
+  const recurrence = event.parentItem.recurrenceInfo;
   const alternateDescription = event.getPropertyParameter(
     "DESCRIPTION",
     "ALTREP"
@@ -217,6 +221,7 @@ function snapshotEvent(identity, event) {
         : null,
       start: snapshotDateTime(event.startDate),
       end: snapshotDateTime(event.endDate),
+      ...(recurrence && { recurrenceRule: readRepeatRule(recurrence) }),
       title: event.title,
       availability: availabilityFromTransparency(event.getProperty("TRANSP")),
       privacy: privacyOptionFromEventPrivacy(event.getProperty("CLASS")),

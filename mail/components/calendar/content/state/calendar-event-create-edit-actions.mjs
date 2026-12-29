@@ -4,6 +4,7 @@
 
 import { canChangeSourceCalendar } from "../calendar-event-calendar-options.mjs";
 import { saveCalendarEventCreate } from "../calendar-event-create-save.mjs";
+import { createDefaultWeeklyRule } from "../calendar-event-repeat.mjs";
 import { saveCalendarEventEdit } from "../calendar-event-edit-save.mjs";
 import { calendarEventDateTimeSaveField } from "../calendar-event-save-fields.mjs";
 import {
@@ -18,6 +19,7 @@ import {
   selectCalendarId,
   selectCreateCalendar,
   selectDateTimeState,
+  selectRecurrenceViewModel,
   selectDialogMode,
 } from "./calendar-event-create-edit-selectors.mjs";
 import { selectCalendarEventSourceSession } from "./calendar-event-source-state.mjs";
@@ -32,6 +34,7 @@ import {
   resetForCreate,
   setSectionValidity,
   updateDateTimeFields,
+  updateSection,
 } from "./calendarEventDraftSlice.mjs";
 
 const { cal } = ChromeUtils.importESModule(
@@ -302,6 +305,38 @@ export function changeDateTime({ sessionKey, field, value }) {
           ...changes.patch,
         },
         previousTimedDates: changes.previousTimedDates,
+      })
+    );
+  };
+}
+
+/**
+ * Enables the previous or default Repeat rule, or turns Repeat off.
+ *
+ * @param {object} options - The current dialog session.
+ * @param {string} options.sessionKey - The fixed dialog key.
+ * @returns {function(Function, Function): void} The Redux thunk.
+ */
+export function toggleRepeat({ sessionKey }) {
+  return (dispatch, getState) => {
+    const { baseline, disabled, enabled, rule } = selectRecurrenceViewModel(
+      getState(),
+      sessionKey
+    );
+
+    if (disabled) {
+      return;
+    }
+
+    const recurrenceRule =
+      rule ??
+      (baseline?.enabledRows?.recurrence ? null : createDefaultWeeklyRule());
+
+    dispatch(
+      updateSection({
+        sessionKey,
+        section: "recurrence",
+        patch: { recurrenceRule, enabledRows: { recurrence: !enabled } },
       })
     );
   };

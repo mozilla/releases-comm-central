@@ -46,6 +46,8 @@ import { rootReducer } from "moz-src:///comm/mail/base/content/state/store.mjs";
  * @property {boolean} [isMultiDay] - Keeps both dates visible for a new range.
  * @property {boolean} [hasSeparateTimezones] - Keeps both time zone fields visible
  *   while the user chooses different zones.
+ * @property {?CalendarEventRepeatRule} [recurrenceRule] - The retained repeat
+ *   rule. A series with explicit dates can have Repeat on without a rule.
  * @property {CalendarEventAttendeeSnapshot[]} [attendees] - The event attendees.
  * @property {?CalendarEventAttendeeSnapshot} [organizer] - The event organizer.
  */
@@ -145,6 +147,7 @@ export function cloneDraftFromSourceSnapshot(snapshot) {
     location: locationText = "",
     organizer = null,
     privacy = "default",
+    recurrenceRule,
     start,
     title,
     videoUrl = "",
@@ -159,11 +162,16 @@ export function cloneDraftFromSourceSnapshot(snapshot) {
     end,
     location: locationText,
     organizer,
+    ...(recurrenceRule !== undefined && { recurrenceRule }),
     start,
     privacy,
     title,
     videoUrl,
-    enabledRows: { video: videoUrl != "", location: locationText != "" },
+    enabledRows: {
+      video: videoUrl != "",
+      location: locationText != "",
+      ...(recurrenceRule !== undefined && { recurrence: true }),
+    },
   });
 }
 

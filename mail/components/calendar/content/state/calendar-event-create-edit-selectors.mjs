@@ -13,7 +13,6 @@ import {
   selectCalendarChoices,
   selectCalendarSelection,
 } from "./calendarEventCalendarSlice.mjs";
-import { selectCalendarEventSourceSession } from "./calendar-event-source-state.mjs";
 import { descriptionToPlainText } from "../calendar-event-description-format.mjs";
 import {
   getDateTimeTimezoneOptions,
@@ -21,6 +20,7 @@ import {
   projectDateTimeEndpoint,
 } from "./calendar-event-date-time.mjs";
 import { selectCategoryOptions } from "./calendarEventCategorySlice.mjs";
+import { selectCalendarEventSourceSession } from "./calendar-event-source-state.mjs";
 
 const EMPTY_ATTENDEES = Object.freeze([]);
 const EMPTY_TIMEZONES = Object.freeze([]);
@@ -679,6 +679,38 @@ export const selectEndDateTimeViewModel = createSelector(
     selectDraftBaseline,
   ],
   (value, baseline) => projectDateTimeEndpoint(value, baseline, true)
+);
+
+/**
+ * Data for the main Repeat entry and Repeat subview.
+ *
+ * @typedef {object} CalendarEventRecurrenceViewModel
+ * @property {?CalendarEventDraft} baseline - Identifies the current draft.
+ * @property {boolean} disabled - True if this event cannot change its repeat rule.
+ * @property {boolean} enabled - True if the event repeats.
+ * @property {?CalendarEventRepeatRule} rule - The retained repeat rule.
+ */
+
+/**
+ * Returns the current repeat rule and whether the user can edit it.
+ *
+ * @type {CalendarEventCreateEditSelector<CalendarEventRecurrenceViewModel>}
+ */
+export const selectRecurrenceViewModel = createSelector(
+  [
+    (state, key) => selectCurrentDraft(state, key)?.recurrenceRule ?? null,
+    (state, key) => !!selectCurrentDraft(state, key)?.enabledRows?.recurrence,
+    (state, key) =>
+      !!selectCalendarEventSourceSession(state, key)?.identity?.recurrenceId,
+    selectDraftBaseline,
+    selectDraftControlsDisabled,
+  ],
+  (rule, enabled, isOccurrence, baseline, disabled) => ({
+    rule,
+    enabled,
+    baseline,
+    disabled: disabled || isOccurrence,
+  })
 );
 
 /**

@@ -243,6 +243,13 @@ export async function saveCalendarEventEdit({
             continue;
           }
 
+          if (
+            section == "recurrence" &&
+            !draftState.dirtySections.includes("recurrence")
+          ) {
+            continue;
+          }
+
           const { enabled, values } = prepared[section];
 
           if (enabled) {

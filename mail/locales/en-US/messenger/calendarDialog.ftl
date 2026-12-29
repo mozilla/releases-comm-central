@@ -353,8 +353,13 @@ calendar-event-start-timezone =
 calendar-event-end-timezone =
     .aria-label = End time zone
 
+calendar-event-repeat = Repeats
+
 calendar-event-repeat-add =
     .label = Add recurrence
+
+calendar-event-repeat-remove =
+    .label = Remove recurrence
 
 calendar-event-repeat-invalid-end = The repeat schedule ends before the event starts.
 

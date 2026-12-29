@@ -112,6 +112,8 @@ subsuite = "thunderbird"
 
 ["browser_calendarEventLocationSave.js"]
 
+["browser_calendarEventRepeat.js"]
+
 ["browser_calendarEventSessionRow.js"]
 
 ["browser_calendarEventVideoRow.js"]
