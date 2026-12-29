@@ -710,7 +710,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     row.hidden = hidden;
     action.disabled = disabled;
     this.querySelector(".calendar-event-repeat-error").hidden = !hasInvalidEnd;
-    document.l10n.setAttributes(row.querySelector('[slot="label"]'), summary);
+    row.querySelector('[slot="label"]').textContent = summary;
     document.l10n.setAttributes(action, labelId);
   }
 

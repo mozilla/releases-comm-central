@@ -7,10 +7,10 @@ import {
   canEditRepeatRule,
   createDefaultWeeklyRule,
   createPresetRule,
+  formatRepeatSummary,
   getRepeatEndDate,
   getRepeatPattern,
   getRepeatPreset,
-  getRepeatSummaryL10nId,
   WEEKDAYS,
 } from "./calendar-event-repeat.mjs";
 import { dateTimeFromSnapshot } from "./calendar-event-save-fields.mjs";
@@ -137,10 +137,8 @@ class CalendarEventRepeatSubview extends calendarEventSessionRow(
     const rule = state.rule ?? createDefaultWeeklyRule();
     const start = dateTimeFromSnapshot(state.start);
 
-    document.l10n.setAttributes(
-      this.querySelector(".calendar-event-repeat-summary"),
-      getRepeatSummaryL10nId(preset)
-    );
+    this.querySelector(".calendar-event-repeat-summary").textContent =
+      formatRepeatSummary(state.rule, start);
 
     if (!ending.hidden) {
       this.#renderEnding(rule, start);

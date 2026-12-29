@@ -14,10 +14,10 @@ import {
   selectCalendarSelection,
 } from "./calendarEventCalendarSlice.mjs";
 import {
-  getRepeatPreset,
-  getRepeatSummaryL10nId,
+  formatRepeatSummary,
   isRepeatEndBeforeStart,
 } from "../calendar-event-repeat.mjs";
+import { dateTimeFromSnapshot } from "../calendar-event-save-fields.mjs";
 import { descriptionToPlainText } from "../calendar-event-description-format.mjs";
 import {
   getDateTimeTimezoneOptions,
@@ -743,7 +743,7 @@ export const selectIsRepeatEndInvalid = createSelector(
  * @property {boolean} hidden - Whether to hide the Repeat entry.
  * @property {boolean} disabled - Whether the Repeat action is disabled.
  * @property {string} labelId - The Fluent ID for the Repeat action.
- * @property {string} summary - The Fluent ID for the Repeat summary.
+ * @property {string} summary - The text to show on the Repeat entry.
  * @property {boolean} hasInvalidEnd - Whether to show the end date error.
  */
 
@@ -754,13 +754,15 @@ export const selectIsRepeatEndInvalid = createSelector(
  */
 export const selectRepeatRowViewModel = createSelector(
   [selectRecurrenceViewModel, selectIsRepeatEndInvalid],
-  ({ enabled, disabled, rule }, hasInvalidEnd) => ({
+  ({ enabled, disabled, rule, start }, hasInvalidEnd) => ({
     hidden: !enabled,
     disabled,
     labelId: enabled
       ? "calendar-event-repeat-remove"
       : "calendar-event-repeat-add",
-    summary: getRepeatSummaryL10nId(getRepeatPreset(rule)),
+    summary: enabled
+      ? formatRepeatSummary(rule, start && dateTimeFromSnapshot(start))
+      : "",
     hasInvalidEnd,
   })
 );

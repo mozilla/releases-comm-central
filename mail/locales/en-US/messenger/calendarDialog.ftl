@@ -418,14 +418,92 @@ calendar-event-repeat-end-count =
 calendar-event-repeat-occurrences = Number of occurrences
 calendar-event-repeat-invalid-end = The repeat schedule ends before the event starts.
 
-calendar-event-repeat-summary-daily = Every day
-calendar-event-repeat-summary-weekdays = Every weekday
-calendar-event-repeat-summary-weekly = Every week
-calendar-event-repeat-summary-biweekly = Every 2 weeks
-calendar-event-repeat-summary-monthly = Every month
-calendar-event-repeat-summary-quarterly = Every 3 months
-calendar-event-repeat-summary-yearly = Every year
 calendar-event-repeat-summary-custom = Custom repeat schedule
+
+# $interval is the number of days, weeks, months, or years between repeats.
+# $frequency is daily, weekly, monthly, or yearly.
+calendar-event-repeat-summary-interval =
+    { $frequency ->
+        [daily] { $interval ->
+            [one] Every day
+           *[other] Every { $interval } days
+        }
+        [weekly] { $interval ->
+            [one] Every week
+           *[other] Every { $interval } weeks
+        }
+        [monthly] { $interval ->
+            [one] Every month
+           *[other] Every { $interval } months
+        }
+       *[yearly] { $interval ->
+            [one] Every year
+           *[other] Every { $interval } years
+        }
+    }
+
+# Use a weekday form that fits a repeat list such as "on Wednesday and Friday".
+# $weekday is the standalone name of the weekday.
+# $weekdayCode is the weekday code (SU, MO, TU, WE, TH, FR, SA).
+calendar-event-repeat-summary-weekday =
+    { $weekdayCode ->
+       *[other] { $weekday }
+    }
+
+# $summary describes the repeat interval.
+# $days is a list of weekday names from calendar-event-repeat-summary-weekday.
+calendar-event-repeat-summary-on-days = { $summary } on { $days }
+
+# $ordinal is a weekday's position in a month or year. -1 means last.
+# $weekday is the standalone name of the weekday.
+# $weekdayCode is the weekday code (SU, MO, TU, WE, TH, FR, SA).
+calendar-event-repeat-summary-ordinal =
+    { $weekdayCode ->
+       *[other] { $ordinal ->
+            [-1] the last { $weekday }
+            [1] the first { $weekday }
+            [2] the second { $weekday }
+            [3] the third { $weekday }
+            [4] the fourth { $weekday }
+           *[5] the fifth { $weekday }
+        }
+    }
+
+# $name is a weekday with its position, such as "the first Monday".
+# $month is the month name for yearly schedules that select a month.
+# $summary describes the repeat interval.
+# $monthNumber is 1 for January through 12 for December, or 0 for no month.
+calendar-event-repeat-summary-ordinal-pattern =
+    { $monthNumber ->
+        [0] { $summary } on { $name }
+       *[other] { $summary } on { $name } in { $month }
+    }
+
+# $day is a day number, counted from either end of the month or year.
+# $summary describes the repeat interval.
+# $direction is start or end.
+calendar-event-repeat-summary-day =
+    { $direction ->
+        [end] { $summary } on day { $day } from the end
+       *[start] { $summary } on day { $day }
+    }
+
+# $summary describes the repeat interval.
+# $date is the formatted repeat date.
+calendar-event-repeat-summary-on-date = { $summary } on { $date }
+# $summary describes the repeat pattern.
+# $time is the formatted time of day.
+calendar-event-repeat-summary-time = { $summary } at { $time }
+# $summary describes the repeat pattern.
+# $date is the formatted date when the repeat schedule ends.
+calendar-event-repeat-summary-until = { $summary }, ending { $date }
+# $summary describes the repeat pattern.
+# $count is the number of occurrences in the series.
+calendar-event-repeat-summary-count =
+    { $count ->
+        [one] { $summary }, ending after one occurrence
+       *[other] { $summary }, ending after { $count } occurrences
+    }
 
 ## Description controls in the event create/edit dialog.
 

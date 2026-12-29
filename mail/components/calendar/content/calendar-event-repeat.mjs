@@ -9,6 +9,13 @@ const { CalRecurrenceInfo } = ChromeUtils.importESModule(
   "resource:///modules/CalRecurrenceInfo.sys.mjs"
 );
 
+const lazy = {};
+ChromeUtils.defineLazyGetter(
+  lazy,
+  "l10n",
+  () => new Localization(["messenger/calendarDialog.ftl"], true)
+);
+
 /**
  * The iCalendar weekday codes from Sunday to Saturday.
  *
@@ -297,6 +304,23 @@ export function getRepeatPattern(rule) {
 }
 
 /**
+ * Formats a Calendar day without changing its displayed date.
+ *
+ * @param {calIDateTime} date - The day to display.
+ * @param {Intl.DateTimeFormatOptions} options - Which date parts to display.
+ * @returns {string} The date in the application locale.
+ */
+function formatRepeatDate(date, options) {
+  const day = new Date(0);
+  day.setUTCFullYear(date.year, date.month, date.day);
+
+  return new Intl.DateTimeFormat(undefined, {
+    ...options,
+    timeZone: "UTC",
+  }).format(day);
+}
+
+/**
  * Checks whether the Repeat editor can display all parts of a rule.
  *
  * @param {CalendarEventRepeatRule} rule - The current rule.
@@ -349,6 +373,128 @@ export function canEditRepeatRule(rule) {
   }
 
   return weekdays && !rule.BYMONTH && !rule.BYMONTHDAY && !rule.BYYEARDAY;
+}
+
+/**
+ * Describes the current repeat rule for the row and its editor.
+ *
+ * @param {?CalendarEventRepeatRule} rule - The current rule.
+ * @param {?calIDateTime} start - The event start.
+ * @returns {string} The localized summary.
+ */
+export function formatRepeatSummary(rule, start) {
+  const l10n = lazy.l10n;
+
+  if (!start || !rule || !canEditRepeatRule(rule)) {
+    return l10n.formatValueSync("calendar-event-repeat-summary-custom");
+  }
+
+  const args = {
+    interval: Number(rule.INTERVAL ?? 1),
+    frequency: rule.FREQ.toLowerCase(),
+  };
+  let summary = l10n.formatValueSync(
+    "calendar-event-repeat-summary-interval",
+    args
+  );
+  const weekdayMatch = /^(-?[1-5])([A-Z]{2})$/.exec(rule.BYDAY ?? "");
+  const weekdayNames = cal.dtz.formatter.weekdayNames;
+  const pattern = getRepeatPattern(rule);
+
+  if (weekdayMatch) {
+    const ordinal = Number(weekdayMatch[1]);
+    const weekday = weekdayNames[WEEKDAYS.indexOf(weekdayMatch[2])];
+
+    if (weekday) {
+      const positionName = l10n.formatValueSync(
+        "calendar-event-repeat-summary-ordinal",
+        {
+          ordinal,
+          weekday,
+          weekdayCode: weekdayMatch[2],
+        }
+      );
+
+      const monthNumber = Number(rule.BYMONTH ?? 0);
+      const month =
+        rule.BYMONTH && cal.dtz.formatter.monthNames[monthNumber - 1];
+
+      summary = l10n.formatValueSync(
+        "calendar-event-repeat-summary-ordinal-pattern",
+        {
+          name: positionName,
+          summary,
+          month: month || "",
+          monthNumber: month ? monthNumber : 0,
+          hasMonth: month ? "yes" : "no",
+        }
+      );
+    }
+  } else if (rule.BYDAY && !pattern) {
+    const days = rule.BYDAY.split(",")
+      .map(weekdayCode =>
+        l10n.formatValueSync("calendar-event-repeat-summary-weekday", {
+          weekdayCode,
+          weekday: weekdayNames[WEEKDAYS.indexOf(weekdayCode)],
+        })
+      )
+      .filter(Boolean);
+
+    if (days.length) {
+      const names = new Intl.ListFormat().format(days);
+
+      summary = l10n.formatValueSync("calendar-event-repeat-summary-on-days", {
+        summary,
+        days: names,
+      });
+    }
+  } else if (pattern == "month-day" || pattern == "year-day") {
+    const day = Number(rule.BYMONTHDAY ?? rule.BYYEARDAY ?? start.day);
+
+    if (Number.isInteger(day)) {
+      summary = l10n.formatValueSync("calendar-event-repeat-summary-day", {
+        summary,
+        day: Math.abs(day),
+        direction: day < 0 ? "end" : "start",
+      });
+    }
+  } else if (pattern == "year-month-day") {
+    const date = start.clone();
+    date.day = 1;
+    date.year = 2000;
+    date.month = Number(rule.BYMONTH ?? start.month + 1) - 1;
+    date.day = Number(rule.BYMONTHDAY ?? start.day);
+
+    summary = l10n.formatValueSync("calendar-event-repeat-summary-on-date", {
+      summary,
+      date: formatRepeatDate(date, { month: "long", day: "numeric" }),
+    });
+  }
+
+  if (!start.isDate) {
+    summary = l10n.formatValueSync("calendar-event-repeat-summary-time", {
+      summary,
+      time: cal.dtz.formatter.formatTime(start),
+    });
+  }
+
+  const until = getRepeatEndDate(rule, start);
+
+  if (until) {
+    return l10n.formatValueSync("calendar-event-repeat-summary-until", {
+      summary,
+      date: formatRepeatDate(until, { dateStyle: "medium" }),
+    });
+  }
+
+  if (rule.COUNT) {
+    return l10n.formatValueSync("calendar-event-repeat-summary-count", {
+      summary,
+      count: Number(rule.COUNT),
+    });
+  }
+
+  return summary;
 }
 
 /**
@@ -429,14 +575,4 @@ export function getRepeatPreset(rule) {
   }
 
   return "custom";
-}
-
-/**
- * Returns the Fluent message ID for the preset summary.
- *
- * @param {string} preset - A preset returned by `getRepeatPreset()`.
- * @returns {string} The summary message ID.
- */
-export function getRepeatSummaryL10nId(preset) {
-  return `calendar-event-repeat-summary-${preset}`;
 }

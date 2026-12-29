@@ -162,19 +162,22 @@ add_task(async function test_repeatSubview() {
     "Quarterly should repeat once every three months"
   );
 
-  const quarterlySummaryId = "calendar-event-repeat-summary-quarterly";
+  const quarterlyInterval = await document.l10n.formatValue(
+    "calendar-event-repeat-summary-interval",
+    { frequency: "monthly", interval: 3 }
+  );
   const repeatSummary = subview.querySelector(".calendar-event-repeat-summary");
   const repeatRowLabel = repeatRow.querySelector('[slot="label"]');
 
-  Assert.equal(
-    document.l10n.getAttributes(repeatSummary).id,
-    quarterlySummaryId,
-    "The Repeat subview should use the Quarterly summary message"
+  Assert.stringContains(
+    repeatSummary.textContent,
+    quarterlyInterval,
+    "The Repeat subview should describe the Quarterly interval"
   );
   Assert.equal(
-    document.l10n.getAttributes(repeatRowLabel).id,
-    quarterlySummaryId,
-    "The Repeat row should use the Quarterly summary message"
+    repeatRowLabel.textContent,
+    repeatSummary.textContent,
+    "The Repeat row should show the same summary as the subview"
   );
 
   const backButton = subview.shadowRoot.querySelector(".back-button");
@@ -548,6 +551,12 @@ add_task(async function test_repeatPatternVariants() {
     { FREQ: "DAILY", INTERVAL: "2", endDate: "2027-11-27" },
     "The daily schedule should keep the interval and end date"
   );
+  Assert.stringContains(
+    subview.querySelector(".calendar-event-repeat-summary").textContent,
+    "Every 2 days",
+    "The summary should describe the selected interval"
+  );
+
   change(".repeat-frequency", "WEEKLY");
   Assert.equal(
     selectEventState(dialog, "selectCurrentDraft").recurrenceRule.endDate,
@@ -669,6 +678,10 @@ add_task(async function test_importedRepeatPatternCanClose() {
       .shadowRoot.querySelector("button")
       .click();
     const subview = dialog.querySelector("#calendarEventRepeatSubview");
+    const customSummary = await document.l10n.formatValue(
+      "calendar-event-repeat-summary-custom"
+    );
+
     Assert.ok(
       BrowserTestUtils.isHidden(
         subview.querySelector(".calendar-event-repeat-custom-fields")
@@ -678,6 +691,11 @@ add_task(async function test_importedRepeatPatternCanClose() {
     Assert.ok(
       BrowserTestUtils.isHidden(subview.querySelector(".repeat-ending")),
       `The ending controls should be hidden for ${ruleText}`
+    );
+    Assert.equal(
+      subview.querySelector(".calendar-event-repeat-summary").textContent,
+      customSummary,
+      `The summary should describe ${ruleText} as a custom rule`
     );
 
     subview.shadowRoot.querySelector(".back-button").click();
