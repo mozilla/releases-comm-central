@@ -837,6 +837,124 @@ add_task(async function test_rejectsEndDateBeforeStartDate() {
   Assert.equal(transactions, 0, "Save should skip the calendar transaction.");
 });
 
+add_task(async function test_allDayRoundTripKeepsSeconds() {
+  const event = new CalEvent();
+
+  event.title = "Timed event with seconds";
+  event.startDate = cal.createDateTime("20261212T103542Z");
+  event.endDate = cal.createDateTime("20261212T110517Z");
+
+  const savedEvent = await calendar.addItem(event);
+
+  await startEdit(savedEvent);
+
+  store.dispatch(changeDateTime({ sessionKey, field: "allDay" }));
+
+  const { value: allDayDraft } = selectCalendarEventDraftState(
+    store.getState(),
+    sessionKey
+  );
+
+  Assert.ok(allDayDraft.start.isDate, "The draft start should be a date.");
+  Assert.ok(allDayDraft.end.isDate, "The draft end should be a date.");
+
+  store.dispatch(changeDateTime({ sessionKey, field: "allDay" }));
+
+  const result = await save();
+
+  Assert.equal(result.status, "success", "Saving the event should succeed.");
+
+  const updatedEvent = await calendar.getItem(savedEvent.id);
+
+  Assert.equal(
+    updatedEvent.startDate.icalString,
+    "20261212T103542Z",
+    "The saved start should keep its original time with 42 seconds."
+  );
+  Assert.equal(
+    updatedEvent.endDate.icalString,
+    "20261212T110517Z",
+    "The saved end should keep its original time with 17 seconds."
+  );
+});
+
+add_task(async function test_allDayCollapseUsesStartTimezone() {
+  const parser = Cc["@mozilla.org/calendar/ics-parser;1"].createInstance(
+    Ci.calIIcsParser
+  );
+
+  parser.parseString(
+    [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Test//Test//EN",
+      "BEGIN:VTIMEZONE",
+      "TZID:Custom/AllDayEnd",
+      "BEGIN:STANDARD",
+      "DTSTART:19700101T000000",
+      "TZOFFSETFROM:+0300",
+      "TZOFFSETTO:+0300",
+      "END:STANDARD",
+      "END:VTIMEZONE",
+      "BEGIN:VEVENT",
+      "UID:all-day-custom-end-zone",
+      "DTSTAMP:20261201T120000Z",
+      "SUMMARY:Event with a custom end time zone",
+      "DTSTART:20261212T103542Z",
+      "DTEND;TZID=Custom/AllDayEnd:20261213T140517",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n")
+  );
+
+  const [event] = parser.getItems();
+  const savedEvent = await calendar.addItem(event);
+
+  await startEdit(savedEvent);
+
+  const { value: originalDraft } = selectCalendarEventDraftState(
+    store.getState(),
+    sessionKey
+  );
+
+  Assert.ok(
+    originalDraft.end.timezoneDefinition,
+    "The draft should contain the custom end time zone definition."
+  );
+
+  store.dispatch(changeDateTime({ sessionKey, field: "allDay" }));
+
+  const { value: allDayDraft } = selectCalendarEventDraftState(
+    store.getState(),
+    sessionKey
+  );
+
+  Assert.ok(
+    allDayDraft.start.isDate,
+    "The draft should be All-day before Multi-day changes."
+  );
+
+  store.dispatch(changeDateTime({ sessionKey, field: "multiDay" }));
+  store.dispatch(changeDateTime({ sessionKey, field: "allDay" }));
+
+  const result = await save();
+
+  Assert.equal(result.status, "success", "Saving the event should succeed.");
+
+  const updatedEvent = await calendar.getItem(savedEvent.id);
+
+  Assert.equal(
+    updatedEvent.endDate.timezone.tzid,
+    "UTC",
+    "The saved end should use the start time zone."
+  );
+  Assert.equal(
+    updatedEvent.endDate.icalString,
+    "20261212T140517Z",
+    "The saved end should keep 14:05:17 on the start day."
+  );
+});
+
 add_task(async function test_queuedTitleAndOccurrenceEditsKeepMovedCalendar() {
   for (const repeating of [false, true]) {
     const original = await createEvent(repeating);

@@ -162,6 +162,8 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
 
     super.connectedCallback();
 
+    const menu = this.#optionsMenu;
+
     this.addEventListener("input", this);
     this.addEventListener("change", this);
     this.addEventListener("focusout", this);
@@ -171,10 +173,15 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     for (const picker of this.querySelectorAll(".calendar-event-time-picker")) {
       picker.addEventListener("beforetoggle", this);
     }
+
+    menu.addEventListener("command", this);
+    menu.addEventListener("popupshown", this);
+    menu.addEventListener("popuphidden", this);
   }
 
   disconnectedCallback() {
     const datePicker = this.ownerDocument.getElementById("DateTimePickerPanel");
+    const menu = this.#optionsMenu;
 
     this.removeEventListener("input", this);
     this.removeEventListener("change", this);
@@ -186,7 +193,12 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
       picker.removeEventListener("beforetoggle", this);
     }
 
+    menu.removeEventListener("command", this);
+    menu.removeEventListener("popupshown", this);
+    menu.removeEventListener("popuphidden", this);
     datePicker?.removeEventListener("popuphidden", this);
+
+    this.#closeOptions();
   }
 
   /**
@@ -254,10 +266,16 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
   #updateLayout(previous, state) {
     const endDate = this.querySelector(".event-end-date");
     const picker = this.ownerDocument.getElementById("DateTimePickerPanel");
-    const optionsChanged = previous?.timezoneOptions !== state.timezoneOptions;
+    const draftChanged = previous?.baseline !== state.baseline;
+    const optionsChanged =
+      draftChanged || previous?.timezoneOptions !== state.timezoneOptions;
     const isAllDay = state.layout == "all-day";
     const timeFields = this.querySelectorAll(".calendar-event-time-field");
     const areTimesDisabled = state.disabled || isAllDay;
+
+    if (draftChanged) {
+      this.#closeOptions();
+    }
 
     this.querySelector(".event-start-date").disabled = state.disabled;
 
@@ -293,6 +311,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     const layout = shouldKeepEndDateVisible ? "multi-day" : state.layout;
 
     this.#renderLayout({ ...state, layout }, endDate);
+    this.#renderOptions(state);
     this.#renderTimezones(state, optionsChanged);
 
     // Moving focus during layout can update validation.
@@ -385,27 +404,48 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
   }
 
   /**
-   * Opens and commits time choices, sends field edits, and validates on blur.
+   * Dispatches picker, field, and menu edits. Updates the layout or restores
+   * focus when a popup closes.
    *
-   * @param {Event} event - A picker, date, or time control event.
+   * @param {Event} event - An event from a picker, field, or the options menu.
    */
   handleEvent(event) {
     const target = event.target;
 
     switch (event.type) {
-      case "popuphidden":
-        this.#renderLayout(
-          this.selectValue("dateTime"),
-          this.querySelector(".event-end-date")
-        );
-        this.#renderValidity(this.selectValue("dateTime").messageId);
+      case "popuphidden": {
+        if (event.currentTarget !== this.#optionsMenu) {
+          this.#renderLayout(
+            this.selectValue("dateTime"),
+            this.querySelector(".event-end-date")
+          );
+
+          this.#renderValidity(this.selectValue("dateTime").messageId);
+
+          return;
+        }
+
+        const button = this.#optionsButton;
+
+        // Closing the menu for a new draft clears aria-expanded first.
+        if (button.getAttribute("aria-expanded") == "true") {
+          button.setAttribute("aria-expanded", "false");
+          button.focus();
+        }
         break;
+      }
       case "beforetoggle":
         if (event.newState == "open") {
           this.#fillTimePicker(target);
         }
         break;
       case "click": {
+        if (target === this.#optionsButton) {
+          this.#toggleOptions(event);
+
+          return;
+        }
+
         const choice = target.closest("option");
         const picker = choice?.parentElement;
 
@@ -448,6 +488,30 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
       }
       case "focusout":
         this.#handleFocusOut(target, event.relatedTarget);
+        break;
+      case "command":
+        if (target.matches("menuitem[data-date-option]:not([disabled])")) {
+          this.dispatchSessionAction(changeDateTime, {
+            field: target.dataset.dateOption,
+          });
+          this.#validateInputs();
+        }
+        break;
+      case "popupshown":
+        this.#optionsButton.ariaExpanded = "true";
+
+        if (!this.#shouldHighlightFirstOption) {
+          break;
+        }
+
+        this.#shouldHighlightFirstOption = false;
+
+        // openPopup starts with no active item on keyboard activation.
+        this.#optionsMenu.dispatchEvent(
+          new KeyboardEvent("keydown", { keyCode: KeyboardEvent.DOM_VK_DOWN })
+        );
+
+        break;
     }
   }
 
@@ -539,6 +603,80 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
 
     // A different set of fields can need the same error message.
     this.#renderValidity(this.selectValue("dateTime").messageId);
+  }
+
+  /**
+   * Returns the button that opens the date and time options.
+   *
+   * @returns {HTMLButtonElement} The options button.
+   */
+  get #optionsButton() {
+    return this.querySelector(".date-time-options-button");
+  }
+
+  /**
+   * Returns the existing date and time popup.
+   *
+   * @returns {XULPopupElement} The options popup.
+   */
+  get #optionsMenu() {
+    return this.querySelector(".calendar-event-date-time-options");
+  }
+
+  #shouldHighlightFirstOption = false;
+
+  /**
+   * Toggles the options menu on a primary click or keyboard activation.
+   *
+   * @param {MouseEvent} event - The event from the options button.
+   */
+  #toggleOptions(event) {
+    const button = event.target;
+
+    if (event.button != 0 || button.disabled) {
+      return;
+    }
+
+    const menu = this.#optionsMenu;
+
+    if (menu.state != "closed") {
+      this.#shouldHighlightFirstOption = false;
+      menu.hidePopup();
+
+      return;
+    }
+
+    this.#shouldHighlightFirstOption =
+      event.mozInputSource == MouseEvent.MOZ_SOURCE_KEYBOARD;
+
+    button.focus();
+    menu.openPopup(button, { position: "after_end", triggerEvent: event });
+  }
+
+  /**
+   * Closes the options menu when the row disconnects or changes drafts.
+   */
+  #closeOptions() {
+    this.#shouldHighlightFirstOption = false;
+    this.#optionsButton.setAttribute("aria-expanded", "false");
+    this.#optionsMenu.hidePopup();
+  }
+
+  /**
+   * Sets the checkboxes and their availability in the Date and time menu.
+   *
+   * @param {CalendarEventDateTimeViewModel} state - The current field state.
+   */
+  #renderOptions({ options, optionsDisabled }) {
+    this.#optionsButton.disabled = optionsDisabled;
+
+    for (const [optionName, { checked, disabled }] of Object.entries(options)) {
+      const item = this.querySelector(`[data-date-option="${optionName}"]`);
+
+      item.setAttribute("autocheck", "false");
+      item.toggleAttribute("checked", checked);
+      item.disabled = disabled;
+    }
   }
 
   /**

@@ -86,6 +86,8 @@ subsuite = "thunderbird"
 
 ["browser_calendarEventCreateEditDialogAttachments.js"]
 
+["browser_calendarEventCreateEditDialogDateTime.js"]
+
 ["browser_calendarEventCreateEditDialogPrivacy.js"]
 
 ["browser_calendarEventCreateEditDialogRouting.js"]
@@ -95,6 +97,10 @@ subsuite = "thunderbird"
 ["browser_calendarEventCreateTitleSave.js"]
 
 ["browser_calendarEventDateTimeRow.js"]
+
+["browser_calendarEventDelete.js"]
+
+["browser_calendarEventDeleteOccurrence.js"]
 
 ["browser_calendarEventDescriptionEditor.js"]
 

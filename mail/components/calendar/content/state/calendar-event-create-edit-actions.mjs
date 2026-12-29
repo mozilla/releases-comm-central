@@ -31,7 +31,7 @@ import {
   initializeFields,
   resetForCreate,
   setSectionValidity,
-  updateSection,
+  updateDateTimeFields,
 } from "./calendarEventDraftSlice.mjs";
 
 const { cal } = ChromeUtils.importESModule(
@@ -266,30 +266,44 @@ export function validateDateTime({ sessionKey, hasInvalidInput }) {
 }
 
 /**
- * Applies a date, time, or time zone change to the current draft.
+ * Applies one date, time, zone, or option change to the current draft.
  *
  * @param {object} options - The current session and input.
  * @param {string} options.sessionKey - The fixed dialog key.
- * @param {CalendarEventDateTimeField} options.field - The field to edit.
- * @param {string} options.value - A date as YYYY-MM-DD, a time as HH:MM, or a
- *   time zone ID.
+ * @param {CalendarEventDateTimeField} options.field - The requested edit.
+ * @param {string} [options.value] - Required for date, time, and time zone edits.
+ *   Use a date as YYYY-MM-DD, a time as HH:MM, or a time zone ID.
+ *   Omit the value for an option toggle.
  * @returns {function(Function, Function): void} The Redux thunk.
  */
 export function changeDateTime({ sessionKey, field, value }) {
   return (dispatch, getState) => {
     const state = selectDateTimeState(getState(), sessionKey);
+    const { start, end, isMultiDay, hasSeparateTimezones } = state;
 
-    if (state.disabled || !state.start || !state.end) {
+    if (state.disabled || !start || !end) {
       return;
     }
 
-    const patch = getDateTimeChange(state, field, value);
+    const changes = getDateTimeChange(state, field, value);
 
-    if (!patch) {
+    if (!changes) {
       return;
     }
 
-    dispatch(updateSection({ sessionKey, section: "dateTime", patch }));
+    dispatch(
+      updateDateTimeFields({
+        sessionKey,
+        patch: {
+          start,
+          end,
+          isMultiDay,
+          hasSeparateTimezones,
+          ...changes.patch,
+        },
+        previousTimedDates: changes.previousTimedDates,
+      })
+    );
   };
 }
 

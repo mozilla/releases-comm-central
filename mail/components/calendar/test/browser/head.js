@@ -302,6 +302,79 @@ async function closeDialog(element) {
 }
 
 /**
+ * Waits for a routed Create/Edit dialog to open and checks its position.
+ *
+ * @returns {Promise<CalendarEventCreateEditDialog>} The visible dialog after
+ *   its positioning checks pass.
+ */
+async function waitForRoutedEventDialogOpen() {
+  const dialogRoot = document.querySelector(".calendar-dialog-root");
+
+  const dialog = await BrowserTestUtils.waitForMutationCondition(
+    dialogRoot,
+    {
+      attributes: true,
+      attributeFilter: ["open"],
+      childList: true,
+      subtree: true,
+    },
+    root => root.querySelector("#calendarEventCreateEditDialog[open]"),
+    { msg: "The create/edit dialog should open" }
+  );
+
+  Assert.ok(BrowserTestUtils.isVisible(dialog), "The dialog should be visible");
+  Assert.ok(dialog.container, "The dialog should have a positioning container");
+  Assert.equal(
+    dialog.margin,
+    12,
+    "The dialog should have a finite positioning margin"
+  );
+  Assert.ok(dialog.style.left, "The dialog should have a horizontal position");
+  Assert.ok(dialog.style.top, "The dialog should have a vertical position");
+  Assert.ok(dialog.style.maxHeight, "The dialog should have a height limit");
+
+  return dialog;
+}
+
+/**
+ * Checks the visible controls, their reading order, and their grid rows.
+ *
+ * @param {HTMLElement} dialog - The open Calendar event dialog.
+ * @param {string[][]} rows - The visible control names on each row.
+ */
+function assertDateTimeLayout(dialog, rows) {
+  const controls = dialog.querySelector(".calendar-event-date-time-controls");
+  const visible = [...controls.querySelectorAll("input, select")].filter(
+    control => BrowserTestUtils.isVisible(control)
+  );
+
+  Assert.deepEqual(
+    visible.map(control =>
+      [...control.classList].find(name => name.startsWith("event-"))
+    ),
+    rows.flat().map(name => `event-${name}`),
+    "The visible controls should follow the displayed reading order"
+  );
+
+  let previousTop = -Infinity;
+
+  for (const row of rows) {
+    const rectangles = row.map(name =>
+      controls.querySelector(`.event-${name}`).getBoundingClientRect()
+    );
+    const { top } = rectangles[0];
+
+    Assert.greater(top, previousTop, "Each row should follow the previous row");
+    Assert.ok(
+      rectangles.every(rect => rect.top === top),
+      "Controls on the same row should align at the top"
+    );
+
+    previousTop = top;
+  }
+}
+
+/**
  * Opens an event on the calendar.
  *
  * @param {HTMLElement} eventBox - Event box element to interact with.

@@ -126,7 +126,11 @@ const EMPTY_TIMEZONES = Object.freeze([]);
  * Data for the date and time fields.
  *
  * @typedef {object} CalendarEventDateTimeState
+ * @property {?CalendarEventTimedDates} previousTimedDates - The timed backup.
+ * @property {?CalendarEventDraft} baseline - Identifies the current draft.
  * @property {boolean} disabled - True while loading or saving.
+ * @property {boolean} [isMultiDay] - Forces separate start/end dates.
+ * @property {boolean} [hasSeparateTimezones] - Forces separate time zone fields.
  * @property {?CalendarEventDateTimeSnapshot} start - The start date and time,
  *   or null when absent.
  * @property {?CalendarEventDateTimeSnapshot} end - The end date and time,
@@ -139,8 +143,12 @@ const EMPTY_TIMEZONES = Object.freeze([]);
  * The layout, control states, and validation for the Date and Time row.
  *
  * @typedef {object} CalendarEventDateTimeViewModel
+ * @property {?CalendarEventDraft} baseline - Identifies the current draft.
  * @property {string} layout - The grid layout name.
  * @property {boolean} disabled - True while loading or saving.
+ * @property {boolean} optionsDisabled - Whether the options menu is disabled.
+ * @property {Record<string, {checked: boolean, disabled: boolean}>} options
+ *   - Menu item states, keyed by option name.
  * @property {Record<string, {id: ?string, disabled: boolean, hidden: boolean}>} timezones
  *   - Time zone control values, keyed by control name.
  * @property {{id: string, label: string}[]} timezoneOptions - Available choices.
@@ -589,7 +597,7 @@ const selectDraftControlsDisabled = createSelector(
 );
 
 /**
- * Returns the date and time values, availability, and validation.
+ * Returns the date and time values, validation, and draft identity.
  *
  * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeState>}
  */
@@ -599,9 +607,32 @@ export const selectDateTimeState = createSelector(
     (state, key) => selectCurrentDraft(state, key)?.end ?? null,
     (state, key) =>
       selectCalendarEventDraftState(state, key)?.validation.dateTime ?? null,
+    selectDraftBaseline,
     selectDraftControlsDisabled,
+    (state, key) => selectCurrentDraft(state, key)?.isMultiDay,
+    (state, key) => selectCurrentDraft(state, key)?.hasSeparateTimezones,
+    (state, key) =>
+      selectCalendarEventDraftState(state, key)?.previousTimedDates ?? null,
   ],
-  (start, end, validity, disabled) => ({ start, end, validity, disabled })
+  (
+    start,
+    end,
+    validity,
+    baseline,
+    disabled,
+    isMultiDay,
+    hasSeparateTimezones,
+    previousTimedDates
+  ) => ({
+    start,
+    end,
+    validity,
+    baseline,
+    disabled,
+    isMultiDay,
+    hasSeparateTimezones,
+    previousTimedDates,
+  })
 );
 
 /**

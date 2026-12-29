@@ -12,6 +12,14 @@ const { cal } = ChromeUtils.importESModule(
 );
 
 /**
+ * Timed values to restore when the user turns off All-day in the same draft.
+ *
+ * @typedef {object} CalendarEventTimedDates
+ * @property {CalendarEventDateTimeSnapshot} start - The previous timed start.
+ * @property {CalendarEventDateTimeSnapshot} end - The previous timed end.
+ */
+
+/**
  * @type {?{id: string, label: string}[]}
  */
 let timezoneChoices = null;
@@ -38,6 +46,16 @@ function dateInputValue(value, isEnd = false) {
   }
 
   return `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6, 8)}`;
+}
+
+/**
+ * Returns whether the draft has both dates needed to toggle All-day.
+ *
+ * @param {CalendarEventDateTimeState} state - The current start and end.
+ * @returns {boolean} Whether the All-day option can change.
+ */
+function canToggleAllDay({ start, end }) {
+  return !!start && !!end;
 }
 
 /**
@@ -92,15 +110,16 @@ function setTime(value, time) {
 }
 
 /**
- * Returns whether the row needs separate start and end date inputs.
+ * Reports whether the dates span more than one day or the user has asked for
+ * separate date fields.
  *
- * @param {CalendarEventDateTimeState} state - The draft fields.
- * @returns {boolean} True if the dates differ or a timed event uses two time zones.
+ * @param {CalendarEventDateTimeState} state - The current date fields.
+ * @returns {boolean} True if the row should show separate dates.
  */
-function usesSplitDateLayout(state) {
+function isMultiDay(state) {
   return (
-    dateInputValue(state.start) !== dateInputValue(state.end, true) ||
-    hasSeparateTimezones(state)
+    !!state.isMultiDay ||
+    dateInputValue(state.start) !== dateInputValue(state.end, true)
   );
 }
 
@@ -112,7 +131,9 @@ function usesSplitDateLayout(state) {
  */
 function hasSeparateTimezones(state) {
   return (
-    !state.start?.isDate && state.start?.timezoneId !== state.end?.timezoneId
+    !state.start?.isDate &&
+    (!!state.hasSeparateTimezones ||
+      state.start?.timezoneId !== state.end?.timezoneId)
   );
 }
 
@@ -161,14 +182,15 @@ export function getDateTimeTimezoneOptions(calendarId) {
  * @returns {CalendarEventDateTimeViewModel} The values for the controls.
  */
 export function projectDateTimeControls(state, timezoneOptions) {
-  const { start, end, disabled, validity } = state;
+  const { start, end, baseline, disabled, validity } = state;
   const isAllDay = !!start?.isDate;
   const showsEndTimezone = hasSeparateTimezones(state);
+  const usesSplitLayout = isMultiDay(state) || showsEndTimezone;
   let layout = "single-day";
 
   if (isAllDay) {
     layout = "all-day";
-  } else if (usesSplitDateLayout(state)) {
+  } else if (usesSplitLayout) {
     layout = "multi-day";
   }
 
@@ -179,8 +201,15 @@ export function projectDateTimeControls(state, timezoneOptions) {
   });
 
   return {
+    baseline,
     layout,
     disabled,
+    optionsDisabled: disabled || !start || !end,
+    options: {
+      allDay: { checked: isAllDay, disabled: !canToggleAllDay(state) },
+      multiDay: { checked: usesSplitLayout, disabled: false },
+      separateTimezones: { checked: showsEndTimezone, disabled: isAllDay },
+    },
     timezones: {
       "start-timezone": timezone(start, isAllDay),
       "end-timezone": timezone(end, !showsEndTimezone),
@@ -263,22 +292,126 @@ function changeTimezone(state, field, zoneId) {
 }
 
 /**
- * The date, time, or time zone field to change.
+ * Changes a timed event to all-day or restores its previous times and zones.
+ *
+ * @param {CalendarEventDateTimeState} state - The prior dates and options.
+ * @returns {CalendarEventDateTimeChange} The dates and optional timed backup.
+ */
+function toggleAllDay(state) {
+  const start = dateTimeFromSnapshot(state.start);
+  const end = dateTimeFromSnapshot(state.end);
+  let previousTimedDates;
+
+  if (start.isDate) {
+    // The stored all-day end is midnight after the last visible date.
+    end.day--;
+
+    const endpoints = [
+      [start, state.previousTimedDates?.start, 0],
+      [end, state.previousTimedDates?.end, 30],
+    ];
+
+    for (const [date, savedValue, defaultMinute] of endpoints) {
+      const savedDate = savedValue ? dateTimeFromSnapshot(savedValue) : null;
+      const savedTime = savedDate?.isDate ? null : savedDate;
+
+      date.isDate = false;
+      date.timezone = savedDate?.timezone ?? cal.dtz.defaultTimezone;
+      date.hour = savedTime?.hour ?? 9;
+      date.minute = savedTime?.minute ?? defaultMinute;
+      date.second = savedDate?.second ?? 0;
+    }
+  } else {
+    previousTimedDates = { start: state.start, end: state.end };
+    start.isDate = true;
+    start.timezone = cal.dtz.floating;
+    end.isDate = true;
+    end.timezone = cal.dtz.floating;
+    end.day++;
+  }
+
+  return {
+    patch: { start: snapshotDateTime(start), end: snapshotDateTime(end) },
+    previousTimedDates,
+  };
+}
+
+/**
+ * Changes the number of visible date or time zone fields.
+ *
+ * @param {CalendarEventDateTimeState} state - The prior dates and options.
+ * @param {string} option - The setting the user toggled.
+ * @returns {CalendarEventDateTimeChange} The dates and optional timed backup.
+ */
+function toggleDateOption(state, option) {
+  const usesSeparateTimezones = hasSeparateTimezones(state);
+
+  if (option == "separateTimezones" && !usesSeparateTimezones) {
+    return { patch: { hasSeparateTimezones: true, isMultiDay: true } };
+  }
+
+  if (option == "multiDay" && !isMultiDay(state) && !usesSeparateTimezones) {
+    return { patch: { isMultiDay: true } };
+  }
+
+  const end = dateTimeFromSnapshot(state.end);
+
+  if (!end.isDate) {
+    end.timezone = dateTimeFromSnapshot(state.start).timezone;
+  }
+
+  const patch = { end: snapshotDateTime(end), hasSeparateTimezones: undefined };
+
+  if (option == "separateTimezones") {
+    return { patch };
+  }
+
+  patch.end = setDay(patch.end, dateInputValue(state.start), true);
+  patch.isMultiDay = undefined;
+
+  const savedDates = end.isDate && state.previousTimedDates;
+
+  if (!savedDates) {
+    return { patch };
+  }
+
+  const savedEnd = dateTimeFromSnapshot(savedDates.end);
+  savedEnd.timezone = dateTimeFromSnapshot(savedDates.start).timezone;
+
+  return {
+    patch,
+    previousTimedDates: { ...savedDates, end: snapshotDateTime(savedEnd) },
+  };
+}
+
+/**
+ * The field or option to change.
  *
  * @typedef {
- *   "start-date"|"end-date"|"start-time"|"end-time"|"start-timezone"|"end-timezone"
+ *   "start-date"|"end-date"|"start-time"|"end-time"|
+ *   "start-timezone"|"end-timezone"|"allDay"|"multiDay"|"separateTimezones"
  * } CalendarEventDateTimeField
  */
 
 /**
- * Builds a patch for a date, time, or time zone edit.
+ * The fields changed by one Date and Time action.
  *
- * @param {CalendarEventDateTimeState} state - The draft's current endpoints.
- * @param {CalendarEventDateTimeField} field - The field to edit.
- * @param {string} value - A date as YYYY-MM-DD, a time as HH:MM, or a time zone ID.
- * @returns {?{start: CalendarEventDateTimeSnapshot, end: CalendarEventDateTimeSnapshot}}
- *   Both endpoints. Returns null for an unsupported field, an incorrect date
- *   format, or an unknown time zone.
+ * @typedef {object} CalendarEventDateTimeChange
+ * @property {CalendarEventDraft} patch - The changed draft field values.
+ * @property {CalendarEventTimedDates} [previousTimedDates] - The timed backup to store.
+ */
+
+/**
+ * Builds a draft patch for a date, time, time zone, or option change.
+ *
+ * @param {CalendarEventDateTimeState} state - The current dates and options.
+ * @param {CalendarEventDateTimeField} field - The requested edit.
+ * @param {string} [value] - Required for date, time, and time zone edits.
+ *   Use a date as YYYY-MM-DD, a time as HH:MM, or a time zone ID.
+ *   Omit the value for an option toggle.
+ * @returns {?CalendarEventDateTimeChange} The draft patch and any timed backup.
+ *   Returns null for an unsupported field, an incorrect date format, or an
+ *   unknown time zone.
  */
 export function getDateTimeChange(state, field, value) {
   const { start, end } = state;
@@ -291,18 +424,31 @@ export function getDateTimeChange(state, field, value) {
   switch (field) {
     case "start-date":
       return {
-        start: setDay(start, value),
-        end: usesSplitDateLayout(state) ? end : setDay(end, value, true),
+        patch: {
+          start: setDay(start, value),
+          end:
+            isMultiDay(state) || hasSeparateTimezones(state)
+              ? end
+              : setDay(end, value, true),
+        },
       };
     case "end-date":
-      return { start, end: setDay(end, value, true) };
+      return { patch: { end: setDay(end, value, true) } };
     case "start-time":
-      return { start: setTime(start, value), end };
+      return { patch: { start: setTime(start, value) } };
     case "end-time":
-      return { start, end: setTime(end, value) };
+      return { patch: { end: setTime(end, value) } };
     case "start-timezone":
-    case "end-timezone":
-      return changeTimezone(state, field, value);
+    case "end-timezone": {
+      const patch = changeTimezone(state, field, value);
+
+      return patch ? { patch } : null;
+    }
+    case "allDay":
+      return toggleAllDay(state);
+    case "multiDay":
+    case "separateTimezones":
+      return toggleDateOption(state, field);
   }
 
   return null;

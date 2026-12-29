@@ -43,6 +43,9 @@ import { rootReducer } from "moz-src:///comm/mail/base/content/state/store.mjs";
  *   Category order does not count as a change.
  * @property {?CalendarEventDateTimeSnapshot} [start] - The start date and time.
  * @property {?CalendarEventDateTimeSnapshot} [end] - The end date and time.
+ * @property {boolean} [isMultiDay] - Keeps both dates visible for a new range.
+ * @property {boolean} [hasSeparateTimezones] - Keeps both time zone fields visible
+ *   while the user chooses different zones.
  * @property {CalendarEventAttendeeSnapshot[]} [attendees] - The event attendees.
  * @property {?CalendarEventAttendeeSnapshot} [organizer] - The event organizer.
  */
@@ -63,6 +66,8 @@ import { rootReducer } from "moz-src:///comm/mail/base/content/state/store.mjs";
  * @property {?CalendarEventDraft} baseline - Starting values used to detect
  *   user changes. Field defaults can add missing values to this copy.
  * @property {?CalendarEventDraft} value - Current editable values.
+ * @property {CalendarEventTimedDates} [previousTimedDates] - Times and zones
+ *   restored if the user turns off All-day in this draft.
  * @property {string[]} dirtySections - Sections that differ from starting values.
  * @property {Record<string, CalendarEventDraftSectionValidity>} validation -
  *   Validation results keyed by field section name.
@@ -210,6 +215,55 @@ function resetDraft(draft, value) {
     title: { valid: !!value.title?.trim() },
   };
   draft.value = structuredClone(snapshot);
+}
+
+/**
+ * Applies a complete field patch and compares that section with its starting values.
+ *
+ * @param {CalendarEventDraftState} draft - The draft to update.
+ * @param {string} section - The field section that changed.
+ * @param {CalendarEventDraft} patch - The new values for the complete section.
+ */
+function applySectionPatch(draft, section, patch) {
+  const copiedPatch = structuredClone(patch);
+  if (copiedPatch.enabledRows) {
+    // A section owns only its own row flags. Preserve flags belonging to
+    // other sections when applying this section's complete patch.
+    copiedPatch.enabledRows = {
+      ...draft.value.enabledRows,
+      ...copiedPatch.enabledRows,
+    };
+  }
+
+  Object.assign(draft.value, copiedPatch);
+
+  // For enabledRows, compare only flags supplied by this section.
+  // A different row's change must not make this section dirty.
+  const isDirty = Object.keys(patch).some(key => {
+    if (key == "enabledRows") {
+      return Object.keys(patch.enabledRows).some(
+        row =>
+          draft.value.enabledRows[row] !== draft.baseline?.enabledRows?.[row]
+      );
+    }
+
+    // Compare sorted copies so category order does not count as a change.
+    if (key == "categories") {
+      return !valuesAreEqual(
+        draft.value.categories?.toSorted(),
+        draft.baseline?.categories?.toSorted()
+      );
+    }
+
+    return !valuesAreEqual(draft.value[key], draft.baseline?.[key]);
+  });
+
+  const dirtySectionIndex = draft.dirtySections.indexOf(section);
+  if (isDirty && dirtySectionIndex == -1) {
+    draft.dirtySections.push(section);
+  } else if (!isDirty && dirtySectionIndex != -1) {
+    draft.dirtySections.splice(dirtySectionIndex, 1);
+  }
 }
 
 /**
@@ -366,45 +420,33 @@ export const calendarEventDraftSlice = createSlice({
         return;
       }
 
-      const copiedPatch = structuredClone(patch);
-      if (copiedPatch.enabledRows) {
-        // A section owns only its own row flags. Preserve flags belonging to
-        // other sections when applying this section's complete patch.
-        copiedPatch.enabledRows = {
-          ...draft.value.enabledRows,
-          ...copiedPatch.enabledRows,
-        };
+      applySectionPatch(draft, section, patch);
+    },
+    /**
+     * Updates the date fields and any saved timed values in one action.
+     *
+     * @param {CalendarEventDraftSliceState} state - The draft slice state.
+     * @param {object} action - The Redux action.
+     * @param {object} action.payload - The date and time changes.
+     * @param {string} action.payload.sessionKey - The fixed dialog key.
+     * @param {CalendarEventDraft} action.payload.patch - All date/time field values.
+     * @param {CalendarEventTimedDates} [action.payload.previousTimedDates]
+     *   - The timed values to keep for this draft.
+     */
+    updateDateTimeFields(
+      state,
+      { payload: { sessionKey, patch, previousTimedDates } }
+    ) {
+      const draft = state.sessions[sessionKey];
+
+      if (!draft?.value) {
+        return;
       }
 
-      Object.assign(draft.value, copiedPatch);
+      applySectionPatch(draft, "dateTime", patch);
 
-      // For enabledRows, compare only flags supplied by this section.
-      // A different row's change must not make this section dirty.
-      const isDirty = Object.keys(patch).some(key => {
-        if (key == "enabledRows") {
-          return Object.keys(patch.enabledRows).some(
-            row =>
-              draft.value.enabledRows[row] !==
-              draft.baseline?.enabledRows?.[row]
-          );
-        }
-
-        // Compare sorted copies so category order does not count as a change.
-        if (key == "categories") {
-          return !valuesAreEqual(
-            draft.value.categories?.toSorted(),
-            draft.baseline?.categories?.toSorted()
-          );
-        }
-
-        return !valuesAreEqual(draft.value[key], draft.baseline?.[key]);
-      });
-
-      const dirtySectionIndex = draft.dirtySections.indexOf(section);
-      if (isDirty && dirtySectionIndex == -1) {
-        draft.dirtySections.push(section);
-      } else if (!isDirty && dirtySectionIndex != -1) {
-        draft.dirtySections.splice(dirtySectionIndex, 1);
+      if (previousTimedDates) {
+        draft.previousTimedDates = structuredClone(previousTimedDates);
       }
     },
   },
@@ -418,5 +460,6 @@ export const {
   resetForCreate,
   resetFromSource,
   setSectionValidity,
+  updateDateTimeFields,
   updateSection,
 } = calendarEventDraftSlice.actions;
