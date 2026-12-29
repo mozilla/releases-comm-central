@@ -251,9 +251,11 @@ export function dateTimeFromSnapshot(value) {
  *
  * @param {calIDateTime} editedDate - The date and time requested by the edit.
  * @param {calIDateTime} occurrenceDate - The current date and time of the occurrence.
+ * @param {boolean} hasTimezoneChange - Whether the user changed the time zone
+ *   of the timed date.
  * @returns {calIDuration} The change to apply to the series date.
  */
-function getOccurrenceDateShift(editedDate, occurrenceDate) {
+function getOccurrenceDateShift(editedDate, occurrenceDate, hasTimezoneChange) {
   const keepsLocalTime =
     editedDate.isDate === occurrenceDate.isDate &&
     editedDate.timezone.tzid === occurrenceDate.timezone.tzid &&
@@ -261,12 +263,12 @@ function getOccurrenceDateShift(editedDate, occurrenceDate) {
     editedDate.minute === occurrenceDate.minute &&
     editedDate.second === occurrenceDate.second;
 
-  if (!keepsLocalTime) {
+  if (!hasTimezoneChange && !keepsLocalTime) {
     return editedDate.subtractDate(occurrenceDate);
   }
 
-  // Compare without time zone offsets so a day still moves the series by
-  // one calendar day when the clocks change.
+  // Use local dates and times. The time zone offsets can differ between the
+  // occurrence and the start of the series.
   const { floating } = cal.dtz;
   const editedLocal = editedDate.getInTimezone(floating);
   const occurrenceLocal = occurrenceDate.getInTimezone(floating);
@@ -286,6 +288,68 @@ export const calendarEventDateTimeSaveField = {
     event.endDate = dateTimeFromSnapshot(end);
   },
 };
+
+/**
+ * Sets an edited date and time and adjusts UNTIL for a series time zone change.
+ *
+ * @param {calIEvent} event - The mutable event to update.
+ * @param {"startDate"|"endDate"} property - The date to set.
+ * @param {calIDateTime} date - The new date and time.
+ */
+function setEditedDateTime(event, property, date) {
+  const oldStart = event.startDate;
+  const recurrenceInfo = event.recurrenceInfo;
+
+  if (
+    property !== "startDate" ||
+    !recurrenceInfo ||
+    event.recurrenceId ||
+    !oldStart ||
+    oldStart.isDate ||
+    date.isDate ||
+    oldStart.timezone.tzid === date.timezone.tzid
+  ) {
+    event[property] = date;
+    return;
+  }
+
+  const { CalRecurrenceRule } = ChromeUtils.importESModule(
+    "resource:///modules/CalRecurrenceRule.sys.mjs"
+  );
+
+  const localShift = getOccurrenceDateShift(date, oldStart, true);
+  const untilDates = new Map();
+
+  for (const rule of recurrenceInfo.getRecurrenceItems()) {
+    const isRecurrenceRule =
+      rule instanceof CalRecurrenceRule ||
+      rule instanceof Ci.calIRecurrenceRule;
+
+    if (!isRecurrenceRule || rule.isByCount) {
+      continue;
+    }
+
+    const untilDate = rule.untilDate;
+
+    if (!untilDate || untilDate.isDate) {
+      continue;
+    }
+
+    const localUntil = untilDate.getInTimezone(oldStart.timezone);
+
+    localUntil.addDuration(localShift);
+    localUntil.timezone = date.timezone;
+    untilDates.set(rule, localUntil);
+  }
+
+  // The start date setter shifts UNTIL by the UTC difference at the series
+  // start. Set the corrected endings after the automatic shift.
+  event.startDate = date;
+
+  for (const [rule, untilDate] of untilDates) {
+    rule.untilDate = untilDate;
+  }
+}
 
 /**
  * Copies changed title, description, and dates into a mutable event.
@@ -330,15 +394,34 @@ export function applyCalendarEventDraft(event, draft, baseline, occurrence) {
 
     const date = dateTimeFromSnapshot(value);
 
-    if (occurrence.recurrenceId && !event.recurrenceId) {
-      // A whole-series edit starts with the selected occurrence's values.
-      // Apply that occurrence's date difference to the parent series date.
-      const shifted = event[property].clone();
-      shifted.addDuration(getOccurrenceDateShift(date, occurrence[property]));
-      shifted.isDate = date.isDate;
-      event[property] = shifted.getInTimezone(date.timezone);
-    } else {
-      event[property] = date;
+    if (!occurrence.recurrenceId || event.recurrenceId) {
+      setEditedDateTime(event, property, date);
+      continue;
     }
+
+    const occurrenceDate = occurrence[property];
+    const seriesDate = event[property];
+    const hasTimezoneChange =
+      baseline[key]?.isDate === false &&
+      !date.isDate &&
+      !occurrenceDate.isDate &&
+      !seriesDate.isDate &&
+      value.timezoneId !== baseline[key].timezoneId;
+    const shifted = seriesDate.clone();
+
+    shifted.addDuration(
+      getOccurrenceDateShift(date, occurrenceDate, hasTimezoneChange)
+    );
+
+    shifted.isDate = date.isDate;
+
+    if (hasTimezoneChange) {
+      // Assign the new time zone to keep the local time after the shift.
+      shifted.timezone = date.timezone;
+      setEditedDateTime(event, property, shifted);
+      continue;
+    }
+
+    setEditedDateTime(event, property, shifted.getInTimezone(date.timezone));
   }
 }

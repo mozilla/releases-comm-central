@@ -23,6 +23,7 @@ let calendar;
 let calendarEvent;
 let recurringEvent;
 let calendarTask;
+let restrictedTimezoneCalendar;
 
 add_setup(async function () {
   // Use a fixed regional format for assertions on displayed times.
@@ -62,6 +63,11 @@ add_setup(async function () {
       dialog.close();
     }
     CalendarTestUtils.removeCalendar(calendar);
+
+    if (restrictedTimezoneCalendar) {
+      CalendarTestUtils.removeCalendar(restrictedTimezoneCalendar);
+    }
+
     tabmail.closeOtherTabs(tabmail.tabInfo[0]);
   });
 });
@@ -174,6 +180,12 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
   let dialog = await dialogOpen;
 
   assertNewEventRoute(dialog, "New Event");
+
+  assertDateTimeLayout(dialog, [
+    ["start-date"],
+    ["start-time", "end-time", "start-timezone"],
+  ]);
+
   await closeCreateEditDialog(dialog);
 
   dialogOpen = waitForCreateEditDialogOpen();
@@ -603,6 +615,7 @@ add_task(async function test_createUsesSelectedDates() {
     "free",
     "The all-day draft should default to Free"
   );
+  assertDateTimeLayout(dialog, [["start-date", "end-date"]]);
 
   await closeCreateEditDialog(dialog);
 });
@@ -704,6 +717,214 @@ add_task(async function test_dateTimeRangeValidation() {
   await closeCreateEditDialog(dialog);
   await calendar.deleteItem(saved);
 });
+
+add_task(async function test_selectedTimezoneShowsFullName() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+      ["widget.macos.allow-native-select", false],
+    ],
+  });
+
+  const timezone = cal.timezoneService.getTimezone("America/New_York");
+  const start = cal.createDateTime("20261212T103500Z").getInTimezone(timezone);
+  const dialogOpen = waitForCreateEditDialogOpen();
+
+  createEventWithDialog(calendar, start);
+
+  const dialog = await dialogOpen;
+  const select = dialog.querySelector(".event-start-timezone");
+
+  Assert.equal(
+    select.value,
+    timezone.tzid,
+    "The time zone field should select the timed draft's start zone."
+  );
+
+  await SimpleTest.promiseFocus(window);
+  select.scrollIntoView({ block: "nearest", behavior: "instant" });
+
+  const popupShown = BrowserTestUtils.waitForSelectPopupShown(window);
+
+  EventUtils.synthesizeMouseAtCenter(select, {}, window);
+
+  const popup = await popupShown;
+  const selectedLabel = popup.parentNode.selectedItem?.label;
+
+  popup.hidePopup();
+  await BrowserTestUtils.waitForPopupEvent(popup, "hidden");
+
+  Assert.equal(
+    selectedLabel,
+    timezone.displayName,
+    "The native popup should show the full name of the selected time zone."
+  );
+
+  const service = Cc["@mozilla.org/accessibilityService;1"].getService(
+    Ci.nsIAccessibilityService
+  );
+
+  const accessible = await TestUtils.waitForCondition(
+    () => service.getAccessibleFor(select),
+    "The time zone field should appear in the accessibility tree."
+  );
+
+  Assert.equal(
+    accessible.value,
+    timezone.displayName,
+    "Assistive technology should receive the full time zone name."
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_unavailableTimezoneOptions() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  restrictedTimezoneCalendar = cal.manager.createCalendar(
+    "memory",
+    Services.io.newURI("moz-memory-calendar://")
+  );
+  restrictedTimezoneCalendar.name = "Calendar with time zone restrictions";
+
+  restrictedTimezoneCalendar.setProperty(
+    "capabilities.timezones.UTC.supported",
+    false
+  );
+
+  restrictedTimezoneCalendar.setProperty(
+    "capabilities.timezones.floating.supported",
+    false
+  );
+
+  cal.manager.registerCalendar(restrictedTimezoneCalendar);
+
+  const parser = Cc["@mozilla.org/calendar/ics-parser;1"].createInstance(
+    Ci.calIIcsParser
+  );
+
+  parser.parseString(
+    [
+      "BEGIN:VCALENDAR",
+      "VERSION:2.0",
+      "PRODID:-//Test//Test//EN",
+      "BEGIN:VTIMEZONE",
+      "TZID:Custom/UnavailableEnd",
+      "BEGIN:STANDARD",
+      "DTSTART:19700101T000000",
+      "TZOFFSETFROM:+0300",
+      "TZOFFSETTO:+0300",
+      "END:STANDARD",
+      "END:VTIMEZONE",
+      "BEGIN:VEVENT",
+      "UID:event-with-unavailable-time-zones",
+      "DTSTAMP:20261201T120000Z",
+      "SUMMARY:Event with unavailable time zones",
+      "DTSTART:20261212T103542Z",
+      "DTEND;TZID=Custom/UnavailableEnd:20261213T140517",
+      "END:VEVENT",
+      "END:VCALENDAR",
+    ].join("\r\n")
+  );
+
+  const [event] = parser.getItems();
+  const savedEvent = await restrictedTimezoneCalendar.addItem(event);
+  const dialogOpen = waitForCreateEditDialogOpen();
+
+  modifyEventWithDialog(savedEvent, false);
+
+  const dialog = await dialogOpen;
+  const timezoneCases = [
+    ["start", "UTC", "America/New_York"],
+    ["end", "Custom/UnavailableEnd", "Europe/Berlin"],
+  ];
+
+  for (const [endpoint, savedZoneId, newZoneId] of timezoneCases) {
+    const select = dialog.querySelector(`.event-${endpoint}-timezone`);
+
+    Assert.equal(
+      select.value,
+      savedZoneId,
+      `The ${endpoint} field should display its saved time zone.`
+    );
+    Assert.ok(
+      select.selectedOptions[0].disabled,
+      `The saved ${endpoint} zone should be unavailable as a choice.`
+    );
+    Assert.equal(
+      select.querySelector('option[value="floating"]'),
+      null,
+      `The ${endpoint} list should omit floating time.`
+    );
+
+    select.value = newZoneId;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+
+    const draft = selectEventState(dialog, "selectCurrentDraft");
+
+    Assert.equal(
+      draft[endpoint].timezoneId,
+      newZoneId,
+      `The draft should store the new ${endpoint} time zone.`
+    );
+    Assert.equal(
+      select.value,
+      newZoneId,
+      `The ${endpoint} field should display the new time zone.`
+    );
+    Assert.equal(
+      select.querySelector(`option[value="${savedZoneId}"]`),
+      null,
+      `The ${endpoint} list should remove its old time zone.`
+    );
+  }
+
+  await closeCreateEditDialog(dialog);
+});
+
+/**
+ * Checks the visible controls, their reading order, and their grid rows.
+ *
+ * @param {HTMLElement} dialog - The open Calendar event dialog.
+ * @param {string[][]} rows - The visible control names on each row.
+ */
+function assertDateTimeLayout(dialog, rows) {
+  const controls = dialog.querySelector(".calendar-event-date-time-controls");
+  const visible = [...controls.querySelectorAll("input, select")].filter(
+    control => BrowserTestUtils.isVisible(control)
+  );
+
+  Assert.deepEqual(
+    visible.map(control =>
+      [...control.classList].find(name => name.startsWith("event-"))
+    ),
+    rows.flat().map(name => `event-${name}`),
+    "The visible controls should follow the displayed reading order"
+  );
+
+  let previousTop = -Infinity;
+
+  for (const row of rows) {
+    const rectangles = row.map(name =>
+      controls.querySelector(`.event-${name}`).getBoundingClientRect()
+    );
+    const { top } = rectangles[0];
+
+    Assert.greater(top, previousTop, "Each row should follow the previous row");
+    Assert.ok(
+      rectangles.every(rect => rect.top === top),
+      "Controls on the same row should align at the top"
+    );
+
+    previousTop = top;
+  }
+}
 
 add_task(async function test_createFromContextWithOnlyADay() {
   await SpecialPowers.pushPrefEnv({

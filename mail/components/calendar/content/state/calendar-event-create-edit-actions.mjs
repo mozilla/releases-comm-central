@@ -266,13 +266,13 @@ export function validateDateTime({ sessionKey, hasInvalidInput }) {
 }
 
 /**
- * Applies one date or time change to the current draft.
+ * Applies a date, time, or time zone change to the current draft.
  *
  * @param {object} options - The current session and input.
  * @param {string} options.sessionKey - The fixed dialog key.
- * @param {"start-date"|"end-date"|"start-time"|"end-time"} options.field
- *   - The field to edit.
- * @param {string} options.value - The new date as YYYY-MM-DD or time as HH:MM.
+ * @param {CalendarEventDateTimeField} options.field - The field to edit.
+ * @param {string} options.value - A date as YYYY-MM-DD, a time as HH:MM, or a
+ *   time zone ID.
  * @returns {function(Function, Function): void} The Redux thunk.
  */
 export function changeDateTime({ sessionKey, field, value }) {

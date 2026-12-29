@@ -47,12 +47,15 @@
     --timezone-icon-inset: calc(4 * var(--space-step));
     --timezone-icon-width: calc(4 * var(--space-step));
     --start-padding: calc(var(--timezone-icon-inset) + var(--timezone-icon-width) + 3 * var(--space-step));
+    --timezone-end-padding: calc(2 * var(--space-step));
     box-sizing: border-box;
+    field-sizing: content;
     inline-size: max-content;
-    max-inline-size: 100%;
+    min-inline-size: 78px;
+    max-inline-size: min(100%, calc(var(--start-padding) + var(--timezone-end-padding) + 2 * var(--button-border-size) + 18ch));
     min-block-size: var(--calendar-event-date-time-control-min-height);
     margin: 0;
-    padding-inline-end: calc(2 * var(--space-step));
+    padding-inline-end: var(--timezone-end-padding);
     background-image: var(--icon-globe);
     background-position: left var(--timezone-icon-inset) center;
     background-size: var(--timezone-icon-width);
@@ -61,10 +64,6 @@
     stroke: currentColor;
     font-size: 0.85rem;
     font-weight: 700;
-
-    &:empty {
-      inline-size: 78px;
-    }
 
     &:dir(rtl) {
       background-position-x: right var(--timezone-icon-inset);

@@ -2,12 +2,19 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { lruMemoize } from "moz-src:///comm/third_party/redux/redux-toolkit/redux-toolkit.mjs";
+
 import { dateTimeFromSnapshot } from "../calendar-event-save-fields.mjs";
 import { snapshotDateTime } from "../calendar-event-source-loader.mjs";
 
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
 );
+
+/**
+ * @type {?{id: string, label: string}[]}
+ */
+let timezoneChoices = null;
 
 /**
  * Returns the date in the form used by an HTML date input.
@@ -90,30 +97,97 @@ function setTime(value, time) {
  * @param {CalendarEventDateTimeState} state - The draft fields.
  * @returns {boolean} True if the dates differ or a timed event uses two time zones.
  */
-function usesSplitDateLayout({ start, end }) {
+function usesSplitDateLayout(state) {
   return (
-    dateInputValue(start) !== dateInputValue(end, true) ||
-    (!start?.isDate && start?.timezoneId !== end?.timezoneId)
+    dateInputValue(state.start) !== dateInputValue(state.end, true) ||
+    hasSeparateTimezones(state)
   );
 }
 
 /**
- * Returns the Date and Time layout, control availability, and error.
+ * Reports whether the start and end use separate time zone fields.
+ *
+ * @param {CalendarEventDateTimeState} state - The current date fields.
+ * @returns {boolean} True if the row should show two time zones.
+ */
+function hasSeparateTimezones(state) {
+  return (
+    !state.start?.isDate && state.start?.timezoneId !== state.end?.timezoneId
+  );
+}
+
+// Cache a list for each of the four combinations of the UTC and floating flags.
+// The row can then reuse its options while these flags stay the same.
+const selectAllowedTimezones = lruMemoize(
+  (allowsUTC, allowsFloating) => {
+    timezoneChoices ??= [
+      ...new Set(["UTC", "floating", ...cal.timezoneService.timezoneIds]),
+    ]
+      .map(id => ({
+        id,
+        label: cal.timezoneService.getTimezone(id)?.displayName ?? id,
+      }))
+      .sort((first, second) => first.label.localeCompare(second.label));
+
+    return timezoneChoices.filter(
+      ({ id }) =>
+        (allowsUTC || id != "UTC") && (allowsFloating || id != "floating")
+    );
+  },
+  { maxSize: 4 }
+);
+
+/**
+ * Returns allowed time zone choices for a calendar. Reads the calendar's
+ * current options so the next render can apply a capability change.
+ *
+ * @param {?string} calendarId - The selected calendar ID.
+ * @returns {{id: string, label: string}[]} The time zones and their full names.
+ */
+export function getDateTimeTimezoneOptions(calendarId) {
+  const calendar = calendarId && cal.manager.getCalendarById(calendarId);
+
+  return selectAllowedTimezones(
+    calendar?.getProperty("capabilities.timezones.UTC.supported") !== false,
+    calendar?.getProperty("capabilities.timezones.floating.supported") !== false
+  );
+}
+
+/**
+ * Returns the Date and Time layout, control states, and validation.
  *
  * @param {CalendarEventDateTimeState} state - The draft fields.
+ * @param {{id: string, label: string}[]} timezoneOptions - The available zones.
  * @returns {CalendarEventDateTimeViewModel} The values for the controls.
  */
-export function projectDateTimeControls(state) {
-  const { start, disabled, validity } = state;
+export function projectDateTimeControls(state, timezoneOptions) {
+  const { start, end, disabled, validity } = state;
+  const isAllDay = !!start?.isDate;
+  const showsEndTimezone = hasSeparateTimezones(state);
   let layout = "single-day";
 
-  if (start?.isDate) {
+  if (isAllDay) {
     layout = "all-day";
   } else if (usesSplitDateLayout(state)) {
     layout = "multi-day";
   }
 
-  return { layout, disabled, messageId: validity?.messageId };
+  const timezone = (value, hidden) => ({
+    id: value ? (value.timezoneId ?? cal.dtz.defaultTimezone.tzid) : null,
+    hidden,
+    disabled: disabled || hidden || !value || value.isDate,
+  });
+
+  return {
+    layout,
+    disabled,
+    timezones: {
+      "start-timezone": timezone(start, isAllDay),
+      "end-timezone": timezone(end, !showsEndTimezone),
+    },
+    timezoneOptions,
+    messageId: validity?.messageId,
+  };
 }
 
 /**
@@ -158,14 +232,53 @@ export function getDateTimeRangeError({ start, end }) {
 }
 
 /**
- * Builds a patch for a date or time edit.
+ * Changes one time zone, or both when the event uses one zone.
+ *
+ * @param {CalendarEventDateTimeState} state - The prior dates and options.
+ * @param {string} field - The time zone field that changed.
+ * @param {string} zoneId - The selected time zone.
+ * @returns {?CalendarEventDraft} The updated endpoints, or null for an unknown zone.
+ */
+function changeTimezone(state, field, zoneId) {
+  const timezone = cal.timezoneService.getTimezone(zoneId);
+
+  if (!timezone) {
+    return null;
+  }
+
+  const start = dateTimeFromSnapshot(state.start);
+  const end = dateTimeFromSnapshot(state.end);
+
+  if (field == "end-timezone") {
+    end.timezone = timezone;
+  } else {
+    start.timezone = timezone;
+
+    if (!hasSeparateTimezones(state)) {
+      end.timezone = timezone;
+    }
+  }
+
+  return { start: snapshotDateTime(start), end: snapshotDateTime(end) };
+}
+
+/**
+ * The date, time, or time zone field to change.
+ *
+ * @typedef {
+ *   "start-date"|"end-date"|"start-time"|"end-time"|"start-timezone"|"end-timezone"
+ * } CalendarEventDateTimeField
+ */
+
+/**
+ * Builds a patch for a date, time, or time zone edit.
  *
  * @param {CalendarEventDateTimeState} state - The draft's current endpoints.
- * @param {"start-date"|"end-date"|"start-time"|"end-time"} field
- *   - The field to edit.
- * @param {string} value - The new date as YYYY-MM-DD or time as HH:MM.
+ * @param {CalendarEventDateTimeField} field - The field to edit.
+ * @param {string} value - A date as YYYY-MM-DD, a time as HH:MM, or a time zone ID.
  * @returns {?{start: CalendarEventDateTimeSnapshot, end: CalendarEventDateTimeSnapshot}}
- *   Both draft endpoints, or null if the field or date format is unsupported.
+ *   Both endpoints. Returns null for an unsupported field, an incorrect date
+ *   format, or an unknown time zone.
  */
 export function getDateTimeChange(state, field, value) {
   const { start, end } = state;
@@ -187,6 +300,9 @@ export function getDateTimeChange(state, field, value) {
       return { start: setTime(start, value), end };
     case "end-time":
       return { start, end: setTime(end, value) };
+    case "start-timezone":
+    case "end-timezone":
+      return changeTimezone(state, field, value);
   }
 
   return null;

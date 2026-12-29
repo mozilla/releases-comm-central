@@ -143,6 +143,13 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
    */
   #timeFormat;
 
+  /**
+   * Tracks the disabled fallback option in each time zone select.
+   *
+   * @type {WeakMap<HTMLSelectElement, HTMLOptionElement>}
+   */
+  #timezoneFallbacks = new WeakMap();
+
   connectedCallback() {
     if (!this.shadowRoot) {
       const template = this.ownerDocument.importNode(
@@ -156,6 +163,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     super.connectedCallback();
 
     this.addEventListener("input", this);
+    this.addEventListener("change", this);
     this.addEventListener("focusout", this);
     this.addEventListener("click", this);
     this.addEventListener("keydown", this);
@@ -169,6 +177,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     const datePicker = this.ownerDocument.getElementById("DateTimePickerPanel");
 
     this.removeEventListener("input", this);
+    this.removeEventListener("change", this);
     this.removeEventListener("focusout", this);
     this.removeEventListener("click", this);
     this.removeEventListener("keydown", this);
@@ -191,7 +200,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
    */
   handleStateChange(endpoint, previous, state) {
     if (endpoint == "dateTime") {
-      this.#updateLayout(state);
+      this.#updateLayout(previous, state);
 
       return;
     }
@@ -239,12 +248,13 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
   /**
    * Updates the layout and keeps the end date visible during edits.
    *
+   * @param {CalendarEventDateTimeViewModel|undefined} previous - The prior view model.
    * @param {CalendarEventDateTimeViewModel} state - The current layout and fields.
    */
-  #updateLayout(state) {
+  #updateLayout(previous, state) {
     const endDate = this.querySelector(".event-end-date");
     const picker = this.ownerDocument.getElementById("DateTimePickerPanel");
-
+    const optionsChanged = previous?.timezoneOptions !== state.timezoneOptions;
     const isAllDay = state.layout == "all-day";
     const timeFields = this.querySelectorAll(".calendar-event-time-field");
     const areTimesDisabled = state.disabled || isAllDay;
@@ -283,6 +293,7 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     const layout = shouldKeepEndDateVisible ? "multi-day" : state.layout;
 
     this.#renderLayout({ ...state, layout }, endDate);
+    this.#renderTimezones(state, optionsChanged);
 
     // Moving focus during layout can update validation.
     this.#renderValidity(this.selectValue("dateTime").messageId);
@@ -416,9 +427,27 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
       case "input":
         this.#handleInput(target);
         break;
+      case "change": {
+        if (
+          target.disabled ||
+          !target.matches(".event-start-timezone, .event-end-timezone")
+        ) {
+          return;
+        }
+
+        const field = target.classList.contains("event-end-timezone")
+          ? "end-timezone"
+          : "start-timezone";
+
+        this.dispatchSessionAction(changeDateTime, {
+          field,
+          value: target.value,
+        });
+        this.#validateInputs();
+        break;
+      }
       case "focusout":
         this.#handleFocusOut(target, event.relatedTarget);
-        break;
     }
   }
 
@@ -492,7 +521,9 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     }
 
     if (target.matches(".event-end-date")) {
-      this.#updateLayout(this.selectValue("dateTime"));
+      const state = this.selectValue("dateTime");
+
+      this.#updateLayout(state, state);
     }
 
     this.#validateInputs();
@@ -508,6 +539,60 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
 
     // A different set of fields can need the same error message.
     this.#renderValidity(this.selectValue("dateTime").messageId);
+  }
+
+  /**
+   * Shows the current zones and keeps unlisted saved IDs visible.
+   *
+   * @param {CalendarEventDateTimeViewModel} viewModel - The current zone state.
+   * @param {boolean} optionsChanged - Whether to replace the options.
+   */
+  #renderTimezones({ timezones, timezoneOptions }, optionsChanged) {
+    for (const [field, { id, hidden, disabled }] of Object.entries(timezones)) {
+      const select = this.querySelector(`.event-${field}`);
+      const previousFallback = this.#timezoneFallbacks.get(select);
+
+      select.hidden = hidden;
+      select.disabled = disabled;
+
+      if (optionsChanged) {
+        select.replaceChildren();
+        this.#timezoneFallbacks.delete(select);
+      } else if (previousFallback && previousFallback.value !== id) {
+        previousFallback.remove();
+        this.#timezoneFallbacks.delete(select);
+      }
+
+      if (hidden || !id) {
+        continue;
+      }
+
+      if (!select.options.length) {
+        select.replaceChildren(
+          ...timezoneOptions.map(choice => new Option(choice.label, choice.id))
+        );
+      }
+
+      select.value = id;
+
+      if (select.selectedIndex < 0) {
+        const fallbackOption = new Option(id, id);
+
+        // The saved zone stays visible even if the calendar excludes it.
+        fallbackOption.disabled = true;
+        select.add(fallbackOption, 0);
+        select.value = id;
+        this.#timezoneFallbacks.set(select, fallbackOption);
+      }
+
+      const optionLabel = select.selectedOptions[0].textContent;
+
+      select.title = optionLabel;
+      select.style.setProperty(
+        "--timezone-label-width",
+        `${Math.min(optionLabel.length, 18)}ch`
+      );
+    }
   }
 
   /**

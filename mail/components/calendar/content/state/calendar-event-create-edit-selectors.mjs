@@ -16,12 +16,14 @@ import {
 import { selectCalendarEventSourceSession } from "./calendar-event-source-state.mjs";
 import { descriptionToPlainText } from "../calendar-event-description-format.mjs";
 import {
+  getDateTimeTimezoneOptions,
   projectDateTimeControls,
   projectDateTimeEndpoint,
 } from "./calendar-event-date-time.mjs";
 import { selectCategoryOptions } from "./calendarEventCategorySlice.mjs";
 
 const EMPTY_ATTENDEES = Object.freeze([]);
+const EMPTY_TIMEZONES = Object.freeze([]);
 
 /**
  * A selector is a function that reads a value from the Redux application state.
@@ -134,11 +136,14 @@ const EMPTY_ATTENDEES = Object.freeze([]);
  */
 
 /**
- * The layout, control availability, and error for the Date and Time row.
+ * The layout, control states, and validation for the Date and Time row.
  *
  * @typedef {object} CalendarEventDateTimeViewModel
  * @property {string} layout - The grid layout name.
  * @property {boolean} disabled - True while loading or saving.
+ * @property {Record<string, {id: ?string, disabled: boolean, hidden: boolean}>} timezones
+ *   - Time zone control values, keyed by control name.
+ * @property {{id: string, label: string}[]} timezoneOptions - Available choices.
  * @property {string} [messageId] - The Fluent ID of the current error.
  */
 
@@ -600,12 +605,22 @@ export const selectDateTimeState = createSelector(
 );
 
 /**
- * Returns the Date and Time layout, control availability, and error.
+ * Returns available zones for the current calendar and draft.
+ *
+ * @type {CalendarEventCreateEditSelector<{id: string, label: string}[]>}
+ */
+const selectDateTimeTimezoneOptions = (state, sessionKey) =>
+  selectDraftBaseline(state, sessionKey)
+    ? getDateTimeTimezoneOptions(selectCalendarId(state, sessionKey))
+    : EMPTY_TIMEZONES;
+
+/**
+ * Returns the Date and Time layout, control states, and validation.
  *
  * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeViewModel>}
  */
 export const selectDateTimeViewModel = createSelector(
-  [selectDateTimeState],
+  [selectDateTimeState, selectDateTimeTimezoneOptions],
   projectDateTimeControls
 );
 

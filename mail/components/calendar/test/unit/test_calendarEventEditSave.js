@@ -1680,6 +1680,62 @@ add_task(async function test_dateOnlySeriesEditAcrossDaylightSaving() {
   );
 });
 
+add_task(async function test_seriesTimezoneEditAcrossDaylightSaving() {
+  const timezone = cal.timezoneService.getTimezone("America/New_York");
+  const startDate = cal.createDateTime("20260104T140000Z");
+  const endDate = cal.createDateTime("20260104T150000Z");
+  const event = new CalEvent();
+
+  event.title = "Weekly event";
+  event.startDate = startDate.getInTimezone(timezone);
+  event.endDate = endDate.getInTimezone(timezone);
+  event.recurrenceInfo = new CalRecurrenceInfo(event);
+
+  event.recurrenceInfo.appendRecurrenceItem(
+    cal.createRecurrenceRule("RRULE:FREQ=WEEKLY;COUNT=12")
+  );
+
+  const savedSeries = await calendar.addItem(event);
+
+  // New York is on daylight saving time by March 15. Berlin is still on
+  // standard time, so the difference is one hour less than in January.
+  const occurrenceStart = cal.createDateTime("20260315T130000Z");
+  await startEdit(savedSeries, sessionKey, String(occurrenceStart.nativeTime));
+
+  store.dispatch(
+    changeDateTime({
+      sessionKey,
+      field: "start-timezone",
+      value: "Europe/Berlin",
+    })
+  );
+
+  const result = await save({ chooseOccurrence: item => item.parentItem });
+
+  Assert.equal(result.status, "success", "Saving the series should succeed.");
+
+  const updatedSeries = await calendar.getItem(savedSeries.id);
+
+  Assert.equal(
+    updatedSeries.startDate.icalString,
+    "20260104T090000",
+    "The series should start at 09:00 on its original date."
+  );
+  Assert.equal(
+    updatedSeries.endDate.icalString,
+    "20260104T100000",
+    "The series should end at 10:00 on its original date."
+  );
+  Assert.deepEqual(
+    [
+      updatedSeries.startDate.timezone.tzid,
+      updatedSeries.endDate.timezone.tzid,
+    ],
+    ["Europe/Berlin", "Europe/Berlin"],
+    "Both ends of the series should use the selected time zone."
+  );
+});
+
 add_task(async function test_itemAndMovePermissionsAreCheckedAtSave() {
   const original = await createEvent();
   await startEdit(original);
