@@ -589,12 +589,21 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   );
   const closeButton = dialog.querySelector(".close-button");
   const titleInput = dialog.querySelector(".event-title-input");
+  const dialogBody = dialog.querySelector(
+    ".calendar-event-create-edit-dialog-body"
+  );
   const dateTimeOptionsButton = dialog.querySelector(
     ".date-time-options-button"
   );
   const startDate = dialog.querySelector(".event-start-date");
   const startTime = dialog.querySelector(".event-start-time");
+  const startTimePickerButton = dialog.querySelector(
+    'button[popovertarget="calendarEventStartTimePicker"]'
+  );
   const endTime = dialog.querySelector(".event-end-time");
+  const endTimePickerButton = dialog.querySelector(
+    'button[popovertarget="calendarEventEndTimePicker"]'
+  );
   const startTimezoneSelect = dialog.querySelector(".event-start-timezone");
   const locationRow = dialog.querySelector(
     "calendar-event-create-edit-location-row"
@@ -614,17 +623,40 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   Assert.ok(addCategory, "The category row should contain Add category.");
 
   Assert.ok(titleInput, "The dialog should have a title input.");
+  Assert.ok(dialogBody, "The dialog should have a body.");
   Assert.ok(
     dateTimeOptionsButton,
     "The dialog should have a Date and time options button."
   );
   Assert.ok(startDate, "The dialog should have a start date input.");
   Assert.ok(startTime, "The dialog should have a start time input.");
+  Assert.ok(
+    startTimePickerButton,
+    "The dialog should have a start time picker button."
+  );
   Assert.ok(endTime, "The dialog should have an end time input.");
+  Assert.ok(
+    endTimePickerButton,
+    "The dialog should have an end time picker button."
+  );
   Assert.ok(
     startTimezoneSelect,
     "The dialog should have a start time zone selector."
   );
+
+  Assert.ok(
+    BrowserTestUtils.isVisible(dateTimeOptionsButton),
+    "The Date and time options button should be visible."
+  );
+  Assert.ok(
+    BrowserTestUtils.isVisible(startTimePickerButton),
+    "The start time picker button should be visible."
+  );
+  Assert.ok(
+    BrowserTestUtils.isVisible(endTimePickerButton),
+    "The end time picker button should be visible."
+  );
+
   Assert.ok(availability, "The footer should contain Availability.");
   Assert.ok(attendeesRow, "The dialog should have a Attendees row.");
   Assert.ok(descriptionRow, "The dialog should have a Description row.");
@@ -647,14 +679,25 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
 
   select.focus();
 
+  const isBodyScrollable =
+    dialogBody.scrollHeight > dialogBody.clientHeight ||
+    dialogBody.scrollWidth > dialogBody.clientWidth;
+
   const tabSteps = [
     [{}, moreButton, "Tab should reach More."],
     [{}, closeButton, "Tab should reach Close."],
     [{}, titleInput, "Tab should reach the title."],
+    [{}, dialogBody, "Tab should reach the scrollable dialog body."],
     [{}, dateTimeOptionsButton, "Tab should reach Date and time options."],
     [{}, startDate, "Tab should reach the start date."],
     [{}, startTime, "Tab should reach the start time."],
+    [
+      {},
+      startTimePickerButton,
+      "Tab should reach the start time picker button.",
+    ],
     [{}, endTime, "Tab should reach the end time."],
+    [{}, endTimePickerButton, "Tab should reach the end time picker button."],
     [{}, startTimezoneSelect, "Tab should reach the start time zone."],
     [{}, locationRow, "Tab should reach Location."],
     [{}, videoRow, "Tab should reach Video."],
@@ -694,7 +737,17 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
       startTimezoneSelect,
       "Shift+Tab should return to the start time zone.",
     ],
+    [
+      { shiftKey: true },
+      endTimePickerButton,
+      "Shift+Tab should return to the end time picker button.",
+    ],
     [{ shiftKey: true }, endTime, "Shift+Tab should return to the end time."],
+    [
+      { shiftKey: true },
+      startTimePickerButton,
+      "Shift+Tab should return to the start time picker button.",
+    ],
     [
       { shiftKey: true },
       startTime,
@@ -710,6 +763,11 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
       dateTimeOptionsButton,
       "Shift+Tab should return to Date and time options.",
     ],
+    [
+      { shiftKey: true },
+      dialogBody,
+      "Shift+Tab should return to the scrollable dialog body.",
+    ],
     [{ shiftKey: true }, titleInput, "Shift+Tab should return to the title."],
     [{ shiftKey: true }, closeButton, "Shift+Tab should return to Close."],
     [{ shiftKey: true }, moreButton, "Shift+Tab should return to More."],
@@ -721,6 +779,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, moreButton, "Tab should reach More again."],
     [{}, closeButton, "Tab should reach Close again."],
     [{}, titleInput, "Tab should reach the title again."],
+    [{}, dialogBody, "Tab should reach the scrollable dialog body again."],
     [
       {},
       dateTimeOptionsButton,
@@ -728,7 +787,17 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     ],
     [{}, startDate, "Tab should reach the start date again."],
     [{}, startTime, "Tab should reach the start time again."],
+    [
+      {},
+      startTimePickerButton,
+      "Tab should reach the start time picker button again.",
+    ],
     [{}, endTime, "Tab should reach the end time again."],
+    [
+      {},
+      endTimePickerButton,
+      "Tab should reach the end time picker button again.",
+    ],
     [{}, startTimezoneSelect, "Tab should reach the start time zone again."],
     [{}, locationRow, "Tab should reach Location again."],
     [{}, videoRow, "Tab should reach Video again."],
@@ -741,12 +810,15 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, button, "Tab should reach Save again."],
   ];
 
-  const dateTimeInputs = [startDate, startTime, endTime];
-
   for (const [modifiers, expected, message] of tabSteps) {
+    // Gecko includes the dialog body in the tab order only when it can scroll.
+    if (expected === dialogBody && !isBodyScrollable) {
+      continue;
+    }
+
     const previousControl = doc.activeElement;
-    // Native date and time inputs have several internal focus stops.
-    const maxTabs = dateTimeInputs.includes(previousControl) ? 5 : 1;
+    // The native date input has several internal focus stops.
+    const maxTabs = previousControl === startDate ? 5 : 1;
 
     for (let i = 0; i < maxTabs; i++) {
       EventUtils.synthesizeKey("KEY_Tab", modifiers, browser.contentWindow);
@@ -790,10 +862,15 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
 
   const closed = BrowserTestUtils.waitForEvent(dialog, "close");
 
+  Assert.ok(doc.hasFocus(), "The event dialog document should have focus.");
   Assert.equal(
     doc.activeElement,
     button,
     "Save should have focus before Enter."
+  );
+  Assert.ok(
+    !button.disabled,
+    "Save should remain enabled after keyboard navigation."
   );
 
   EventUtils.synthesizeKey("KEY_Enter", {}, browser.contentWindow);

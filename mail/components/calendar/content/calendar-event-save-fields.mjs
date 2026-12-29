@@ -275,6 +275,19 @@ function getOccurrenceDateShift(editedDate, occurrenceDate) {
 }
 
 /**
+ * Writes the validated start and end values when saving a new event.
+ *
+ * @type {CalendarEventSaveField}
+ */
+export const calendarEventDateTimeSaveField = {
+  keys: ["start", "end"],
+  apply(event, { start, end }) {
+    event.startDate = dateTimeFromSnapshot(start);
+    event.endDate = dateTimeFromSnapshot(end);
+  },
+};
+
+/**
  * Copies changed title, description, and dates into a mutable event.
  * `baseline` contains the starting draft values. Comparing with that baseline
  * identifies user changes, even if another editor has since saved the event.

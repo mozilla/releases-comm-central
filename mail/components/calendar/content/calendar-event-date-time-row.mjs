@@ -7,15 +7,115 @@ import { CalendarDialogRow } from "./calendar-dialog-row.mjs";
 import templateMarkup from "./calendar-event-date-time-row.xhtml" with { type: "text" };
 import "./calendar-dialog-navigation-row.mjs"; // eslint-disable-line import-x/no-unassigned-import
 import { calendarEventSessionRow } from "./calendar-event-session-row.mjs";
-import { changeDateTime } from "./state/calendar-event-create-edit-actions.mjs";
+import {
+  changeDateTime,
+  validateDateTime,
+} from "./state/calendar-event-create-edit-actions.mjs";
 import {
   selectDateTimeViewModel,
   selectEndDateTimeViewModel,
   selectStartDateTimeViewModel,
 } from "./state/calendar-event-create-edit-selectors.mjs";
 
+const DATE_TIME_INPUTS = 'input[type="date"], [data-time-endpoint]';
+
 /**
- * Displays dates and times and handles date edits in the current Calendar event draft.
+ * Builds the formatter and parser for the user's short time format.
+ *
+ * @returns {{formatter: Intl.DateTimeFormat, parse: function(string): ?string}}
+ *   The formatter and a parser that returns HH:MM for a complete time.
+ */
+function createTimeFormat() {
+  const formatter = new Services.intl.DateTimeFormat(undefined, {
+    timeStyle: "short",
+    timeZone: "UTC",
+  });
+  const { locale, numberingSystem } = formatter.resolvedOptions();
+  const digitFormat = new Intl.NumberFormat(locale, { numberingSystem });
+  const digits = new Map(
+    Array.from({ length: 10 }, (_, digit) => [
+      digitFormat.format(digit),
+      String(digit),
+    ])
+  );
+  const normalize = text =>
+    text
+      .replace(/\p{Bidi_Control}/gu, "")
+      .replace(/\p{Decimal_Number}/gu, digit => digits.get(digit) ?? digit)
+      .replace(/\s+/gu, " ");
+
+  // Probe each hour so the parser uses the same digits, separators, and AM/PM
+  // labels as the field, including formats that display midnight as 12 or 24.
+  const hours = Array.from({ length: 24 }, (_, hour) => {
+    const parts = formatter.formatToParts(Date.UTC(1970, 0, 1, hour, 1));
+    const pattern = parts
+      .map(({ type, value }) => {
+        const text = normalize(value);
+
+        if (type == "hour") {
+          const hourText = String(Number(text));
+
+          return hourText.length == 1 ? "0?" + hourText : hourText;
+        }
+
+        if (type == "minute") {
+          return text.length == 1 ? "([0-5]?[0-9])" : "([0-5][0-9])";
+        }
+
+        return text
+          .split(" ")
+          .map(part => RegExp.escape(part))
+          .join(" *");
+      })
+      .join("");
+
+    return new RegExp("^" + pattern + "$", "iu");
+  });
+
+  return {
+    formatter,
+    parse(text) {
+      const normalized = normalize(text).trim();
+
+      for (const [hour, pattern] of hours.entries()) {
+        const match = pattern.exec(normalized);
+
+        if (match?.[1]) {
+          return (
+            String(hour).padStart(2, "0") + ":" + match[1].padStart(2, "0")
+          );
+        }
+      }
+
+      return null;
+    },
+  };
+}
+
+/**
+ * Builds the quarter-hour choices in the same format as the time fields.
+ *
+ * @param {Document} ownerDocument - The document that owns the list.
+ * @param {Intl.DateTimeFormat} formatter - The short time formatter.
+ * @returns {DocumentFragment} The choices from 00:00 to 23:45.
+ */
+function buildTimeOptions(ownerDocument, formatter) {
+  const options = ownerDocument.createDocumentFragment();
+
+  for (let minutes = 0; minutes < 24 * 60; minutes += 15) {
+    const time = new Date(minutes * 60_000);
+    const option = ownerDocument.createElement("option");
+
+    option.value = time.toISOString().slice(11, 16);
+    option.textContent = formatter.format(time);
+    options.append(option);
+  }
+
+  return options;
+}
+
+/**
+ * Displays and changes dates and times in the current Calendar event draft.
  *
  * @tagname calendar-event-date-time-row
  */
@@ -28,11 +128,20 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     dateTime: forSession(selectDateTimeViewModel),
   })
 ) {
-  /** @type {DocumentFragment} */
+  /**
+   * @type {DocumentFragment}
+   */
   static template;
   static {
     getLazyTemplate(this, templateMarkup);
   }
+
+  /**
+   * The formatter and parser for the current draft.
+   *
+   * @type {ReturnType<typeof createTimeFormat>}
+   */
+  #timeFormat;
 
   connectedCallback() {
     if (!this.shadowRoot) {
@@ -47,19 +156,32 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
     super.connectedCallback();
 
     this.addEventListener("input", this);
-    this.querySelector(".event-end-date").addEventListener("blur", this);
+    this.addEventListener("focusout", this);
+    this.addEventListener("click", this);
+    this.addEventListener("keydown", this);
+
+    for (const picker of this.querySelectorAll(".calendar-event-time-picker")) {
+      picker.addEventListener("beforetoggle", this);
+    }
   }
 
   disconnectedCallback() {
-    const picker = this.ownerDocument.getElementById("DateTimePickerPanel");
+    const datePicker = this.ownerDocument.getElementById("DateTimePickerPanel");
 
     this.removeEventListener("input", this);
-    this.querySelector(".event-end-date").removeEventListener("blur", this);
-    picker?.removeEventListener("popuphidden", this);
+    this.removeEventListener("focusout", this);
+    this.removeEventListener("click", this);
+    this.removeEventListener("keydown", this);
+
+    for (const picker of this.querySelectorAll(".calendar-event-time-picker")) {
+      picker.removeEventListener("beforetoggle", this);
+    }
+
+    datePicker?.removeEventListener("popuphidden", this);
   }
 
   /**
-   * Renders the current values and date layout.
+   * Renders the current values, control availability, and validation.
    *
    * @param {"start"|"end"|"dateTime"} endpoint - The selector name.
    * @param {CalendarEventDateTimeViewModel|CalendarEventDateTimeEndpointViewModel|undefined} previous
@@ -74,23 +196,44 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
       return;
     }
 
-    const { baseline, disabled, fields } = state;
+    const { baseline, fields } = state;
     const draftChanged = previous?.baseline !== baseline;
     const fieldEntries = Object.entries(fields);
+
+    if (draftChanged && endpoint == "start") {
+      this.#timeFormat = createTimeFormat();
+    }
 
     for (const [field, value] of fieldEntries) {
       const input = this.querySelector(`.event-${endpoint}-${field}`);
 
-      // The layout also disables the end date when it hides the field.
-      if (endpoint != "end" || field != "date") {
-        input.disabled = disabled;
+      // Keep unfinished edits in the field when another value changes.
+      if (!draftChanged && previous.fields[field] === value) {
+        continue;
       }
 
-      // Reset partial input for a new draft. Otherwise update only changed fields.
-      if (draftChanged || previous?.fields[field] !== value) {
+      if (field == "date") {
         input.value = value;
+      } else if (
+        draftChanged ||
+        this.#timeFormat.parse(input.value) !== value
+      ) {
+        // Keep the user's text and caret while the draft reflects the edit.
+        input.value = this.#formatTime(value);
       }
     }
+  }
+
+  /**
+   * Formats a draft time for display.
+   *
+   * @param {string} value - The time as HH:MM, or an empty string.
+   * @returns {string} The time in the user's short format, or an empty string.
+   */
+  #formatTime(value) {
+    return value
+      ? this.#timeFormat.formatter.format(new Date(`1970-01-01T${value}:00Z`))
+      : "";
   }
 
   /**
@@ -98,38 +241,72 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
    *
    * @param {CalendarEventDateTimeViewModel} state - The current layout and fields.
    */
-  #updateLayout({ usesSplitLayout, fields }) {
-    const controls = this.querySelector(".calendar-event-date-time-controls");
-    const endDate = controls.querySelector(".event-end-date");
-    const startTimezone = controls.querySelector(".event-start-timezone");
-    const isEndDateDisabled = fields["end-date"].disabled;
+  #updateLayout(state) {
+    const endDate = this.querySelector(".event-end-date");
     const picker = this.ownerDocument.getElementById("DateTimePickerPanel");
 
-    // The selected date can arrive after the panel closes. The input still
+    const isAllDay = state.layout == "all-day";
+    const timeFields = this.querySelectorAll(".calendar-event-time-field");
+    const areTimesDisabled = state.disabled || isAllDay;
+
+    this.querySelector(".event-start-date").disabled = state.disabled;
+
+    for (const group of timeFields) {
+      group.querySelector("input").disabled = areTimesDisabled;
+      group.querySelector("button").disabled = areTimesDisabled;
+      group.hidden = isAllDay;
+
+      if (areTimesDisabled) {
+        group.querySelector(":popover-open")?.hidePopover();
+      }
+    }
+
+    const canKeepEndDateVisible =
+      state.layout == "single-day" && !state.disabled;
+    // The date can arrive after the picker panel closes. The input still
     // matches :open until it receives the close notification.
     const isUsingEndDatePicker = picker !== null && endDate.matches(":open");
-    const shouldWaitForPicker =
-      !usesSplitLayout &&
-      !isEndDateDisabled &&
-      isUsingEndDatePicker &&
-      picker.state != "closed";
+    const shouldWaitForEndDatePicker =
+      canKeepEndDateVisible && isUsingEndDatePicker && picker.state != "closed";
 
-    if (shouldWaitForPicker) {
+    if (shouldWaitForEndDatePicker) {
       // Keep the end date available so the picker can restore focus to it.
       picker.addEventListener("popuphidden", this, { once: true });
     }
 
-    const shouldShowEndDate =
-      usesSplitLayout ||
-      shouldWaitForPicker ||
-      (!isEndDateDisabled &&
+    // Keep the two-date layout while the user types in the end date.
+    const shouldKeepEndDateVisible =
+      shouldWaitForEndDatePicker ||
+      (canKeepEndDateVisible &&
         !isUsingEndDatePicker &&
         endDate.matches(":focus"));
-    const nextControl = shouldShowEndDate
-      ? endDate
-      : controls.querySelector(".event-end-timezone");
+    const layout = shouldKeepEndDateVisible ? "multi-day" : state.layout;
 
-    controls.dataset.layout = shouldShowEndDate ? "multi-day" : "single-day";
+    this.#renderLayout({ ...state, layout }, endDate);
+
+    // Moving focus during layout can update validation.
+    this.#renderValidity(this.selectValue("dateTime").messageId);
+  }
+
+  /**
+   * Sets the layout, control order, and availability of the end date.
+   *
+   * @param {CalendarEventDateTimeViewModel} state - The current layout and fields.
+   * @param {HTMLInputElement} endDate - The end-date input for this draft.
+   */
+  #renderLayout({ layout, disabled }, endDate) {
+    const controls = this.querySelector(".calendar-event-date-time-controls");
+    const startTimezone = controls.querySelector(".event-start-timezone");
+    const nextControl =
+      layout == "multi-day"
+        ? endDate
+        : controls.querySelector(".event-end-timezone");
+    const hidesEndDate = layout == "single-day";
+    const shouldFocusEndTime =
+      hidesEndDate && !disabled && this.ownerDocument.activeElement === endDate;
+
+    controls.dataset.layout = layout;
+    startTimezone.hidden = layout == "all-day";
 
     // Move the same select so the tab order follows the grid and focus stays
     // on the time zone if it already has focus.
@@ -137,46 +314,260 @@ class CalendarEventDateTimeRow extends calendarEventSessionRow(
       controls.moveBefore(startTimezone, nextControl);
     }
 
-    if (
-      !shouldShowEndDate &&
-      !isEndDateDisabled &&
-      this.ownerDocument.activeElement === endDate
-    ) {
+    if (shouldFocusEndTime) {
       controls.querySelector(".event-end-time").focus();
     }
 
-    endDate.disabled = isEndDateDisabled || !shouldShowEndDate;
-    endDate.hidden = !shouldShowEndDate;
+    endDate.disabled = disabled || hidesEndDate;
+    endDate.hidden = hidesEndDate;
   }
 
   /**
-   * Sends date edits to the draft.
-   * Updates the layout when the end date loses focus or its picker closes.
+   * Fills a time picker before it opens. Leaving a time outside the list
+   * unselected preserves the typed time if the user closes the list.
    *
-   * @param {Event} event - An input, blur, or popuphidden event.
+   * @param {HTMLSelectElement} picker - The list for one time field.
    */
-  handleEvent(event) {
-    if (event.type == "blur" || event.type == "popuphidden") {
-      this.#updateLayout(this.selectValue("dateTime"));
+  #fillTimePicker(picker) {
+    const input = picker.parentElement.querySelector("input");
+    const { formatter, parse } = this.#timeFormat;
 
+    picker.replaceChildren(buildTimeOptions(this.ownerDocument, formatter));
+    picker.value = parse(input.value) ?? "";
+  }
+
+  /**
+   * Applies a selected time to the field and draft, then closes the list.
+   *
+   * @param {HTMLSelectElement} picker - The open list.
+   * @param {string} value - The selected time as HH:MM, or an empty string.
+   */
+  #commitTimeChoice(picker, value) {
+    const input = picker.parentElement.querySelector("input");
+
+    picker.hidePopover();
+
+    if (!value) {
       return;
     }
 
-    const input = event.target;
+    input.value = this.#formatTime(value);
+    this.#applyTimeValue(input, value);
+    this.#validateInputs();
+  }
 
+  /**
+   * Updates the draft when a field has a different hour or minute.
+   *
+   * @param {HTMLInputElement} input - The edited start or end time field.
+   * @param {string} value - The complete time as HH:MM.
+   */
+  #applyTimeValue(input, value) {
+    const endpoint = input.dataset.timeEndpoint;
+
+    if (this.selectValue(endpoint).fields.time !== value) {
+      this.dispatchSessionAction(changeDateTime, {
+        field: `${endpoint}-time`,
+        value,
+      });
+    }
+  }
+
+  /**
+   * Opens and commits time choices, sends field edits, and validates on blur.
+   *
+   * @param {Event} event - A picker, date, or time control event.
+   */
+  handleEvent(event) {
+    const target = event.target;
+
+    switch (event.type) {
+      case "popuphidden":
+        this.#renderLayout(
+          this.selectValue("dateTime"),
+          this.querySelector(".event-end-date")
+        );
+        this.#renderValidity(this.selectValue("dateTime").messageId);
+        break;
+      case "beforetoggle":
+        if (event.newState == "open") {
+          this.#fillTimePicker(target);
+        }
+        break;
+      case "click": {
+        const choice = target.closest("option");
+        const picker = choice?.parentElement;
+
+        if (picker?.matches(".calendar-event-time-picker:popover-open")) {
+          this.#commitTimeChoice(picker, choice.value);
+        }
+        break;
+      }
+      case "keydown":
+        if (
+          target.matches(".calendar-event-time-picker:popover-open") &&
+          (event.key == "Enter" || event.key == " ")
+        ) {
+          event.preventDefault();
+          event.stopPropagation();
+          this.#commitTimeChoice(target, target.value);
+        }
+        break;
+      case "input":
+        this.#handleInput(target);
+        break;
+      case "focusout":
+        this.#handleFocusOut(target, event.relatedTarget);
+        break;
+    }
+  }
+
+  /**
+   * Sends a complete date or time to the draft. Incomplete text stays in the
+   * field until the user corrects it.
+   *
+   * @param {Element} target - The element that sent the input event.
+   */
+  #handleInput(target) {
     if (
-      !input.matches('input[type="date"]') ||
-      input.disabled ||
-      !input.validity.valid
+      !target.matches(DATE_TIME_INPUTS) ||
+      target.disabled ||
+      !target.validity.valid
     ) {
       return;
     }
 
-    const field = input.classList.contains("event-start-date")
-      ? "start-date"
-      : "end-date";
+    if (target.dataset.timeEndpoint) {
+      const value = this.#timeFormat.parse(target.value);
 
-    this.dispatchSessionAction(changeDateTime, { field, value: input.value });
+      if (!value) {
+        return;
+      }
+
+      this.#applyTimeValue(target, value);
+    } else {
+      const field = target.matches(".event-start-date")
+        ? "start-date"
+        : "end-date";
+
+      this.dispatchSessionAction(changeDateTime, {
+        field,
+        value: target.value,
+      });
+    }
+
+    if (this.selectValue("dateTime").messageId) {
+      this.#validateInputs();
+    }
+  }
+
+  /**
+   * Closes a list when focus leaves its group. Formats and validates a field
+   * when the user leaves it.
+   *
+   * @param {Element} target - The element that lost focus.
+   * @param {?EventTarget} relatedTarget - The element gaining focus, if any.
+   */
+  #handleFocusOut(target, relatedTarget) {
+    const group = target.closest(".calendar-event-time-field");
+    const picker = group?.querySelector(
+      ".calendar-event-time-picker:popover-open"
+    );
+
+    // Let the button toggle its own list when focus moves between the two.
+    if (picker && !group.contains(relatedTarget)) {
+      picker.hidePopover();
+    }
+
+    if (!target.matches(DATE_TIME_INPUTS)) {
+      return;
+    }
+
+    if (target.dataset.timeEndpoint && !target.disabled) {
+      const value = this.#timeFormat.parse(target.value);
+
+      if (value) {
+        target.value = this.#formatTime(value);
+      }
+    }
+
+    if (target.matches(".event-end-date")) {
+      this.#updateLayout(this.selectValue("dateTime"));
+    }
+
+    this.#validateInputs();
+  }
+
+  /**
+   * Reports validity to the draft and updates the error links for each field.
+   */
+  #validateInputs() {
+    this.dispatchSessionAction(validateDateTime, {
+      hasInvalidInput: this.hasInvalidDateTimeInput(),
+    });
+
+    // A different set of fields can need the same error message.
+    this.#renderValidity(this.selectValue("dateTime").messageId);
+  }
+
+  /**
+   * Returns whether an enabled date or time field is invalid.
+   *
+   * @returns {boolean} Whether a field needs correction.
+   */
+  hasInvalidDateTimeInput() {
+    const inputs = this.querySelectorAll(DATE_TIME_INPUTS);
+
+    return Array.from(inputs).some(
+      input => !input.disabled && !this.#isInputValid(input)
+    );
+  }
+
+  /**
+   * Checks a time field against the user's format or reads native date validity.
+   *
+   * @param {HTMLInputElement} input - A date or time field.
+   * @returns {boolean} Whether the field contains a complete date or time.
+   */
+  #isInputValid(input) {
+    return input.dataset.timeEndpoint
+      ? this.#timeFormat.parse(input.value) !== null
+      : input.validity.valid;
+  }
+
+  /**
+   * Shows the stored error and links it to the affected controls.
+   *
+   * @param {string|undefined} messageId - The Fluent ID of the current error.
+   */
+  #renderValidity(messageId) {
+    const message = this.querySelector(".calendar-event-date-time-error");
+    const isRangeError =
+      messageId == "calendar-event-date-time-range-error" ||
+      messageId == "calendar-event-date-range-error";
+
+    message.hidden = !messageId;
+
+    if (messageId && message.dataset.l10nId !== messageId) {
+      document.l10n.setAttributes(message, messageId);
+    }
+
+    const inputs = this.querySelectorAll(DATE_TIME_INPUTS);
+
+    for (const input of inputs) {
+      const showError =
+        !input.disabled &&
+        messageId &&
+        (isRangeError || !this.#isInputValid(input));
+
+      if (showError) {
+        input.setAttribute("aria-invalid", "true");
+        input.setAttribute("aria-describedby", message.id);
+      } else {
+        input.removeAttribute("aria-invalid");
+        input.removeAttribute("aria-describedby");
+      }
+    }
   }
 }
 

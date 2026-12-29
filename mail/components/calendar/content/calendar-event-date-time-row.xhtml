@@ -56,13 +56,31 @@
         max="9999-12-31"
         required="required"
       />
-      <input
-        class="event-start-time"
-        type="time"
-        step="900"
-        data-l10n-id="calendar-event-start-time"
-        required="required"
-      />
+      <div class="calendar-event-time-field">
+        <input
+          class="event-start-time"
+          type="text"
+          data-time-endpoint="start"
+          data-l10n-id="calendar-event-start-time"
+          required="required"
+          spellcheck="false"
+        />
+        <button
+          class="button icon-button icon-only calendar-event-time-picker-button"
+          type="button"
+          popovertarget="calendarEventStartTimePicker"
+          aria-haspopup="listbox"
+          data-l10n-id="calendar-event-choose-start-time"
+        ></button>
+        <select
+          id="calendarEventStartTimePicker"
+          class="calendar-event-time-picker"
+          size="8"
+          popover="auto"
+          autofocus="autofocus"
+          data-l10n-id="calendar-event-start-time"
+        ></select>
+      </div>
       <input
         type="date"
         class="event-end-date"
@@ -72,13 +90,31 @@
         required="required"
         hidden="hidden"
       />
-      <input
-        class="event-end-time"
-        type="time"
-        step="900"
-        data-l10n-id="calendar-event-end-time"
-        required="required"
-      />
+      <div class="calendar-event-time-field">
+        <input
+          class="event-end-time"
+          type="text"
+          data-time-endpoint="end"
+          data-l10n-id="calendar-event-end-time"
+          required="required"
+          spellcheck="false"
+        />
+        <button
+          class="button icon-button icon-only calendar-event-time-picker-button"
+          type="button"
+          popovertarget="calendarEventEndTimePicker"
+          aria-haspopup="listbox"
+          data-l10n-id="calendar-event-choose-end-time"
+        ></button>
+        <select
+          id="calendarEventEndTimePicker"
+          class="calendar-event-time-picker"
+          size="8"
+          popover="auto"
+          autofocus="autofocus"
+          data-l10n-id="calendar-event-end-time"
+        ></select>
+      </div>
       <select
         class="select event-start-timezone"
         data-l10n-id="calendar-event-start-timezone"

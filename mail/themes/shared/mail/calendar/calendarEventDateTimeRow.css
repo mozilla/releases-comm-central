@@ -99,7 +99,7 @@
     grid-template-columns: minmax(0, 138px) minmax(0, 120px) minmax(0, 1fr);
   }
 
-  & input:where([type="date"], [type="time"]) {
+  & input:where([type="date"], .calendar-event-time-field > input) {
     box-sizing: border-box;
     min-block-size: var(--calendar-event-date-time-control-min-height);
     padding-block: 0;
@@ -118,6 +118,42 @@
   & .calendar-event-date-time-error {
     grid-column: 1 / -1;
     margin-block-start: calc(-2 * var(--space-step));
+  }
+}
+
+.calendar-event-time-field {
+  &:not([hidden]) {
+    display: flex;
+    align-items: stretch;
+    gap: var(--space-step);
+  }
+
+  & > input {
+    flex: 1;
+  }
+
+  & > .calendar-event-time-picker-button {
+    flex: none;
+    margin: 0;
+    background-image: var(--icon-nav-down);
+  }
+}
+
+.calendar-event-time-picker {
+  margin: 0;
+  position-area: block-end span-inline-start;
+  position-try-fallbacks: flip-block, flip-inline;
+  min-inline-size: anchor-size(inline);
+  border: var(--button-border);
+  border-radius: var(--input-text-border-radius);
+  background-color: var(--color-surface-lower);
+  color: var(--color-text-base);
+  font: inherit;
+
+  @media (forced-colors) {
+    border-color: FieldText;
+    background-color: Field;
+    color: FieldText;
   }
 }
 

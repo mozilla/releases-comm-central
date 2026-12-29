@@ -156,12 +156,17 @@ async function waitForCategories(expected) {
 async function openCategoryMenu(withKeyboard = false) {
   const add = dialog.querySelector(".calendar-event-add-category");
   const menu = dialog.querySelector(".calendar-event-category-choices");
+
+  Assert.ok(BrowserTestUtils.isVisible(add), "Add category should be visible.");
+  Assert.ok(!add.disabled, "Add category should be enabled.");
+
   const shown = BrowserTestUtils.waitForPopupEvent(menu, "shown");
 
   if (withKeyboard) {
     add.focus();
     EventUtils.synthesizeKey("KEY_Enter", {}, browser.contentWindow);
   } else {
+    add.scrollIntoView();
     EventUtils.synthesizeMouseAtCenter(add, {}, browser.contentWindow);
   }
 

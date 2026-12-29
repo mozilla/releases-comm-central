@@ -53,6 +53,15 @@ add_setup(async function () {
 });
 
 add_task(async function test_descriptionNavigation() {
+  const mainBody = dialog.querySelector(
+    ".calendar-event-create-edit-dialog-body"
+  );
+
+  Assert.ok(mainBody, "The dialog should have a main body.");
+
+  // Leave room for the Description editor to grow within the dialog.
+  mainBody.style.maxBlockSize = "200px";
+
   const shown = await dialog.show();
   Assert.ok(shown, "The create dialog should open.");
 
@@ -102,6 +111,12 @@ add_task(async function test_descriptionNavigation() {
     accessibleName,
     label.textContent,
     "The navigation button should use the visible translated label."
+  );
+
+  Assert.less(
+    dialog.getBoundingClientRect().height,
+    parseFloat(dialog.style.maxHeight),
+    "The dialog should have room to grow before opening Description."
   );
 
   const navigationRequest = BrowserTestUtils.waitForEvent(
@@ -155,6 +170,8 @@ add_task(async function test_descriptionNavigation() {
     "Back should preserve the draft."
   );
 
+  mainBody.style.removeProperty("max-block-size");
+  button.scrollIntoView();
   EventUtils.synthesizeMouseAtCenter(button, {}, browser.contentWindow);
   Assert.ok(
     BrowserTestUtils.isVisible(subview),
@@ -193,6 +210,7 @@ add_task(async function test_descriptionNavigation() {
     "Switching events should keep the navigation button's translated name."
   );
 
+  currentButton.scrollIntoView();
   EventUtils.synthesizeMouseAtCenter(currentButton, {}, browser.contentWindow);
 
   Assert.ok(
@@ -297,6 +315,7 @@ add_task(async function test_descriptionShellContainsSuppliedContent() {
     "The main slot should show the supplied Description content."
   );
 
+  button.scrollIntoView();
   EventUtils.synthesizeMouseAtCenter(button, {}, browser.contentWindow);
 
   Assert.equal(
@@ -344,6 +363,7 @@ add_task(async function test_descriptionShellContainsSuppliedContent() {
     "Back should return to the main view before reopening Description."
   );
 
+  button.scrollIntoView();
   EventUtils.synthesizeMouseAtCenter(button, {}, browser.contentWindow);
   Assert.equal(
     suppliedContent.parentElement,

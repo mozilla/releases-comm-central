@@ -124,21 +124,22 @@ const EMPTY_ATTENDEES = Object.freeze([]);
  * Data for the date and time fields.
  *
  * @typedef {object} CalendarEventDateTimeState
- * @property {?CalendarEventDraft} baseline - Identifies the current draft.
  * @property {boolean} disabled - True while loading or saving.
  * @property {?CalendarEventDateTimeSnapshot} start - The start date and time,
  *   or null when absent.
  * @property {?CalendarEventDateTimeSnapshot} end - The end date and time,
  *   or null when absent.
+ * @property {?CalendarEventDraftSectionValidity} validity - The validation
+ *   result, or null when absent.
  */
 
 /**
- * The display values for the Date and Time row.
+ * The layout, control availability, and error for the Date and Time row.
  *
  * @typedef {object} CalendarEventDateTimeViewModel
- * @property {?CalendarEventDraft} baseline - Identifies the current draft.
- * @property {Record<string, {value: string, disabled: boolean}>} fields
- *   - Native date and time field values, keyed by control name.
+ * @property {string} layout - The grid layout name.
+ * @property {boolean} disabled - True while loading or saving.
+ * @property {string} [messageId] - The Fluent ID of the current error.
  */
 
 /**
@@ -146,7 +147,6 @@ const EMPTY_ATTENDEES = Object.freeze([]);
  *
  * @typedef {object} CalendarEventDateTimeEndpointViewModel
  * @property {?CalendarEventDraft} baseline - Identifies the current draft.
- * @property {boolean} disabled - True while loading or saving.
  * @property {{date: string, time: string}} fields - The native input values.
  */
 
@@ -584,7 +584,7 @@ const selectDraftControlsDisabled = createSelector(
 );
 
 /**
- * Returns the date and time values and draft identity.
+ * Returns the date and time values, availability, and validation.
  *
  * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeState>}
  */
@@ -592,19 +592,15 @@ export const selectDateTimeState = createSelector(
   [
     (state, key) => selectCurrentDraft(state, key)?.start ?? null,
     (state, key) => selectCurrentDraft(state, key)?.end ?? null,
-    selectDraftBaseline,
+    (state, key) =>
+      selectCalendarEventDraftState(state, key)?.validation.dateTime ?? null,
     selectDraftControlsDisabled,
   ],
-  (start, end, baseline, disabled) => ({
-    start,
-    end,
-    baseline,
-    disabled,
-  })
+  (start, end, validity, disabled) => ({ start, end, validity, disabled })
 );
 
 /**
- * Returns the values for the Date and Time controls.
+ * Returns the Date and Time layout, control availability, and error.
  *
  * @type {CalendarEventCreateEditSelector<CalendarEventDateTimeViewModel>}
  */
@@ -622,10 +618,8 @@ export const selectStartDateTimeViewModel = createSelector(
   [
     (state, key) => selectCurrentDraft(state, key)?.start ?? null,
     selectDraftBaseline,
-    selectDraftControlsDisabled,
   ],
-  (value, baseline, disabled) =>
-    projectDateTimeEndpoint(value, baseline, disabled)
+  projectDateTimeEndpoint
 );
 
 /**
@@ -637,10 +631,8 @@ export const selectEndDateTimeViewModel = createSelector(
   [
     (state, key) => selectCurrentDraft(state, key)?.end ?? null,
     selectDraftBaseline,
-    selectDraftControlsDisabled,
   ],
-  (value, baseline, disabled) =>
-    projectDateTimeEndpoint(value, baseline, disabled, true)
+  (value, baseline) => projectDateTimeEndpoint(value, baseline, true)
 );
 
 /**
@@ -677,11 +669,23 @@ export const selectSaveViewModel = createSelector(
     (state, key) => selectCurrentDraft(state, key) !== null,
     selectCanSave,
     selectIsCalendarInvalid,
+    (state, key) =>
+      selectCalendarEventDraftState(state, key)?.validation.dateTime?.valid !==
+      false,
     (_state, _key, isEditReady) => isEditReady,
   ],
-  (mode, operation, hasDraft, canSave, hasInvalidCalendar, isEditReady) => {
+  (
+    mode,
+    operation,
+    hasDraft,
+    canSave,
+    hasInvalidCalendar,
+    hasValidDateTime,
+    isEditReady
+  ) => {
     const isSaving = operation?.status == "pending";
-    const canEnableSave = mode == "create" ? hasDraft : isEditReady && canSave;
+    const canEnableSave =
+      mode == "create" ? hasDraft && hasValidDateTime : isEditReady && canSave;
     const errorCode = operation?.error?.code;
     const isCalendarInvalid =
       errorCode == "event-validation-failed" && hasInvalidCalendar;

@@ -25,6 +25,15 @@ let recurringEvent;
 let calendarTask;
 
 add_setup(async function () {
+  // Use a fixed regional format for assertions on displayed times.
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["intl.locale.requested", "en-US"],
+      ["intl.regional_prefs.use_os_locales", false],
+      ["intl.date_time.pattern_override.time_short", "HH:mm"],
+    ],
+  });
+
   await CalendarTestUtils.openCalendarTab(window);
 
   calendar = createCalendar();
@@ -372,7 +381,8 @@ add_task(async function test_endDatePickerKeepsFocusOnCollapse() {
   const dialog = await dialogOpen;
   const endDate = dialog.querySelector(".event-end-date");
   const controls = dialog.querySelectorAll(
-    ".calendar-event-date-time-controls > :is(input, select)"
+    ".calendar-event-date-time-controls > :is(input, select), " +
+      ".calendar-event-time-field > input"
   );
 
   Assert.deepEqual(
@@ -595,6 +605,104 @@ add_task(async function test_createUsesSelectedDates() {
   );
 
   await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_dateTimeRangeValidation() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const dialogOpen = waitForCreateEditDialogOpen();
+  const start = cal.createDateTime("20261212T103500Z");
+  createEventWithDialog(calendar, start);
+  const dialog = await dialogOpen;
+  const title = dialog.querySelector(".event-title-input");
+  const endTime = dialog.querySelector(".event-end-time");
+  const saveButton = dialog.querySelector(".calendar-event-save");
+  const error = dialog.querySelector(".calendar-event-date-time-error");
+
+  const eventTitle = "Event with edited time";
+
+  title.value = eventTitle;
+  title.dispatchEvent(new Event("input", { bubbles: true }));
+  endTime.value = "10:10";
+  endTime.dispatchEvent(new Event("input", { bubbles: true }));
+  endTime.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+
+  Assert.ok(
+    saveButton.disabled,
+    "Save should be disabled for a reversed range"
+  );
+  Assert.equal(
+    document.l10n.getAttributes(error).id,
+    "calendar-event-date-time-range-error",
+    "The row should explain the reversed range"
+  );
+
+  endTime.value = "13:07";
+  endTime.dispatchEvent(new Event("input", { bubbles: true }));
+
+  Assert.ok(!saveButton.disabled, "Correcting the range should enable Save");
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").end.icalString,
+    "20261212T130700Z",
+    "The draft should accept a time between quarter hours"
+  );
+
+  endTime.value = "13:";
+  endTime.dispatchEvent(new Event("input", { bubbles: true }));
+  const invalidSave = await dialog.save();
+
+  Assert.equal(
+    invalidSave.status,
+    "invalid",
+    "Save should reject an incomplete time before the user leaves the field"
+  );
+
+  const picker = endTime.parentElement.querySelector("select");
+  const pickerButton = endTime.parentElement.querySelector("button");
+
+  pickerButton.focus();
+  EventUtils.synthesizeKey(" ", {}, window);
+
+  Assert.equal(
+    picker.options[0].value,
+    "00:00",
+    "The end time picker should start at midnight"
+  );
+
+  picker.value = "13:15";
+  EventUtils.synthesizeKey("KEY_Enter", {}, window);
+
+  const result = await dialog.save();
+
+  Assert.equal(
+    result.status,
+    "success",
+    "Choosing a valid time should allow Save"
+  );
+
+  const events = await calendar.getItemsAsArray(
+    Ci.calICalendar.ITEM_FILTER_TYPE_EVENT,
+    0,
+    null,
+    null
+  );
+
+  const saved = events.find(event => event.title == eventTitle);
+
+  Assert.ok(saved, "The calendar should contain the saved event");
+  Assert.equal(
+    saved.endDate.icalString,
+    "20261212T131500Z",
+    "The event should save the chosen end time"
+  );
+
+  await closeCreateEditDialog(dialog);
+  await calendar.deleteItem(saved);
 });
 
 add_task(async function test_createFromContextWithOnlyADay() {

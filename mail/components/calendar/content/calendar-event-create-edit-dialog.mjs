@@ -351,7 +351,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       this.querySelector("calendar-event-attachments-row").bindEventSession(
         this.calendarEventSessionKey
       );
-      this.querySelector("calendar-event-date-time-row")?.bindEventSession(
+      this.querySelector("calendar-event-date-time-row").bindEventSession(
         this.calendarEventSessionKey
       );
       this.#calendarSelect = this.querySelector(".calendar-selector");
@@ -976,9 +976,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
   /**
    * Saves the unsaved values for the current create or edit session.
-   * Create mode calls the registered field validators before writing a new
-   * event. Edit mode checks stored validation results, then updates the saved
-   * event.
+   * Checks dates and times in both modes before starting Save. Create mode
+   * also runs the registered validators. Edit mode checks stored results.
    *
    * @returns {Promise<CalendarEventDialogSaveResult>}
    *   The Save result, with saved IDs in `identity` after a successful edit.
@@ -995,6 +994,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     // for editing one occurrence or its whole series. Use these functions to
     // preserve Calendar's Undo and meeting-message behavior.
     const host = window.top;
+    const dateTimeRow = this.querySelector("calendar-event-date-time-row");
     const isTitleTooLong =
       this.querySelector(".event-title-input").validity.tooLong;
 
@@ -1002,6 +1002,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       saveCalendarEvent({
         sessionKey: this.calendarEventSessionKey,
         isEditReady: this.#editReady,
+        hasInvalidDateTimeInput: dateTimeRow.hasInvalidDateTimeInput(),
         fields: this.saveFields,
         titleField: {
           keys: ["title"],

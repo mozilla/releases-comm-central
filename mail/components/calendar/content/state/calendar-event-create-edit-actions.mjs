@@ -5,7 +5,11 @@
 import { canChangeSourceCalendar } from "../calendar-event-calendar-options.mjs";
 import { saveCalendarEventCreate } from "../calendar-event-create-save.mjs";
 import { saveCalendarEventEdit } from "../calendar-event-edit-save.mjs";
-import { getDateTimeChange } from "./calendar-event-date-time.mjs";
+import { calendarEventDateTimeSaveField } from "../calendar-event-save-fields.mjs";
+import {
+  getDateTimeChange,
+  getDateTimeRangeError,
+} from "./calendar-event-date-time.mjs";
 import {
   availabilityFromTransparency,
   snapshotDateTime,
@@ -26,6 +30,7 @@ import {
   createInitialCalendarEventDraft,
   initializeFields,
   resetForCreate,
+  setSectionValidity,
   updateSection,
 } from "./calendarEventDraftSlice.mjs";
 
@@ -226,20 +231,55 @@ export function initializeCreateCalendar({
 }
 
 /**
- * Applies one date change to the current draft.
+ * Stores the result of checking native date input and the current draft range.
+ *
+ * @param {object} options - The current session and native input check.
+ * @param {string} options.sessionKey - The fixed dialog key.
+ * @param {boolean} options.hasInvalidInput - Whether a native field is incomplete.
+ * @returns {function(Function, Function): boolean} A Redux thunk that returns
+ *   true if editing is unavailable or both checks pass.
+ */
+export function validateDateTime({ sessionKey, hasInvalidInput }) {
+  return (dispatch, getState) => {
+    const dateTime = selectDateTimeState(getState(), sessionKey);
+
+    if (dateTime.disabled) {
+      return true;
+    }
+
+    const messageId = hasInvalidInput
+      ? "calendar-event-date-time-required"
+      : getDateTimeRangeError(dateTime);
+
+    if (dateTime.validity?.messageId !== messageId) {
+      dispatch(
+        setSectionValidity({
+          sessionKey,
+          section: "dateTime",
+          validity: messageId ? { valid: false, messageId } : { valid: true },
+        })
+      );
+    }
+
+    return !messageId;
+  };
+}
+
+/**
+ * Applies one date or time change to the current draft.
  *
  * @param {object} options - The current session and input.
  * @param {string} options.sessionKey - The fixed dialog key.
- * @param {"start-date"|"end-date"} options.field - The date field to edit.
- * @param {string} options.value - The new date in YYYY-MM-DD format.
+ * @param {"start-date"|"end-date"|"start-time"|"end-time"} options.field
+ *   - The field to edit.
+ * @param {string} options.value - The new date as YYYY-MM-DD or time as HH:MM.
  * @returns {function(Function, Function): void} The Redux thunk.
  */
 export function changeDateTime({ sessionKey, field, value }) {
   return (dispatch, getState) => {
     const state = selectDateTimeState(getState(), sessionKey);
-    const { start, end } = state;
 
-    if (state.disabled || !start || !end) {
+    if (state.disabled || !state.start || !state.end) {
       return;
     }
 
@@ -267,6 +307,8 @@ export function changeDateTime({ sessionKey, field, value }) {
  *
  * @param {object} options - Save inputs supplied by the dialog.
  * @param {string} options.sessionKey - The fixed dialog key.
+ * @param {boolean} options.hasInvalidDateTimeInput
+ *   - Whether an enabled date or time field is incomplete.
  * @param {boolean} options.isEditReady - Whether the edit controls are ready.
  * @param {Record<string, CalendarEventSaveField>} options.fields - Field helpers.
  * @param {CalendarEventSaveField} options.titleField - The default Create title helper.
@@ -280,12 +322,21 @@ export function changeDateTime({ sessionKey, field, value }) {
 export function saveCalendarEvent({
   sessionKey,
   isEditReady,
+  hasInvalidDateTimeInput,
   fields,
   titleField,
   chooseOccurrence,
   transact,
 }) {
   return async (dispatch, getState) => {
+    const isDateTimeValid = dispatch(
+      validateDateTime({ sessionKey, hasInvalidInput: hasInvalidDateTimeInput })
+    );
+
+    if (!isDateTimeValid) {
+      return { status: "invalid" };
+    }
+
     const mode = selectDialogMode(getState(), sessionKey);
     const store = { dispatch, getState };
 
@@ -293,7 +344,11 @@ export function saveCalendarEvent({
       return saveCalendarEventCreate({
         store,
         sessionKey,
-        fields: { title: titleField, ...fields },
+        fields: {
+          dateTime: calendarEventDateTimeSaveField,
+          title: titleField,
+          ...fields,
+        },
         transact: event => transact(event, null),
       });
     }

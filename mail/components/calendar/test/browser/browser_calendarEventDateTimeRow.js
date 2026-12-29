@@ -59,15 +59,16 @@ add_task(function test_initialControls() {
 
   const controlCases = [
     ["start-date", "date", "calendar-event-start-date"],
-    ["start-time", "time", "calendar-event-start-time"],
+    ["start-time", "text", "calendar-event-start-time"],
     ["end-date", "date", "calendar-event-end-date"],
-    ["end-time", "time", "calendar-event-end-time"],
+    ["end-time", "text", "calendar-event-end-time"],
     ["start-timezone", "select-one", "calendar-event-start-timezone"],
     ["end-timezone", "select-one", "calendar-event-end-timezone"],
   ];
 
   const controls = dateTimeRow.querySelectorAll(
-    ".calendar-event-date-time-controls > :is(input, select)"
+    ".calendar-event-date-time-controls > :is(input, select), " +
+      ".calendar-event-time-field > input"
   );
 
   Assert.equal(

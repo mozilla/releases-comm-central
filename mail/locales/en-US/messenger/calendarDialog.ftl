@@ -328,6 +328,16 @@ calendar-event-start-time =
 calendar-event-end-time =
     .aria-label = End time
 
+calendar-event-choose-start-time =
+    .aria-label = Choose start time
+
+calendar-event-choose-end-time =
+    .aria-label = Choose end time
+
+calendar-event-date-time-required = Enter a date and time.
+calendar-event-date-time-range-error = The event must end at or after it starts.
+calendar-event-date-range-error = The end date must be on or after the start date.
+
 calendar-event-all-day =
     .label = All day event
 

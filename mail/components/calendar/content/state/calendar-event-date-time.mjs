@@ -67,9 +67,27 @@ function timeInputValue(value) {
 }
 
 /**
+ * Applies hours and minutes to a draft endpoint.
+ *
+ * @param {CalendarEventDateTimeSnapshot} value - The previous endpoint.
+ * @param {string} time - The new time as HH:MM.
+ * @returns {CalendarEventDateTimeSnapshot} The updated endpoint.
+ */
+function setTime(value, time) {
+  const date = dateTimeFromSnapshot(value);
+  const [hour, minute] = time.split(":").map(Number);
+
+  date.hour = hour;
+  date.minute = minute;
+  date.second = 0;
+
+  return snapshotDateTime(date);
+}
+
+/**
  * Returns whether the row needs separate start and end date inputs.
  *
- * @param {CalendarEventDateTimeState} state - The current date fields.
+ * @param {CalendarEventDateTimeState} state - The draft fields.
  * @returns {boolean} True if the dates differ or a timed event uses two time zones.
  */
 function usesSplitDateLayout({ start, end }) {
@@ -80,24 +98,22 @@ function usesSplitDateLayout({ start, end }) {
 }
 
 /**
- * Returns the layout and values for the Date and Time controls.
+ * Returns the Date and Time layout, control availability, and error.
  *
  * @param {CalendarEventDateTimeState} state - The draft fields.
  * @returns {CalendarEventDateTimeViewModel} The values for the controls.
  */
 export function projectDateTimeControls(state) {
-  const { start, end, baseline, disabled } = state;
+  const { start, disabled, validity } = state;
+  let layout = "single-day";
 
-  return {
-    baseline,
-    fields: {
-      "start-date": { value: dateInputValue(start), disabled },
-      "end-date": { value: dateInputValue(end, true), disabled },
-      "start-time": { value: timeInputValue(start), disabled },
-      "end-time": { value: timeInputValue(end), disabled },
-    },
-    usesSplitLayout: usesSplitDateLayout(state),
-  };
+  if (start?.isDate) {
+    layout = "all-day";
+  } else if (usesSplitDateLayout(state)) {
+    layout = "multi-day";
+  }
+
+  return { layout, disabled, messageId: validity?.messageId };
 }
 
 /**
@@ -105,19 +121,12 @@ export function projectDateTimeControls(state) {
  *
  * @param {?CalendarEventDateTimeSnapshot} value - The draft endpoint.
  * @param {?CalendarEventDraft} baseline - Identifies the current draft.
- * @param {boolean} disabled - True while loading or saving.
  * @param {boolean} [isEnd=false] - Whether this is the end of the event.
- * @returns {CalendarEventDateTimeEndpointViewModel} Values for the native inputs.
+ * @returns {CalendarEventDateTimeEndpointViewModel} Values for the date and time fields.
  */
-export function projectDateTimeEndpoint(
-  value,
-  baseline,
-  disabled,
-  isEnd = false
-) {
+export function projectDateTimeEndpoint(value, baseline, isEnd = false) {
   return {
     baseline,
-    disabled,
     fields: {
       date: dateInputValue(value, isEnd),
       time: timeInputValue(value),
@@ -126,20 +135,45 @@ export function projectDateTimeEndpoint(
 }
 
 /**
- * Builds a patch for a date edit.
+ * Returns the error for an incomplete or reversed draft range.
+ *
+ * @param {CalendarEventDateTimeState} state - The current draft fields.
+ * @returns {string|undefined} The error's Fluent ID, or undefined if valid.
+ */
+export function getDateTimeRangeError({ start, end }) {
+  if (!start || !end) {
+    return "calendar-event-date-time-required";
+  }
+
+  const startDate = dateTimeFromSnapshot(start);
+  const order = dateTimeFromSnapshot(end).compare(startDate);
+
+  if (order < 0 || (order == 0 && startDate.isDate)) {
+    return startDate.isDate
+      ? "calendar-event-date-range-error"
+      : "calendar-event-date-time-range-error";
+  }
+
+  return undefined;
+}
+
+/**
+ * Builds a patch for a date or time edit.
  *
  * @param {CalendarEventDateTimeState} state - The draft's current endpoints.
- * @param {"start-date"|"end-date"} field - The date field to edit.
- * @param {string} value - The new date in YYYY-MM-DD format.
+ * @param {"start-date"|"end-date"|"start-time"|"end-time"} field
+ *   - The field to edit.
+ * @param {string} value - The new date as YYYY-MM-DD or time as HH:MM.
  * @returns {?{start: CalendarEventDateTimeSnapshot, end: CalendarEventDateTimeSnapshot}}
  *   Both draft endpoints, or null if the field or date format is unsupported.
  */
 export function getDateTimeChange(state, field, value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+  const { start, end } = state;
+  const isDateField = field == "start-date" || field == "end-date";
+
+  if (isDateField && !/^\d{4}-\d{2}-\d{2}$/.test(value)) {
     return null;
   }
-
-  const { start, end } = state;
 
   switch (field) {
     case "start-date":
@@ -149,6 +183,10 @@ export function getDateTimeChange(state, field, value) {
       };
     case "end-date":
       return { start, end: setDay(end, value, true) };
+    case "start-time":
+      return { start: setTime(start, value), end };
+    case "end-time":
+      return { start, end: setTime(end, value) };
   }
 
   return null;
