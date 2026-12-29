@@ -417,6 +417,50 @@
                 class="calendar-event-repeat-custom-fields"
                 hidden="hidden"
               ></div>
+              <div
+                class="calendar-event-repeat-controls repeat-ending"
+                hidden="hidden"
+              >
+                <select
+                  class="select repeat-end-kind"
+                  data-l10n-id="calendar-event-repeat-ending"
+                >
+                  <option
+                    value="never"
+                    data-l10n-id="calendar-event-repeat-never"
+                  ></option>
+                  <option
+                    value="date"
+                    data-l10n-id="calendar-event-repeat-ends-on"
+                  ></option>
+                  <option
+                    value="count"
+                    data-l10n-id="calendar-event-repeat-ends-after"
+                  ></option>
+                </select>
+                <input
+                  class="repeat-end-date"
+                  type="date"
+                  data-l10n-id="calendar-event-repeat-end-date"
+                  max="9999-12-31"
+                  required="required"
+                  hidden="hidden"
+                />
+                <input
+                  class="repeat-end-count"
+                  type="number"
+                  min="1"
+                  max="32767"
+                  data-l10n-id="calendar-event-repeat-end-count"
+                  required="required"
+                  hidden="hidden"
+                />
+                <span
+                  class="repeat-count-label"
+                  data-l10n-id="calendar-event-repeat-occurrences"
+                  hidden="hidden"
+                ></span>
+              </div>
             </div>
             <p class="calendar-event-repeat-summary"></p>
           </div>

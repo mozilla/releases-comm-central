@@ -662,7 +662,8 @@ li[is="calendar-dialog-attachment"] {
   flex-wrap: wrap;
   gap: var(--space-base);
 
-  & label {
+  & label,
+  & .repeat-count-label {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -689,6 +690,10 @@ li[is="calendar-dialog-attachment"] {
     font-variant-numeric: tabular-nums;
     text-align: start;
   }
+}
+
+.repeat-ending {
+  max-inline-size: 100%;
 }
 
 .repeat-weekdays {

@@ -280,38 +280,13 @@ function resetCalendarEventCreateDraft(dialog, calendar, overrides) {
 }
 
 /**
- * Closes the dialog and waits for it to lose its `open` attribute.
- * Returns immediately if the dialog is already closed.
+ * Waits for the routed create/edit dialog and checks its position.
  *
- * @param {CalendarEventCreateEditDialog} element - The create/edit dialog.
+ * @returns {Promise<CalendarEventCreateEditDialog>} The open dialog.
  */
-async function closeDialog(element) {
-  if (!element.open) {
-    return;
-  }
-  element.close();
-  await BrowserTestUtils.waitForMutationCondition(
-    element,
-    {
-      attributes: true,
-      attributeFilter: ["open"],
-    },
-    () => !element.open,
-    { msg: "Waiting for the create/edit dialog to close" }
-  );
-}
-
-/**
- * Waits for a routed Create/Edit dialog to open and checks its position.
- *
- * @returns {Promise<CalendarEventCreateEditDialog>} The visible dialog after
- *   its positioning checks pass.
- */
-async function waitForRoutedEventDialogOpen() {
-  const dialogRoot = document.querySelector(".calendar-dialog-root");
-
+async function waitForRoutedCreateEditDialogOpen() {
   const dialog = await BrowserTestUtils.waitForMutationCondition(
-    dialogRoot,
+    document.querySelector(".calendar-dialog-root"),
     {
       attributes: true,
       attributeFilter: ["open"],
@@ -372,6 +347,28 @@ function assertDateTimeLayout(dialog, rows) {
 
     previousTop = top;
   }
+}
+
+/**
+ * Closes the dialog and waits for it to lose its `open` attribute.
+ * Returns immediately if the dialog is already closed.
+ *
+ * @param {CalendarEventCreateEditDialog} element - The create/edit dialog.
+ */
+async function closeDialog(element) {
+  if (!element.open) {
+    return;
+  }
+  element.close();
+  await BrowserTestUtils.waitForMutationCondition(
+    element,
+    {
+      attributes: true,
+      attributeFilter: ["open"],
+    },
+    () => !element.open,
+    { msg: "Waiting for the create/edit dialog to close" }
+  );
 }
 
 /**

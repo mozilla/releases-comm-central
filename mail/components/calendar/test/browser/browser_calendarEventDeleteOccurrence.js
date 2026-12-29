@@ -58,7 +58,7 @@ add_task(async function test_deleteOccurrenceKeepsSeries() {
     repeats: true,
   });
   const occurrence = event.recurrenceInfo.getNextOccurrence(event.startDate);
-  const dialogOpen = waitForRoutedEventDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(occurrence, false);
   const dialog = await dialogOpen;
   const menuButton = dialog.querySelector(
@@ -144,7 +144,7 @@ add_task(async function test_deleteSeriesFromOccurrence() {
     repeats: true,
   });
   const occurrence = event.recurrenceInfo.getNextOccurrence(event.startDate);
-  const dialogOpen = waitForRoutedEventDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(occurrence, false);
   const dialog = await dialogOpen;
   const menuButton = dialog.querySelector(

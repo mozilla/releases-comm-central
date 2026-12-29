@@ -53,7 +53,7 @@ add_task(async function test_deleteEventAsksFirst() {
   });
 
   const event = await createEvent({ calendar, name: "Create/Edit Delete" });
-  const dialogOpen = waitForRoutedEventDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(event, false);
   const dialog = await dialogOpen;
   const menuButton = dialog.querySelector(
@@ -141,7 +141,7 @@ add_task(async function test_deleteEventFailureKeepsDraft() {
   });
 
   const event = await createEvent({ calendar, name: "Create/Edit Delete" });
-  const dialogOpen = waitForRoutedEventDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(event, false);
   const dialog = await dialogOpen;
   const menuButton = dialog.querySelector(
@@ -246,7 +246,7 @@ add_task(async function test_deleteEventNoPromptByPref() {
   });
 
   const event = await createEvent({ calendar, name: "Create/Edit Delete" });
-  const dialogOpen = waitForRoutedEventDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(event, false);
   const dialog = await dialogOpen;
   const menuButton = dialog.querySelector(

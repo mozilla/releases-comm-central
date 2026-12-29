@@ -29,10 +29,45 @@ const PRESETS = {
 /**
  * The parts of an iCalendar repeat rule, stored as text in the event draft.
  * Keys include FREQ (frequency), INTERVAL, BYDAY (weekdays), COUNT and UNTIL.
- * A newly selected end date uses the key endDate and the form YYYY-MM-DD.
+ * The key endDate stores the last day as YYYY-MM-DD. A saved rule can retain
+ * both values. Keep UNTIL exactly while its form matches the event start.
  *
  * @typedef {Record<string, string>} CalendarEventRepeatRule
  */
+
+/**
+ * Checks whether the cutoff has the date or time form required by the start.
+ *
+ * @param {calIDateTime} cutoff - The saved cutoff.
+ * @param {calIDateTime} start - The event start.
+ * @returns {boolean} True if both are dates or both times have the same
+ *   floating status.
+ */
+function hasMatchingCutoffFormat(cutoff, start) {
+  return (
+    cutoff.isDate == start.isDate &&
+    (cutoff.isDate || cutoff.timezone.isFloating == start.timezone.isFloating)
+  );
+}
+
+/**
+ * Checks whether to calculate the cutoff from the stored last day.
+ * A saved cutoff keeps its exact time if its form matches the start.
+ *
+ * @param {CalendarEventRepeatRule} rule - The current rule.
+ * @param {calIDateTime} start - The event start.
+ * @returns {boolean} True if the last day determines the cutoff.
+ */
+function shouldUseRepeatEndDate(rule, start) {
+  if (!rule.endDate) {
+    return false;
+  }
+
+  return (
+    !rule.UNTIL ||
+    !hasMatchingCutoffFormat(cal.createDateTime(rule.UNTIL), start)
+  );
+}
 
 /**
  * Copies the first positive repeat rule from a series. An event that repeats
@@ -50,20 +85,41 @@ export function readRepeatRule(recurrence) {
     return null;
   }
 
-  return Object.fromEntries(
+  const parts = Object.fromEntries(
     rule.icalString
       .trim()
       .slice("RRULE:".length)
       .split(";")
       .map(part => part.split("="))
   );
+
+  const originalStart = recurrence.item?.recurrenceStartDate;
+  const cutoff = rule.untilDate;
+
+  if (
+    !parts.UNTIL ||
+    !originalStart ||
+    !cutoff ||
+    !hasMatchingCutoffFormat(cutoff, originalStart)
+  ) {
+    return parts;
+  }
+
+  // Save keeps the original last day when the cutoff changes form.
+  const localCutoff = cutoff.getInTimezone(originalStart.timezone);
+  const day = localCutoff.icalString.slice(0, 8);
+
+  parts.endDate = `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`;
+
+  return parts;
 }
 
 /**
  * Writes a repeat rule to the mutable event copy used by Save.
  * Replaces only the first positive rule. Keeps any added or excluded dates
- * and any edited occurrences. Uses the event start's time zone for a newly
- * selected end date. Skips single occurrences and events without a rule.
+ * and any edited occurrences. Uses the event start's time zone when writing
+ * a cutoff from the last day. Skips single occurrences and events without a
+ * rule.
  *
  * @param {calIEvent} event - The event copy that Save will write.
  * @param {?CalendarEventRepeatRule} parts - The rule to write, if there is one.
@@ -75,7 +131,7 @@ export function applyRepeatRule(event, parts) {
 
   const { endDate, ...ruleParts } = parts;
 
-  if (endDate) {
+  if (shouldUseRepeatEndDate(parts, event.startDate)) {
     ruleParts.UNTIL = repeatUntilDate(
       endDate.replaceAll("-", ""),
       event.startDate
@@ -141,7 +197,7 @@ export function isRepeatEndBeforeStart(rule, start, original) {
     return false;
   }
 
-  if (rule.endDate) {
+  if (rule.endDate && !rule.UNTIL) {
     return rule.endDate.replaceAll("-", "") < start.icalString.slice(0, 8);
   }
 
@@ -191,6 +247,27 @@ export function isRepeatEndBeforeStart(rule, start, original) {
   }
 
   return cutoff.nativeTime < Number(start.nativeTime);
+}
+
+/**
+ * Returns the last day the rule will include with the event's current start.
+ *
+ * @param {CalendarEventRepeatRule} rule - The current rule.
+ * @param {calIDateTime} start - The event start.
+ * @returns {?calIDateTime} The cutoff day, or null if there is none.
+ */
+export function getRepeatEndDate(rule, start) {
+  if (shouldUseRepeatEndDate(rule, start)) {
+    return cal.createDateTime(rule.endDate.replaceAll("-", ""));
+  }
+
+  if (!rule.UNTIL) {
+    return null;
+  }
+
+  const cutoff = cal.createDateTime(rule.UNTIL);
+
+  return cutoff.isDate ? cutoff : cutoff.getInTimezone(start.timezone);
 }
 
 /**

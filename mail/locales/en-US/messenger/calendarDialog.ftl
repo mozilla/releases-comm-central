@@ -404,6 +404,18 @@ calendar-event-repeat-third = 3rd
 calendar-event-repeat-fourth = 4th
 calendar-event-repeat-fifth = 5th
 calendar-event-repeat-last = Last
+
+# The repeat-ending choices and occurrence count label stand on their own.
+calendar-event-repeat-ending =
+    .aria-label = Repeat ending
+calendar-event-repeat-never = No limit
+calendar-event-repeat-ends-on = End date
+calendar-event-repeat-ends-after = Occurrence limit
+calendar-event-repeat-end-date =
+    .aria-label = Last date to repeat
+calendar-event-repeat-end-count =
+    .aria-label = Number of occurrences
+calendar-event-repeat-occurrences = Number of occurrences
 calendar-event-repeat-invalid-end = The repeat schedule ends before the event starts.
 
 calendar-event-repeat-summary-daily = Every day

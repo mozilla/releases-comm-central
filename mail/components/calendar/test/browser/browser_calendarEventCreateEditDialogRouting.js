@@ -2,7 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/* globals createCalendar, createEvent, createEventWithDialog, createTodoWithDialog, modifyEventWithDialog, selectEventState, CalendarTestUtils */
+/* globals createCalendar, createEvent, createEventWithDialog,
+ * createTodoWithDialog, modifyEventWithDialog, selectEventState, CalendarTestUtils,
+ * waitForRoutedCreateEditDialogOpen, assertDateTimeLayout */
 
 "use strict";
 
@@ -15,7 +17,6 @@ const { CalTodo } = ChromeUtils.importESModule(
 
 const CREATE_EDIT_DIALOG_PREF = "calendar.event.createEditDialog.enabled";
 const DELETE_PROMPT = "chrome://messenger/content/calendarPrompt.xhtml";
-const waitForCreateEditDialogOpen = waitForRoutedEventDialogOpen;
 const tabmail = document.getElementById("tabmail");
 let calendar;
 let calendarEvent;
@@ -23,6 +24,15 @@ let recurringEvent;
 let calendarTask;
 
 add_setup(async function () {
+  // Use a fixed regional format for assertions on displayed times.
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      ["intl.locale.requested", "en-US"],
+      ["intl.regional_prefs.use_os_locales", false],
+      ["intl.date_time.pattern_override.time_short", "HH:mm"],
+    ],
+  });
+
   await CalendarTestUtils.openCalendarTab(window);
 
   calendar = createCalendar();
@@ -42,7 +52,7 @@ add_setup(async function () {
   const axeWatcher = await startAxeMutationObserverInWindow(window, {
     autoFinish: false,
     container: document.querySelector(".calendar-dialog-root"),
-    message: "The routed create/edit dialog should pass accessibility checks",
+    message: "The routed create/edit dialog stayed axe-clean",
   });
 
   registerCleanupFunction(async () => {
@@ -51,7 +61,7 @@ add_setup(async function () {
     const dialog = getCreateEditDialog();
 
     if (dialog?.open) {
-      await closeDialog(dialog);
+      await closeCreateEditDialog(dialog);
     }
 
     CalendarTestUtils.removeCalendar(calendar);
@@ -134,7 +144,7 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
   const startDate = cal.createDateTime("20261212T103000Z");
   const endDate = cal.createDateTime("20261212T113000Z");
 
-  let dialogOpen = waitForCreateEditDialogOpen();
+  let dialogOpen = waitForRoutedCreateEditDialogOpen();
   createEventWithDialog(calendar, startDate, endDate);
   let dialog = await dialogOpen;
 
@@ -147,7 +157,7 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
 
   await closeCreateEditDialog(dialog);
 
-  dialogOpen = waitForCreateEditDialogOpen();
+  dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(calendarEvent, false);
   dialog = await dialogOpen;
 
@@ -164,7 +174,7 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
   );
   Assert.ok(occurrence, "The recurring event has an occurrence");
 
-  dialogOpen = waitForCreateEditDialogOpen();
+  dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(occurrence, false);
   dialog = await dialogOpen;
 
@@ -186,405 +196,6 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
   );
 
   await closeCreateEditDialog(dialog);
-});
-
-add_task(async function test_repeatSubview() {
-  await SpecialPowers.pushPrefEnv({
-    set: [
-      [CREATE_EDIT_DIALOG_PREF, true],
-      ["calendar.item.editInTab", false],
-    ],
-  });
-
-  const dialogOpen = waitForCreateEditDialogOpen();
-  createEventWithDialog(calendar, cal.createDateTime("20261212T103500Z"));
-  const dialog = await dialogOpen;
-  const options = dialog.querySelector(".date-time-options-button");
-  const menu = dialog.querySelector(".calendar-event-date-time-options");
-  const repeatAction = menu.querySelector(".calendar-event-repeat-action");
-  const repeatRow = dialog.querySelector(".calendar-event-repeat-row");
-  const subview = dialog.querySelector("#calendarEventRepeatSubview");
-
-  Assert.ok(
-    BrowserTestUtils.isHidden(repeatRow),
-    "A new event should start without a Repeat row"
-  );
-
-  EventUtils.synthesizeMouseAtCenter(options, {}, window);
-  await BrowserTestUtils.waitForPopupEvent(menu, "shown");
-
-  Assert.lessOrEqual(
-    menu.getBoundingClientRect().right,
-    dialog.getBoundingClientRect().right,
-    "The Repeat options menu should fit inside the dialog"
-  );
-  Assert.equal(
-    menu.scrollWidth,
-    menu.clientWidth,
-    "The Repeat options menu should fit its items without horizontal scrolling"
-  );
-
-  await BrowserTestUtils.activateMenuItem(repeatAction);
-
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.FREQ,
-    "WEEKLY",
-    "Adding recurrence should start with a weekly rule"
-  );
-
-  const repeatButton = repeatRow.shadowRoot.querySelector("button");
-  repeatButton.click();
-
-  Assert.ok(
-    BrowserTestUtils.isVisible(subview),
-    "The Repeat subview should open"
-  );
-  Assert.equal(
-    document.activeElement.id,
-    "calendarEventRepeatHeading",
-    "The Repeat heading should receive focus on entry"
-  );
-
-  Assert.ok(
-    !dialog.querySelector(
-      ".calendar-event-create-edit-dialog-header .back-button"
-    ),
-    "The Repeat header should have no Back button"
-  );
-
-  const preset = subview.querySelector(".calendar-event-repeat-preset");
-  Assert.equal(
-    preset.value,
-    "weekly",
-    "The subview should show the weekly preset"
-  );
-  Assert.ok(
-    BrowserTestUtils.isHidden(
-      subview.querySelector(".calendar-event-repeat-custom-fields")
-    ),
-    "A preset should hide the custom fields"
-  );
-
-  preset.value = "quarterly";
-  preset.dispatchEvent(new Event("change", { bubbles: true }));
-
-  Assert.deepEqual(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule,
-    { FREQ: "MONTHLY", INTERVAL: "3" },
-    "Quarterly should repeat once every three months"
-  );
-
-  const quarterlySummaryId = "calendar-event-repeat-summary-quarterly";
-  const repeatSummary = subview.querySelector(".calendar-event-repeat-summary");
-  const repeatRowLabel = repeatRow.querySelector('[slot="label"]');
-
-  Assert.equal(
-    document.l10n.getAttributes(repeatSummary).id,
-    quarterlySummaryId,
-    "The Repeat subview should use the Quarterly summary message"
-  );
-  Assert.equal(
-    document.l10n.getAttributes(repeatRowLabel).id,
-    quarterlySummaryId,
-    "The Repeat row should use the Quarterly summary message"
-  );
-
-  const backButton = subview.shadowRoot.querySelector(".back-button");
-
-  Assert.ok(
-    BrowserTestUtils.isVisible(backButton),
-    "The Repeat subview should show Back in the footer"
-  );
-
-  EventUtils.synthesizeMouseAtCenter(backButton, {}, window);
-
-  Assert.ok(
-    BrowserTestUtils.isHidden(subview),
-    "Back should hide the Repeat subview"
-  );
-  Assert.equal(
-    repeatRow.shadowRoot.activeElement,
-    repeatButton,
-    "Back should return focus to the Repeat row"
-  );
-
-  repeatButton.click();
-  const reopenedPreset = subview.querySelector(".calendar-event-repeat-preset");
-
-  Assert.strictEqual(
-    reopenedPreset,
-    preset,
-    "Reopening Repeat after Back should reuse the same preset control"
-  );
-  Assert.equal(
-    reopenedPreset.value,
-    "quarterly",
-    "Reopening Repeat should show the selected Quarterly preset"
-  );
-
-  EventUtils.synthesizeMouseAtCenter(backButton, {}, window);
-
-  EventUtils.synthesizeMouseAtCenter(options, {}, window);
-  await BrowserTestUtils.waitForPopupEvent(menu, "shown");
-
-  await BrowserTestUtils.activateMenuItem(repeatAction);
-
-  Assert.ok(
-    BrowserTestUtils.isHidden(repeatRow),
-    "Removing Repeat should hide its row"
-  );
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.INTERVAL,
-    "3",
-    "Removing Repeat should retain the rule in the draft"
-  );
-
-  await closeCreateEditDialog(dialog);
-});
-
-add_task(async function test_repeatEndsBeforeMovedStart() {
-  await SpecialPowers.pushPrefEnv({
-    set: [
-      [CREATE_EDIT_DIALOG_PREF, true],
-      ["calendar.item.editInTab", false],
-    ],
-  });
-
-  const event = new CalEvent();
-  event.title = "Series with an end date";
-  event.startDate = cal.createDateTime("20261212T103500Z");
-  event.endDate = cal.createDateTime("20261212T110500Z");
-  event.recurrenceInfo = new CalRecurrenceInfo(event);
-  event.recurrenceInfo.appendRecurrenceItem(
-    cal.createRecurrenceRule("RRULE:FREQ=DAILY;UNTIL=20261213T235959Z")
-  );
-
-  const saved = await calendar.addItem(event);
-  const dialogOpen = waitForCreateEditDialogOpen();
-  modifyEventWithDialog(saved, false);
-  const dialog = await dialogOpen;
-  const startDate = dialog.querySelector(".event-start-date");
-
-  startDate.value = "2026-12-14";
-  startDate.dispatchEvent(new Event("input", { bubbles: true }));
-
-  Assert.ok(
-    BrowserTestUtils.isVisible(
-      dialog.querySelector(".calendar-event-repeat-error")
-    ),
-    "The dialog should show an error when the repeat cutoff precedes the new start"
-  );
-  Assert.ok(
-    dialog.querySelector(".calendar-event-save").disabled,
-    "Save should be disabled while Repeat ends before the event starts"
-  );
-
-  const result = await dialog.save();
-  Assert.equal(
-    result.status,
-    "invalid",
-    "Save should reject a start moved past the end of a series"
-  );
-
-  await closeCreateEditDialog(dialog);
-});
-
-add_task(async function test_repeatPatternVariants() {
-  await SpecialPowers.pushPrefEnv({
-    set: [
-      [CREATE_EDIT_DIALOG_PREF, true],
-      ["calendar.item.editInTab", false],
-      ["calendar.week.start", 1],
-    ],
-  });
-
-  const dialogOpen = waitForCreateEditDialogOpen();
-  createEventWithDialog(calendar, cal.createDateTime("20261127T103500Z"));
-  const dialog = await dialogOpen;
-  const menu = dialog.querySelector(".calendar-event-date-time-options");
-  EventUtils.synthesizeMouseAtCenter(
-    dialog.querySelector(".date-time-options-button"),
-    {},
-    window
-  );
-  await BrowserTestUtils.waitForPopupEvent(menu, "shown");
-
-  menu.activateItem(menu.querySelector(".calendar-event-repeat-action"));
-  await BrowserTestUtils.waitForPopupEvent(menu, "hidden");
-
-  const repeatRow = dialog.querySelector(".calendar-event-repeat-row");
-  repeatRow.shadowRoot.querySelector("button").click();
-  const subview = dialog.querySelector("#calendarEventRepeatSubview");
-
-  /**
-   * Changes a visible control in Repeat.
-   *
-   * @param {string} selector - The selector for the control.
-   * @param {string} value - The new control value.
-   */
-  function change(selector, value) {
-    const field = subview.querySelector(selector);
-    Assert.ok(
-      BrowserTestUtils.isVisible(field),
-      `${selector} should be visible`
-    );
-
-    field.value = value;
-    field.dispatchEvent(new Event("change", { bubbles: true }));
-  }
-
-  change(".calendar-event-repeat-preset", "custom");
-  change(".repeat-frequency", "DAILY");
-  change(".repeat-interval", "2");
-  change(".repeat-frequency", "WEEKLY");
-  const monday = subview.querySelector('.repeat-weekdays button[value="MO"]');
-
-  Assert.ok(
-    BrowserTestUtils.isVisible(monday),
-    "The weekday buttons should be visible for a weekly rule"
-  );
-  monday.focus();
-  EventUtils.synthesizeKey(" ", {}, window);
-  Assert.equal(monday.ariaPressed, "true", "Space should select Monday");
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYDAY,
-    "MO,FR",
-    "The weekly rule should keep both selected days"
-  );
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.WKST,
-    "MO",
-    "The weekly rule should use the preferred first day of the week"
-  );
-
-  change(".repeat-frequency", "MONTHLY");
-
-  Assert.ok(
-    BrowserTestUtils.isHidden(monday),
-    "The weekday buttons should be hidden for a monthly rule"
-  );
-
-  change(".repeat-day", "2");
-  change(".repeat-day-direction", "-1");
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYMONTHDAY,
-    "-2",
-    "The monthly rule should count the selected day from the end"
-  );
-
-  change(".repeat-frequency", "YEARLY");
-
-  Assert.ok(
-    BrowserTestUtils.isHidden(monday),
-    "The weekday buttons should be hidden for a yearly rule"
-  );
-
-  change(".repeat-pattern", "year-day");
-  change(".repeat-day", "366");
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYYEARDAY,
-    "366",
-    "The yearly day rule should accept the last day of a leap year"
-  );
-
-  change(".repeat-pattern", "year-month-day");
-  change(".repeat-month", "2");
-  change(".repeat-day", "29");
-
-  const back = subview.shadowRoot.querySelector(".back-button");
-  const day = subview.querySelector(".repeat-day");
-
-  day.value = "30";
-  back.click();
-  Assert.ok(
-    BrowserTestUtils.isVisible(subview),
-    "Footer Back should keep Repeat open when the selected day is invalid"
-  );
-
-  change(".repeat-day", "29");
-  back.click();
-  Assert.ok(
-    BrowserTestUtils.isHidden(subview),
-    "Footer Back should close Repeat"
-  );
-  Assert.equal(
-    repeatRow.shadowRoot.activeElement,
-    repeatRow.shadowRoot.querySelector("button"),
-    "Footer Back should return focus to the Repeat row"
-  );
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYMONTHDAY,
-    "29",
-    "The yearly month and day rule should preserve February 29"
-  );
-
-  await closeCreateEditDialog(dialog);
-});
-
-add_task(async function test_importedRepeatPatternCanClose() {
-  await SpecialPowers.pushPrefEnv({
-    set: [
-      [CREATE_EDIT_DIALOG_PREF, true],
-      ["calendar.item.editInTab", false],
-    ],
-  });
-
-  const importedRules = [
-    "RRULE:FREQ=YEARLY;BYDAY=-2MO;UNTIL=20261126T235959Z",
-    "RRULE:FREQ=YEARLY;BYWEEKNO=48;BYDAY=FR;COUNT=1",
-  ];
-
-  for (const ruleText of importedRules) {
-    const event = new CalEvent();
-    event.title = "Imported repeat pattern";
-    event.startDate = cal.createDateTime("20261127T103500Z");
-    event.endDate = cal.createDateTime("20261127T110500Z");
-    event.recurrenceInfo = new CalRecurrenceInfo(event);
-    const rule = cal.createRecurrenceRule(ruleText);
-    event.recurrenceInfo.appendRecurrenceItem(rule);
-
-    const saved = await calendar.addItem(event);
-    const dialogOpen = waitForCreateEditDialogOpen();
-    modifyEventWithDialog(saved, false);
-    const dialog = await dialogOpen;
-    dialog
-      .querySelector(".calendar-event-repeat-row")
-      .shadowRoot.querySelector("button")
-      .click();
-    const subview = dialog.querySelector("#calendarEventRepeatSubview");
-    Assert.ok(
-      BrowserTestUtils.isHidden(
-        subview.querySelector(".calendar-event-repeat-custom-fields")
-      ),
-      `The pattern controls should be hidden for ${ruleText}`
-    );
-
-    subview.shadowRoot.querySelector(".back-button").click();
-
-    Assert.ok(
-      BrowserTestUtils.isHidden(subview),
-      `Back should close Repeat for ${ruleText}`
-    );
-
-    const titleInput = dialog.querySelector(".event-title-input");
-    titleInput.value = "Edited imported event";
-    titleInput.dispatchEvent(new Event("input", { bubbles: true }));
-
-    const result = await dialog.save();
-    Assert.equal(
-      result.status,
-      "success",
-      `Saving a title edit should succeed for ${ruleText}`
-    );
-    await closeCreateEditDialog(dialog);
-
-    const stored = await calendar.getItem(saved.id);
-    Assert.equal(
-      stored.recurrenceInfo.getRecurrenceItems()[0].icalString,
-      rule.icalString,
-      `Saving a title edit should preserve ${ruleText}`
-    );
-  }
 });
 
 add_task(async function test_newEventControlsRouteToDialog() {
@@ -610,7 +221,7 @@ add_task(async function test_newEventControlsRouteToDialog() {
   for (const [id, source] of controls) {
     const control = document.getElementById(id);
     Assert.ok(control, `${source} control exists`);
-    const dialogOpen = waitForCreateEditDialogOpen();
+    const dialogOpen = waitForRoutedCreateEditDialogOpen();
     control.doCommand();
     const dialog = await dialogOpen;
     assertNewEventRoute(dialog, source);
@@ -619,7 +230,7 @@ add_task(async function test_newEventControlsRouteToDialog() {
 
   const primaryButton = document.getElementById("sidePanelNewEvent");
   Assert.ok(primaryButton, "Calendar primary New Event button exists");
-  const dialogOpen = waitForCreateEditDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   primaryButton.click();
   const dialog = await dialogOpen;
   assertNewEventRoute(dialog, "Calendar primary New Event button");
@@ -650,7 +261,7 @@ add_task(async function test_templateEventRouteHasNoIdentity() {
   });
 
   const templateEvent = calendarEvent.clone();
-  const dialogOpen = waitForCreateEditDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   createEventWithDialog(null, null, null, null, templateEvent);
   const dialog = await dialogOpen;
   assertNewEventRoute(dialog, "Create Event from a template");
@@ -672,7 +283,7 @@ add_task(async function test_viewCreateAndEditRoutes() {
 
   const hourBox = CalendarTestUtils.dayView.getHourBoxAt(window, 9);
   hourBox.scrollIntoView({ block: "center" });
-  let dialogOpen = waitForCreateEditDialogOpen();
+  let dialogOpen = waitForRoutedCreateEditDialogOpen();
   EventUtils.synthesizeMouseAtCenter(hourBox, { clickCount: 2 }, window);
   let dialog = await dialogOpen;
   assertNewEventRoute(dialog, "Double-click on an empty time slot");
@@ -686,7 +297,7 @@ add_task(async function test_viewCreateAndEditRoutes() {
     "Waiting for the event to edit"
   );
   eventBox.scrollIntoView({ block: "center" });
-  dialogOpen = waitForCreateEditDialogOpen();
+  dialogOpen = waitForRoutedCreateEditDialogOpen();
   EventUtils.synthesizeMouseAtCenter(eventBox, { clickCount: 2 }, window);
   dialog = await dialogOpen;
   assertEditEventRoute(dialog, calendarEvent, "Double-click on an event");
@@ -727,7 +338,7 @@ add_task(async function test_editEventCommandsRouteToDialog() {
   await menuShown;
   Assert.ok(!contextEdit.disabled, "The context menu Edit item is enabled");
   const menuHidden = BrowserTestUtils.waitForEvent(contextMenu, "popuphidden");
-  let dialogOpen = waitForCreateEditDialogOpen();
+  let dialogOpen = waitForRoutedCreateEditDialogOpen();
   EventUtils.synthesizeMouseAtCenter(contextEdit, {}, window);
   await menuHidden;
   let dialog = await dialogOpen;
@@ -741,7 +352,7 @@ add_task(async function test_editEventCommandsRouteToDialog() {
     "calendar_modify_focused_item_command",
     "Edit Event toolbar button uses the focused item command"
   );
-  dialogOpen = waitForCreateEditDialogOpen();
+  dialogOpen = waitForRoutedCreateEditDialogOpen();
   document.getElementById("calendar_modify_focused_item_command").doCommand();
   dialog = await dialogOpen;
   assertEditEventRoute(dialog, calendarEvent, "Edit Event toolbar command");
@@ -824,7 +435,7 @@ add_task(async function test_deleteEventNoLongerAvailable() {
   });
 
   const event = await createEvent({ calendar, name: "Create/Edit Delete" });
-  const dialogOpen = waitForCreateEditDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(event, false);
   const dialog = await dialogOpen;
   const menuButton = dialog.querySelector(
@@ -895,7 +506,7 @@ add_task(async function test_deleteBlocksRouteChange() {
   });
 
   const event = await createEvent({ calendar, name: "Create/Edit Delete" });
-  const dialogOpen = waitForCreateEditDialogOpen();
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
   modifyEventWithDialog(event, false);
   const dialog = await dialogOpen;
   const menuButton = dialog.querySelector(

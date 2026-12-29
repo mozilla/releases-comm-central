@@ -7,6 +7,7 @@ import {
   canEditRepeatRule,
   createDefaultWeeklyRule,
   createPresetRule,
+  getRepeatEndDate,
   getRepeatPattern,
   getRepeatPreset,
   getRepeatSummaryL10nId,
@@ -25,6 +26,18 @@ import { updateSection } from "./state/calendarEventDraftSlice.mjs";
  */
 function maxMonthDay(month) {
   return new Date(Date.UTC(2000, month, 0)).getUTCDate();
+}
+
+/**
+ * Formats a Calendar day for use in a native date field.
+ *
+ * @param {calIDateTime} date - The date in the event's time zone.
+ * @returns {string} The day as YYYY-MM-DD.
+ */
+function dateFieldValue(date) {
+  const day = date.icalString.slice(0, 8);
+
+  return `${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}`;
 }
 
 /**
@@ -112,8 +125,10 @@ class CalendarEventRepeatSubview extends calendarEventSessionRow(
     const customFields = this.querySelector(
       ".calendar-event-repeat-custom-fields"
     );
+    const ending = this.querySelector(".repeat-ending");
 
     customFields.hidden = !state.enabled || !isCustom || !canEditPattern;
+    ending.hidden = !state.enabled || !state.rule || !canEditPattern;
 
     if (!state.enabled || !state.start) {
       return;
@@ -126,6 +141,10 @@ class CalendarEventRepeatSubview extends calendarEventSessionRow(
       this.querySelector(".calendar-event-repeat-summary"),
       getRepeatSummaryL10nId(preset)
     );
+
+    if (!ending.hidden) {
+      this.#renderEnding(rule, start);
+    }
 
     if (!customFields.hidden) {
       this.#renderCustom(rule, start, disabled);
@@ -251,6 +270,38 @@ class CalendarEventRepeatSubview extends calendarEventSessionRow(
       group.append(button);
       select.add(new Option(weekdayName, button.value));
     }
+  }
+
+  /**
+   * Shows the rule's end condition and any date or occurrence count it needs.
+   *
+   * @param {CalendarEventRepeatRule} rule - The displayed rule.
+   * @param {calIDateTime} start - The earliest date the rule can end.
+   */
+  #renderEnding(rule, start) {
+    const endKind = this.querySelector(".repeat-end-kind");
+    const endDate = this.querySelector(".repeat-end-date");
+    const count = this.querySelector(".repeat-end-count");
+    const until = getRepeatEndDate(rule, start);
+
+    if (until) {
+      endKind.value = "date";
+    } else {
+      endKind.value = rule.COUNT ? "count" : "never";
+    }
+    endDate.hidden = !until;
+    const startDay = dateFieldValue(start);
+    endDate.value = until ? dateFieldValue(until) : startDay;
+    // A saved cutoff can predate the start. Keep it visible while Save checks
+    // whether the user changed the dates.
+    endDate.min =
+      rule.UNTIL && endDate.value < startDay ? endDate.value : startDay;
+    count.hidden = !rule.COUNT;
+    count.value = rule.COUNT ?? "1";
+    // Let the user leave or choose a new ending for an imported count that
+    // exceeds the recurrence engine's supported range.
+    count.disabled ||= Number(count.value) > Number(count.max);
+    this.querySelector(".repeat-count-label").hidden = count.hidden;
   }
 
   /**
@@ -415,6 +466,21 @@ class CalendarEventRepeatSubview extends calendarEventSessionRow(
           Math.min(rule.BYMONTHDAY ?? start.day, maxMonthDay(Number(value)))
         );
       }
+    } else if (field.matches(".repeat-end-kind")) {
+      delete rule.COUNT;
+      delete rule.UNTIL;
+      delete rule.endDate;
+
+      if (value == "date") {
+        rule.endDate = dateFieldValue(start);
+      } else if (value == "count") {
+        rule.COUNT = "1";
+      }
+    } else if (field.matches(".repeat-end-date")) {
+      delete rule.UNTIL;
+      rule.endDate = value;
+    } else if (field.matches(".repeat-end-count")) {
+      rule.COUNT = value;
     }
 
     return rule;
