@@ -69,13 +69,20 @@ export class CalendarDialogSubview extends HTMLElement {
 
   handleEvent(event) {
     if (event.type == "click") {
-      this.dispatchEvent(
-        new CustomEvent("calendar-dialog-close-subview", {
-          bubbles: true,
-          composed: true,
-        })
-      );
+      this.requestClose();
     }
+  }
+
+  /**
+   * Asks the parent dialog to return to its default view.
+   */
+  requestClose() {
+    this.dispatchEvent(
+      new CustomEvent("calendar-dialog-close-subview", {
+        bubbles: true,
+        composed: true,
+      })
+    );
   }
 }
 customElements.define("calendar-dialog-subview", CalendarDialogSubview);

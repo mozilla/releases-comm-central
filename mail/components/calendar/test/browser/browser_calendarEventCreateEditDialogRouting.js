@@ -258,6 +258,12 @@ add_task(async function test_repeatSubview() {
     "weekly",
     "The subview should show the weekly preset"
   );
+  Assert.ok(
+    BrowserTestUtils.isHidden(
+      subview.querySelector(".calendar-event-repeat-custom-fields")
+    ),
+    "A preset should hide the custom fields"
+  );
 
   preset.value = "quarterly";
   preset.dispatchEvent(new Event("change", { bubbles: true }));
@@ -381,6 +387,204 @@ add_task(async function test_repeatEndsBeforeMovedStart() {
   );
 
   await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_repeatPatternVariants() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+      ["calendar.week.start", 1],
+    ],
+  });
+
+  const dialogOpen = waitForCreateEditDialogOpen();
+  createEventWithDialog(calendar, cal.createDateTime("20261127T103500Z"));
+  const dialog = await dialogOpen;
+  const menu = dialog.querySelector(".calendar-event-date-time-options");
+  EventUtils.synthesizeMouseAtCenter(
+    dialog.querySelector(".date-time-options-button"),
+    {},
+    window
+  );
+  await BrowserTestUtils.waitForPopupEvent(menu, "shown");
+
+  menu.activateItem(menu.querySelector(".calendar-event-repeat-action"));
+  await BrowserTestUtils.waitForPopupEvent(menu, "hidden");
+
+  const repeatRow = dialog.querySelector(".calendar-event-repeat-row");
+  repeatRow.shadowRoot.querySelector("button").click();
+  const subview = dialog.querySelector("#calendarEventRepeatSubview");
+
+  /**
+   * Changes a visible control in Repeat.
+   *
+   * @param {string} selector - The selector for the control.
+   * @param {string} value - The new control value.
+   */
+  function change(selector, value) {
+    const field = subview.querySelector(selector);
+    Assert.ok(
+      BrowserTestUtils.isVisible(field),
+      `${selector} should be visible`
+    );
+
+    field.value = value;
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  change(".calendar-event-repeat-preset", "custom");
+  change(".repeat-frequency", "DAILY");
+  change(".repeat-interval", "2");
+  change(".repeat-frequency", "WEEKLY");
+  const monday = subview.querySelector('.repeat-weekdays button[value="MO"]');
+
+  Assert.ok(
+    BrowserTestUtils.isVisible(monday),
+    "The weekday buttons should be visible for a weekly rule"
+  );
+  monday.focus();
+  EventUtils.synthesizeKey(" ", {}, window);
+  Assert.equal(monday.ariaPressed, "true", "Space should select Monday");
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYDAY,
+    "MO,FR",
+    "The weekly rule should keep both selected days"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.WKST,
+    "MO",
+    "The weekly rule should use the preferred first day of the week"
+  );
+
+  change(".repeat-frequency", "MONTHLY");
+
+  Assert.ok(
+    BrowserTestUtils.isHidden(monday),
+    "The weekday buttons should be hidden for a monthly rule"
+  );
+
+  change(".repeat-day", "2");
+  change(".repeat-day-direction", "-1");
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYMONTHDAY,
+    "-2",
+    "The monthly rule should count the selected day from the end"
+  );
+
+  change(".repeat-frequency", "YEARLY");
+
+  Assert.ok(
+    BrowserTestUtils.isHidden(monday),
+    "The weekday buttons should be hidden for a yearly rule"
+  );
+
+  change(".repeat-pattern", "year-day");
+  change(".repeat-day", "366");
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYYEARDAY,
+    "366",
+    "The yearly day rule should accept the last day of a leap year"
+  );
+
+  change(".repeat-pattern", "year-month-day");
+  change(".repeat-month", "2");
+  change(".repeat-day", "29");
+
+  const back = subview.shadowRoot.querySelector(".back-button");
+  const day = subview.querySelector(".repeat-day");
+
+  day.value = "30";
+  back.click();
+  Assert.ok(
+    BrowserTestUtils.isVisible(subview),
+    "Footer Back should keep Repeat open when the selected day is invalid"
+  );
+
+  change(".repeat-day", "29");
+  back.click();
+  Assert.ok(
+    BrowserTestUtils.isHidden(subview),
+    "Footer Back should close Repeat"
+  );
+  Assert.equal(
+    repeatRow.shadowRoot.activeElement,
+    repeatRow.shadowRoot.querySelector("button"),
+    "Footer Back should return focus to the Repeat row"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").recurrenceRule.BYMONTHDAY,
+    "29",
+    "The yearly month and day rule should preserve February 29"
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_importedRepeatPatternCanClose() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const importedRules = [
+    "RRULE:FREQ=YEARLY;BYDAY=-2MO;UNTIL=20261126T235959Z",
+    "RRULE:FREQ=YEARLY;BYWEEKNO=48;BYDAY=FR;COUNT=1",
+  ];
+
+  for (const ruleText of importedRules) {
+    const event = new CalEvent();
+    event.title = "Imported repeat pattern";
+    event.startDate = cal.createDateTime("20261127T103500Z");
+    event.endDate = cal.createDateTime("20261127T110500Z");
+    event.recurrenceInfo = new CalRecurrenceInfo(event);
+    const rule = cal.createRecurrenceRule(ruleText);
+    event.recurrenceInfo.appendRecurrenceItem(rule);
+
+    const saved = await calendar.addItem(event);
+    const dialogOpen = waitForCreateEditDialogOpen();
+    modifyEventWithDialog(saved, false);
+    const dialog = await dialogOpen;
+    dialog
+      .querySelector(".calendar-event-repeat-row")
+      .shadowRoot.querySelector("button")
+      .click();
+    const subview = dialog.querySelector("#calendarEventRepeatSubview");
+    Assert.ok(
+      BrowserTestUtils.isHidden(
+        subview.querySelector(".calendar-event-repeat-custom-fields")
+      ),
+      `The pattern controls should be hidden for ${ruleText}`
+    );
+
+    subview.shadowRoot.querySelector(".back-button").click();
+
+    Assert.ok(
+      BrowserTestUtils.isHidden(subview),
+      `Back should close Repeat for ${ruleText}`
+    );
+
+    const titleInput = dialog.querySelector(".event-title-input");
+    titleInput.value = "Edited imported event";
+    titleInput.dispatchEvent(new Event("input", { bubbles: true }));
+
+    const result = await dialog.save();
+    Assert.equal(
+      result.status,
+      "success",
+      `Saving a title edit should succeed for ${ruleText}`
+    );
+    await closeCreateEditDialog(dialog);
+
+    const stored = await calendar.getItem(saved.id);
+    Assert.equal(
+      stored.recurrenceInfo.getRecurrenceItems()[0].icalString,
+      rule.icalString,
+      `Saving a title edit should preserve ${ruleText}`
+    );
+  }
 });
 
 add_task(async function test_newEventControlsRouteToDialog() {

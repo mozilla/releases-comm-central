@@ -194,6 +194,87 @@ export function isRepeatEndBeforeStart(rule, start, original) {
 }
 
 /**
+ * Returns the fields used to edit the rule's monthly or yearly pattern.
+ *
+ * @param {CalendarEventRepeatRule} rule - The current rule.
+ * @returns {?string} The pattern option, or null for a daily or weekly rule.
+ */
+export function getRepeatPattern(rule) {
+  if (rule.FREQ == "MONTHLY") {
+    return /^-?[1-5][A-Z]{2}$/.test(rule.BYDAY) ? "weekday" : "month-day";
+  }
+
+  if (rule.FREQ != "YEARLY") {
+    return null;
+  }
+
+  if (rule.BYYEARDAY) {
+    return "year-day";
+  }
+
+  if (/^-?[1-5][A-Z]{2}$/.test(rule.BYDAY)) {
+    return "year-weekday";
+  }
+
+  return "year-month-day";
+}
+
+/**
+ * Checks whether the Repeat editor can display all parts of a rule.
+ *
+ * @param {CalendarEventRepeatRule} rule - The current rule.
+ * @returns {boolean} Whether the custom controls can edit the rule.
+ */
+export function canEditRepeatRule(rule) {
+  if (
+    !["DAILY", "WEEKLY", "MONTHLY", "YEARLY"].includes(rule.FREQ) ||
+    Number(rule.INTERVAL) > 32767 ||
+    Object.keys(rule).some(
+      key =>
+        ![
+          "FREQ",
+          "INTERVAL",
+          "BYDAY",
+          "BYMONTH",
+          "BYMONTHDAY",
+          "BYYEARDAY",
+          "WKST",
+          "COUNT",
+          "UNTIL",
+          "endDate",
+        ].includes(key)
+    ) ||
+    [rule.BYMONTH, rule.BYMONTHDAY, rule.BYYEARDAY].some(
+      value => value && !/^-?\d+$/.test(value)
+    )
+  ) {
+    return false;
+  }
+
+  const ordinal = /^(?:-1|[1-5])(SU|MO|TU|WE|TH|FR|SA)$/.test(rule.BYDAY);
+  const weekdays =
+    !rule.BYDAY || rule.BYDAY.split(",").every(day => WEEKDAYS.includes(day));
+
+  if (rule.FREQ == "MONTHLY") {
+    return !rule.BYMONTH && (!rule.BYDAY || (ordinal && !rule.BYMONTHDAY));
+  }
+
+  if (rule.FREQ == "YEARLY") {
+    if (rule.BYYEARDAY) {
+      return !rule.BYDAY && !rule.BYMONTH && !rule.BYMONTHDAY;
+    }
+
+    if (rule.BYDAY) {
+      return ordinal && !rule.BYMONTHDAY;
+    }
+
+    return Number(rule.BYMONTHDAY ?? 1) > 0;
+  }
+
+  return weekdays && !rule.BYMONTH && !rule.BYMONTHDAY && !rule.BYYEARDAY;
+}
+
+/**
  * Returns the default rule for newly enabled Repeat. With no BYDAY, Calendar
  * repeats on the event's start day and uses its start time.
  *
