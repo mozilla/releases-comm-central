@@ -559,24 +559,69 @@ li[is="calendar-dialog-attachment"] {
   }
 }
 
+:host(calendar-event-repeat-subview) {
+  --repeat-row-gap: calc(var(--calendar-dialog-row-padding-inline) + var(--space-step));
+  /* stylelint-disable-next-line declaration-property-unit-allowed-list -- Keep the design minimum while scaling larger fonts. */
+  font-size: max(13px, 118%);
+
+  & .calendar-event-create-edit-dialog-body {
+    padding-block: var(--calendar-dialog-row-padding-inline);
+    padding-inline: calc(var(--calendar-dialog-row-padding-inline) - 1px);
+  }
+
+  & .calendar-event-create-edit-dialog-footer {
+    padding-block: var(--calendar-dialog-gap) var(--repeat-row-gap);
+    padding-inline: calc(var(--calendar-dialog-row-padding-inline) - 1px);
+
+    & .back-button {
+      --button-padding: calc(4 * var(--space-step));
+      min-inline-size: min(97px, 100%);
+      min-block-size: var(--button-min-height);
+      padding-block: var(--space-base);
+      padding-inline-end: calc(var(--calendar-dialog-row-padding-inline) + var(--space-step));
+    }
+  }
+}
+
 .calendar-event-repeat-content {
   display: grid;
-  gap: var(--calendar-dialog-row-padding-inline);
-  font-size: 1.18rem;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--repeat-row-gap);
 
-  & .select,
-  & p {
+  @media not (prefers-contrast) {
+    --button-background-color: var(--color-surface-lower);
+    --button-border-color: light-dark(var(--color-surface-deep-light), var(--color-surface-border-dark));
+    --repeat-input-color: var(--color-text-secondary);
+    color: var(--color-text-base);
+  }
+
+  & :where(.select, p) {
     margin: 0;
   }
 
   & .select {
+    --background-image-width: 16px;
+    --end-padding: 16px;
+    --start-padding: calc(3 * var(--space-step) - var(--button-border-size));
     box-sizing: border-box;
-    block-size: 32px;
+    field-sizing: content;
+    min-inline-size: min(var(--repeat-select-width, 135px), 100%);
+    max-inline-size: 100%;
+    min-block-size: var(--button-min-height);
+    padding-block: 0;
+    background-image: var(--icon-nav-down);
+  }
 
-    @media not (prefers-contrast) {
-      --button-background-color: var(--color-surface-lower);
-      --button-border-color: var(--color-surface-border);
-    }
+  & :is(.calendar-event-repeat-preset, .repeat-frequency, .repeat-day-direction) {
+    --repeat-select-width: 120px;
+  }
+  & .repeat-pattern {
+    --repeat-select-width: 283px;
+    justify-self: start;
+    margin-block: var(--space-step);
+  }
+  & .repeat-ordinal {
+    --repeat-select-width: 90px;
   }
 }
 
@@ -594,6 +639,83 @@ li[is="calendar-dialog-attachment"] {
     content: var(--icon-recurrence-sm);
     inline-size: var(--icon-size);
     block-size: var(--icon-size);
+  }
+}
+
+.calendar-event-repeat-fields {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--repeat-row-gap);
+}
+
+.calendar-event-repeat-custom-fields:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  flex-basis: 100%;
+  gap: var(--calendar-dialog-row-padding-inline);
+}
+
+.calendar-event-repeat-controls:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-base);
+
+  & label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  & input {
+    box-sizing: border-box;
+    min-block-size: var(--button-min-height);
+    margin: 0;
+    padding-block: 0;
+    padding-inline: var(--calendar-dialog-gap);
+    border: var(--button-border-size) solid var(--button-border-color);
+    border-radius: var(--input-text-border-radius);
+    background-color: var(--color-surface-base);
+    color: var(--repeat-input-color, inherit);
+    font: inherit;
+  }
+
+  & input[type="number"] {
+    appearance: textfield;
+    field-sizing: content;
+    min-inline-size: min(44px, 100%);
+    max-inline-size: 100%;
+    font-variant-numeric: tabular-nums;
+    text-align: start;
+  }
+}
+
+.repeat-weekdays {
+  box-sizing: border-box;
+  flex-wrap: wrap;
+  max-inline-size: 100%;
+  margin: 0;
+
+  & .button.check-button {
+    padding-inline: calc(4 * var(--space-step)) var(--space-base);
+    min-inline-size: 0;
+    min-block-size: calc(var(--button-min-height) + 2px);
+  }
+
+  @media not (prefers-contrast) {
+    --button-primary-background-color: var(--color-primary-default);
+    --button-primary-border-color: var(--color-text-muted);
+    --button-pressed-shadow: none;
+
+    & .check-button:not([aria-pressed="true"])::before {
+      background-color: var(--color-surface-deep);
+      border-color: var(--color-text-muted);
+    }
+
+    & .check-button[aria-pressed="true"]:not(:hover, :active) {
+      background-color: var(--button-background-color);
+    }
   }
 }
 

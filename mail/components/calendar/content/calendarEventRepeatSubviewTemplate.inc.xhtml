@@ -32,6 +32,112 @@
         <option value="yearly" data-l10n-id="calendar-event-repeat-yearly"></option>
         <option value="custom" data-l10n-id="calendar-event-repeat-custom" disabled="disabled"></option>
       </select>
+      <div class="calendar-event-repeat-custom-fields" hidden="hidden">
+        <div class="calendar-event-repeat-controls">
+          <label
+            for="calendarEventRepeatInterval"
+            data-l10n-id="calendar-event-repeat-interval-label"
+          ></label>
+          <input
+            id="calendarEventRepeatInterval"
+            class="repeat-interval"
+            type="number"
+            min="1"
+            max="32767"
+            required="required"
+          />
+          <label
+            for="calendarEventRepeatFrequency"
+            data-l10n-id="calendar-event-repeat-unit-label"
+          ></label>
+          <select
+            id="calendarEventRepeatFrequency"
+            class="select repeat-frequency"
+          >
+            <option
+              value="DAILY"
+              data-l10n-id="calendar-event-repeat-unit-day"
+            ></option>
+            <option
+              value="WEEKLY"
+              data-l10n-id="calendar-event-repeat-unit-week"
+            ></option>
+            <option
+              value="MONTHLY"
+              data-l10n-id="calendar-event-repeat-unit-month"
+            ></option>
+            <option
+              value="YEARLY"
+              data-l10n-id="calendar-event-repeat-unit-year"
+            ></option>
+          </select>
+        </div>
+        <select
+          class="select repeat-pattern"
+          data-l10n-id="calendar-event-repeat-pattern"
+          hidden="hidden"
+        >
+          <option value="month-day" data-frequency="MONTHLY" data-l10n-id="calendar-event-repeat-by-month-day"></option>
+          <option value="weekday" data-frequency="MONTHLY" data-l10n-id="calendar-event-repeat-by-weekday"></option>
+          <option value="year-day" data-frequency="YEARLY" data-l10n-id="calendar-event-repeat-by-year-day"></option>
+          <option value="year-month-day" data-frequency="YEARLY" data-l10n-id="calendar-event-repeat-by-year-month-day"></option>
+          <option value="year-weekday" data-frequency="YEARLY" data-l10n-id="calendar-event-repeat-by-weekday" hidden="hidden"></option>
+        </select>
+        <div class="calendar-event-repeat-controls repeat-week" hidden="hidden">
+          <div
+            class="button-group repeat-weekdays"
+            role="group"
+            data-l10n-id="calendar-event-repeat-weekday-group"
+          ></div>
+        </div>
+        <div class="calendar-event-repeat-controls repeat-position" hidden="hidden">
+          <label
+            for="calendarEventRepeatDay"
+            data-l10n-id="calendar-event-repeat-day"
+            hidden="hidden"
+          ></label>
+          <input
+            id="calendarEventRepeatDay"
+            class="repeat-day"
+            type="number"
+            min="1"
+            max="31"
+            required="required"
+            hidden="hidden"
+          />
+          <select
+            class="select repeat-day-direction"
+            data-l10n-id="calendar-event-repeat-day-direction"
+            hidden="hidden"
+          >
+            <option value="1" data-l10n-id="calendar-event-repeat-day-from-start"></option>
+            <option value="-1" data-l10n-id="calendar-event-repeat-day-from-end"></option>
+          </select>
+          <select class="select repeat-ordinal" data-l10n-id="calendar-event-repeat-ordinal">
+            <option value="1" data-l10n-id="calendar-event-repeat-first"></option>
+            <option value="2" data-l10n-id="calendar-event-repeat-second"></option>
+            <option value="3" data-l10n-id="calendar-event-repeat-third"></option>
+            <option value="4" data-l10n-id="calendar-event-repeat-fourth"></option>
+            <option value="5" data-l10n-id="calendar-event-repeat-fifth"></option>
+            <option value="-1" data-l10n-id="calendar-event-repeat-last"></option>
+          </select>
+          <select class="select repeat-weekday" data-l10n-id="calendar-event-repeat-weekday"></select>
+          <label
+            id="calendarEventRepeatMonthLabel"
+            class="repeat-day-of-month"
+            for="calendarEventRepeatMonth"
+            data-l10n-id="calendar-event-repeat-month-label"
+            hidden="hidden"
+          ></label>
+          <!-- A yearly weekday pattern can show the dropdown with the label hidden. -->
+          <select
+            id="calendarEventRepeatMonth"
+            class="select repeat-month"
+            aria-labelledby="calendarEventRepeatMonthLabel"
+            hidden="hidden"
+          ></select>
+        </div>
+      </div>
     </div>
     <p class="calendar-event-repeat-summary"></p>
   </div>

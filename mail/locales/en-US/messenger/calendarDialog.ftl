@@ -353,7 +353,7 @@ calendar-event-start-timezone =
 calendar-event-end-timezone =
     .aria-label = End time zone
 
-calendar-event-repeat = Repeats
+calendar-event-repeat = Repeat
 
 calendar-event-repeat-add =
     .label = Add recurrence
@@ -373,6 +373,37 @@ calendar-event-repeat-quarterly = Quarterly
 calendar-event-repeat-yearly = Yearly
 calendar-event-repeat-custom = Custom
 
+# The interval and unit have separate labels. The unit names stand on their own.
+calendar-event-repeat-interval-label = Interval
+calendar-event-repeat-unit-label = Unit
+calendar-event-repeat-unit-day = Day
+calendar-event-repeat-unit-week = Week
+calendar-event-repeat-unit-month = Month
+calendar-event-repeat-unit-year = Year
+calendar-event-repeat-weekday-group =
+    .aria-label = Repeat on these days
+calendar-event-repeat-pattern =
+    .aria-label = Repeat pattern
+calendar-event-repeat-by-month-day = By day of the month
+calendar-event-repeat-by-year-day = By day of the year
+calendar-event-repeat-by-year-month-day = By month and day
+calendar-event-repeat-by-weekday = By week and day
+calendar-event-repeat-day = Day
+calendar-event-repeat-day-direction =
+    .aria-label = Where to start counting days
+calendar-event-repeat-day-from-start = After start
+calendar-event-repeat-day-from-end = Before end
+calendar-event-repeat-ordinal =
+    .aria-label = Week of the month
+calendar-event-repeat-weekday =
+    .aria-label = Day of the week
+calendar-event-repeat-month-label = Month
+calendar-event-repeat-first = 1st
+calendar-event-repeat-second = 2nd
+calendar-event-repeat-third = 3rd
+calendar-event-repeat-fourth = 4th
+calendar-event-repeat-fifth = 5th
+calendar-event-repeat-last = Last
 calendar-event-repeat-invalid-end = The repeat schedule ends before the event starts.
 
 calendar-event-repeat-summary-daily = Every day
