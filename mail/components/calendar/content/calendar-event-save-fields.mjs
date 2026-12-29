@@ -7,6 +7,12 @@ import { applyDescription } from "./calendar-event-description-format.mjs";
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
 );
+const { CalTimezone } = ChromeUtils.importESModule(
+  "resource:///modules/CalTimezone.sys.mjs"
+);
+const { default: ICAL } = ChromeUtils.importESModule(
+  "resource:///modules/calendar/Ical.sys.mjs"
+);
 
 /**
  * Defines how Save checks and copies one section of unsaved values.
@@ -218,6 +224,57 @@ export function prepareCalendarEventSave(draft, fields) {
 }
 
 /**
+ * Recreates a Calendar date and time from a draft value.
+ *
+ * @param {CalendarEventDateTimeSnapshot} value - The date and time to restore.
+ * @returns {calIDateTime} The restored date, time, and time zone.
+ */
+export function dateTimeFromSnapshot(value) {
+  const date = cal.createDateTime(value.icalString);
+  const timezone = value.timezoneDefinition
+    ? new CalTimezone(
+        ICAL.Timezone.fromData({ component: value.timezoneDefinition })
+      )
+    : cal.timezoneService.getTimezone(value.timezoneId);
+
+  if (timezone) {
+    date.timezone = timezone;
+  }
+
+  date.isDate = value.isDate;
+
+  return date;
+}
+
+/**
+ * Returns the change from the saved occurrence to the edited date.
+ *
+ * @param {calIDateTime} editedDate - The date and time requested by the edit.
+ * @param {calIDateTime} occurrenceDate - The current date and time of the occurrence.
+ * @returns {calIDuration} The change to apply to the series date.
+ */
+function getOccurrenceDateShift(editedDate, occurrenceDate) {
+  const keepsLocalTime =
+    editedDate.isDate === occurrenceDate.isDate &&
+    editedDate.timezone.tzid === occurrenceDate.timezone.tzid &&
+    editedDate.hour === occurrenceDate.hour &&
+    editedDate.minute === occurrenceDate.minute &&
+    editedDate.second === occurrenceDate.second;
+
+  if (!keepsLocalTime) {
+    return editedDate.subtractDate(occurrenceDate);
+  }
+
+  // Compare without time zone offsets so a day still moves the series by
+  // one calendar day when the clocks change.
+  const { floating } = cal.dtz;
+  const editedLocal = editedDate.getInTimezone(floating);
+  const occurrenceLocal = occurrenceDate.getInTimezone(floating);
+
+  return editedLocal.subtractDate(occurrenceLocal);
+}
+
+/**
  * Copies changed title, description, and dates into a mutable event.
  * `baseline` contains the starting draft values. Comparing with that baseline
  * identifies user changes, even if another editor has since saved the event.
@@ -258,17 +315,13 @@ export function applyCalendarEventDraft(event, draft, baseline, occurrence) {
       continue;
     }
 
-    // The draft stores date text and a time zone ID, not a calIDateTime object.
-    // Recreate that object and restore whether the value has a time of day.
-    const date = cal.createDateTime(value.icalString);
-    date.timezone = cal.timezoneService.getTimezone(value.timezoneId);
-    date.isDate = value.isDate;
+    const date = dateTimeFromSnapshot(value);
 
     if (occurrence.recurrenceId && !event.recurrenceId) {
       // A whole-series edit starts with the selected occurrence's values.
       // Apply that occurrence's date difference to the parent series date.
       const shifted = event[property].clone();
-      shifted.addDuration(date.subtractDate(occurrence[property]));
+      shifted.addDuration(getOccurrenceDateShift(date, occurrence[property]));
       shifted.isDate = date.isDate;
       event[property] = shifted.getInTimezone(date.timezone);
     } else {

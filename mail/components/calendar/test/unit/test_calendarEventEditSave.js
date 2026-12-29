@@ -50,6 +50,9 @@ const {
 } = ChromeUtils.importESModule(
   "moz-src:///comm/mail/components/calendar/content/state/calendarEventCreateEditSessionSlice.mjs"
 );
+const { changeDateTime } = ChromeUtils.importESModule(
+  "moz-src:///comm/mail/components/calendar/content/state/calendar-event-create-edit-actions.mjs"
+);
 const { saveCalendarEventEdit } = ChromeUtils.importESModule(
   "moz-src:///comm/mail/components/calendar/content/calendar-event-edit-save.mjs"
 );
@@ -802,6 +805,36 @@ add_task(async function test_overlappingEditsKeepNewestValues() {
     "Older",
     "The newest edit should load the older result for Undo."
   );
+});
+
+add_task(async function test_rejectsEndDateBeforeStartDate() {
+  const event = new CalEvent();
+
+  event.title = "Event on several days";
+  event.startDate = cal.createDateTime("20261212T090000Z");
+  event.endDate = cal.createDateTime("20261215T100000Z");
+
+  const savedEvent = await calendar.addItem(event);
+
+  await startEdit(savedEvent);
+
+  store.dispatch(
+    changeDateTime({ sessionKey, field: "end-date", value: "2026-12-11" })
+  );
+
+  let transactions = 0;
+  const result = await save({
+    transact: async () => {
+      transactions++;
+    },
+  });
+
+  Assert.equal(
+    result.status,
+    "error",
+    "Save should reject an end date before the start date."
+  );
+  Assert.equal(transactions, 0, "Save should skip the calendar transaction.");
 });
 
 add_task(async function test_queuedTitleAndOccurrenceEditsKeepMovedCalendar() {
@@ -1589,6 +1622,61 @@ add_task(async function test_dateChangesAndWholeSeriesShift() {
     stored.endDate.hour,
     10,
     "The saved end time should be 10:00 in the selected time zone."
+  );
+});
+
+add_task(async function test_dateOnlySeriesEditAcrossDaylightSaving() {
+  const timezone = cal.timezoneService.getTimezone("America/New_York");
+  const startDate = cal.createDateTime("20260301T090000");
+  const endDate = cal.createDateTime("20260301T100000");
+
+  startDate.timezone = timezone;
+  endDate.timezone = timezone;
+
+  const event = new CalEvent();
+
+  event.title = "Daily event";
+  event.startDate = startDate;
+  event.endDate = endDate;
+  event.recurrenceInfo = new CalRecurrenceInfo(event);
+  event.recurrenceInfo.appendRecurrenceItem(
+    cal.createRecurrenceRule("RRULE:FREQ=DAILY;COUNT=8")
+  );
+
+  const savedSeries = await calendar.addItem(event);
+  const occurrenceStart = cal.createDateTime("20260307T090000");
+
+  occurrenceStart.timezone = timezone;
+
+  await startEdit(savedSeries, sessionKey, String(occurrenceStart.nativeTime));
+
+  store.dispatch(
+    changeDateTime({ sessionKey, field: "start-date", value: "2026-03-08" })
+  );
+
+  const result = await save({ chooseOccurrence: item => item.parentItem });
+
+  Assert.equal(result.status, "success", "Saving the series should succeed.");
+
+  const updatedSeries = await calendar.getItem(savedSeries.id);
+
+  Assert.equal(
+    updatedSeries.startDate.icalString,
+    "20260302T090000",
+    "The series should start one day later at 09:00."
+  );
+  Assert.equal(
+    updatedSeries.endDate.icalString,
+    "20260302T100000",
+    "The series should end one day later at 10:00."
+  );
+  Assert.deepEqual(
+    [
+      updatedSeries.startDate.timezone.tzid,
+      updatedSeries.endDate.timezone.tzid,
+    ],
+    [timezone.tzid, timezone.tzid],
+    "The series should keep the time zone at both ends."
   );
 });
 

@@ -5,6 +5,7 @@
 import { canChangeSourceCalendar } from "../calendar-event-calendar-options.mjs";
 import { saveCalendarEventCreate } from "../calendar-event-create-save.mjs";
 import { saveCalendarEventEdit } from "../calendar-event-edit-save.mjs";
+import { getDateTimeChange } from "./calendar-event-date-time.mjs";
 import {
   availabilityFromTransparency,
   snapshotDateTime,
@@ -12,6 +13,7 @@ import {
 import {
   selectCalendarId,
   selectCreateCalendar,
+  selectDateTimeState,
   selectDialogMode,
 } from "./calendar-event-create-edit-selectors.mjs";
 import { selectCalendarEventSourceSession } from "./calendar-event-source-state.mjs";
@@ -24,6 +26,7 @@ import {
   createInitialCalendarEventDraft,
   initializeFields,
   resetForCreate,
+  updateSection,
 } from "./calendarEventDraftSlice.mjs";
 
 const { cal } = ChromeUtils.importESModule(
@@ -219,6 +222,34 @@ export function initializeCreateCalendar({
         },
       })
     );
+  };
+}
+
+/**
+ * Applies one date change to the current draft.
+ *
+ * @param {object} options - The current session and input.
+ * @param {string} options.sessionKey - The fixed dialog key.
+ * @param {"start-date"|"end-date"} options.field - The date field to edit.
+ * @param {string} options.value - The new date in YYYY-MM-DD format.
+ * @returns {function(Function, Function): void} The Redux thunk.
+ */
+export function changeDateTime({ sessionKey, field, value }) {
+  return (dispatch, getState) => {
+    const state = selectDateTimeState(getState(), sessionKey);
+    const { start, end } = state;
+
+    if (state.disabled || !start || !end) {
+      return;
+    }
+
+    const patch = getDateTimeChange(state, field, value);
+
+    if (!patch) {
+      return;
+    }
+
+    dispatch(updateSection({ sessionKey, section: "dateTime", patch }));
   };
 }
 

@@ -157,8 +157,11 @@ add_task(async function test_prefEnabledRoutesEventsByIdentity() {
     ],
   });
 
+  const startDate = cal.createDateTime("20261212T103000Z");
+  const endDate = cal.createDateTime("20261212T113000Z");
+
   let dialogOpen = waitForCreateEditDialogOpen();
-  createEventWithDialog(calendar, null, null);
+  createEventWithDialog(calendar, startDate, endDate);
   let dialog = await dialogOpen;
 
   assertNewEventRoute(dialog, "New Event");
@@ -308,6 +311,118 @@ add_task(async function test_editLoadsDateTimeValues() {
     "The end field should show the saved time in its own time zone"
   );
 
+  const startDate = dialog.querySelector(".event-start-date");
+
+  startDate.value = "2026-12-11";
+  startDate.dispatchEvent(new Event("input", { bubbles: true }));
+
+  const draftAfterStart = selectEventState(dialog, "selectCurrentDraft");
+
+  Assert.deepEqual(
+    [draftAfterStart.start.icalString, draftAfterStart.end.icalString],
+    ["20261211T103500Z", "20261213T112000"],
+    "Changing the start date should keep the start time and the original end."
+  );
+
+  const endDate = dialog.querySelector(".event-end-date");
+
+  endDate.value = "2026-12-14";
+  endDate.dispatchEvent(new Event("input", { bubbles: true }));
+
+  const draftAfterEnd = selectEventState(dialog, "selectCurrentDraft");
+  const storedAfterEnd = await calendar.getItem(savedEvent.id);
+
+  Assert.deepEqual(
+    [draftAfterEnd.start.icalString, draftAfterEnd.end.icalString],
+    ["20261211T103500Z", "20261214T112000"],
+    "Changing the end date should keep the edited start and the end time."
+  );
+  Assert.equal(
+    draftAfterEnd.end.timezoneId,
+    "America/New_York",
+    "Changing the end date should keep its time zone."
+  );
+  Assert.deepEqual(
+    [storedAfterEnd.startDate.icalString, storedAfterEnd.endDate.icalString],
+    ["20261212T103500Z", "20261213T112000"],
+    "The calendar should keep both original dates before Save."
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_endDatePickerKeepsFocusOnCollapse() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const event = new CalEvent();
+  event.title = "Timed event with two dates";
+  event.startDate = cal.createDateTime("20261212T103000Z");
+  event.endDate = cal.createDateTime("20261219T113000Z");
+
+  const savedEvent = await calendar.addItem(event);
+  const dialogOpen = waitForCreateEditDialogOpen();
+
+  modifyEventWithDialog(savedEvent, false);
+
+  const dialog = await dialogOpen;
+  const endDate = dialog.querySelector(".event-end-date");
+  const controls = dialog.querySelectorAll(
+    ".calendar-event-date-time-controls > :is(input, select)"
+  );
+
+  Assert.deepEqual(
+    Array.from(controls, control => control.dataset.l10nId),
+    [
+      "calendar-event-start-date",
+      "calendar-event-start-time",
+      "calendar-event-start-timezone",
+      "calendar-event-end-date",
+      "calendar-event-end-time",
+      "calendar-event-end-timezone",
+    ],
+    "The controls should follow the two-date order."
+  );
+
+  endDate.focus();
+
+  const pickerShown = BrowserTestUtils.waitForDateTimePickerPanelShown(window);
+
+  EventUtils.synthesizeKey(" ", {}, window);
+
+  const picker = await pickerShown;
+  const pickerWindow = picker.querySelector(
+    "#DateTimePickerPanelPopupFrame"
+  ).contentWindow;
+
+  // Move to the start date one week earlier, then select that date.
+  EventUtils.synthesizeKey("KEY_ArrowUp", {}, pickerWindow);
+  EventUtils.synthesizeKey("KEY_Enter", {}, pickerWindow);
+
+  await BrowserTestUtils.waitForPopupEvent(picker, "hidden");
+
+  await BrowserTestUtils.waitForMutationCondition(
+    endDate,
+    { attributes: true, attributeFilter: ["hidden"] },
+    () => endDate.hidden
+  );
+
+  Assert.equal(
+    endDate.value,
+    "2026-12-12",
+    "The end date should match the start date after the picker closes"
+  );
+
+  Assert.equal(
+    document.activeElement,
+    dialog.querySelector(".event-end-time"),
+    "The end time should have focus after the end date hides"
+  );
+
   await closeCreateEditDialog(dialog);
 });
 
@@ -360,18 +475,31 @@ add_task(async function test_editShowsSavedAllDayDates() {
     "The end time field should be empty for an all-day event"
   );
 
+  const endDate = dialog.querySelector(".event-end-date");
+
+  endDate.value = "2026-12-16";
+  endDate.dispatchEvent(new Event("input", { bubbles: true }));
+
+  const draft = selectEventState(dialog, "selectCurrentDraft");
+
+  Assert.deepEqual(
+    [draft.start.icalString, draft.end.icalString],
+    ["20261212", "20261217"],
+    "The last included day should change the exclusive end and keep the start."
+  );
+
   await closeCreateEditDialog(dialog);
 
   const storedEvent = await calendar.getItem(savedEvent.id);
   Assert.equal(
     storedEvent.startDate.icalString,
     "20261212",
-    "Opening and closing Edit should keep the stored start date"
+    "Closing without Save should keep the stored start date."
   );
   Assert.equal(
     storedEvent.endDate.icalString,
     "20261215",
-    "Opening and closing Edit should keep the stored end date"
+    "Closing without Save should keep the stored end date."
   );
 });
 
@@ -410,6 +538,19 @@ add_task(async function test_createUsesSelectedDates() {
     dialog.querySelector(".event-end-time").value,
     "11:20",
     "The end field should show the selected time"
+  );
+
+  const startDate = dialog.querySelector(".event-start-date");
+
+  startDate.value = "2026-12-13";
+  startDate.dispatchEvent(new Event("input", { bubbles: true }));
+
+  const draft = selectEventState(dialog, "selectCurrentDraft");
+
+  Assert.deepEqual(
+    [draft.start.icalString, draft.end.icalString],
+    ["20261213T103500Z", "20261213T112000Z"],
+    "Editing a one-day event should move both dates and keep both times."
   );
 
   await closeCreateEditDialog(dialog);

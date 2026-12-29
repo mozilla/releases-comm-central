@@ -2,6 +2,9 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { dateTimeFromSnapshot } from "../calendar-event-save-fields.mjs";
+import { snapshotDateTime } from "../calendar-event-source-loader.mjs";
+
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
 );
@@ -31,6 +34,25 @@ function dateInputValue(value, isEnd = false) {
 }
 
 /**
+ * Copies a selected day into a draft endpoint, keeping its time and time zone.
+ *
+ * @param {CalendarEventDateTimeSnapshot} value - The previous endpoint.
+ * @param {string} day - The selected date as YYYY-MM-DD.
+ * @param {boolean} [isEnd=false] - True for the end of an event.
+ * @returns {CalendarEventDateTimeSnapshot} The updated endpoint.
+ */
+function setDay(value, day, isEnd = false) {
+  const icalString = day.replaceAll("-", "") + value.icalString.slice(8);
+  const date = dateTimeFromSnapshot({ ...value, icalString });
+
+  if (isEnd && date.isDate) {
+    date.day++;
+  }
+
+  return snapshotDateTime(date);
+}
+
+/**
  * Returns the time of day for a native time input.
  *
  * @param {?CalendarEventDateTimeSnapshot} value - A draft endpoint.
@@ -45,7 +67,20 @@ function timeInputValue(value) {
 }
 
 /**
- * Returns the values for the Date and Time controls.
+ * Returns whether the row needs separate start and end date inputs.
+ *
+ * @param {CalendarEventDateTimeState} state - The current date fields.
+ * @returns {boolean} True if the dates differ or a timed event uses two time zones.
+ */
+function usesSplitDateLayout({ start, end }) {
+  return (
+    dateInputValue(start) !== dateInputValue(end, true) ||
+    (!start?.isDate && start?.timezoneId !== end?.timezoneId)
+  );
+}
+
+/**
+ * Returns the layout and values for the Date and Time controls.
  *
  * @param {CalendarEventDateTimeState} state - The draft fields.
  * @returns {CalendarEventDateTimeViewModel} The values for the controls.
@@ -61,6 +96,7 @@ export function projectDateTimeControls(state) {
       "start-time": { value: timeInputValue(start), disabled },
       "end-time": { value: timeInputValue(end), disabled },
     },
+    usesSplitLayout: usesSplitDateLayout(state),
   };
 }
 
@@ -87,4 +123,33 @@ export function projectDateTimeEndpoint(
       time: timeInputValue(value),
     },
   };
+}
+
+/**
+ * Builds a patch for a date edit.
+ *
+ * @param {CalendarEventDateTimeState} state - The draft's current endpoints.
+ * @param {"start-date"|"end-date"} field - The date field to edit.
+ * @param {string} value - The new date in YYYY-MM-DD format.
+ * @returns {?{start: CalendarEventDateTimeSnapshot, end: CalendarEventDateTimeSnapshot}}
+ *   Both draft endpoints, or null if the field or date format is unsupported.
+ */
+export function getDateTimeChange(state, field, value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return null;
+  }
+
+  const { start, end } = state;
+
+  switch (field) {
+    case "start-date":
+      return {
+        start: setDay(start, value),
+        end: usesSplitDateLayout(state) ? end : setDay(end, value, true),
+      };
+    case "end-date":
+      return { start, end: setDay(end, value, true) };
+  }
+
+  return null;
 }

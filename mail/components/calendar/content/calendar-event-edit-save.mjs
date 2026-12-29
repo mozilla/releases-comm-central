@@ -50,6 +50,25 @@ function haveCategoriesChanged(draft, baseline) {
 }
 
 /**
+ * Returns whether the event ends too early.
+ *
+ * @param {calIEvent} event - The event prepared for Save.
+ * @returns {boolean} True if the end is before the start or an all-day event
+ *   spans no days.
+ */
+function hasInvalidDateRange(event) {
+  const { startDate, endDate } = event;
+
+  if (!startDate || !endDate) {
+    return false;
+  }
+
+  const dateOrder = endDate.compare(startDate);
+
+  return dateOrder < 0 || (dateOrder == 0 && startDate.isDate);
+}
+
+/**
  * Saves a copy of the draft through the host window's Calendar transaction.
  * A transaction writes the event and supports Undo and meeting messages.
  *
@@ -231,6 +250,11 @@ export async function saveCalendarEventEdit({
           } else {
             field.remove(event);
           }
+        }
+
+        // The date inputs validate each date separately. Check their order too.
+        if (hasInvalidDateRange(event)) {
+          throw new Error("invalid-event-date-range");
         }
 
         event.calendar = calendar;
