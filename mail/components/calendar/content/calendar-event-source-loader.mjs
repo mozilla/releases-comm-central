@@ -125,12 +125,12 @@ export class CalendarEventSourceError extends Error {
 }
 
 /**
- * Make serializable date and time data for Redux.
+ * Copies the date, time, and time zone into plain data for Redux.
  *
- * @param {?calIDateTime} dateTime
- * @returns {?CalendarEventDateTimeSnapshot}
+ * @param {?calIDateTime} dateTime - The Calendar date and time.
+ * @returns {?CalendarEventDateTimeSnapshot} The copied value, or null if absent.
  */
-function snapshotDateTime(dateTime) {
+export function snapshotDateTime(dateTime) {
   if (!dateTime) {
     return null;
   }

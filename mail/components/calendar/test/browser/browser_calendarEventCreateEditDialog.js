@@ -1155,9 +1155,13 @@ add_task(async function test_dialogSessionsAreIsolatedAndReloadedAfterClose() {
 add_task(async function test_createAndEditDraftLifecycle() {
   await resetToCreateMode();
 
-  await assertEventState(
+  const { start, end, ...otherFields } = selectEventState(
     dialog,
-    "selectCurrentDraft",
+    "selectCurrentDraft"
+  );
+
+  Assert.deepEqual(
+    otherFields,
     {
       availability: "busy",
       calendarId: calendar.id,
@@ -1169,6 +1173,16 @@ add_task(async function test_createAndEditDraftLifecycle() {
       privacy: "default",
     },
     "Create mode should start with the default draft values."
+  );
+  Assert.ok(!start.isDate, "New Event should default to a timed event");
+  Assert.ok(
+    ["0000", "3000"].includes(start.icalString.slice(11, 15)),
+    "The default start should fall on a half-hour boundary"
+  );
+  Assert.equal(
+    Number(end.nativeTime) - Number(start.nativeTime),
+    30 * 60 * 1000000,
+    "The default event should last 30 minutes"
   );
 
   dialog.resetCreateDraft({
@@ -1262,9 +1276,14 @@ add_task(async function test_createAndEditDraftLifecycle() {
   );
 
   await resetToCreateMode();
-  await assertEventState(
-    dialog,
-    "selectCurrentDraft",
+  const {
+    start: reopenedStart,
+    end: reopenedEnd,
+    ...reopenedFields
+  } = selectEventState(dialog, "selectCurrentDraft");
+
+  Assert.deepEqual(
+    reopenedFields,
     {
       availability: "busy",
       calendarId: calendar.id,
@@ -1277,6 +1296,9 @@ add_task(async function test_createAndEditDraftLifecycle() {
     },
     "Clearing an edit route should restore the create defaults."
   );
+
+  Assert.ok(reopenedStart, "Clearing the edit route should set a start date");
+  Assert.ok(reopenedEnd, "Clearing the edit route should set an end date");
 });
 
 add_task(async function test_showWaitsForTheCurrentSourceRoute() {

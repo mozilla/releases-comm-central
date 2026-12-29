@@ -6,6 +6,10 @@ import { canChangeSourceCalendar } from "../calendar-event-calendar-options.mjs"
 import { saveCalendarEventCreate } from "../calendar-event-create-save.mjs";
 import { saveCalendarEventEdit } from "../calendar-event-edit-save.mjs";
 import {
+  availabilityFromTransparency,
+  snapshotDateTime,
+} from "../calendar-event-source-loader.mjs";
+import {
   selectCalendarId,
   selectCreateCalendar,
   selectDialogMode,
@@ -15,7 +19,88 @@ import {
   setCalendarOptions,
   setCalendarSelection,
 } from "./calendarEventCalendarSlice.mjs";
-import { initializeFields } from "./calendarEventDraftSlice.mjs";
+import { startCreateSession } from "./calendarEventCreateEditSessionSlice.mjs";
+import {
+  createInitialCalendarEventDraft,
+  initializeFields,
+  resetForCreate,
+} from "./calendarEventDraftSlice.mjs";
+
+const { cal } = ChromeUtils.importESModule(
+  "resource:///modules/calendar/calUtils.sys.mjs"
+);
+
+/**
+ * Date and time values that a create action supplies before applying defaults.
+ *
+ * @typedef {object} CalendarEventCreateDates
+ * @property {?calIDateTime} [start] - The selected start day or date and time.
+ * @property {?calIDateTime} [end] - The selected end, exclusive for all-day events.
+ * @property {boolean} [isAllDay] - True if the action creates an all-day event.
+ */
+
+/**
+ * Returns the initial start and end as plain data. A timed event without a
+ * start time uses the next half-hour. Without an end, a timed event lasts
+ * 30 minutes and an all-day event lasts one day.
+ *
+ * @param {?CalendarEventCreateDates} [dates] - The dates from the create action.
+ * @returns {{start: CalendarEventDateTimeSnapshot, end: CalendarEventDateTimeSnapshot}}
+ *   The initial start and end values for the draft.
+ */
+function getCreateDateTimeDefaults(dates) {
+  const isAllDay = dates?.isAllDay ?? false;
+  let start = dates?.start?.clone();
+
+  if (!start || (start.isDate && !isAllDay)) {
+    const now = cal.dtz.now();
+    const roundedTime = now.getInTimezone(cal.dtz.UTC);
+
+    // Calculate the minutes to the next local half-hour. Add them in UTC,
+    // where the offset stays fixed when local clocks change.
+    roundedTime.second = 0;
+    roundedTime.minute += 30 - (now.minute % 30);
+
+    const nextHalfHour = roundedTime.getInTimezone(now.timezone);
+
+    // If rounding crosses midnight, today's event needs the next day's date.
+    const shouldUseRoundedDate =
+      !start ||
+      (cal.dtz.sameDay(start, now) && !cal.dtz.sameDay(now, nextHalfHour));
+
+    if (shouldUseRoundedDate) {
+      start = nextHalfHour;
+    } else {
+      start.isDate = false;
+      start.hour = nextHalfHour.hour;
+      start.minute = nextHalfHour.minute;
+      start.second = 0;
+    }
+  }
+
+  if (isAllDay) {
+    start.isDate = true;
+    start.timezone = cal.dtz.floating;
+  }
+
+  let end = dates?.end?.clone() ?? start.clone();
+
+  if (isAllDay) {
+    end.isDate = true;
+    end.timezone = cal.dtz.floating;
+
+    if (end.compare(start) == 0) {
+      end.day++;
+    }
+  } else if (!dates?.end) {
+    // Add elapsed time in UTC so the duration stays 30 minutes when clocks change.
+    end = start.getInTimezone(cal.dtz.UTC);
+    end.addDuration(cal.createDuration("PT30M"));
+    end = end.getInTimezone(start.timezone);
+  }
+
+  return { start: snapshotDateTime(start), end: snapshotDateTime(end) };
+}
 
 /**
  * Updates calendar choices and rechecks permission on the original calendar.
@@ -38,6 +123,48 @@ export function refreshCalendarOptions({ sessionKey, calendars }) {
         canChange: canChangeSourceCalendar(source?.snapshot ?? null),
       })
     );
+  };
+}
+
+/**
+ * Starts the create draft with date, time, and availability defaults.
+ *
+ * @param {object} options - The current create route and its inputs.
+ * @param {string} options.sessionKey - The fixed dialog key.
+ * @param {CalendarEventDialogRouteRequest} options.route - The create route.
+ * @param {?CalendarEventCreateDates} options.createDates - The dates from the
+ *   action that opened the dialog, if it supplied any.
+ * @returns {function(Function): void} The Redux thunk.
+ */
+export function initializeCreateDraft({ sessionKey, route, createDates }) {
+  return dispatch => {
+    const dates = getCreateDateTimeDefaults(createDates);
+    const transparency = cal.item.getEventDefaultTransparency(
+      dates.start.isDate
+    );
+
+    dispatch(startCreateSession({ sessionKey }));
+
+    // Either dispatch can notify an observer that replaces the create route.
+    if (!route.isCurrent()) {
+      return;
+    }
+
+    dispatch(
+      resetForCreate({
+        sessionKey,
+        initialDraft: {
+          ...createInitialCalendarEventDraft(),
+          availability: availabilityFromTransparency(transparency),
+        },
+      })
+    );
+
+    if (!route.isCurrent()) {
+      return;
+    }
+
+    dispatch(initializeFields({ sessionKey, defaults: dates }));
   };
 }
 

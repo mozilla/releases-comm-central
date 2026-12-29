@@ -8,15 +8,18 @@ var { formatDate, formatTime, saveAndCloseItemDialog, setData } = ChromeUtils.im
 
 var { cal } = ChromeUtils.importESModule("resource:///modules/calendar/calUtils.sys.mjs");
 var { CalEvent } = ChromeUtils.importESModule("resource:///modules/CalEvent.sys.mjs");
+const { sinon } = ChromeUtils.importESModule("resource://testing-common/Sinon.sys.mjs");
 
 const TITLE1 = "Month View Event";
 const TITLE2 = "Month View Event Changed";
 const DESC = "Month View Event Description";
+const sandbox = sinon.createSandbox();
 
 add_setup(function () {
   document.getElementById("toolbar-menubar").removeAttribute("autohide");
   const calendar = CalendarTestUtils.createCalendar();
   registerCleanupFunction(() => {
+    sandbox.restore();
     CalendarTestUtils.removeCalendar(calendar);
   });
 });
@@ -85,6 +88,45 @@ add_task(async function testMonthView() {
   await CalendarTestUtils.monthView.waitForNoItemAt(window, 1, 5, 1);
 
   Assert.ok(true, "Test ran to completion");
+});
+
+add_task(async function test_newEventDefaultsFromContextMenu() {
+  await using _prefs = await SpecialPowers.prefEnv({
+    set: [
+      ["calendar.event.createEditDialog.enabled", false],
+      ["calendar.item.editInTab", false],
+      ["calendar.event.defaultlength", 45],
+    ],
+  });
+
+  await CalendarTestUtils.setCalendarView(window, "month");
+  window.goToDate(cal.createDateTime("20090105"));
+  await CalendarTestUtils.ensureViewLoaded(window);
+
+  const now = cal.createDateTime("20090103T100500Z");
+  const newEventMenuItem = document.getElementById("calendar-view-context-menu-newevent");
+  const dialogOpen = CalendarTestUtils.waitForEventDialog("edit");
+
+  sandbox.stub(cal.dtz, "now").callsFake(() => now.clone());
+  newEventMenuItem.doCommand();
+  sandbox.restore();
+
+  const dialogWindow = await dialogOpen;
+  const { startDate, endDate } = dialogWindow.arguments[0].calendarEvent;
+
+  await BrowserTestUtils.closeWindow(dialogWindow);
+
+  Assert.equal(
+    startDate.getInTimezone(cal.dtz.UTC).icalString,
+    "20090105T110000Z",
+    "New Event should start at the next full hour on the selected day"
+  );
+
+  Assert.equal(
+    endDate.getInTimezone(cal.dtz.UTC).icalString,
+    "20090105T114500Z",
+    "New Event should end 45 minutes after the start"
+  );
 });
 
 add_task(async function testMonthViewManyItems() {

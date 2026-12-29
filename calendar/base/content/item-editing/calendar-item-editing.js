@@ -269,6 +269,15 @@ function createEventWithDialog(
   forceAllDay,
   attendees
 ) {
+  // The event argument can hold dates from an email or a dropped calendar item.
+  // Copy the supplied dates before legacy setup adds defaults or converts
+  // the event to all-day.
+  const createDates = {
+    start: (event?.startDate ?? startDate)?.clone(),
+    end: (event?.endDate ?? endDate)?.clone(),
+    isAllDay: forceAllDay ?? event?.startDate?.isDate ?? false,
+  };
+
   const onNewEvent = function (item, opcalendar, originalItem, listener, extresponse = null) {
     if (item.id) {
       // If the item already has an id, then this is the result of
@@ -311,7 +320,16 @@ function createEventWithDialog(
       event.title = summary;
     }
   }
-  openEventDialog(event, event.calendar, "new", onNewEvent);
+  openEventDialog(
+    event,
+    event.calendar,
+    "new",
+    onNewEvent,
+    null,
+    undefined,
+    undefined,
+    createDates
+  );
 }
 
 /**
@@ -427,8 +445,10 @@ function modifyEventWithDialog(aItem, aPromptOccurrence, initialDate = null, aCo
  *
  * @param {?calIEvent} item - The event to edit, or null for a new event.
  * @param {Event} [event] - The event that opened the dialog.
+ * @param {CalendarEventCreateDates} [createDates] - Dates supplied by the create
+ *   action, before applying defaults.
  */
-async function showCalendarEventCreateEditDialog(item, event) {
+async function showCalendarEventCreateEditDialog(item, event, createDates) {
   await import("moz-src:///comm/mail/components/calendar/content/calendar-event-create-edit-dialog.mjs");
 
   const dialogRoot = document.querySelector(".calendar-dialog-root");
@@ -460,7 +480,7 @@ async function showCalendarEventCreateEditDialog(item, event) {
       recurrenceId: item.recurrenceId ? String(item.recurrenceId.nativeTime) : undefined,
     });
   } else {
-    dialog.setCalendarEventRoute();
+    dialog.setCalendarEventRoute(undefined, createDates);
   }
 
   await dialog.show(event);
@@ -490,6 +510,8 @@ async function showCalendarEventCreateEditDialog(item, event) {
  * @param {?object} counterProposal - An object representing the
  *   counterproposal - see description for modifyEventWithDialog().
  * @param {Event} event - The triggering event.
+ * @param {CalendarEventCreateDates} [createDates] - Dates supplied by the create
+ *   action, before applying defaults.
  */
 function openEventDialog(
   calendarItem,
@@ -498,7 +520,8 @@ function openEventDialog(
   callback,
   initialDate = null,
   counterProposal,
-  event
+  event,
+  createDates
 ) {
   const dlg = cal.item.findWindow(calendarItem);
   if (dlg) {
@@ -621,7 +644,7 @@ function openEventDialog(
     url === "chrome://calendar/content/calendar-event-dialog.xhtml"
   ) {
     const itemToEdit = mode === "modify" ? calendarItem : null;
-    showCalendarEventCreateEditDialog(itemToEdit, event);
+    showCalendarEventCreateEditDialog(itemToEdit, event, createDates);
   } else if (
     Services.prefs.getBoolPref("calendar.dialogs.new.enabled") &&
     calendarItem.isEvent() &&

@@ -11,6 +11,7 @@ import { CalendarEventDialogSourceMixin } from "./calendar-event-dialog-source-m
 import { store } from "moz-src:///comm/mail/base/content/state/store.mjs";
 import {
   initializeCreateCalendar,
+  initializeCreateDraft,
   refreshCalendarOptions,
   saveCalendarEvent,
 } from "./state/calendar-event-create-edit-actions.mjs";
@@ -21,10 +22,7 @@ import {
   calendarEventPrivacySaveField,
   calendarEventVideoSaveField,
 } from "./calendar-event-save-fields.mjs";
-import {
-  availabilityFromTransparency,
-  loadCalendarEventSource,
-} from "./calendar-event-source-loader.mjs";
+import { loadCalendarEventSource } from "./calendar-event-source-loader.mjs";
 import {
   canChangeSourceCalendar,
   loadCalendarOptions,
@@ -33,7 +31,6 @@ import {
 } from "./calendar-event-calendar-options.mjs";
 import {
   clearCalendarEventDraft,
-  createInitialCalendarEventDraft,
   resetForCreate,
   resetFromSource,
   setSectionValidity,
@@ -45,7 +42,6 @@ import {
   operationReleased,
   operationStarted,
   operationSucceeded,
-  startCreateSession,
   startEditSession,
 } from "./state/calendarEventCreateEditSessionSlice.mjs";
 import {
@@ -85,6 +81,8 @@ import "./calendar-event-attachments-row.mjs";
 import "./calendar-event-date-time-row.mjs";
 
 import attachmentsSubviewMarkup from "./calendar-event-create-edit-attachments-subview.html" with { type: "text" };
+
+/** @import {CalendarEventCreateDates} from "./state/calendar-event-create-edit-actions.mjs" */
 
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
@@ -153,6 +151,13 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * @type {?function(): boolean}
    */
   #isNavigationCurrent = null;
+
+  /**
+   * Input dates for the next create route. The create route consumes them once.
+   *
+   * @type {?CalendarEventCreateDates}
+   */
+  #createDates = null;
 
   /**
    * The dropdown used to choose the event's calendar.
@@ -318,30 +323,6 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       },
       ...args
     );
-  }
-
-  /**
-   * Starts create mode with the initial draft values. Sets availability from
-   * the timed-event preference.
-   *
-   * @param {CalendarEventDialogRouteRequest} route - The current create route.
-   */
-  #initializeDraft(route) {
-    const transparency = cal.item.getEventDefaultTransparency(false);
-
-    this.dispatch(
-      startCreateSession({ sessionKey: this.calendarEventSessionKey })
-    );
-
-    // A store observer can replace the route while create mode starts.
-    if (!route.isCurrent()) {
-      return;
-    }
-
-    this.resetCreateDraft({
-      ...createInitialCalendarEventDraft(),
-      availability: availabilityFromTransparency(transparency),
-    });
   }
 
   /**
@@ -919,12 +900,15 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * Ignores route changes while edit Save is pending.
    *
    * @param {CalendarEventDialogRouteAttributes} [route] - The requested event.
+   * @param {?CalendarEventCreateDates} [createDates=null] - Date and time input
+   *   for a new event.
    */
-  setCalendarEventRoute(route) {
+  setCalendarEventRoute(route, createDates = null) {
     if (this.selectValue("isEditRouteLocked")) {
       return;
     }
 
+    this.#createDates = createDates;
     super.setCalendarEventRoute(route);
   }
 
@@ -969,6 +953,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       return;
     }
 
+    this.#createDates = null;
     super.close();
   }
 
@@ -1467,7 +1452,16 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       return;
     }
 
-    this.#initializeDraft(route);
+    const createDates = this.#createDates;
+    this.#createDates = null;
+
+    this.dispatch(
+      initializeCreateDraft({
+        sessionKey: this.calendarEventSessionKey,
+        route,
+        createDates,
+      })
+    );
 
     // Wait for localized controls before opening and measuring the dialog.
     await Promise.all([

@@ -12,6 +12,9 @@ const { startAxeMutationObserverInWindow } = ChromeUtils.importESModule(
 const { CalTodo } = ChromeUtils.importESModule(
   "resource:///modules/CalTodo.sys.mjs"
 );
+const { sinon } = ChromeUtils.importESModule(
+  "resource://testing-common/Sinon.sys.mjs"
+);
 
 const CREATE_EDIT_DIALOG_PREF = "calendar.event.createEditDialog.enabled";
 const DELETE_PROMPT = "chrome://messenger/content/calendarPrompt.xhtml";
@@ -370,6 +373,144 @@ add_task(async function test_editShowsSavedAllDayDates() {
     "20261215",
     "Opening and closing Edit should keep the stored end date"
   );
+});
+
+add_task(async function test_createUsesSelectedDates() {
+  await using _prefs = await SpecialPowers.prefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+      ["calendar.events.defaultTransparency.standard.transparent", false],
+      ["calendar.events.defaultTransparency.allday.transparent", true],
+    ],
+  });
+
+  const start = cal.createDateTime("20261212T103500Z");
+  const end = cal.createDateTime("20261212T112000Z");
+  let dialogOpen = waitForCreateEditDialogOpen();
+  createEventWithDialog(calendar, start, end);
+  let dialog = await dialogOpen;
+
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").start.icalString,
+    start.icalString,
+    "A timed selection should keep its start time"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft").end.icalString,
+    end.icalString,
+    "A timed selection should keep its end time"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-start-date").value,
+    "2026-12-12",
+    "The start field should show the selected date"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-end-time").value,
+    "11:20",
+    "The end field should show the selected time"
+  );
+
+  await closeCreateEditDialog(dialog);
+
+  const allDayStartDate = "20261231";
+
+  dialogOpen = waitForCreateEditDialogOpen();
+
+  createEventWithDialog(
+    calendar,
+    cal.createDateTime(allDayStartDate),
+    null,
+    null,
+    null,
+    true
+  );
+
+  dialog = await dialogOpen;
+  const allDayDraft = selectEventState(dialog, "selectCurrentDraft");
+
+  Assert.ok(allDayDraft.start.isDate, "The draft start should be date-only");
+  Assert.ok(allDayDraft.end.isDate, "The draft end should be date-only");
+  Assert.equal(
+    allDayDraft.start.icalString,
+    allDayStartDate,
+    "An all-day selection should start on the selected date"
+  );
+  Assert.equal(
+    allDayDraft.end.icalString,
+    "20270101",
+    "An all-day selection should end at the start of the following day"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-end-date").value,
+    "2026-12-31",
+    "The end field should display the last day included in the event"
+  );
+  Assert.equal(
+    allDayDraft.availability,
+    "free",
+    "The all-day draft should default to Free"
+  );
+
+  await closeCreateEditDialog(dialog);
+});
+
+add_task(async function test_createFromContextWithOnlyADay() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+      ["calendar.event.defaultlength", 60],
+    ],
+  });
+
+  const sandbox = sinon.createSandbox();
+  registerCleanupFunction(() => sandbox.restore());
+
+  const now = cal.createDateTime("20261203T100500Z");
+  sandbox.stub(cal.dtz, "now").callsFake(() => now.clone());
+
+  const { type: previousView, selectedDay: previousDay } = window.currentView();
+  const selectedDay = cal.createDateTime("20261212");
+  const command = document.getElementById(
+    "calendar-view-context-menu-newevent"
+  );
+
+  for (const view of ["day", "week", "multiweek", "month"]) {
+    await CalendarTestUtils.setCalendarView(window, view);
+    window.goToDate(selectedDay);
+    await CalendarTestUtils.ensureViewLoaded(window);
+    window.currentView().selectedDateTime = null;
+
+    const dialogOpen = waitForCreateEditDialogOpen();
+    command.doCommand();
+    const dialog = await dialogOpen;
+
+    Assert.equal(
+      dialog.querySelector(".event-start-date").value,
+      "2026-12-12",
+      `New Event in ${view} view should keep the selected day`
+    );
+    Assert.equal(
+      dialog.querySelector(".event-start-time").value,
+      "10:30",
+      `New Event in ${view} view should use the next half-hour`
+    );
+    Assert.equal(
+      dialog.querySelector(".event-end-time").value,
+      "11:00",
+      `New Event in ${view} view should end 30 minutes after the start`
+    );
+
+    await closeCreateEditDialog(dialog);
+  }
+
+  sandbox.restore();
+
+  await CalendarTestUtils.setCalendarView(window, previousView);
+  window.goToDate(previousDay);
+  await CalendarTestUtils.ensureViewLoaded(window);
 });
 
 add_task(async function test_newEventControlsRouteToDialog() {

@@ -10,6 +10,15 @@
  * Store cases check that dispatched actions reach the installed slices.
  */
 
+const { cal } = ChromeUtils.importESModule(
+  "resource:///modules/calendar/calUtils.sys.mjs"
+);
+const { sinon } = ChromeUtils.importESModule(
+  "resource://testing-common/Sinon.sys.mjs"
+);
+const { initializeCreateDraft } = ChromeUtils.importESModule(
+  "moz-src:///comm/mail/components/calendar/content/state/calendar-event-create-edit-actions.mjs"
+);
 const {
   calendarEventDraftSlice,
   clearCalendarEventDraft,
@@ -55,14 +64,22 @@ const {
   "moz-src:///comm/mail/components/calendar/content/state/calendarEventCategorySlice.mjs"
 );
 
+const sandbox = sinon.createSandbox();
 const sessionKey = "calendar-event-create-edit-state-test";
+const daylightSavingSessionKey = `${sessionKey}-daylight-saving`;
 // Separate keys model two dialogs sharing the document's Redux store.
 const categorySessionKey = `${sessionKey}-categories`;
 const otherCategorySessionKey = `${categorySessionKey}-other`;
 
 add_setup(function () {
   registerCleanupFunction(() => {
-    for (const key of [categorySessionKey, otherCategorySessionKey]) {
+    sandbox.restore();
+
+    for (const key of [
+      daylightSavingSessionKey,
+      categorySessionKey,
+      otherCategorySessionKey,
+    ]) {
       store.dispatch(clearCategoryOptions({ sessionKey: key }));
       store.dispatch(clearCalendarEventDraft({ sessionKey: key }));
       store.dispatch(clearCalendarEventCreateEditSession({ sessionKey: key }));
@@ -218,6 +235,32 @@ add_task(function test_createDraftAcceptsProviderValuesWithoutDefaults() {
     state.sessions[sessionKey].value,
     initialDraft,
     "Values are copied before Redux stores them"
+  );
+});
+
+add_task(function test_createDraftRoundsPastDaylightSavingGap() {
+  const now = cal.createDateTime("20260308T014500");
+  now.timezone = cal.timezoneService.getTimezone("America/New_York");
+  sandbox.stub(cal.dtz, "now").returns(now);
+
+  store.dispatch(
+    initializeCreateDraft({
+      sessionKey: daylightSavingSessionKey,
+      route: { isCurrent: () => true },
+    })
+  );
+
+  sandbox.restore();
+
+  const { start } = selectCurrentDraft(
+    store.getState(),
+    daylightSavingSessionKey
+  );
+
+  Assert.equal(
+    start.icalString,
+    "20260308T030000",
+    "The new draft should start at 03:00 when the clocks skip 02:00"
   );
 });
 

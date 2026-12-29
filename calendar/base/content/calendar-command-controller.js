@@ -257,23 +257,40 @@ var calendarController = {
   doCommand(aCommand) {
     switch (aCommand) {
       // Common Commands
-      case "calendar_new_event_command":
-        createEventWithDialog(
-          getSelectedCalendar(),
-          cal.dtz.getDefaultStartDate(currentView().selectedDay)
-        );
-        break;
-      case "calendar_new_event_context_command": {
-        let newStart = currentView().selectedDateTime;
-        if (!newStart) {
-          newStart = cal.dtz.getDefaultStartDate(currentView().selectedDay);
+      case "calendar_new_event_command": {
+        const selectedDay = currentView().selectedDay?.clone();
+
+        if (selectedDay) {
+          selectedDay.isDate = true;
         }
-        createEventWithDialog(getSelectedCalendar(), newStart, null, null, null, newStart.isDate);
+
+        createEventWithDialog(getSelectedCalendar(), selectedDay);
         break;
       }
-      case "calendar_new_event_todaypane_command":
-        createEventWithDialog(getSelectedCalendar(), cal.dtz.getDefaultStartDate(TodayPane.start));
+      case "calendar_new_event_context_command": {
+        const view = currentView();
+        // Month and Multiweek synthesize an hour from the selected day.
+        let start = view.type == "day" || view.type == "week" ? view.selectedDateTime : null;
+        const forceAllDay = start?.isDate;
+
+        if (!start) {
+          start = view.selectedDay?.clone();
+          if (start) {
+            start.isDate = true;
+          }
+        }
+
+        createEventWithDialog(getSelectedCalendar(), start, null, null, null, forceAllDay);
         break;
+      }
+      case "calendar_new_event_todaypane_command": {
+        const selectedDay = TodayPane.start?.clone();
+        if (selectedDay) {
+          selectedDay.isDate = true;
+        }
+        createEventWithDialog(getSelectedCalendar(), selectedDay);
+        break;
+      }
       case "calendar_modify_event_command":
         editSelectedEvents();
         break;
