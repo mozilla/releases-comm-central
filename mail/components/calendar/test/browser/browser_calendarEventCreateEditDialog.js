@@ -515,9 +515,11 @@ add_task(async function test_rowsExpandAndCollapseWithinAvailableSpace() {
   row.append(details);
   rows.append(row);
 
-  await dialog.show();
-
   try {
+    // Leave room for both the Date and time row and the expandable row.
+    dialogContainer.style.blockSize = "800px";
+    await dialog.show();
+
     const collapsedHeight = dialog.getBoundingClientRect().height;
 
     details.open = true;
@@ -527,12 +529,12 @@ add_task(async function test_rowsExpandAndCollapseWithinAvailableSpace() {
     Assert.greater(
       expandedHeight,
       collapsedHeight,
-      "The dialog grows when a row expands and vertical space is available"
+      "The dialog should grow when a row expands and vertical space is available"
     );
     Assert.lessOrEqual(
       dialogBody.scrollHeight,
       dialogBody.clientHeight,
-      "The dialog body does not need to scroll when vertical space is available"
+      "The dialog body should not need to scroll when vertical space is available"
     );
 
     details.open = false;
@@ -540,11 +542,12 @@ add_task(async function test_rowsExpandAndCollapseWithinAvailableSpace() {
     Assert.less(
       dialog.getBoundingClientRect().height,
       expandedHeight,
-      "The dialog shrinks when the row collapses"
+      "The dialog should shrink when the row collapses"
     );
   } finally {
     row.remove();
     dialogBody.scrollTop = 0;
+    dialogContainer.style.removeProperty("block-size");
     dialog.close();
   }
 });
@@ -651,6 +654,9 @@ add_task(async function test_opensToLeftOfExistingEvent() {
   const calendarEventTarget = doc.getElementById("calendarEvent");
 
   try {
+    // Leave enough space below the event to show all dialog rows.
+    dialogContainer.style.blockSize = "800px";
+
     // Open as if the user clicked inside an existing calendar event.
     // Check that the dialog opens to the left and slightly above the event.
     await dialog.show({
@@ -674,6 +680,7 @@ add_task(async function test_opensToLeftOfExistingEvent() {
       "The dialog top should be slightly above the existing calendar event"
     );
   } finally {
+    dialogContainer.style.removeProperty("block-size");
     await closeDialog(dialog);
   }
 });
@@ -684,6 +691,9 @@ add_task(async function test_opensToRightOfCalendarCell() {
   const calendarCell = doc.getElementById("calendarCell");
 
   try {
+    // Leave enough space below the cell to show all dialog rows.
+    dialogContainer.style.blockSize = "800px";
+
     // Open as if the user clicked inside a calendar cell.
     // Check that the dialog opens to the right and slightly above the cell.
     await dialog.show({
@@ -707,6 +717,7 @@ add_task(async function test_opensToRightOfCalendarCell() {
       "The dialog top should be slightly above the calendar cell"
     );
   } finally {
+    dialogContainer.style.removeProperty("block-size");
     await closeDialog(dialog);
   }
 });

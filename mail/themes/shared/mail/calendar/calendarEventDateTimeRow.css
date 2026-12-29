@@ -1,0 +1,127 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+.icon-calendar-today {
+  content: var(--icon-calendar-today);
+}
+
+.calendar-event-date-time-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--calendar-dialog-gap);
+
+  & .row-label {
+    font-size: 1.18rem;
+  }
+
+  & .button.date-time-options-button {
+    background-image: var(--icon-more);
+  }
+}
+
+.calendar-event-date-time-fields {
+  --calendar-event-date-time-control-min-height: var(--button-min-height);
+
+  display: grid;
+  gap: var(--calendar-dialog-row-padding-inline);
+  padding-block-start: var(--calendar-dialog-gap);
+
+  & .calendar-event-repeat-row {
+    --calendar-dialog-row-padding-inline: 0px;
+    border: 0;
+    padding: 0;
+
+    & .icon-recurrence {
+      content: var(--icon-recurrence-sm);
+    }
+
+    & [slot="label"] {
+      font-size: 1.18rem;
+      font-weight: normal;
+    }
+  }
+
+  & :is(.event-start-timezone, .event-end-timezone) {
+    --timezone-icon-inset: calc(4 * var(--space-step));
+    --timezone-icon-width: calc(4 * var(--space-step));
+    --start-padding: calc(var(--timezone-icon-inset) + var(--timezone-icon-width) + 3 * var(--space-step));
+    box-sizing: border-box;
+    inline-size: max-content;
+    max-inline-size: 100%;
+    min-block-size: var(--calendar-event-date-time-control-min-height);
+    margin: 0;
+    padding-inline-end: calc(2 * var(--space-step));
+    background-image: var(--icon-globe);
+    background-position: left var(--timezone-icon-inset) center;
+    background-size: var(--timezone-icon-width);
+    -moz-context-properties: fill, stroke;
+    fill: color-mix(in srgb, currentColor 20%, transparent);
+    stroke: currentColor;
+    font-size: 0.85rem;
+    font-weight: 700;
+
+    &:empty {
+      inline-size: 78px;
+    }
+
+    &:dir(rtl) {
+      background-position-x: right var(--timezone-icon-inset);
+    }
+
+    @media not (prefers-contrast) {
+      --button-background-color: var(--color-surface-lower);
+      --button-border-color: var(--color-surface-border);
+      --button-text-color: var(--color-text-base);
+    }
+  }
+}
+
+.calendar-event-date-time-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 120px)) minmax(0, 1fr);
+  gap: var(--calendar-dialog-row-padding-inline) var(--space-base);
+
+  &[data-layout="single-day"] {
+    grid-template-columns: repeat(2, minmax(0, 120px)) minmax(0, max-content);
+
+    & .event-start-date {
+      grid-column: 1 / -1;
+    }
+  }
+
+  &[data-layout="all-day"] {
+    grid-template-columns: repeat(2, minmax(0, 138px));
+  }
+
+  &[data-layout="multi-day"] {
+    grid-template-columns: minmax(0, 138px) minmax(0, 120px) minmax(0, 1fr);
+  }
+
+  & input:where([type="date"], [type="time"]) {
+    box-sizing: border-box;
+    min-block-size: var(--calendar-event-date-time-control-min-height);
+    padding-block: 0;
+    padding-inline: calc(2 * var(--space-step));
+    border: var(--button-border);
+    border-radius: var(--input-text-border-radius);
+    background-color: var(--color-surface-lower);
+    color: inherit;
+    font-size: 1.18rem;
+
+    @media not (prefers-contrast) {
+      border-color: var(--color-surface-border);
+    }
+  }
+
+  & .calendar-event-date-time-error {
+    grid-column: 1 / -1;
+    margin-block-start: calc(-2 * var(--space-step));
+  }
+}
+
+.calendar-event-date-time-error,
+.calendar-event-repeat-error {
+  color: var(--color-text-critical);
+}

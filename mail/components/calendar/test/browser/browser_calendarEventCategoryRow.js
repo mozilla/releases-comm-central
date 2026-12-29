@@ -316,11 +316,22 @@ add_task(async function test_selectedCategoriesGrowAndScrollDialog() {
     ".calendar-event-create-edit-dialog-footer"
   );
   const list = row.querySelector(".calendar-event-category-list");
+  const container = dialog.container;
+
+  // Leave room for the Date and time row and the growing category list.
+  await closeDialog(dialog);
+  container.style.blockSize = "900px";
+  const openedForGrowth = await dialog.show();
+  Assert.ok(openedForGrowth, "The dialog should open with room to grow");
 
   await showSamples(["Work"]);
 
-  const initialHeight = dialog.getBoundingClientRect().height;
-  const followingTop = followingRow.getBoundingClientRect().top;
+  // The dialog can move when its size changes. Measure the following field
+  // from the top of the dialog.
+  const initialDialogRect = dialog.getBoundingClientRect();
+  const initialFollowingOffset =
+    followingRow.getBoundingClientRect().top - initialDialogRect.top;
+
   const names = Array.from(
     { length: 12 },
     (_, index) => `Category ${index + 1}`
@@ -328,16 +339,24 @@ add_task(async function test_selectedCategoriesGrowAndScrollDialog() {
 
   await showSamples(names);
 
+  const dialogRect = dialog.getBoundingClientRect();
+
   Assert.greater(
-    dialog.getBoundingClientRect().height,
-    initialHeight,
+    dialogRect.height,
+    initialDialogRect.height,
     "Wrapping pills should grow the dialog while there is space"
   );
   Assert.greater(
-    followingRow.getBoundingClientRect().top,
-    followingTop,
-    "Pills on multiple lines should move the following field down"
+    followingRow.getBoundingClientRect().top - dialogRect.top,
+    initialFollowingOffset,
+    "Wrapping pills should move the following field down within the dialog"
   );
+
+  // Restore the smaller container to test scrolling with limited space.
+  await closeDialog(dialog);
+  container.style.removeProperty("block-size");
+  const openedForScrolling = await dialog.show();
+  Assert.ok(openedForScrolling, "The dialog should open with limited space");
 
   const manyNames = Array.from(
     { length: 80 },

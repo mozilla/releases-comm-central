@@ -94,6 +94,8 @@ subsuite = "thunderbird"
 
 ["browser_calendarEventCreateTitleSave.js"]
 
+["browser_calendarEventDateTimeRow.js"]
+
 ["browser_calendarEventDescriptionEditor.js"]
 
 ["browser_calendarEventDescriptionRow.js"]

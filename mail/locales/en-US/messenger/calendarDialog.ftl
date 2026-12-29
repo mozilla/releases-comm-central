@@ -309,6 +309,45 @@ calendar-event-video-url-clear =
   .aria-label = Clear video URL
   .title = Clear video URL
 
+## Date and time controls in the event create/edit dialog.
+
+calendar-event-date-time = Date & time
+
+calendar-event-date-time-options =
+    .aria-label = Date and time options
+
+calendar-event-start-date =
+    .aria-label = Start date
+
+calendar-event-end-date =
+    .aria-label = End date
+
+calendar-event-start-time =
+    .aria-label = Start time
+
+calendar-event-end-time =
+    .aria-label = End time
+
+calendar-event-all-day =
+    .label = All day event
+
+calendar-event-multi-day =
+    .label = Multi-day event
+
+calendar-event-separate-timezones =
+    .label = Separate time zones
+
+calendar-event-start-timezone =
+    .aria-label = Start time zone
+
+calendar-event-end-timezone =
+    .aria-label = End time zone
+
+calendar-event-repeat-add =
+    .label = Add recurrence
+
+calendar-event-repeat-invalid-end = The repeat schedule ends before the event starts.
+
 ## Description controls in the event create/edit dialog.
 
 calendar-event-add-description = Add description

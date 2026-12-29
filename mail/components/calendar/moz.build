@@ -42,6 +42,8 @@ MOZ_SRC_FILES += [
     "content/calendar-event-create-edit-dialog.mjs",
     "content/calendar-event-create-edit-location-row.mjs",
     "content/calendar-event-create-save.mjs",
+    "content/calendar-event-date-time-row.mjs",
+    "content/calendar-event-date-time-row.xhtml",
     "content/calendar-event-description-editor.mjs",
     "content/calendar-event-description-format.mjs",
     "content/calendar-event-description-subview.mjs",

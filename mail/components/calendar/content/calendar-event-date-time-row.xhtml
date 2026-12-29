@@ -1,0 +1,114 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+ - License, v. 2.0. If a copy of the MPL was not distributed with this
+ - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+
+<template
+  xmlns="http://www.w3.org/1999/xhtml"
+  xmlns:xul="http://www.mozilla.org/keymaster/gatekeeper/there.is.only.xul"
+>
+  <img slot="icon" class="icon-calendar-today" src="" alt="" />
+  <div slot="label" class="calendar-event-date-time-heading">
+    <span class="row-label" data-l10n-id="calendar-event-date-time"></span>
+    <button
+      class="button icon-button icon-only button-flat menu-button date-time-options-button"
+      type="button"
+      aria-haspopup="menu"
+      aria-expanded="false"
+      data-l10n-id="calendar-event-date-time-options"
+    ></button>
+    <xul:menupopup class="calendar-event-date-time-options" nonnative="">
+      <xul:menuitem
+        class="menuitem-iconic"
+        type="checkbox"
+        data-date-option="allDay"
+        data-l10n-id="calendar-event-all-day"
+      />
+      <xul:menuseparator />
+      <xul:menuitem
+        class="menuitem-iconic"
+        type="checkbox"
+        data-date-option="multiDay"
+        data-l10n-id="calendar-event-multi-day"
+      />
+      <xul:menuitem
+        class="menuitem-iconic"
+        type="checkbox"
+        data-date-option="separateTimezones"
+        data-l10n-id="calendar-event-separate-timezones"
+      />
+      <xul:menuseparator />
+      <xul:menuitem
+        class="menuitem-iconic calendar-event-repeat-action"
+        data-l10n-id="calendar-event-repeat-add"
+      />
+    </xul:menupopup>
+  </div>
+  <div
+    slot="content"
+    class="full-width-content calendar-event-date-time-fields"
+  >
+    <div class="calendar-event-date-time-controls" data-layout="single-day">
+      <input
+        type="date"
+        class="event-start-date"
+        data-l10n-id="calendar-event-start-date"
+        min="0001-01-01"
+        max="9999-12-31"
+        required="required"
+      />
+      <input
+        class="event-start-time"
+        type="time"
+        step="900"
+        data-l10n-id="calendar-event-start-time"
+        required="required"
+      />
+      <input
+        type="date"
+        class="event-end-date"
+        data-l10n-id="calendar-event-end-date"
+        min="0001-01-01"
+        max="9999-12-31"
+        required="required"
+        hidden="hidden"
+      />
+      <input
+        class="event-end-time"
+        type="time"
+        step="900"
+        data-l10n-id="calendar-event-end-time"
+        required="required"
+      />
+      <select
+        class="select event-start-timezone"
+        data-l10n-id="calendar-event-start-timezone"
+      ></select>
+      <select
+        class="select event-end-timezone"
+        data-l10n-id="calendar-event-end-timezone"
+        hidden="hidden"
+      ></select>
+      <span
+        id="calendarEventDateTimeError"
+        class="calendar-event-date-time-error"
+        role="alert"
+        hidden="hidden"
+      ></span>
+    </div>
+    <calendar-dialog-navigation-row
+      class="calendar-event-repeat-row"
+      subview-id="calendarEventRepeatSubview"
+      hidden="hidden"
+    >
+      <img class="icon-recurrence" slot="icon" src="" alt="" />
+      <span slot="label"></span>
+      <img class="icon-nav-right" slot="action" src="" alt="" />
+    </calendar-dialog-navigation-row>
+    <span
+      class="calendar-event-repeat-error"
+      role="alert"
+      data-l10n-id="calendar-event-repeat-invalid-end"
+      hidden="hidden"
+    ></span>
+  </div>
+</template>

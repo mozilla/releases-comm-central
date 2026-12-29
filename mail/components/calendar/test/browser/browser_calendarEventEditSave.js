@@ -589,6 +589,13 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   );
   const closeButton = dialog.querySelector(".close-button");
   const titleInput = dialog.querySelector(".event-title-input");
+  const dateTimeOptionsButton = dialog.querySelector(
+    ".date-time-options-button"
+  );
+  const startDate = dialog.querySelector(".event-start-date");
+  const startTime = dialog.querySelector(".event-start-time");
+  const endTime = dialog.querySelector(".event-end-time");
+  const startTimezoneSelect = dialog.querySelector(".event-start-timezone");
   const locationRow = dialog.querySelector(
     "calendar-event-create-edit-location-row"
   );
@@ -607,6 +614,17 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   Assert.ok(addCategory, "The category row should contain Add category.");
 
   Assert.ok(titleInput, "The dialog should have a title input.");
+  Assert.ok(
+    dateTimeOptionsButton,
+    "The dialog should have a Date and time options button."
+  );
+  Assert.ok(startDate, "The dialog should have a start date input.");
+  Assert.ok(startTime, "The dialog should have a start time input.");
+  Assert.ok(endTime, "The dialog should have an end time input.");
+  Assert.ok(
+    startTimezoneSelect,
+    "The dialog should have a start time zone selector."
+  );
   Assert.ok(availability, "The footer should contain Availability.");
   Assert.ok(attendeesRow, "The dialog should have a Attendees row.");
   Assert.ok(descriptionRow, "The dialog should have a Description row.");
@@ -633,6 +651,11 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, moreButton, "Tab should reach More."],
     [{}, closeButton, "Tab should reach Close."],
     [{}, titleInput, "Tab should reach the title."],
+    [{}, dateTimeOptionsButton, "Tab should reach Date and time options."],
+    [{}, startDate, "Tab should reach the start date."],
+    [{}, startTime, "Tab should reach the start time."],
+    [{}, endTime, "Tab should reach the end time."],
+    [{}, startTimezoneSelect, "Tab should reach the start time zone."],
     [{}, locationRow, "Tab should reach Location."],
     [{}, videoRow, "Tab should reach Video."],
     [{}, attendeesRow, "Tab should reach Attendees."],
@@ -666,6 +689,27 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{ shiftKey: true }, attendeesRow, "Shift+Tab should return to Attendees."],
     [{ shiftKey: true }, videoRow, "Shift+Tab should return to Video."],
     [{ shiftKey: true }, locationRow, "Shift+Tab should return to Location."],
+    [
+      { shiftKey: true },
+      startTimezoneSelect,
+      "Shift+Tab should return to the start time zone.",
+    ],
+    [{ shiftKey: true }, endTime, "Shift+Tab should return to the end time."],
+    [
+      { shiftKey: true },
+      startTime,
+      "Shift+Tab should return to the start time.",
+    ],
+    [
+      { shiftKey: true },
+      startDate,
+      "Shift+Tab should return to the start date.",
+    ],
+    [
+      { shiftKey: true },
+      dateTimeOptionsButton,
+      "Shift+Tab should return to Date and time options.",
+    ],
     [{ shiftKey: true }, titleInput, "Shift+Tab should return to the title."],
     [{ shiftKey: true }, closeButton, "Shift+Tab should return to Close."],
     [{ shiftKey: true }, moreButton, "Shift+Tab should return to More."],
@@ -677,6 +721,15 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, moreButton, "Tab should reach More again."],
     [{}, closeButton, "Tab should reach Close again."],
     [{}, titleInput, "Tab should reach the title again."],
+    [
+      {},
+      dateTimeOptionsButton,
+      "Tab should reach Date and time options again.",
+    ],
+    [{}, startDate, "Tab should reach the start date again."],
+    [{}, startTime, "Tab should reach the start time again."],
+    [{}, endTime, "Tab should reach the end time again."],
+    [{}, startTimezoneSelect, "Tab should reach the start time zone again."],
     [{}, locationRow, "Tab should reach Location again."],
     [{}, videoRow, "Tab should reach Video again."],
     [{}, attendeesRow, "Tab should reach Attendees again."],
@@ -688,8 +741,20 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, button, "Tab should reach Save again."],
   ];
 
+  const dateTimeInputs = [startDate, startTime, endTime];
+
   for (const [modifiers, expected, message] of tabSteps) {
-    EventUtils.synthesizeKey("KEY_Tab", modifiers, browser.contentWindow);
+    const previousControl = doc.activeElement;
+    // Native date and time inputs have several internal focus stops.
+    const maxTabs = dateTimeInputs.includes(previousControl) ? 5 : 1;
+
+    for (let i = 0; i < maxTabs; i++) {
+      EventUtils.synthesizeKey("KEY_Tab", modifiers, browser.contentWindow);
+
+      if (doc.activeElement !== previousControl) {
+        break;
+      }
+    }
 
     Assert.equal(doc.activeElement, expected, message);
 

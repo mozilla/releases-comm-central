@@ -2,6 +2,8 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+@import url("chrome://messenger/skin/calendar/calendarEventDateTimeRow.css");
+
 :root {
   --calendar-dialog-gap: calc(var(--space-base) + var(--space-step));
   --calendar-dialog-row-padding-inline: calc(var(--space-base) + 2 * var(--space-step));
@@ -523,6 +525,10 @@ li[is="calendar-dialog-attachment"] {
   & .calendar-event-create-edit-dialog-rows > * {
     border-block-end: 1px solid var(--color-surface-border);
     padding-block: var(--calendar-dialog-gap);
+  }
+
+  .calendar-event-date-time-row {
+    padding-block-end: var(--calendar-dialog-expanded-row-padding-block);
   }
 
   .calendar-event-description-preview {

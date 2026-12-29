@@ -66,6 +66,10 @@ slot[name="content"]::slotted(*) {
   grid-row: 2;
 }
 
+slot[name="content"]::slotted(.full-width-content) {
+  grid-column: 1 / -1;
+}
+
 slot[name="content"]::slotted(.truncated-content) {
   -webkit-line-clamp: 5;
   display: -webkit-box;
