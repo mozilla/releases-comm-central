@@ -929,7 +929,7 @@ MailGlue.prototype = {
     const currentVersion = Services.appinfo.version;
     if (this.previousVersion != "0" && this.previousVersion != currentVersion) {
       const { XPIDatabase } = ChromeUtils.importESModule(
-        "resource://gre/modules/addons/XPIDatabase.sys.mjs"
+        "moz-src:///toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs"
       );
       const addons = XPIDatabase.getAddons();
       for (const dbAddon of addons) {

@@ -12,7 +12,8 @@ const { formatUTMParams, getAddonMessageInfo } = ChromeUtils.importESModule(
 );
 
 ChromeUtils.defineESModuleGetters(this, {
-  AddonRepository: "resource://gre/modules/addons/AddonRepository.sys.mjs",
+  AddonRepository:
+    "moz-src:///toolkit/mozapps/extensions/internal/AddonRepository.sys.mjs",
   openLinkExternally: "resource:///modules/LinkHelper.sys.mjs",
   parseManifest:
     "moz-src:///comm/mail/components/extensions/ExtensionUtilities.sys.mjs",

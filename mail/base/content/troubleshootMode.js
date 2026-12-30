@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 var { XPIDatabase } = ChromeUtils.importESModule(
-  "resource://gre/modules/addons/XPIDatabase.sys.mjs"
+  "moz-src:///toolkit/mozapps/extensions/internal/XPIDatabase.sys.mjs"
 );
 
 window.addEventListener("load", () => {

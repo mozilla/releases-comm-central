@@ -11,7 +11,7 @@ const { SearchIntegration } = ChromeUtils.importESModule(
 );
 
 const { AddonRepository } = ChromeUtils.importESModule(
-  "resource://gre/modules/addons/AddonRepository.sys.mjs"
+  "moz-src:///toolkit/mozapps/extensions/internal/AddonRepository.sys.mjs"
 );
 
 const { AddonTestUtils } = ChromeUtils.importESModule(
