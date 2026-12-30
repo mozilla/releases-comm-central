@@ -86,7 +86,6 @@ import {
 	FILE_ATTR_UNIX_TYPE_DIR,
 	FILE_ATTR_UNIX_TYPE_SYMLINK,
 	FILE_ATTR_UNIX_EXECUTABLE_MASK,
-	FILE_ATTR_UNIX_DEFAULT_MASK,
 	DIRECTORY_SIGNATURE,
 	HEADER_SIZE,
 	HEADER_OFFSET_SIGNATURE,
@@ -102,6 +101,7 @@ import {
 	SYMBOL_ASYNC_DISPOSE,
 	GET_LOCAL_METADATA,
 	PARENT_DIRECTORY_REGEXP,
+	DOTS_AND_SPACES_REGEXP,
 	DRIVE_LETTER_REGEXP,
 	MIN_DATE
 } from "./constants.js";
@@ -259,7 +259,8 @@ class ZipReader {
 		Object.assign(this, {
 			reader: new GenericReader(reader),
 			options: options || {},
-			readRanges: { indexes: new Set(), sortedRanges: [], pendingRanges: [] },
+			readRanges: createReadRanges(),
+			defaultReadRanges: createReadRanges(),
 			entriesMissingZip64ExtraField: new WeakSet()
 		});
 	}
@@ -339,11 +340,11 @@ class ZipReader {
 				let endOfDirectoryView = getDataView(endOfDirectoryArray);
 				if (endOfDirectoryArray.length < ZIP64_END_OF_CENTRAL_DIR_LENGTH || getUint32(endOfDirectoryView, 0) != ZIP64_END_OF_CENTRAL_DIR_SIGNATURE) {
 					const locatorOffset = endOfDirectoryInfo.offset - ZIP64_END_OF_CENTRAL_DIR_LOCATOR_LENGTH;
-					let expectedDirectoryDataOffset = locatorOffset - ZIP64_END_OF_CENTRAL_DIR_LENGTH;
-					if (!await startsWithSignature(reader, expectedDirectoryDataOffset, ZIP64_END_OF_CENTRAL_DIR_SIGNATURE)) {
-						expectedDirectoryDataOffset = await findZip64EndOfDirectoryOffset(reader, locatorOffset);
+					let expectedDirectoryDataOffset = await findZip64EndOfDirectoryOffset(reader, locatorOffset);
+					if (expectedDirectoryDataOffset === UNDEFINED_VALUE) {
+						expectedDirectoryDataOffset = locatorOffset - ZIP64_END_OF_CENTRAL_DIR_LENGTH;
 					}
-					if (expectedDirectoryDataOffset !== UNDEFINED_VALUE && expectedDirectoryDataOffset >= 0 &&
+					if (await startsWithSignature(reader, expectedDirectoryDataOffset, ZIP64_END_OF_CENTRAL_DIR_SIGNATURE) &&
 						directoryDataOffset != expectedDirectoryDataOffset) {
 						const originalDirectoryDataOffset = directoryDataOffset;
 						directoryDataOffset = expectedDirectoryDataOffset;
@@ -521,7 +522,6 @@ class ZipReader {
 			const commentOffset = extraFieldOffset + fileEntry.extraFieldLength;
 			const versionMadeBy = getUint16(directoryView, offset + 4);
 			const msDosCompatible = versionMadeBy >> 8 == 0;
-			const unixCompatible = versionMadeBy >> 8 == 3;
 			const commentLength = getUint16(directoryView, offset + 32);
 			const endOffset = commentOffset + commentLength;
 			const rawEntryData = new Uint8Array(directoryArray.subarray(filenameOffset, endOffset));
@@ -620,21 +620,15 @@ class ZipReader {
 			}
 			filenames.add(fileEntry.filename);
 			const unixExternalUpper = (fileEntry.externalFileAttributes >> 16) & MAX_16_BITS;
-			if (fileEntry.unixMode === UNDEFINED_VALUE && (unixExternalUpper & (FILE_ATTR_UNIX_DEFAULT_MASK | FILE_ATTR_UNIX_EXECUTABLE_MASK | FILE_ATTR_UNIX_TYPE_DIR)) != 0) {
-				fileEntry.unixMode = unixExternalUpper;
-			}
-			const setuid = Boolean(fileEntry.unixMode & FILE_ATTR_UNIX_SETUID_MASK);
-			const setgid = Boolean(fileEntry.unixMode & FILE_ATTR_UNIX_SETGID_MASK);
-			const sticky = Boolean(fileEntry.unixMode & FILE_ATTR_UNIX_STICKY_MASK);
-			const unixType = fileEntry.unixMode === UNDEFINED_VALUE ? unixExternalUpper : fileEntry.unixMode;
-			const symlink = (unixType & FILE_ATTR_UNIX_TYPE_MASK) == FILE_ATTR_UNIX_TYPE_SYMLINK;
-			const modeIsDir = fileEntry.unixMode !== UNDEFINED_VALUE && ((fileEntry.unixMode & FILE_ATTR_UNIX_TYPE_MASK) == FILE_ATTR_UNIX_TYPE_DIR);
-			const upperIsDir = ((unixExternalUpper & FILE_ATTR_UNIX_TYPE_MASK) == FILE_ATTR_UNIX_TYPE_DIR);
-			const directory = modeIsDir || upperIsDir || (msDosCompatible && msdosAttributes.directory) || fileEntry.filename.endsWith(DIRECTORY_SIGNATURE);
-			const executable = !symlink && !directory && ((fileEntry.unixMode !== UNDEFINED_VALUE)
-				? ((fileEntry.unixMode & FILE_ATTR_UNIX_EXECUTABLE_MASK) != 0)
-				: (unixCompatible && ((unixExternalUpper & FILE_ATTR_UNIX_EXECUTABLE_MASK) != 0)));
+			const setuid = Boolean(unixExternalUpper & FILE_ATTR_UNIX_SETUID_MASK);
+			const setgid = Boolean(unixExternalUpper & FILE_ATTR_UNIX_SETGID_MASK);
+			const sticky = Boolean(unixExternalUpper & FILE_ATTR_UNIX_STICKY_MASK);
+			const unixFileType = unixExternalUpper & FILE_ATTR_UNIX_TYPE_MASK;
+			const symlink = unixFileType == FILE_ATTR_UNIX_TYPE_SYMLINK;
+			const directory = unixFileType == FILE_ATTR_UNIX_TYPE_DIR || (msDosCompatible && msdosAttributes.directory) || fileEntry.filename.endsWith(DIRECTORY_SIGNATURE);
+			const executable = !symlink && !directory && Boolean(unixExternalUpper & FILE_ATTR_UNIX_EXECUTABLE_MASK);
 			Object.assign(fileEntry, {
+				unixMode: unixExternalUpper || UNDEFINED_VALUE,
 				setuid,
 				setgid,
 				sticky,
@@ -925,7 +919,7 @@ class ZipEntry {
 
 	async getData(writer, fileEntry, zipReader, options = {}) {
 		const zipEntry = this;
-		const { readRanges, directoryOffset } = zipReader;
+		const { readRanges, defaultReadRanges, directoryOffset } = zipReader;
 		const config = getConfiguration();
 		const {
 			reader,
@@ -981,11 +975,11 @@ class ZipEntry {
 		const size = compressedSize;
 		const signal = checkSignalOption(getOptionValue(zipEntry, options, OPTION_SIGNAL));
 		throwIfAborted(signal);
-		let checkOverlappingEntry = getOptionValue(zipEntry, options, OPTION_CHECK_OVERLAPPING_ENTRY);
 		const checkOverlappingEntryOnly = getOptionValue(zipEntry, options, OPTION_CHECK_OVERLAPPING_ENTRY_ONLY);
-		if (checkOverlappingEntryOnly) {
-			checkOverlappingEntry = true;
-		}
+		const checkOverlappingEntry = checkOverlappingEntryOnly || getOptionValue(zipEntry, options, OPTION_CHECK_OVERLAPPING_ENTRY);
+		const rejectOverlappingEntry = checkOverlappingEntry === UNDEFINED_VALUE ?
+			getStrictness(options, zipEntry.options) != STRICTNESS_TOLERANT :
+			checkOverlappingEntry;
 		const { onstart, onprogress, onend } = options;
 		const compressed = compressionMethod != COMPRESSION_METHOD_STORE && !passThroughCompression;
 		const outputSize = passThroughCompression ?
@@ -1027,7 +1021,7 @@ class ZipEntry {
 			config,
 			streamOptions: { signal, size, onstart, onprogress, onend }
 		};
-		if (checkOverlappingEntry) {
+		if (rejectOverlappingEntry) {
 			await detectOverlappingEntry({
 				reader,
 				fileEntry,
@@ -1037,10 +1031,12 @@ class ZipEntry {
 				compressedSize,
 				uncompressedSize,
 				dataOffset,
-				dataDescriptor: dataDescriptor || localDirectory.bitFlag.dataDescriptor,
+				dataDescriptor: checkOverlappingEntry && (dataDescriptor || localDirectory.bitFlag.dataDescriptor),
 				extraFieldZip64: extraFieldZip64 || localDirectory.extraFieldZip64,
-				readRanges
+				readRanges: checkOverlappingEntry ? readRanges : defaultReadRanges
 			});
+		}
+		if (checkOverlappingEntry) {
 			validateDataDescriptor(zipEntry, localDirectory, checkLocalDirectory ? UNDEFINED_VALUE : warnings);
 		}
 		let writable, abortError, aborted;
@@ -1210,8 +1206,8 @@ function getEncryptedDirectoryDataLength(directoryEncryptionInfo, declaredDirect
 
 function getDirectoryEncryptionInfo(rawExtensibleData) {
 	const directoryEncryptionInfo = { rawExtensibleData };
-	if (rawExtensibleData.length >= 28) {
-		const extensibleDataView = getDataView(rawExtensibleData);
+	const extensibleDataView = getDataView(rawExtensibleData);
+	if (rawExtensibleData.length >= 28 && hasSafeUint64(extensibleDataView, 2) && hasSafeUint64(extensibleDataView, 10)) {
 		const hashDataLength = getUint16(extensibleDataView, 26);
 		Object.assign(directoryEncryptionInfo, {
 			compressionMethod: getUint16(extensibleDataView, 0),
@@ -1604,6 +1600,10 @@ function readExtraFieldExtendedTimestamp(extraFieldExtendedTimestamp, directory,
 	});
 }
 
+function createReadRanges() {
+	return { indexes: new Set(), sortedRanges: [], pendingRanges: [] };
+}
+
 async function detectOverlappingEntry({
 	reader,
 	fileEntry,
@@ -1819,7 +1819,7 @@ function isUnsafeFilename(filename, filenameValidation) {
 	if (PARENT_DIRECTORY_REGEXP.test(filename) || filename.startsWith("/") || filename.startsWith("\\") || DRIVE_LETTER_REGEXP.test(filename)) {
 		return true;
 	}
-	return filenameValidation == STRICTNESS_STRICT && (pathParts.includes(".") || pathParts.includes("") || filename.includes("\0"));
+	return filenameValidation == STRICTNESS_STRICT && (pathParts.some(pathPart => DOTS_AND_SPACES_REGEXP.test(pathPart)) || filename.includes("\0"));
 }
 
 function getMaxAppendedDataSize(maxAppendedDataSize, strictness) {
@@ -2026,9 +2026,12 @@ function getUint32(view, offset) {
 }
 
 function getBigUint64(view, offset) {
-	const value = view.getBigUint64(offset, true);
-	if (value > MAX_SAFE_UINT64) {
+	if (!hasSafeUint64(view, offset)) {
 		throw new Error(ERR_UNSUPPORTED_UINT64);
 	}
-	return Number(value);
+	return Number(view.getBigUint64(offset, true));
+}
+
+function hasSafeUint64(view, offset) {
+	return view.getBigUint64(offset, true) <= MAX_SAFE_UINT64;
 }

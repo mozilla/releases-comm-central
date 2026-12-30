@@ -941,9 +941,9 @@ function resolveAttributes(zipWriter, name, options) {
 	const gid = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_GID);
 	let unixMode = getNumberOptionValue(zipWriter, options, PROPERTY_NAME_UNIX_MODE);
 	let unixExtraFieldType = getOptionValue(zipWriter, options, OPTION_UNIX_EXTRA_FIELD_TYPE);
-	let setuid = getOptionValue(zipWriter, options, PROPERTY_NAME_SETUID);
-	let setgid = getOptionValue(zipWriter, options, PROPERTY_NAME_SETGID);
-	let sticky = getOptionValue(zipWriter, options, PROPERTY_NAME_STICKY);
+	const setuid = getOptionValue(zipWriter, options, PROPERTY_NAME_SETUID);
+	const setgid = getOptionValue(zipWriter, options, PROPERTY_NAME_SETGID);
+	const sticky = getOptionValue(zipWriter, options, PROPERTY_NAME_STICKY);
 	checkInteger(versionMadeBy, MAX_16_BITS, ERR_INVALID_VERSION);
 	checkIntegerOption(uid, MAX_32_BITS, ERR_INVALID_UID);
 	checkIntegerOption(gid, MAX_32_BITS, ERR_INVALID_GID);
@@ -1006,18 +1006,12 @@ function resolveAttributes(zipWriter, name, options) {
 		unixMode = unixMode === UNDEFINED_VALUE ? defaultUnixMode : (unixMode & MAX_16_BITS);
 		if (setuid) {
 			unixMode |= FILE_ATTR_UNIX_SETUID_MASK;
-		} else {
-			setuid = Boolean(unixMode & FILE_ATTR_UNIX_SETUID_MASK);
 		}
 		if (setgid) {
 			unixMode |= FILE_ATTR_UNIX_SETGID_MASK;
-		} else {
-			setgid = Boolean(unixMode & FILE_ATTR_UNIX_SETGID_MASK);
 		}
 		if (sticky) {
 			unixMode |= FILE_ATTR_UNIX_STICKY_MASK;
-		} else {
-			sticky = Boolean(unixMode & FILE_ATTR_UNIX_STICKY_MASK);
 		}
 		if (!externalFileAttributesProvided || unixModeProvided) {
 			if (directory) {
@@ -1038,22 +1032,25 @@ function resolveAttributes(zipWriter, name, options) {
 	msdosAttributesRaw = externalFileAttributes & MAX_8_BITS;
 	msdosAttributes = decodeMsdosAttributes(msdosAttributesRaw);
 	const unixExternalUpper = (externalFileAttributes >> 16) & MAX_16_BITS;
-	const symlink = unixMode !== UNDEFINED_VALUE && ((unixMode & FILE_ATTR_UNIX_TYPE_MASK) == FILE_ATTR_UNIX_TYPE_SYMLINK);
+	const unixFileType = unixExternalUpper & FILE_ATTR_UNIX_TYPE_MASK;
+	const symlink = unixFileType == FILE_ATTR_UNIX_TYPE_SYMLINK;
 	return {
 		name,
 		resolvedOptions: {
+			executable: !directory && !symlink && unixFileType != FILE_ATTR_UNIX_TYPE_DIR &&
+				Boolean(unixExternalUpper & FILE_ATTR_UNIX_EXECUTABLE_MASK),
 			versionMadeBy,
-			msDosCompatible: Boolean(msDosCompatible),
+			msDosCompatible: versionMadeBy >> 8 == 0,
 			externalFileAttributes,
 			unixExternalUpper,
 			uid,
 			gid,
-			unixMode,
+			unixMode: unixExternalUpper || UNDEFINED_VALUE,
 			unixExtraFieldType,
 			symlink,
-			setuid,
-			setgid,
-			sticky,
+			setuid: Boolean(unixExternalUpper & FILE_ATTR_UNIX_SETUID_MASK),
+			setgid: Boolean(unixExternalUpper & FILE_ATTR_UNIX_SETGID_MASK),
+			sticky: Boolean(unixExternalUpper & FILE_ATTR_UNIX_STICKY_MASK),
 			msdosAttributesRaw,
 			msdosAttributes
 		}
@@ -1583,6 +1580,8 @@ async function createFileEntry(reader, writer, { diskNumberStart, lockFileEntry 
 		headerArray,
 		headerView,
 		lastModDate,
+		lastAccessDate,
+		creationDate,
 		rawLastModDate,
 		encrypted,
 		compressed,
@@ -1601,8 +1600,6 @@ async function createFileEntry(reader, writer, { diskNumberStart, lockFileEntry 
 	const { dataDescriptorArray } = dataDescriptorInfo;
 	const {
 		rawFilename,
-		lastAccessDate,
-		creationDate,
 		password,
 		rawPassword,
 		level,
@@ -1759,7 +1756,7 @@ async function createFileEntry(reader, writer, { diskNumberStart, lockFileEntry 
 		creationDate,
 		lastAccessDate,
 		encrypted: Boolean(encrypted),
-		zipCrypto: Boolean(zipCrypto),
+		zipCrypto: Boolean(encrypted && zipCrypto),
 		size: metadataSize + compressedSize,
 		compressionMethod,
 		version,
@@ -1926,6 +1923,7 @@ function getHeaderInfo(options) {
 	if (version === UNDEFINED_VALUE) {
 		version = compressionMethod == COMPRESSION_METHOD_STORE && !directory && !encrypted ? VERSION_STORE : VERSION_DEFLATE;
 	}
+	let headerCompressionMethod = compressionMethod;
 	const { codecVersionNeeded } = options;
 	if (compressed && codecVersionNeeded !== UNDEFINED_VALUE) {
 		version = version > codecVersionNeeded ? version : codecVersionNeeded;
@@ -1939,7 +1937,7 @@ function getHeaderInfo(options) {
 			rawExtraFieldAES[EXTRAFIELD_OFFSET_AES_VENDOR_VERSION] = VENDOR_VERSION_AE_1;
 		}
 		setUint16(getDataView(rawExtraFieldAES), EXTRAFIELD_OFFSET_AES_COMPRESSION_METHOD, compressionMethod);
-		compressionMethod = COMPRESSION_METHOD_AES;
+		headerCompressionMethod = COMPRESSION_METHOD_AES;
 	}
 	const localExtraFieldZip64Length = writeLocalExtraFieldZip64 ? getLength(rawLocalExtraFieldZip64) : 0;
 	const extraFieldLength = localExtraFieldZip64Length + getLength(rawExtraFieldAES, rawExtraFieldExtendedTimestamp, rawExtraFieldNTFS, rawExtraFieldUnix, rawExtraField, rawLocalExtraField);
@@ -1949,17 +1947,25 @@ function getHeaderInfo(options) {
 	}
 	const dosLastModDate = new Date(Math.ceil(Math.floor(lastModDate.getTime() / 1000) / 2) * 2000);
 	const clampedLastModDate = dosLastModDate < MIN_DATE ? MIN_DATE : dosLastModDate > MAX_DATE ? MAX_DATE : dosLastModDate;
-	const storedLastModDate = getLength(rawExtraFieldExtendedTimestamp) ?
-		new Date(getTimeUnix(lastModDate) * 1000) :
-		getLength(rawExtraFieldNTFS) ? lastModDate : clampedLastModDate;
+	let storedLastModDate = clampedLastModDate;
+	let storedLastAccessDate, storedCreationDate;
+	if (getLength(rawExtraFieldNTFS)) {
+		storedLastModDate = lastModDate;
+		storedLastAccessDate = lastAccessDate || lastModDate;
+		storedCreationDate = creationDate || lastModDate;
+	} else if (getLength(rawExtraFieldExtendedTimestamp)) {
+		storedLastModDate = getDateUnix(lastModDate);
+		storedLastAccessDate = lastAccessDate && getDateUnix(lastAccessDate);
+		storedCreationDate = creationDate && getDateUnix(creationDate);
+	}
 	const {
 		headerArray,
 		headerView,
 		rawLastModDate
 	} = getHeaderArrayData({
 		version,
-		bitFlag: getBitFlag(level, useUnicodeFileNames, dataDescriptor, encrypted, compressionMethod),
-		compressionMethod,
+		bitFlag: getBitFlag(level, useUnicodeFileNames, dataDescriptor, encrypted, headerCompressionMethod),
+		compressionMethod: headerCompressionMethod,
 		uncompressedSize,
 		compressedSize,
 		lastModDate: clampedLastModDate,
@@ -2001,6 +2007,8 @@ function getHeaderInfo(options) {
 		headerArray,
 		headerView,
 		lastModDate: storedLastModDate,
+		lastAccessDate: storedLastAccessDate,
+		creationDate: storedCreationDate,
 		lastModDateClamped: storedLastModDate === clampedLastModDate && dosLastModDate.getTime() != clampedLastModDate.getTime(),
 		rawLastModDate,
 		encrypted,
@@ -2669,6 +2677,10 @@ function getTimeNTFS(date) {
 
 function getTimeUnix(date) {
 	return Math.floor(date.getTime() / 1000);
+}
+
+function getDateUnix(date) {
+	return new Date(clampUnixTime(getTimeUnix(date)) * 1000);
 }
 
 function inUnixTimeRange(timeUnix) {
