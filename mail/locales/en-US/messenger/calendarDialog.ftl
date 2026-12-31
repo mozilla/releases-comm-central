@@ -544,6 +544,8 @@ calendar-event-repeat-summary-count =
 
 ## Description controls in the event create/edit dialog.
 
+calendar-event-conference-join-details = Ways to join
+
 calendar-event-add-description = Add description
 
 calendar-description-formatting =

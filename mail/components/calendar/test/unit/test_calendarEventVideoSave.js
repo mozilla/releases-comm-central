@@ -17,6 +17,9 @@ const { cal } = ChromeUtils.importESModule(
 const { CalEvent } = ChromeUtils.importESModule(
   "resource:///modules/CalEvent.sys.mjs"
 );
+const { CalItipOutgoingMessage } = ChromeUtils.importESModule(
+  "resource:///modules/CalItipOutgoingMessage.sys.mjs"
+);
 const { updateAppInfo } = ChromeUtils.importESModule(
   "resource://testing-common/AppInfo.sys.mjs"
 );
@@ -80,6 +83,7 @@ const videoUrl = "https://example.com/meet?a=1,2;b=3";
 const oldUrl = "https://example.com/old";
 const videoLine = `CONFERENCE;VALUE=URI;FEATURE=VIDEO;LABEL=Call:${oldUrl}`;
 const phoneLine = "CONFERENCE;VALUE=URI;FEATURE=PHONE:tel:+1-412-555-0123";
+const joinDivider = "────────────────────";
 let calendar;
 
 add_setup(function () {
@@ -132,6 +136,7 @@ async function start(event) {
         sessionKey,
         initialDraft: {
           calendarId: calendar.id,
+          title: "Video event",
           enabledRows: { video: false },
           videoUrl: "",
           start: {
@@ -251,6 +256,15 @@ function save(editing, options = {}) {
 
   return saveCalendarEventCreate({
     ...common,
+    fields: {
+      ...fields,
+      title: {
+        keys: ["title"],
+        apply(event, { title }) {
+          event.title = title;
+        },
+      },
+    },
     transact: event =>
       manager.commit(
         new CalAddTransaction(event, event.calendar, null, {
@@ -347,7 +361,269 @@ add_task(async function test_createWritesNothingWhenOffOrEmpty() {
       !saved.hasProperty("CONFERENCE"),
       `Save with Video ${isOn ? "on" : "off"} and "${url}" should write no conference.`
     );
+    Assert.ok(
+      !saved.descriptionText,
+      "Save without a conference should add no join details."
+    );
   }
+});
+
+add_task(async function test_createAddsConferenceToDescription() {
+  await start(null);
+  setVideo(true, `  ${videoUrl}  `);
+  const joinDetails = [joinDivider, "Ways to join", videoUrl, joinDivider];
+  const description = `Meeting agenda<br><br>${joinDetails.join("<br>")}`;
+
+  store.dispatch(
+    updateSection({
+      sessionKey,
+      section: "description",
+      patch: { description },
+    })
+  );
+
+  const saved = await saveNewEvent();
+  const exported = new CalEvent(saved.icalString);
+  exported.deleteProperty("CONFERENCE");
+  const expectedDescription = [
+    "Meeting agenda",
+    "",
+    ...joinDetails,
+    "",
+    ...joinDetails,
+  ].join("\n");
+
+  Assert.equal(
+    exported.descriptionText,
+    expectedDescription,
+    "The exported description should include the agenda and full join URL."
+  );
+
+  const roundTripped = new CalEvent(saved.icalString);
+  roundTripped.id = cal.getUUID();
+  const imported = await calendar.addItem(roundTripped);
+  await start(imported);
+
+  Assert.equal(
+    draftState().value.description,
+    description,
+    "The editor should retain the organizer's copy of the join details."
+  );
+
+  let result = await save(true);
+  const edited = await calendar.getItem(imported.id);
+
+  Assert.equal(result.status, "success", "The repeated save should succeed.");
+  Assert.equal(
+    edited.descriptionText,
+    expectedDescription,
+    "Save should preserve the organizer's text and replace only the generated section."
+  );
+
+  await start(edited);
+  store.dispatch(
+    updateSection({
+      sessionKey,
+      section: "description",
+      patch: { description: joinDetails.join("<br>") },
+    })
+  );
+  setVideo(false, videoUrl);
+
+  result = await save(true);
+  const removed = await calendar.getItem(imported.id);
+
+  Assert.equal(result.status, "success", "Removing the Video URL should save.");
+  Assert.equal(
+    removed.descriptionText,
+    joinDetails.join("\n"),
+    "Removing the conference should preserve the organizer's own join details."
+  );
+});
+
+add_task(async function test_editUpdatesConferenceDescription() {
+  await start(null);
+  setVideo(true, oldUrl);
+  const description =
+    '<b>Agenda</b><br><a href="https://example.com/notes">Notes</a>';
+  store.dispatch(
+    updateSection({
+      sessionKey,
+      section: "description",
+      patch: { description },
+    })
+  );
+
+  const created = await saveNewEvent();
+  Assert.ok(
+    created.descriptionHTML.startsWith(description),
+    "Save should preserve the existing formatted description."
+  );
+  Assert.ok(
+    created.descriptionHTML.includes(
+      `<div>${joinDivider}<br>Ways to join<br><a href="${oldUrl}">${oldUrl}</a><br>${joinDivider}</div>`
+    ),
+    "The formatted join section should have a divider at each end and a clickable link."
+  );
+
+  await start(created);
+  Assert.equal(
+    draftState().value.description,
+    description,
+    "The description editor should load the organizer's own text."
+  );
+  let result = await save(true);
+  let saved = await calendar.getItem(created.id);
+
+  Assert.equal(result.status, "success", "The repeated save should succeed.");
+  Assert.equal(
+    saved.descriptionText,
+    created.descriptionText,
+    "Saving again should leave one generated plain-text section."
+  );
+  Assert.equal(
+    saved.descriptionHTML,
+    created.descriptionHTML,
+    "Saving again should leave one generated HTML section."
+  );
+
+  // Simulate another calendar editor adding notes below the join section.
+  const laterNote = "Later notes";
+  const laterMarkup = `<br><b>${laterNote}</b>`;
+  const eventWithNotes = saved.clone();
+  const htmlWithNotes = saved.descriptionHTML + laterMarkup;
+  const plainDescription = created.descriptionText.split(
+    `\n\n${joinDivider}`
+  )[0];
+  const expectedPlainDescription = `${plainDescription}\n\n${laterNote}`;
+  const expectedHTMLDescription = description + laterMarkup;
+
+  eventWithNotes.setProperty(
+    "DESCRIPTION",
+    `${saved.descriptionText}\n\n${laterNote}`
+  );
+
+  eventWithNotes.setPropertyParameter(
+    "DESCRIPTION",
+    "ALTREP",
+    "data:text/html," + encodeURIComponent(htmlWithNotes)
+  );
+
+  const updated = await calendar.modifyItem(eventWithNotes, saved);
+  await start(updated);
+
+  Assert.equal(
+    draftState().value.description,
+    expectedHTMLDescription,
+    "The editor should retain the notes added below the join section."
+  );
+
+  setVideo(true, videoUrl);
+  result = await save(true);
+  saved = await calendar.getItem(created.id);
+
+  Assert.equal(result.status, "success", "The URL edit should save.");
+  Assert.equal(
+    saved.descriptionText,
+    `${expectedPlainDescription}\n\n${joinDivider}\nWays to join\n${videoUrl}\n${joinDivider}`,
+    "Save should replace the plain-text join section and keep the later notes."
+  );
+  Assert.ok(
+    saved.descriptionHTML.startsWith(expectedHTMLDescription) &&
+      !saved.descriptionHTML.includes(oldUrl) &&
+      saved.descriptionHTML.includes("https://example.com/meet?a=1,2;b=3"),
+    "Save should update the formatted join details and preserve existing formatting."
+  );
+
+  await start(saved);
+  setVideo(false, videoUrl);
+  result = await save(true);
+  saved = await calendar.getItem(created.id);
+
+  Assert.equal(result.status, "success", "Removing the Video URL should save.");
+  Assert.equal(
+    saved.descriptionText,
+    expectedPlainDescription,
+    "Removing the link should preserve the plain description and later notes."
+  );
+  Assert.equal(
+    saved.descriptionHTML,
+    expectedHTMLDescription,
+    "Removing the link should preserve the formatted description and later notes."
+  );
+  Assert.ok(
+    !saved.hasProperty("X-MOZ-CONFERENCE-DESCRIPTION"),
+    "Removing the last conference should remove the saved record of the join section."
+  );
+});
+
+add_task(async function test_outgoingConferenceDescriptionOmitsModerator() {
+  const phoneUrl = "tel:+15550100;ext=42";
+  const moderatorUrl = "tel:+15550101;ext=1234";
+  const event = await createEvent([
+    "ATTENDEE:mailto:attendee@example.test",
+    videoLine,
+    `CONFERENCE;VALUE=URI;FEATURE=PHONE,MODERATOR:${moderatorUrl}`,
+    `CONFERENCE;VALUE=URI;FEATURE=PHONE;LABEL=Dial in:${phoneUrl}`,
+  ]);
+  await start(event);
+
+  const result = await save(true);
+  const saved = await calendar.getItem(event.id);
+  const expectedDescription = [
+    joinDivider,
+    "Ways to join",
+    `Call: ${oldUrl}`,
+    `Dial in: ${phoneUrl}`,
+    joinDivider,
+  ].join("\n");
+
+  Assert.equal(result.status, "success", "The conference event should save.");
+  const exported = new CalEvent(saved.icalString);
+  exported.deleteProperty("CONFERENCE");
+  Assert.equal(
+    exported.descriptionText,
+    expectedDescription,
+    "The exported description should preserve attendee links, labels, and the phone extension in order."
+  );
+  Assert.equal(
+    saved.getIcalProperties("CONFERENCE").length,
+    3,
+    "The organizer's event should retain all three structured conferences."
+  );
+
+  const message = new CalItipOutgoingMessage(
+    "REQUEST",
+    saved.getAttendees(),
+    saved,
+    null,
+    { mode: Ci.calIItipItem.AUTO }
+  );
+  const transport = {
+    sendItems(recipients, invitation) {
+      const [item] = invitation.getItemList();
+      Assert.equal(
+        item.descriptionText,
+        expectedDescription,
+        "The invitation should contain only the attendee join details."
+      );
+      Assert.deepEqual(
+        item.getIcalProperties("CONFERENCE").map(property => property.value),
+        [oldUrl, phoneUrl],
+        "The invitation should omit the moderator conference."
+      );
+      Assert.ok(
+        !item.hasProperty("X-MOZ-CONFERENCE-DESCRIPTION"),
+        "The invitation should omit the organizer's record of the generated section."
+      );
+      return true;
+    },
+  };
+
+  Assert.ok(
+    message.send(transport),
+    "The invitation should reach the transport."
+  );
 });
 
 add_task(async function test_editHydratesOnlyVideoConferences() {

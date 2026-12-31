@@ -7,6 +7,7 @@ import {
   canMoveCalendarEvent,
   snapshotCalendar,
 } from "./calendar-event-calendar-options.mjs";
+import { updateConferenceDescription } from "./calendar-event-description-format.mjs";
 import {
   applyCalendarEventDraft,
   prepareCalendarEventSave,
@@ -308,6 +309,8 @@ export async function saveCalendarEventEdit({
         if (reminderError) {
           throw new Error(reminderError);
         }
+
+        updateConferenceDescription(event);
 
         // The organizer is the person who sends meeting invitations. A move
         // can change the organizer identity supplied by the calendar.

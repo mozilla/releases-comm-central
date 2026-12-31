@@ -6,7 +6,10 @@ import {
   canCreateCalendarEvent,
   snapshotCalendar,
 } from "./calendar-event-calendar-options.mjs";
-import { applyDescription } from "./calendar-event-description-format.mjs";
+import {
+  applyDescription,
+  updateConferenceDescription,
+} from "./calendar-event-description-format.mjs";
 import { prepareCalendarEventSave } from "./calendar-event-save-fields.mjs";
 import {
   selectCalendarEventDraftState,
@@ -155,6 +158,8 @@ function createEventFromFields(
   if (description) {
     applyDescription(newEvent, description);
   }
+
+  updateConferenceDescription(newEvent);
 
   return newEvent;
 }

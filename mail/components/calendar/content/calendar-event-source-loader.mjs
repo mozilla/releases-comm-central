@@ -193,22 +193,6 @@ function snapshotAttendee(attendee) {
  */
 function snapshotEvent(identity, event) {
   const recurrence = event.parentItem.recurrenceInfo;
-  const alternateDescription = event.getPropertyParameter(
-    "DESCRIPTION",
-    "ALTREP"
-  );
-  const prefix = "data:text/html,";
-  let descriptionHTML = "";
-
-  if (alternateDescription?.startsWith(prefix)) {
-    try {
-      descriptionHTML = decodeURIComponent(
-        alternateDescription.slice(prefix.length)
-      );
-    } catch {
-      // Use DESCRIPTION when the ALTREP value cannot be decoded.
-    }
-  }
 
   const reminders = event.getAlarms().map(alarm => ({
     alarm,
@@ -241,10 +225,7 @@ function snapshotEvent(identity, event) {
       privacy: privacyOptionFromEventPrivacy(event.getProperty("CLASS")),
       categories: [...event.getCategories()],
       attachmentCount: event.getAttachments().length,
-      description: descriptionFromSource(
-        descriptionHTML,
-        event.descriptionText ?? ""
-      ),
+      description: descriptionFromSource(event),
       videoUrl: getEventVideoUrl(event),
       location: event.getProperty("LOCATION") ?? "",
       attendees: event.getAttendees().map(snapshotAttendee),
