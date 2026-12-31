@@ -188,6 +188,8 @@ calendar-dialog-reminder-summary =
 calendar-dialog-remove-reminder =
   .aria-label = Remove reminder
 
+calendar-dialog-reminder-unsupported = This reminder type is unavailable in the selected calendar.
+
 calendar-dialog-reminder-select =
   .aria-label = Select new reminder duration
 
@@ -289,6 +291,8 @@ calendar-event-save = Save
 calendar-event-saving = Saving…
 calendar-event-save-failed = The event could not be saved. Try again.
 calendar-event-calendar-unavailable = This calendar does not accept new events. Select another calendar and try again.
+calendar-event-reminder-action-unsupported = Could not move the event. Remove the reminders that the destination calendar does not support, or select another calendar.
+calendar-event-reminder-limit-exceeded = Could not move the event. The destination calendar allows fewer reminders. Remove reminders or select another calendar.
 calendar-event-deleting = Deleting…
 calendar-event-delete-failed = The event could not be deleted. Try again.
 calendar-event-delete-unavailable = The event could not be loaded. It may have been removed, or its calendar may be unavailable.

@@ -10,6 +10,7 @@ import {
   selectCanAddReminder,
   selectInputDisabled,
   selectReminders,
+  selectUnsupportedReminderIds,
 } from "./state/calendar-event-create-edit-selectors.mjs";
 import { updateSection } from "./state/calendarEventDraftSlice.mjs";
 import itemMarkup from "./calendar-event-create-edit-reminder-item.html" with { type: "text" };
@@ -39,6 +40,8 @@ export class CalendarEventCreateEditRemindersRow extends calendarEventSessionRow
     reminders: forSession(selectReminders),
     disabled: forSession(selectInputDisabled),
     canAddReminder: forSession(selectCanAddReminder),
+    // The observer must render the reminder items before it marks them.
+    unsupportedReminderIds: forSession(selectUnsupportedReminderIds),
   })
 ) {
   /**
@@ -273,6 +276,22 @@ export class CalendarEventCreateEditRemindersRow extends calendarEventSessionRow
 
       if (shouldMoveFocus) {
         this.#focusReminderAction(this.#reminders.at(-1));
+      }
+
+      return;
+    }
+
+    if (fieldName == "unsupportedReminderIds") {
+      for (const [id, item] of this.#items) {
+        const isUnsupported = value.includes(id);
+        const warning = item.querySelector(
+          ".calendar-event-reminder-unsupported"
+        );
+
+        warning.hidden = !isUnsupported;
+        item.firstElementChild.ariaDescribedByElements = isUnsupported
+          ? [warning]
+          : [];
       }
 
       return;

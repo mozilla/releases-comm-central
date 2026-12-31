@@ -14,8 +14,10 @@ const { cal } = ChromeUtils.importESModule(
  * @typedef {object} CalendarEventCalendarData
  * @property {string} id - The calendar ID.
  * @property {string} name - The calendar name.
+ * @property {string[]} [reminderActions] - The supported alarm actions. If
+ *   absent, the calendar supports DISPLAY reminders.
  * @property {number} [maxReminderCount] - The maximum number of reminders per
- *   event, if the calendar specifies a limit.
+ *   event, if the calendar specifies a limit or supports no alarm actions.
  */
 
 /**
@@ -25,7 +27,13 @@ const { cal } = ChromeUtils.importESModule(
  * @returns {CalendarEventCalendarData} The copied calendar data.
  */
 export function snapshotCalendar(calendar) {
-  const maxCount = calendar.getProperty("capabilities.alarms.maxCount");
+  const reminderActions = calendar.getProperty(
+    "capabilities.alarms.actionValues"
+  );
+  const maxCount =
+    reminderActions?.length === 0
+      ? 0
+      : calendar.getProperty("capabilities.alarms.maxCount");
 
   // The legacy dialog also accepts limits stored as numeric strings.
   const maxReminderCount =
@@ -36,6 +44,7 @@ export function snapshotCalendar(calendar) {
   return {
     id: calendar.id,
     name: calendar.name,
+    ...(reminderActions && { reminderActions: [...reminderActions] }),
     ...(Number.isInteger(maxReminderCount) &&
       maxReminderCount >= 0 && { maxReminderCount }),
   };

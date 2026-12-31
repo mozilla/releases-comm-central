@@ -3,7 +3,10 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { loadCalendarEventSource } from "./calendar-event-source-loader.mjs";
-import { canMoveCalendarEvent } from "./calendar-event-calendar-options.mjs";
+import {
+  canMoveCalendarEvent,
+  snapshotCalendar,
+} from "./calendar-event-calendar-options.mjs";
 import {
   applyCalendarEventDraft,
   prepareCalendarEventSave,
@@ -66,6 +69,29 @@ function hasInvalidDateRange(event) {
   const dateOrder = endDate.compare(startDate);
 
   return dateOrder < 0 || (dateOrder == 0 && startDate.isDate);
+}
+
+/**
+ * Returns an error code if the destination calendar cannot accept the alarms.
+ *
+ * @param {calIEvent} event - The event with its final alarms and calendar.
+ * @returns {?string} The move error code, or null if the alarms are supported.
+ */
+function getReminderMoveError(event) {
+  const { reminderActions = ["DISPLAY"], maxReminderCount } = snapshotCalendar(
+    event.calendar
+  );
+  const alarms = event.getAlarms();
+
+  if (alarms.some(alarm => !reminderActions.includes(alarm.action))) {
+    return "event-reminder-action-unsupported";
+  }
+
+  if (maxReminderCount != null && alarms.length > maxReminderCount) {
+    return "event-reminder-limit-exceeded";
+  }
+
+  return null;
 }
 
 /**
@@ -206,6 +232,7 @@ export async function saveCalendarEventEdit({
         }
 
         const event = original.clone();
+        event.calendar = calendar;
         applyCalendarEventDraft(event, draft, baseline, occurrence);
 
         // Field helpers own their properties. Disabled rows remove stored
@@ -252,7 +279,17 @@ export async function saveCalendarEventEdit({
 
           const { enabled, values } = prepared[section];
 
-          if (enabled) {
+          if (
+            section == "reminders" &&
+            !draftState.dirtySections.includes(section)
+          ) {
+            if (!isMoving) {
+              continue;
+            }
+
+            // A move checks the destination's limit after removing duplicates.
+            field.apply(event, {});
+          } else if (enabled) {
             field.apply(event, values);
           } else {
             field.remove(event);
@@ -264,7 +301,13 @@ export async function saveCalendarEventEdit({
           throw new Error("invalid-event-date-range");
         }
 
-        event.calendar = calendar;
+        // Check the final alarms after removing duplicates. Another Save may
+        // have changed the stored alarms while this draft was open.
+        const reminderError = isMoving ? getReminderMoveError(event) : null;
+
+        if (reminderError) {
+          throw new Error(reminderError);
+        }
 
         // The organizer is the person who sends meeting invitations. A move
         // can change the organizer identity supplied by the calendar.
@@ -327,14 +370,19 @@ export async function saveCalendarEventEdit({
 
     // Cancellation and failure retain the draft. Store only the error code;
     // provider error objects and live calendar objects stay outside Redux.
-    const cancelled = error?.message == "save-cancelled";
+    const saveErrors = [
+      "save-cancelled",
+      "event-reminder-action-unsupported",
+      "event-reminder-limit-exceeded",
+    ];
+    const errorCode = saveErrors.includes(error?.message)
+      ? error.message
+      : "event-save-failed";
+
     store.dispatch(
-      operationFailed({
-        ...operation,
-        error: { code: cancelled ? "save-cancelled" : "event-save-failed" },
-      })
+      operationFailed({ ...operation, error: { code: errorCode } })
     );
 
-    return { status: cancelled ? "cancelled" : "error" };
+    return { status: errorCode == "save-cancelled" ? "cancelled" : "error" };
   }
 }

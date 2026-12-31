@@ -158,6 +158,44 @@ add_task(function test_snapshotCopiesCalendarData() {
   );
 });
 
+add_task(function test_snapshotCopiesReminderActions() {
+  const calendar = cal.manager.createCalendar(
+    "memory",
+    Services.io.newURI("moz-memory-calendar://")
+  );
+  const provider = calendar.wrappedJSObject;
+  const reminderActions = ["DISPLAY", "AUDIO"];
+  const getProperty = provider.getProperty;
+
+  // Simulate a provider that reports its supported reminder actions.
+  provider.getProperty = function (name) {
+    if (name == "capabilities.alarms.actionValues") {
+      return reminderActions;
+    }
+
+    return getProperty.call(this, name);
+  };
+
+  const snapshot = snapshotCalendar(calendar);
+  reminderActions.length = 0;
+
+  Assert.deepEqual(
+    snapshot.reminderActions,
+    ["DISPLAY", "AUDIO"],
+    "The calendar snapshot should retain the original supported actions"
+  );
+  Assert.deepEqual(
+    snapshotCalendar(calendar).reminderActions,
+    [],
+    "A calendar snapshot should retain an explicit empty list of actions"
+  );
+  Assert.equal(
+    snapshotCalendar(calendar).maxReminderCount,
+    0,
+    "A calendar with no supported actions should allow no reminders"
+  );
+});
+
 add_task(async function test_filtersCalendarChoices() {
   const { calendars: choices } = await loadCalendarOptions();
 

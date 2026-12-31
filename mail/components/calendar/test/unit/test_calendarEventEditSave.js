@@ -56,10 +56,14 @@ const { changeDateTime } = ChromeUtils.importESModule(
 const { saveCalendarEventEdit } = ChromeUtils.importESModule(
   "moz-src:///comm/mail/components/calendar/content/calendar-event-edit-save.mjs"
 );
-const { prepareCalendarEventSave } = ChromeUtils.importESModule(
-  "moz-src:///comm/mail/components/calendar/content/calendar-event-save-fields.mjs"
-);
+const { calendarEventRemindersSaveField, prepareCalendarEventSave } =
+  ChromeUtils.importESModule(
+    "moz-src:///comm/mail/components/calendar/content/calendar-event-save-fields.mjs"
+  );
 
+const { CalAlarm } = ChromeUtils.importESModule(
+  "resource:///modules/CalAlarm.sys.mjs"
+);
 const { CalEvent } = ChromeUtils.importESModule(
   "resource:///modules/CalEvent.sys.mjs"
 );
@@ -3185,4 +3189,74 @@ add_task(async function test_descriptionEditPreservesLatestUnlessChanged() {
     !event.getPropertyParameter("DESCRIPTION", "ALTREP"),
     "Clearing the description should remove the HTML."
   );
+});
+
+add_task(async function test_moveChecksLatestReminderCount() {
+  const original = await createEvent();
+  await startEdit(original);
+  changeCalendar(destination);
+
+  // Another edit adds alarms after the first dialog loads its reminder draft.
+  const newer = original.clone();
+  const offsets = ["-PT1H", "-PT60M", "-PT15M"];
+
+  for (const offset of offsets) {
+    const alarm = new CalAlarm();
+    alarm.related = Ci.calIAlarm.ALARM_RELATED_START;
+    alarm.offset = cal.createDuration(offset);
+    newer.addAlarm(alarm);
+  }
+
+  const latest = await calendar.modifyItem(newer, original);
+  destination.setProperty("capabilities.alarms.maxCount", "1");
+
+  const fields = { reminders: calendarEventRemindersSaveField };
+  const result = await save({ fields });
+
+  Assert.equal(
+    result.status,
+    "error",
+    "Moving the event should fail when the latest reminders exceed the limit"
+  );
+  Assert.equal(
+    selectCalendarEventCreateEditSession(store.getState(), sessionKey).operation
+      .error.code,
+    "event-reminder-limit-exceeded",
+    "The Save error should identify the reminder count limit"
+  );
+  Assert.equal(
+    await destination.getItem(original.id),
+    null,
+    "A rejected move should leave the destination empty"
+  );
+  Assert.deepEqual(
+    (await calendar.getItem(original.id))
+      .getAlarms()
+      .map(alarm => alarm.icalString),
+    latest.getAlarms().map(alarm => alarm.icalString),
+    "A rejected move should preserve all alarms in the source calendar"
+  );
+
+  destination.setProperty("capabilities.alarms.maxCount", "2");
+  const retried = await save({ fields });
+
+  Assert.equal(
+    retried.status,
+    "success",
+    "Retrying the move should accept the deduplicated reminders at the new limit"
+  );
+  Assert.equal(
+    await calendar.getItem(original.id),
+    null,
+    "The successful move should remove the source event"
+  );
+  const moved = await destination.getItem(original.id);
+
+  Assert.deepEqual(
+    moved.getAlarms().map(alarm => alarm.offset.inSeconds),
+    [-3600, -900],
+    "The moved event should retain both distinct reminders"
+  );
+
+  destination.deleteProperty("capabilities.alarms.maxCount");
 });

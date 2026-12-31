@@ -2,7 +2,10 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-import { canCreateCalendarEvent } from "./calendar-event-calendar-options.mjs";
+import {
+  canCreateCalendarEvent,
+  snapshotCalendar,
+} from "./calendar-event-calendar-options.mjs";
 import { applyDescription } from "./calendar-event-description-format.mjs";
 import { prepareCalendarEventSave } from "./calendar-event-save-fields.mjs";
 import {
@@ -120,6 +123,7 @@ function validateCalendar(store, sessionKey, calendar, validation) {
  * }>} preparedSections - Copied field values and enabled states.
  * @param {string} description - The final description HTML.
  * @returns {calIEvent} The new event with enabled field values.
+ * @throws {Error} If the event has reminders and the calendar supports none.
  */
 function createEventFromFields(
   calendar,
@@ -138,6 +142,14 @@ function createEventFromFields(
     if (preparedSections[section].enabled) {
       field.apply(newEvent, preparedSections[section].values);
     }
+  }
+
+  // A calendar change can leave a default reminder in the draft.
+  if (
+    newEvent.getAlarms().length &&
+    snapshotCalendar(calendar).maxReminderCount === 0
+  ) {
+    throw new Error("The selected calendar does not support reminders.");
   }
 
   if (description) {

@@ -21,6 +21,7 @@ import {
   calendarEventLocationSaveField,
   calendarEventPrivacySaveField,
   calendarEventRecurrenceSaveField,
+  calendarEventRemindersSaveField,
   calendarEventVideoSaveField,
 } from "./calendar-event-save-fields.mjs";
 import { loadCalendarEventSource } from "./calendar-event-source-loader.mjs";
@@ -246,6 +247,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     location: calendarEventLocationSaveField,
     privacy: calendarEventPrivacySaveField,
     recurrence: calendarEventRecurrenceSaveField,
+    reminders: calendarEventRemindersSaveField,
     video: calendarEventVideoSaveField,
   };
 

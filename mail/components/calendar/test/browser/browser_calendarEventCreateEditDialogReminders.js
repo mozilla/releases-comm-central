@@ -48,6 +48,11 @@ add_setup(async function () {
   cal.view.getCompositeCalendar(browser.contentWindow).defaultCalendar =
     calendar;
 
+  // The fixture window forwards Save to the Thunderbird window.
+  browser.contentWindow.promptOccurrenceModification = event => [event];
+  browser.contentWindow.doTransaction = (...args) =>
+    window.doTransaction(...args);
+
   registerCleanupFunction(async () => {
     await axeWatcher?.finish();
     await closeDialog(dialog);
@@ -883,4 +888,208 @@ add_task(async function test_zeroReminderLimitSkipsDefault() {
   await closeDialog(dialog);
   composite.defaultCalendar = calendar;
   await SpecialPowers.popPrefEnv();
+});
+
+add_task(async function test_dialog_save_replaces_and_clears_reminders() {
+  const savedEvent = await createEvent({
+    calendar,
+    name: "Save reminder changes",
+    alarms: [createAlarmFromDuration("-PT30M")],
+  });
+  const route = { calendarId: calendar.id, eventId: savedEvent.id };
+  const row = dialog.querySelector("calendar-event-create-edit-reminders-row");
+
+  dialog.setCalendarEventRoute(route);
+  await dialog.show();
+  row.querySelector(".calendar-event-remove-reminder").click();
+  row.querySelector(".add-reminder-button").click();
+
+  let result = await dialog.save();
+
+  Assert.equal(
+    result.status,
+    "success",
+    "Save should write the edited reminders"
+  );
+  await TestUtils.waitForCondition(
+    () => !dialog.open,
+    "The dialog should close after saving reminders"
+  );
+  const modified = await calendar.getItem(savedEvent.id);
+
+  Assert.deepEqual(
+    modified.getAlarms().map(alarm => alarm.offset.inSeconds),
+    [-600],
+    "The saved event should contain the new 10-minute reminder"
+  );
+
+  dialog.setCalendarEventRoute(route);
+  await dialog.show();
+  row.querySelector(".calendar-event-remove-reminder").click();
+
+  result = await dialog.save();
+
+  Assert.equal(
+    result.status,
+    "success",
+    "Save should accept a reminder list with no rows"
+  );
+  await TestUtils.waitForCondition(
+    () => !dialog.open,
+    "The dialog should close after saving reminders"
+  );
+  const cleared = await calendar.getItem(savedEvent.id);
+
+  Assert.equal(
+    cleared.getAlarms().length,
+    0,
+    "Removing the last reminder should clear the saved alarms"
+  );
+});
+
+add_task(async function test_moveWithUnsupportedReminder() {
+  limitedCalendar.setProperty("capabilities.alarms.maxCount", 2);
+  const displayAlarm = createAlarmFromDuration("-PT15M");
+  displayAlarm.description = "Keep this reminder";
+  const audioAlarm = createAlarmFromDuration("-PT30M");
+  audioAlarm.action = "AUDIO";
+  const savedEvent = await createEvent({
+    calendar,
+    name: "Move event with reminders",
+    offset: 30,
+    alarms: [displayAlarm, audioAlarm],
+  });
+
+  dialog.setCalendarEventRoute({
+    calendarId: calendar.id,
+    eventId: savedEvent.id,
+  });
+  await dialog.show();
+
+  const { contentWindow } = browser;
+  const { l10n } = dialog.ownerDocument;
+  const calendarSelect = dialog.querySelector(".calendar-selector");
+  const list = dialog.querySelector("#reminderList");
+
+  calendarSelect.value = limitedCalendar.id;
+  calendarSelect.dispatchEvent(
+    new contentWindow.Event("change", { bubbles: true })
+  );
+
+  Assert.equal(
+    list.childElementCount,
+    2,
+    "Selecting another calendar should preserve both reminder rows"
+  );
+  const [displayItem, audioItem] = list.children;
+  const audioWarning = audioItem.querySelector(
+    ".calendar-event-reminder-unsupported"
+  );
+
+  Assert.ok(
+    BrowserTestUtils.isHidden(
+      displayItem.querySelector(".calendar-event-reminder-unsupported")
+    ),
+    "The supported reminder should have no warning"
+  );
+  Assert.ok(
+    BrowserTestUtils.isVisible(audioWarning),
+    "The unsupported reminder should show a warning"
+  );
+  Assert.equal(
+    l10n.getAttributes(audioWarning).id,
+    "calendar-dialog-reminder-unsupported",
+    "The warning should use the localized unsupported reminder message"
+  );
+  Assert.equal(
+    audioWarning.textContent,
+    await l10n.formatValue("calendar-dialog-reminder-unsupported"),
+    "The unsupported reminder should display the localized warning"
+  );
+  Assert.ok(
+    audioItem.firstElementChild.ariaDescribedByElements.includes(audioWarning),
+    "The unsupported reminder controls should expose the warning as a description"
+  );
+
+  calendarSelect.value = calendar.id;
+  calendarSelect.dispatchEvent(
+    new contentWindow.Event("change", { bubbles: true })
+  );
+
+  Assert.ok(
+    BrowserTestUtils.isHidden(audioWarning),
+    "Returning to the source calendar should hide the warning"
+  );
+
+  calendarSelect.value = limitedCalendar.id;
+  calendarSelect.dispatchEvent(
+    new contentWindow.Event("change", { bubbles: true })
+  );
+
+  const failed = await dialog.save();
+
+  Assert.equal(
+    failed.status,
+    "error",
+    "Save should reject a move with unsupported reminders"
+  );
+  Assert.equal(
+    l10n.getAttributes(dialog.querySelector(".calendar-event-save-status-text"))
+      .id,
+    "calendar-event-reminder-action-unsupported",
+    "The Save error should identify the unsupported reminder"
+  );
+  Assert.ok(dialog.open, "The dialog should remain open to correct reminders");
+  Assert.equal(
+    await limitedCalendar.getItem(savedEvent.id),
+    null,
+    "A rejected move should leave the destination empty"
+  );
+  Assert.deepEqual(
+    (await calendar.getItem(savedEvent.id))
+      .getAlarms()
+      .map(alarm => alarm.icalString)
+      .toSorted(),
+    savedEvent
+      .getAlarms()
+      .map(alarm => alarm.icalString)
+      .toSorted(),
+    "A rejected move should preserve the source event's reminders"
+  );
+
+  audioItem.querySelector(".calendar-event-remove-reminder").click();
+  dialog.querySelector(".add-reminder-button").click();
+  const result = await dialog.save();
+
+  Assert.equal(
+    result.status,
+    "success",
+    "Save should move the event after replacing the unsupported reminder"
+  );
+  await TestUtils.waitForCondition(
+    () => !dialog.open,
+    "The dialog should close after moving the event"
+  );
+
+  Assert.equal(
+    await calendar.getItem(savedEvent.id),
+    null,
+    "The successful move should remove the source event"
+  );
+  const moved = await limitedCalendar.getItem(savedEvent.id);
+  const alarms = moved.getAlarms();
+
+  Assert.deepEqual(
+    alarms.map(alarm => [alarm.offset.inSeconds, alarm.action]),
+    [
+      [-900, "DISPLAY"],
+      [-600, "DISPLAY"],
+    ],
+    "The moved event should have the original and new supported reminders"
+  );
+  Assert.equal(
+    alarms.find(alarm => alarm.offset.inSeconds == -900).icalString,
+    savedEvent.getAlarms().find(alarm => alarm.action == "DISPLAY").icalString,
+    "The supported original reminder should retain all of its settings"
+  );
 });

@@ -22,6 +22,7 @@ export const REMINDER_UNIT_SECONDS = Object.freeze({
  * @typedef {object} CalendarEventReminderSnapshot
  * @property {string} id - The row ID for this draft.
  * @property {?CalendarEventReminderOffset} offset - Null for an absolute alarm.
+ * @property {string} [action] - The saved alarm action, such as DISPLAY.
  * @property {string} [icalString] - The original alarm, including fields the row cannot edit.
  * @property {string} [textLabel] - The display text of the original alarm.
  */
@@ -72,6 +73,7 @@ export function getDefaultEventReminders() {
 export function snapshotEventReminder(alarm) {
   const result = {
     id: Services.uuid.generateUUID().toString(),
+    action: alarm.action,
     icalString: alarm.icalString,
     textLabel: alarm.toString(),
     offset: null,

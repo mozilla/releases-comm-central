@@ -3,7 +3,13 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 import { applyDescription } from "./calendar-event-description-format.mjs";
+import { REMINDER_UNIT_SECONDS } from "./calendar-event-reminder-data.mjs";
 import { applyRepeatRule, repeatUntilDate } from "./calendar-event-repeat.mjs";
+
+const lazy = {};
+ChromeUtils.defineESModuleGetters(lazy, {
+  CalAlarm: "resource:///modules/CalAlarm.sys.mjs",
+});
 
 const { cal } = ChromeUtils.importESModule(
   "resource:///modules/calendar/calUtils.sys.mjs"
@@ -188,6 +194,120 @@ export const calendarEventPrivacySaveField = {
       case "default":
         event.deleteProperty("CLASS");
         break;
+    }
+  },
+};
+
+/**
+ * Returns an alarm for a draft reminder. Changing the trigger keeps the
+ * original alarm's other settings. An absolute alarm keeps its original date.
+ *
+ * @param {calIEvent} event - The event on the destination calendar.
+ * @param {CalendarEventReminderSnapshot} reminder - The draft reminder.
+ * @returns {calIAlarm} The alarm to save.
+ */
+function alarmFromReminder(event, { icalString, offset }) {
+  const alarm = new lazy.CalAlarm(icalString);
+
+  if (!icalString) {
+    const actions = event.calendar.getProperty(
+      "capabilities.alarms.actionValues"
+    ) || ["DISPLAY"];
+
+    alarm.action = actions.includes("DISPLAY") ? "DISPLAY" : actions[0];
+  }
+
+  if (!offset) {
+    return alarm;
+  }
+
+  const related =
+    offset.anchor == "end"
+      ? Ci.calIAlarm.ALARM_RELATED_END
+      : Ci.calIAlarm.ALARM_RELATED_START;
+  const seconds =
+    offset.amount *
+    REMINDER_UNIT_SECONDS[offset.unit] *
+    (offset.relation == "before" ? -1 : 1);
+
+  if (alarm.related != related || alarm.offset?.inSeconds != seconds) {
+    const duration = cal.createDuration();
+
+    duration.inSeconds = seconds;
+    alarm.related = related;
+    alarm.offset = duration;
+  }
+
+  return alarm;
+}
+
+/**
+ * Returns a key for comparing alarms. Use the same duration for equivalent
+ * offsets, such as one hour and 60 minutes. Keep the anchor, action, and
+ * other alarm properties in the comparison.
+ *
+ * @param {calIAlarm} alarm - The alarm to compare.
+ * @returns {string} The alarm's iCalendar text with a normalized offset.
+ */
+function getAlarmKey(alarm) {
+  if (!alarm.offset) {
+    return alarm.icalString;
+  }
+
+  const normalized = alarm.clone();
+  const duration = cal.createDuration();
+  duration.inSeconds = alarm.offset.inSeconds;
+  normalized.offset = duration;
+
+  return normalized.icalString;
+}
+
+/**
+ * Copies reminders to the event being saved. If the edit draft did not change
+ * reminders, keep the latest event alarms and remove only duplicates.
+ *
+ * @type {CalendarEventSaveField}
+ */
+export const calendarEventRemindersSaveField = {
+  keys: ["reminders"],
+  apply(event, { reminders }) {
+    const originalAlarms = event.getAlarms();
+    const alarms = reminders
+      ? reminders.map(reminder => alarmFromReminder(event, reminder))
+      : originalAlarms;
+    const uniqueAlarms = new Map();
+
+    for (const alarm of alarms) {
+      const key = getAlarmKey(alarm);
+      if (!uniqueAlarms.has(key)) {
+        uniqueAlarms.set(key, alarm);
+      }
+    }
+
+    const originalKeys = new Set(originalAlarms.map(getAlarmKey));
+    const hasSameAlarms =
+      originalKeys.size == uniqueAlarms.size &&
+      originalKeys.isSubsetOf(uniqueAlarms);
+
+    if (hasSameAlarms && originalAlarms.length == uniqueAlarms.size) {
+      return;
+    }
+
+    event.clearAlarms();
+    for (const alarm of uniqueAlarms.values()) {
+      event.addAlarm(alarm);
+    }
+
+    // Removing a duplicate leaves the remaining alarm's dismissal in effect.
+    if (hasSameAlarms) {
+      return;
+    }
+
+    event.alarmLastAck = null;
+    for (const [propertyName] of event.properties) {
+      if (propertyName.startsWith("X-MOZ-SNOOZE-TIME")) {
+        event.deleteProperty(propertyName);
+      }
     }
   },
 };

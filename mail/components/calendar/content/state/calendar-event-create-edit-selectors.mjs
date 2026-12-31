@@ -832,6 +832,10 @@ export const selectSaveViewModel = createSelector(
           : "calendar-event-saving";
     } else if (errorCode == "event-save-failed") {
       statusMessageId = "calendar-event-save-failed";
+    } else if (errorCode == "event-reminder-action-unsupported") {
+      statusMessageId = "calendar-event-reminder-action-unsupported";
+    } else if (errorCode == "event-reminder-limit-exceeded") {
+      statusMessageId = "calendar-event-reminder-limit-exceeded";
     } else if (errorCode == "event-delete-failed") {
       statusMessageId = "calendar-event-delete-failed";
     } else if (errorCode == "event-delete-unavailable") {
@@ -1090,6 +1094,38 @@ const EMPTY_REMINDERS = Object.freeze([]);
 export const selectReminders = createSelector(
   [selectCurrentDraft],
   draft => draft?.reminders ?? EMPTY_REMINDERS
+);
+
+/**
+ * Returns the IDs of reminders whose actions the destination does not support.
+ * Checks the reminders when the user selects a different calendar in edit mode.
+ *
+ * @type {CalendarEventCreateEditSelector<string[]>}
+ */
+export const selectUnsupportedReminderIds = createSelector(
+  [
+    selectDialogMode,
+    selectDraftBaseline,
+    selectSelectedCalendar,
+    selectReminders,
+  ],
+  (mode, baseline, calendar, reminders) => {
+    if (
+      mode != "edit" ||
+      !baseline ||
+      !calendar ||
+      baseline.calendarId == calendar.id
+    ) {
+      return [];
+    }
+
+    const actions = calendar.reminderActions ?? ["DISPLAY"];
+
+    // New reminders use a supported action unless the calendar supports none.
+    return reminders
+      .filter(reminder => !actions.includes(reminder.action ?? actions[0]))
+      .map(reminder => reminder.id);
+  }
 );
 
 /**
