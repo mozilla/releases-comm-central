@@ -646,6 +646,103 @@ li[is="calendar-dialog-attachment"] {
   }
 }
 
+.calendar-event-discard-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: safe center;
+  overflow: auto;
+  padding: var(--calendar-dialog-gap);
+  background-color: color-mix(in srgb, var(--color-black) 42%, transparent);
+  border-radius: inherit;
+}
+
+.calendar-event-discard-panel {
+  --calendar-event-discard-padding: calc(var(--space-base) + 4 * var(--space-step));
+
+  box-sizing: border-box;
+  inline-size: min(100%, 332px);
+  padding: var(--calendar-event-discard-padding);
+  padding-block-end: calc(var(--calendar-event-discard-padding) + var(--space-step));
+  border-radius: var(--calendar-border-radius);
+  background-color: var(--color-surface-raised);
+  box-shadow: var(--shadow-2);
+  font-size: 1.1818rem;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+
+  @media (forced-colors: active) {
+    outline: var(--button-border-size) solid CanvasText;
+  }
+
+  & h2 {
+    margin-block: 0 var(--calendar-event-discard-padding);
+    font-size: 1.3636rem;
+    font-weight: 500;
+    line-height: 1.2;
+  }
+
+  & p,
+  & ul {
+    margin: 0;
+  }
+
+  & ul {
+    padding-inline-start: var(--calendar-event-discard-padding);
+  }
+}
+
+.calendar-event-discard-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--calendar-dialog-gap);
+  margin-block-start: calc(var(--space-base) + 5 * var(--space-step));
+
+  & .button {
+    --button-padding: var(--space-base) calc(var(--space-base) + 2 * var(--space-step));
+    min-inline-size: 0;
+    min-block-size: var(--button-min-height);
+    margin: 0;
+  }
+
+  & .calendar-event-discard-back {
+    --button-background-color: var(--color-surface-lower);
+    display: inline-flex;
+    align-items: center;
+    gap: var(--calendar-dialog-gap);
+
+    @media not (prefers-contrast) {
+      --button-border-color: transparent;
+    }
+
+    &::before {
+      content: var(--icon-nav-left) / "";
+      display: grid;
+      -moz-context-properties: stroke;
+    }
+
+    &:is(:dir(rtl), :-moz-locale-dir(rtl))::before {
+      content: var(--icon-nav-right) / "";
+    }
+  }
+
+  & .calendar-event-discard-back-label {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  & .destructive-button {
+    margin-inline-start: auto;
+    box-shadow: none;
+
+    &:focus-visible {
+      outline: var(--focus-outline);
+      outline-offset: var(--focus-outline-offset);
+    }
+  }
+}
+
 .calendar-event-create-edit-dialog-body {
   flex: 1 1 auto;
   min-block-size: 0;

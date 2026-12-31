@@ -466,24 +466,64 @@ async function showCalendarEventCreateEditDialog(item, event, createDates) {
     dialogRoot.replaceChildren(dialog);
   }
 
-  const calendarDisplayBox = document.getElementById("calendarDisplayBox");
-  const calendarDisplayBoxRect = calendarDisplayBox?.getBoundingClientRect();
-  dialog.container =
-    calendarDisplayBoxRect?.width > 0 && calendarDisplayBoxRect.height > 0
-      ? calendarDisplayBox
-      : (document.getElementById("tabpanelcontainer") ?? document.documentElement);
+  const route = item
+    ? {
+        calendarId: item.calendar.id,
+        eventId: item.id,
+        recurrenceId: item.recurrenceId ? String(item.recurrenceId.nativeTime) : null,
+      }
+    : undefined;
 
-  if (item) {
-    dialog.setCalendarEventRoute({
-      calendarId: item.calendar.id,
-      eventId: item.id,
-      recurrenceId: item.recurrenceId ? String(item.recurrenceId.nativeTime) : undefined,
-    });
-  } else {
-    dialog.setCalendarEventRoute(undefined, createDates);
+  if (
+    dialog.open &&
+    route &&
+    dialog.getAttribute("calendar-id") === route.calendarId &&
+    dialog.getAttribute("event-id") === route.eventId &&
+    dialog.getAttribute("recurrence-id") === route.recurrenceId
+  ) {
+    return;
   }
 
-  await dialog.show(event);
+  await dialog.navigateAfterDiscard(() => {
+    dialog.setCalendarEventRoute(route, item ? null : createDates);
+    return dialog.show(event);
+  });
+}
+
+/**
+ * Shows an event in the read dialog. If it would replace a dirty editor,
+ * wait for the user to discard the draft before replacing the editor.
+ *
+ * @param {calIEvent} item - The event to show.
+ * @param {onDialogComplete} callback - Handles a completed event update.
+ * @param {Event} [event] - The event that opened the dialog.
+ */
+async function showCalendarEventReadDialog(item, callback, event) {
+  if (!document.getElementById("calendarDialog")) {
+    await import("moz-src:///comm/mail/components/calendar/content/calendar-dialog.mjs");
+    await customElements.whenDefined("calendar-dialog");
+  }
+
+  const showDialog = () => {
+    let dialog = document.getElementById("calendarDialog");
+
+    if (!dialog) {
+      dialog = document.createElement("dialog", { is: "calendar-dialog" });
+      dialog.id = "calendarDialog";
+      document.querySelector(".calendar-dialog-root").replaceChildren(dialog);
+    }
+
+    dialog.setCalendarEvent(item, callback);
+    return dialog.show(event);
+  };
+  const editor = document.getElementById("calendarEventCreateEditDialog");
+
+  if (editor) {
+    await editor.navigateAfterDiscard(showDialog);
+    return;
+  }
+
+  await showDialog();
 }
 
 /**
@@ -650,23 +690,7 @@ function openEventDialog(
     calendarItem.isEvent() &&
     mode === "view"
   ) {
-    const showDialog = () => {
-      const dialog = document.getElementById("calendarDialog");
-      dialog.setCalendarEvent(calendarItem, callback);
-      dialog.show(event);
-    };
-    if (!document.getElementById("calendarDialog")) {
-      import("moz-src:///comm/mail/components/calendar/content/calendar-dialog.mjs").then(() => {
-        const dialog = document.createElement("dialog", {
-          is: "calendar-dialog",
-        });
-        dialog.id = "calendarDialog";
-        document.querySelector(".calendar-dialog-root").replaceChildren(dialog);
-        showDialog();
-      });
-    } else {
-      showDialog();
-    }
+    void showCalendarEventReadDialog(calendarItem, callback, event);
   } else {
     // the dialog will reset this to auto when it is done loading.
     window.setCursor("wait");

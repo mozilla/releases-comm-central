@@ -57,13 +57,13 @@ import {
   createCalendarControlSelector,
   selectCalendarAvailability,
   selectCalendarColorId,
-  selectCanCloseAfterSave,
   selectCanCloseDialog,
-  selectCompletedSave,
+  selectCompletedSaveRequestId,
   selectDescriptionPreview,
+  selectDirtySections,
   selectEventToDelete,
   selectIsCalendarInvalid,
-  selectIsEditRouteLocked,
+  selectIsDirty,
   selectPrivacyControl,
   selectShowEventMenu,
   selectSaveViewModel,
@@ -85,6 +85,7 @@ import "./calendar-event-date-time-row.mjs";
 import "./calendar-event-repeat-subview.mjs";
 
 import attachmentsSubviewMarkup from "./calendar-event-create-edit-attachments-subview.html" with { type: "text" };
+import discardConfirmationMarkup from "./calendar-event-discard-confirmation.html" with { type: "text" };
 
 /** @import {CalendarEventCreateDates} from "./state/calendar-event-create-edit-actions.mjs" */
 
@@ -99,6 +100,24 @@ ChromeUtils.defineESModuleGetters(lazy, {
 ChromeUtils.defineLazyGetter(lazy, "attachmentsSubviewTemplate", () =>
   getTemplate(attachmentsSubviewMarkup)
 );
+ChromeUtils.defineLazyGetter(lazy, "discardConfirmationTemplate", () =>
+  getTemplate(discardConfirmationMarkup)
+);
+
+// If `selectDirtySections` can return a new section, add its label here.
+// The confirmation skips sections without a label.
+const dirtySectionLabels = new Map([
+  ["availability", "calendar-event-dirty-section-availability"],
+  ["calendar", "calendar-event-dirty-section-calendar"],
+  ["categories", "calendar-event-categories"],
+  ["dateTime", "calendar-event-date-time"],
+  ["description", "calendar-dialog-description-label"],
+  ["location", "calendar-event-create-edit-location-label"],
+  ["recurrence", "calendar-event-repeat"],
+  ["reminders", "calendar-dialog-reminders-label"],
+  ["title", "calendar-event-dirty-section-title"],
+  ["video", "calendar-event-video-label"],
+]);
 
 /**
  * Displays editable event values, calendar choices, category controls, Video
@@ -119,9 +138,9 @@ ChromeUtils.defineLazyGetter(lazy, "attachmentsSubviewTemplate", () =>
  * closes the dialog only if the draft is still current.
  * These Calendar transactions are separate from Redux actions.
  *
+ * Dismissing or switching away from a dirty draft asks for confirmation.
  * Closing clears the draft. While Save is pending, the dialog blocks closing
- * and duplicate Save requests. In edit mode, it also blocks route changes.
- * Other components add size and field rows.
+ * and switching events. It also blocks duplicate Save requests.
  *
  * Template ID: #calendarEventCreateEditDialogTemplate
  *
@@ -215,6 +234,34 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   #routeAttributes = ["calendar-id", "event-id", "recurrence-id"];
 
   /**
+   * Whether the current draft differs from its starting values.
+   *
+   * @type {boolean}
+   */
+  #isDirty = false;
+
+  /**
+   * Changed section names that the confirmation uses to look up labels.
+   *
+   * @type {string[]}
+   */
+  #dirtySections = [];
+
+  /**
+   * The current confirmation and its pending close or switch.
+   * Null when no confirmation is active.
+   *
+   * @type {?{
+   *   element: HTMLDivElement,
+   *   trigger: ?Element,
+   *   discard: function(): void,
+   *   backButton: HTMLButtonElement,
+   *   discardButton: HTMLButtonElement
+   * }}
+   */
+  #discardConfirmation = null;
+
+  /**
    * Ignore attribute callbacks while clearing saved IDs.
    *
    * @type {boolean}
@@ -222,7 +269,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   #clearingSavedIds = false;
 
   /**
-   * Restore a route attribute while Save is pending.
+   * Whether the dialog is restoring a route attribute.
    *
    * @type {boolean}
    */
@@ -295,25 +342,19 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
             this.calendarEventSessionKey,
             this.#editReady
           ),
-        completedSave: state =>
-          selectCompletedSave(state, this.calendarEventSessionKey),
-        canCloseAfterSave: (state, completedSave, previousSave) =>
-          selectCanCloseAfterSave(
-            state,
-            this.calendarEventSessionKey,
-            completedSave,
-            previousSave
-          ),
+        completedSaveRequestId: state =>
+          selectCompletedSaveRequestId(state, this.calendarEventSessionKey),
         canClose: state =>
           selectCanCloseDialog(state, this.calendarEventSessionKey),
-        isEditRouteLocked: state =>
-          selectIsEditRouteLocked(state, this.calendarEventSessionKey),
         showMenu: state =>
           selectShowEventMenu(state, this.calendarEventSessionKey),
         deleteIdentity: state =>
           selectEventToDelete(state, this.calendarEventSessionKey),
         descriptionPreview: state =>
           selectDescriptionPreview(state, this.calendarEventSessionKey),
+        isDirty: state => selectIsDirty(state, this.calendarEventSessionKey),
+        dirtySections: state =>
+          selectDirtySections(state, this.calendarEventSessionKey),
         titleViewModel: state =>
           selectTitleViewModel(state, this.calendarEventSessionKey),
         calendarControl: state =>
@@ -370,7 +411,6 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       this.#availabilitySelect = this.querySelector(".availability-selector");
       this.#privacySelect = this.querySelector("#privacySelect");
       this.addEventListener("cancel", this);
-      this.setAttribute("closedby", "closerequest");
 
       this.setAttribute("is", "calendar-event-create-edit-dialog");
 
@@ -431,6 +471,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * Stops choice updates and removes the disconnected dialog's cached choices.
    */
   disconnectedCallback() {
+    document.removeEventListener("keydown", this);
     this.#stopObservingCalendarOptions?.();
     this.#stopObservingCalendarOptions = null;
     super.disconnectedCallback();
@@ -446,7 +487,8 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * @type {Record<string, function(MouseEvent): void>}
    */
   #clickHandlers = {
-    ".close-button": () => this.close(),
+    ".close-button": event =>
+      this.#requestDismissal(event.target.closest(".close-button")),
     "#calendarEventCreateEditDialogMenuButton": () => this.#openMenu(),
     ".calendar-event-save": () => {
       this.save();
@@ -461,9 +503,16 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
         this.#onPrivacyChange(event);
         break;
       case "cancel":
-        this.close();
+        if (event.target === this && !event.defaultPrevented) {
+          this.#requestDismissal(this.#getDismissalTrigger());
+        }
         break;
       case "click":
+        if (this.#discardConfirmation) {
+          this.#onDiscardConfirmationClick(event);
+          break;
+        }
+
         for (const [selector, handler] of Object.entries(this.#clickHandlers)) {
           if (event.target.closest(selector)) {
             handler(event);
@@ -471,7 +520,34 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
           }
         }
         break;
+      case "keydown":
+        if (!this.open || event.defaultPrevented) {
+          break;
+        }
+
+        if (this.#discardConfirmation) {
+          this.#onDiscardConfirmationKeyDown(event);
+        } else if (this.#isDirty && event.key === "Escape") {
+          const activeDialog = event.target.closest?.("dialog[open]");
+
+          if (activeDialog && activeDialog !== this) {
+            break;
+          }
+
+          event.preventDefault();
+          this.#requestDismissal(this.#getDismissalTrigger());
+        }
+        break;
+      case "focusin":
+        if (!this.#discardConfirmation.element.contains(event.target)) {
+          this.#focusDiscardButton(this.#discardConfirmation.backButton);
+        }
+        break;
       case "command":
+        if (this.#discardConfirmation) {
+          break;
+        }
+
         for (const [selector, handler] of Object.entries(
           this.#commandHandlers
         )) {
@@ -792,14 +868,22 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     } else if (fieldName == "saveViewModel") {
       // An earlier observer callback can move focus and dispatch another action.
       this.#renderSave(this.selectValue("saveViewModel"));
-    } else if (fieldName == "completedSave") {
-      this.#scheduleCloseAfterSave(newValue, oldValue);
+    } else if (fieldName == "completedSaveRequestId") {
+      this.#scheduleCloseAfterSave(newValue);
     } else if (fieldName == "showMenu") {
       this.#renderMenu(newValue);
     } else if (fieldName == "deleteIdentity") {
       this.#renderDeleteItem(newValue);
     } else if (fieldName == "descriptionPreview") {
       this.#renderDescriptionPreview(newValue);
+    } else if (fieldName == "isDirty") {
+      this.#isDirty = newValue;
+      this.#updateClosedBy();
+    } else if (fieldName == "dirtySections") {
+      this.#dirtySections = newValue;
+      this.#renderDirtySections();
+    } else if (fieldName == "canClose") {
+      this.#updateClosedBy();
     } else if (fieldName == "calendarControl") {
       this.#renderCalendarControl(oldValue, newValue);
     } else if (fieldName == "calendarColor") {
@@ -871,22 +955,19 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   }
 
   /**
-   * Schedules closing for a successful Save. Keeps a replacement session or
-   * draft open.
+   * Schedules closing if the completed Save still belongs to this session.
    *
-   * @param {?CalendarEventCompletedSave} completedSave - The observed completion.
-   * @param {CalendarEventCompletedSave|null|undefined} previousSave
-   *   - The previous completion.
+   * @param {?string} requestId - The successful Save request, or null.
    */
-  #scheduleCloseAfterSave(completedSave, previousSave) {
-    if (!completedSave) {
+  #scheduleCloseAfterSave(requestId) {
+    if (!requestId) {
       return;
     }
 
     // Closing dispatches cleanup actions. Wait for the current observer update
     // to finish before closing.
     queueMicrotask(() => {
-      if (!this.selectValue("canCloseAfterSave", completedSave, previousSave)) {
+      if (requestId !== this.selectValue("completedSaveRequestId")) {
         return;
       }
 
@@ -909,14 +990,15 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   }
 
   /**
-   * Ignores route changes while edit Save is pending.
+   * Sets the input dates for a new event and updates the route.
+   * Ignores route changes while Save or Delete is pending.
    *
    * @param {CalendarEventDialogRouteAttributes} [route] - The requested event.
    * @param {?CalendarEventCreateDates} [createDates=null] - Date and time input
    *   for a new event.
    */
   setCalendarEventRoute(route, createDates = null) {
-    if (this.selectValue("isEditRouteLocked")) {
+    if (!this.selectValue("canClose")) {
       return;
     }
 
@@ -925,7 +1007,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
   }
 
   /**
-   * Restores route attributes while edit Save is pending. Ignores saved-ID cleanup.
+   * Updates the route when an attribute changes.
+   * Restores route attributes while Save or Delete is pending.
+   * Ignores attribute changes during saved-ID cleanup.
    *
    * @param {string} attribute - The changed attribute.
    * @param {?string} oldValue - Its previous value.
@@ -940,15 +1024,17 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     if (
       this.#routeAttributes.includes(attribute) &&
-      this.selectValue("isEditRouteLocked")
+      !this.selectValue("canClose")
     ) {
-      // Keep the current route stable until the provider operation finishes.
+      // Keep the current event and draft until Save or Delete finishes.
       this.#restoringRoute = true;
+
       if (oldValue === null) {
         this.removeAttribute(attribute);
       } else {
         this.setAttribute(attribute, oldValue);
       }
+
       this.#restoringRoute = false;
 
       return;
@@ -966,24 +1052,269 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
     }
 
     this.#createDates = null;
+
+    // Leave focus inside the dialog until native close restores the opener.
+    document.removeEventListener("focusin", this);
+    document.removeEventListener("keydown", this);
     super.close();
   }
 
+  #updateClosedBy() {
+    // A native Escape close can proceed even if its cancel event cannot be
+    // prevented. Handle Escape in the dialog while the draft needs confirmation.
+    const canCloseNatively = !this.#isDirty && this.selectValue("canClose");
+
+    this.setAttribute("closedby", canCloseNatively ? "closerequest" : "none");
+  }
+
   /**
-   * Requests native dismissal unless Save is pending.
+   * Returns the focused control, including a control inside a row.
    *
-   * @param {string} [returnValue=this.returnValue] - The value to store in the
-   *   native dialog's `returnValue` property when it closes. This is not the
-   *   Save status returned by `save()`.
+   * @returns {?Element} The element to focus if the user goes back.
    */
-  requestClose(returnValue = this.returnValue) {
-    if (!this.selectValue("canClose")) {
+  #getDismissalTrigger() {
+    let trigger = document.activeElement;
+
+    while (trigger?.shadowRoot?.activeElement) {
+      trigger = trigger.shadowRoot.activeElement;
+    }
+
+    return trigger;
+  }
+
+  /**
+   * Opens the requested event after confirming dismissal of a dirty draft.
+   * If the user goes back or the route changes, drops the request.
+   *
+   * @param {function(): Promise<boolean>} navigate - Opens the requested event.
+   * @returns {?Promise<boolean>} The result of opening the event if
+   *   navigation starts now. If the request needs confirmation, Discard starts
+   *   the navigation separately.
+   */
+  navigateAfterDiscard(navigate) {
+    if (!this.open) {
+      return navigate();
+    }
+
+    return this.#requestDismissal(this.#getDismissalTrigger(), navigate);
+  }
+
+  /**
+   * Closes or switches the current dialog, asking first if the draft is dirty.
+   *
+   * @param {?Element} trigger - The control to focus if the user goes back.
+   * @param {function(): Promise<boolean>} [navigate] - Opens the requested event.
+   * @returns {?Promise<boolean>} The result of immediate navigation.
+   */
+  #requestDismissal(trigger, navigate) {
+    if (
+      !this.open ||
+      this.#discardConfirmation ||
+      !this.selectValue("canClose")
+    ) {
+      return null;
+    }
+
+    if (this.#isDirty) {
+      this.#showDiscardConfirmation(trigger, () => {
+        this.close();
+        navigate?.().catch(console.error);
+      });
+
+      return null;
+    }
+
+    if (navigate) {
+      return navigate();
+    }
+
+    this.close();
+
+    return null;
+  }
+
+  /**
+   * Opens the overlay and focuses Back once its accessible name is ready.
+   *
+   * @param {?Element} trigger - The control that requested dismissal.
+   * @param {function(): void} discard - Closes the current draft on Discard.
+   */
+  #showDiscardConfirmation(trigger, discard) {
+    const fragment = document.importNode(
+      lazy.discardConfirmationTemplate,
+      true
+    );
+    const element = fragment.firstElementChild;
+    const panel = element.querySelector(".calendar-event-discard-panel");
+    const heading = panel.querySelector("h2");
+    const description = panel.querySelector("p");
+    const [backButton, discardButton] = panel.querySelectorAll("button");
+
+    heading.id = `${this.calendarEventSessionKey}-discard-title`;
+    description.id = `${this.calendarEventSessionKey}-discard-description`;
+    panel.setAttribute("aria-labelledby", heading.id);
+    panel.setAttribute("aria-describedby", description.id);
+
+    this.#discardConfirmation = {
+      element,
+      trigger,
+      discard,
+      backButton,
+      discardButton,
+    };
+
+    this.#renderDirtySections();
+    this.#setDiscardBackgroundInert(true);
+
+    // Open XUL popups can outlive the controls that opened them.
+    for (const popup of this.querySelectorAll("menupopup")) {
+      if (popup.state !== "closed") {
+        popup.hidePopup();
+      }
+    }
+
+    this.append(fragment);
+
+    // A route change can remove the overlay while Fluent translates it.
+    document.l10n
+      .translateFragment(element)
+      .catch(console.error)
+      .then(() => {
+        if (this.#discardConfirmation?.element === element) {
+          document.addEventListener("focusin", this);
+          this.#focusDiscardButton(backButton);
+        }
+      });
+  }
+
+  /**
+   * Lists the changed sections with known labels in the confirmation.
+   */
+  #renderDirtySections() {
+    if (!this.#discardConfirmation) {
       return;
     }
 
-    // The cancel handler runs the shared close cleanup before native closing.
-    this.returnValue = returnValue;
-    super.requestClose(returnValue);
+    const labels = [];
+
+    for (const section of this.#dirtySections) {
+      const labelId = dirtySectionLabels.get(section);
+
+      if (!labelId) {
+        continue;
+      }
+
+      const item = document.createElement("li");
+
+      document.l10n.setAttributes(item, labelId);
+      labels.push(item);
+    }
+
+    const list = this.#discardConfirmation.element.querySelector("ul");
+
+    list.replaceChildren(...labels);
+
+    // `#showDiscardConfirmation` translates the full overlay after adding it.
+    if (!list.isConnected) {
+      return;
+    }
+
+    document.l10n.translateFragment(list).catch(console.error);
+  }
+
+  /**
+   * Sets whether the editor behind the confirmation can receive input.
+   *
+   * @param {boolean} isInert - True to block input and focus.
+   */
+  #setDiscardBackgroundInert(isInert) {
+    this.querySelector(".calendar-event-create-edit-dialog-header").inert =
+      isInert;
+    this.#subviewManager.inert = isInert;
+  }
+
+  /**
+   * Keeps the draft on Back. Runs the pending close or switch on Discard.
+   *
+   * @param {MouseEvent} event - The click in the editor.
+   */
+  #onDiscardConfirmationClick(event) {
+    const { backButton, discardButton, discard } = this.#discardConfirmation;
+    const button = event.target.closest("button");
+
+    if (button === backButton) {
+      this.#removeDiscardConfirmation(true);
+    } else if (button === discardButton) {
+      discard();
+    }
+  }
+
+  /**
+   * Returns to the draft on Escape.
+   * Moves focus between Back and Discard on Tab or Shift+Tab.
+   *
+   * @param {KeyboardEvent} event - The key pressed while confirming.
+   */
+  #onDiscardConfirmationKeyDown(event) {
+    const { backButton, discardButton } = this.#discardConfirmation;
+
+    if (event.key === "Escape") {
+      event.preventDefault();
+      this.#removeDiscardConfirmation(true);
+
+      return;
+    }
+
+    if (
+      event.key === "Tab" &&
+      !event.altKey &&
+      !event.ctrlKey &&
+      !event.metaKey
+    ) {
+      event.preventDefault();
+
+      const nextButton =
+        document.activeElement === backButton ? discardButton : backButton;
+
+      this.#focusDiscardButton(nextButton);
+    }
+  }
+
+  /**
+   * Focuses a confirmation button and scrolls it fully into view. Focus alone
+   * can leave part of the button outside the visible area.
+   *
+   * @param {HTMLButtonElement} button - The button to focus.
+   */
+  #focusDiscardButton(button) {
+    button.scrollIntoView({ block: "nearest", inline: "nearest" });
+    button.focus({ preventScroll: true });
+  }
+
+  /**
+   * Removes the confirmation and releases its pending close or switch.
+   *
+   * @param {boolean} [restoreFocus=false] - Whether to return to the trigger.
+   */
+  #removeDiscardConfirmation(restoreFocus = false) {
+    if (!this.#discardConfirmation) {
+      return;
+    }
+
+    const { element, trigger } = this.#discardConfirmation;
+
+    // The dialog's session key is reused when the route changes. Remove the
+    // old buttons so an action on them cannot close the replacement draft.
+    this.#discardConfirmation = null;
+    document.removeEventListener("focusin", this);
+    element.remove();
+    this.#setDiscardBackgroundInert(false);
+
+    if (restoreFocus) {
+      const focusTarget = trigger?.isConnected ? trigger : this;
+
+      focusTarget.focus({ preventScroll: true });
+    }
   }
 
   /**
@@ -998,7 +1329,7 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    *   or the current session cannot start Save.
    */
   async save() {
-    if (!this.open) {
+    if (!this.open || this.#discardConfirmation) {
       return { status: "unavailable" };
     }
 
@@ -1068,9 +1399,6 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     const { isSaving } = viewModel;
 
-    // Native dismissal includes Escape. Block dismissal while storage changes
-    // the event, because closing would discard the draft needed after failure.
-    this.setAttribute("closedby", isSaving ? "none" : "closerequest");
     body.setAttribute("aria-busy", isSaving ? "true" : "false");
 
     this.#renderSaveStatus(viewModel);
@@ -1449,6 +1777,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
 
     // Do not reset focus here if the dialog was already open before loading.
     if (shown && !wasOpen && this.open) {
+      // The editor is modeless. Escape can reach the document from outside it.
+      document.addEventListener("keydown", this);
+
       const focusTarget =
         this.#calendarSelect?.disabled === false ? this.#calendarSelect : this;
       focusTarget.focus();
@@ -1597,8 +1928,15 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
    * session key stays fixed so the next route uses the same dialog entries.
    */
   onCalendarEventRouteCleared() {
+    const shouldFocusDialog = this.open && !!this.#discardConfirmation;
+
+    this.#removeDiscardConfirmation();
     this.#resetSubviewNavigation();
     this.#editReady = false;
+
+    if (shouldFocusDialog) {
+      this.focus();
+    }
 
     this.dispatch(
       clearCalendarSelection({ sessionKey: this.calendarEventSessionKey })

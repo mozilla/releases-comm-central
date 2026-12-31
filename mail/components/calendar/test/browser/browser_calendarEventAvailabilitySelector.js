@@ -215,8 +215,8 @@ add_task(async function test_optionsAndDraftOnlyChanges() {
   dialog.resetCreateDraft({ availability: "busy" });
 });
 
-add_task(async function test_keyboardAndReplacement() {
-  let select = dialog.querySelector(".availability-selector");
+add_task(async function test_keyboardSelectionKeepsFocus() {
+  const select = dialog.querySelector(".availability-selector");
 
   select.focus();
   EventUtils.synthesizeKey("f", {}, browser.contentWindow);
@@ -226,53 +226,6 @@ add_task(async function test_keyboardAndReplacement() {
   );
 
   Assert.equal(doc.activeElement, select, "Selection should preserve focus");
-
-  const obsolete = select;
-  dialog.resetCreateDraft({ availability: "busy" });
-  select = dialog.querySelector(".availability-selector");
-
-  Assert.notEqual(
-    select,
-    obsolete,
-    "A reset should replace the native control"
-  );
-
-  Assert.equal(
-    doc.activeElement,
-    select,
-    "A reset should retain focus on the new control"
-  );
-
-  Assert.equal(
-    select.value,
-    "busy",
-    "The new control should render the new draft"
-  );
-
-  // Reattach the obsolete control to reproduce a delayed bubbling event.
-  let staleDispatches = 0;
-  const unsubscribe = redux.subscribe(() => staleDispatches++);
-
-  dialog.append(obsolete);
-  obsolete.value = "free";
-  obsolete.dispatchEvent(
-    new browser.contentWindow.Event("change", { bubbles: true })
-  );
-
-  obsolete.remove();
-  unsubscribe();
-
-  Assert.equal(
-    staleDispatches,
-    0,
-    "An obsolete control should dispatch no action"
-  );
-
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft").availability,
-    "busy",
-    "An obsolete event should not change the new draft"
-  );
 
   EventUtils.synthesizeKey("KEY_Tab", {}, browser.contentWindow);
 
@@ -297,9 +250,12 @@ add_task(async function test_savedEventAndRouteReplacement() {
     "An event without saved availability should display Default"
   );
 
-  select.value = "free";
-  select.dispatchEvent(
-    new browser.contentWindow.Event("change", { bubbles: true })
+  select.focus();
+  EventUtils.synthesizeKey("f", {}, browser.contentWindow);
+  await TestUtils.waitForCondition(
+    () =>
+      selectEventState(dialog, "selectCurrentDraft").availability === "free",
+    "Choosing Free should change the draft availability"
   );
 
   const saved = await calendar.getItem(event.id);
@@ -310,11 +266,17 @@ add_task(async function test_savedEventAndRouteReplacement() {
     "Selection should not mutate the saved event"
   );
 
+  const closed = BrowserTestUtils.waitForEvent(dialog, "close");
+
+  dialog.querySelector(".close-button").click();
+  await confirmDiscardEventChanges(dialog);
+  await closed;
+
   dialog.setCalendarEventRoute();
-  await TestUtils.waitForCondition(
-    () => selectEventState(dialog, "selectCurrentDraft") !== null,
-    "The replacement route should initialize its draft"
-  );
+
+  const shown = await dialog.show();
+
+  Assert.ok(shown, "The new event should open after discarding the edit");
 
   const replacement = dialog.querySelector(".availability-selector");
 
@@ -339,7 +301,7 @@ add_task(async function test_savedEventAndRouteReplacement() {
   dialog.close();
 });
 
-add_task(async function test_popupReplacement() {
+add_task(async function test_startingAnotherEventClosesAvailabilityPopup() {
   const opened = await dialog.show();
 
   Assert.ok(opened, "The dialog should open for popup interaction");
@@ -359,8 +321,17 @@ add_task(async function test_popupReplacement() {
 
   const hidden = BrowserTestUtils.waitForPopupEvent(popup, "hidden");
 
-  dialog.resetCreateDraft({ availability: "busy" });
+  const showing = dialog.navigateAfterDiscard(() => {
+    dialog.setCalendarEventRoute();
+
+    return dialog.show();
+  });
+
   await hidden;
+
+  const reopened = await showing;
+
+  Assert.ok(reopened, "Starting another event should open a new draft");
 
   Assert.equal(
     selectEventState(dialog, "selectCurrentDraft").availability,

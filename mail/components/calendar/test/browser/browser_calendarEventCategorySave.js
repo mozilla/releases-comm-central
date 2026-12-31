@@ -320,6 +320,7 @@ add_task(async function test_cancelAndCloseDiscardCategories() {
       EventUtils.synthesizeKey("KEY_Enter", {}, browser.contentWindow);
     }
 
+    await confirmDiscardEventChanges(dialog);
     await closed;
 
     Assert.deepEqual(
@@ -341,24 +342,15 @@ add_task(async function test_pendingFailureAndKeyboardRetry() {
     categories: ["Work"],
     name: "Retry categories",
   });
-  const other = await createEvent({
-    calendar,
-    categories: ["Team"],
-    name: "Other event",
-  });
   await show(original);
   await chooseCategory("Personal");
-  // Pause the write so the test can try another Save, a route change, and
-  // closing the dialog before the write fails.
+
+  // Pause the write while the user attempts to close the dialog.
   const started = Promise.withResolvers();
   const finish = Promise.withResolvers();
   const realTransaction = transaction;
   let calls = 0;
   releasePendingSave = finish.resolve;
-
-  registerCleanupFunction(() => {
-    transaction = realTransaction;
-  });
 
   transaction = async () => {
     calls++;
@@ -389,14 +381,12 @@ add_task(async function test_pendingFailureAndKeyboardRetry() {
   );
   Assert.equal(calls, 1, "A duplicate request should start no transaction.");
 
-  dialog.setCalendarEventRoute({ calendarId: calendar.id, eventId: other.id });
-  dialog.close();
+  dialog.querySelector(".close-button").click();
 
   Assert.ok(dialog.open, "Pending Save should prevent closing the dialog.");
-  Assert.equal(
-    dialog.getAttribute("event-id"),
-    original.id,
-    "Pending Save should retain its original event route."
+  Assert.ok(
+    !dialog.querySelector(".calendar-event-discard-panel"),
+    "Pending Save should prevent the discard confirmation."
   );
 
   await doc.l10n.translateFragment(dialog);
@@ -416,11 +406,6 @@ add_task(async function test_pendingFailureAndKeyboardRetry() {
     (await calendar.getItem(original.id)).getCategories(),
     ["Work"],
     "Failed Save should preserve saved categories."
-  );
-  Assert.deepEqual(
-    (await calendar.getItem(other.id)).getCategories(),
-    ["Team"],
-    "Pending work should leave other events unchanged."
   );
 
   const body = dialog.querySelector(".calendar-event-create-edit-dialog-body");

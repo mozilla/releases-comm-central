@@ -31,6 +31,15 @@ calendar-dialog-back-button =
 
 calendar-event-create-edit-dialog-back-button = Back
 
+calendar-event-discard-title = Unsaved changes
+calendar-event-discard-description = You have made the following changes to this event:
+calendar-event-discard-changes = Discard changes
+
+# Labels for sections listed in the unsaved changes confirmation.
+calendar-event-dirty-section-availability = Availability
+calendar-event-dirty-section-calendar = Calendar
+calendar-event-dirty-section-title = Title
+
 calendar-dialog-date-row-icon =
   .alt = Date and time
 

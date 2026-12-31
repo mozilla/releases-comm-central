@@ -74,14 +74,6 @@ const EMPTY_TIMEZONES = Object.freeze([]);
  */
 
 /**
- * Identifies the draft and Save request that finished.
- *
- * @typedef {object} CalendarEventCompletedSave
- * @property {string} requestId - The successful Save request.
- * @property {?CalendarEventDraft} baseline - The starting values of its draft.
- */
-
-/**
  * Values used to create one calendar option.
  *
  * @typedef {object} CalendarEventCalendarOption
@@ -209,16 +201,6 @@ export const selectCurrentOperation = createSelector(
 export const selectCanCloseDialog = createSelector(
   [selectCurrentOperation],
   operation => operation?.status != "pending"
-);
-
-/**
- * Returns whether a pending edit prevents changing the route.
- *
- * @type {CalendarEventCreateEditSelector<boolean>}
- */
-export const selectIsEditRouteLocked = createSelector(
-  [selectDialogMode, selectCanCloseDialog],
-  (mode, canClose) => mode == "edit" && !canClose
 );
 
 /**
@@ -858,50 +840,20 @@ export const selectSaveViewModel = createSelector(
 );
 
 /**
- * Returns the request and draft that completed Save, or null.
+ * Returns the ID of the successful Save request, or null.
  *
- * @type {CalendarEventCreateEditSelector<?CalendarEventCompletedSave>}
+ * @type {CalendarEventCreateEditSelector<?string>}
  */
-export const selectCompletedSave = createSelector(
-  [selectCurrentOperation, selectDraftBaseline],
-  (operation, baseline) => {
+export const selectCompletedSaveRequestId = createSelector(
+  [selectCurrentOperation],
+  operation => {
     if (operation?.kind != "save" || operation.status != "success") {
       return null;
     }
 
-    return { requestId: operation.requestId, baseline };
+    return operation.requestId;
   }
 );
-
-/**
- * Returns whether a newly completed Save still owns the current draft.
- * A draft reset can leave the completed request in the store. It must not
- * trigger another close for that request.
- *
- * @param {object} state - The Redux state.
- * @param {string} sessionKey - The fixed dialog key.
- * @param {CalendarEventCompletedSave|null} [completedSave] - The observed completion.
- * @param {CalendarEventCompletedSave|null} [previousSave] - The previous completion.
- * @returns {boolean} Whether to close the dialog.
- */
-export function selectCanCloseAfterSave(
-  state,
-  sessionKey,
-  completedSave,
-  previousSave
-) {
-  if (!completedSave || previousSave?.requestId === completedSave.requestId) {
-    return false;
-  }
-
-  const currentSave = selectCompletedSave(state, sessionKey);
-
-  return (
-    currentSave !== null &&
-    currentSave.requestId === completedSave.requestId &&
-    currentSave.baseline === completedSave.baseline
-  );
-}
 
 /**
  * Returns whether an input is unavailable during loading or Save.

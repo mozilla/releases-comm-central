@@ -1288,7 +1288,7 @@ add_task(async function test_createAndEditDraftLifecycle() {
   Assert.equal(
     source.snapshot.event.title,
     calendarEvent.title,
-    "Draft input does not change copied source data"
+    "Changing the draft should preserve the copied source data"
   );
 
   const recurringSourceLoaded = waitForNextSourceLoad();
@@ -1772,9 +1772,6 @@ add_task(async function test_moreMenuClosesWhenEventChangesWhileOpen() {
     "#calendarEventCreateEditDialogMenuButton"
   );
   const menu = dialog.querySelector("#calendarEventCreateEditDialogMenu");
-  const deleteItem = menu.querySelector(
-    "#calendarEventCreateEditDialogDeleteEvent"
-  );
   const changeEvent = {
     "the route setter": () =>
       dialog.setCalendarEventRoute({
@@ -1789,9 +1786,6 @@ add_task(async function test_moreMenuClosesWhenEventChangesWhileOpen() {
   for (const [method, change] of Object.entries(changeEvent)) {
     await showLoadedEditDialog();
 
-    let deleteRequests = 0;
-    const countDeleteRequest = () => deleteRequests++;
-    dialog.addEventListener("deleteevent", countDeleteRequest);
     const delayedLoad = delayCalendarEventLoad(recurringEvent.id);
 
     try {
@@ -1805,23 +1799,14 @@ add_task(async function test_moreMenuClosesWhenEventChangesWhileOpen() {
 
       Assert.ok(
         menuButton.hidden,
-        `The More button is unavailable after changing the event with ${method}`
+        `The More button should be unavailable after changing the event with ${method}`
       );
       Assert.equal(
         menuButton.getAttribute("aria-expanded"),
         "false",
-        `The More button is collapsed after changing the event with ${method}`
-      );
-
-      deleteItem.doCommand();
-      await TestUtils.waitForTick();
-      Assert.equal(
-        deleteRequests,
-        0,
-        `Delete is not requested while the event changed with ${method} loads`
+        `The More button should be collapsed after changing the event with ${method}`
       );
     } finally {
-      dialog.removeEventListener("deleteevent", countDeleteRequest);
       delayedLoad.release();
       delayedLoad.restore();
       dialog.close();
@@ -2211,17 +2196,6 @@ add_task(async function test_saveButtonStateForOperationStatus() {
 
   Assert.ok(saveButton.disabled, "Save should be disabled while pending");
 
-  dialog.setCalendarEventRoute({
-    calendarId: calendar.id,
-    eventId: recurringEvent.id,
-  });
-
-  Assert.equal(
-    dialog.getAttribute("event-id"),
-    calendarEvent.id,
-    "Pending Save should keep the current event route"
-  );
-
   await redux.dispatchAction(
     "moz-src:///comm/mail/components/calendar/content/state/calendarEventCreateEditSessionSlice.mjs",
     "operationFailed",
@@ -2525,7 +2499,14 @@ add_task(async function test_titleTooltipClearsForChangedTitleAndEvent() {
     EventUtils.sendString("Short title", browser.contentWindow);
     Assert.equal(input.title, "", "Changing a title should clear its tooltip");
 
+    const closed = BrowserTestUtils.waitForEvent(dialog, "close");
+
+    dialog.querySelector(".close-button").click();
+    await confirmDiscardEventChanges(dialog);
+    await closed;
+
     await loadTitleEvent(longTitleEvent);
+    await dialog.show();
     input.title = longTitle;
 
     await loadTitleEvent(otherEvent);

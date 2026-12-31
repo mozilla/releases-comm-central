@@ -218,22 +218,20 @@ export const selectCalendarSelection = createSelector(
  * Pass the result to `dispatch`. Redux calls this function with `dispatch` to
  * send actions and `getState` to read the latest app state. Redux calls this
  * kind of function a thunk. It checks the current permission and allowed choices
- * when it runs. It rejects a supplied request number that does not match.
+ * when it runs.
  *
  * @param {object} selection - The choice made in the calendar control.
  * @param {string} selection.sessionKey - The fixed dialog key.
- * @param {number} [selection.generation] - The request number to match. If
- *   omitted, the choice applies to the current request.
  * @param {string} selection.calendarId - The chosen calendar ID.
  * @returns {function(function(object): void, function(): object): void}
  *   A function that updates the draft if the current route permits the choice.
  */
-export function changeCalendar({ sessionKey, generation, calendarId }) {
+export function changeCalendar({ sessionKey, calendarId }) {
   return (dispatch, getState) => {
     const selection = selectCalendarSelection(getState(), sessionKey);
+
     if (
       !selection ||
-      (generation !== undefined && selection.generation !== generation) ||
       !selection.canChange ||
       !selection.calendars.some(calendar => calendar.id == calendarId)
     ) {

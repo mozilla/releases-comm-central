@@ -117,9 +117,7 @@ add_task(function test_selectionOnlyChangesCurrentDraftCalendar() {
     updateSection({ sessionKey, section: "title", patch: { title: "Unsaved" } })
   );
 
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 1, calendarId: second.id })
-  );
+  store.dispatch(changeCalendar({ sessionKey, calendarId: second.id }));
 
   Assert.deepEqual(
     selectCurrentDraft(store.getState(), sessionKey),
@@ -165,69 +163,12 @@ add_task(function test_selectionOnlyChangesCurrentDraftCalendar() {
     "Unrelated field changes should not rerender the calendar"
   );
 
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 1, calendarId: first.id })
-  );
+  store.dispatch(changeCalendar({ sessionKey, calendarId: first.id }));
 
   Assert.deepEqual(
     selectDirtySections(store.getState(), sessionKey),
     ["title"],
     "Selecting the baseline calendar should leave only the title dirty"
-  );
-});
-
-add_task(function test_staleAndUnavailableSelectionsAreIgnored() {
-  // Capture a choice from route 1, then dispatch it after route 2 replaces it.
-  // The returned function must read state when dispatched, not when created.
-  const oldSelection = changeCalendar({
-    sessionKey,
-    generation: 1,
-    calendarId: second.id,
-  });
-
-  startSelection(2);
-  store.dispatch(oldSelection);
-
-  Assert.equal(
-    selectCurrentDraft(store.getState(), sessionKey).calendarId,
-    first.id,
-    "An old operation should not change the draft calendar"
-  );
-
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 2, calendarId: "hidden" })
-  );
-
-  Assert.equal(
-    selectCurrentDraft(store.getState(), sessionKey).calendarId,
-    first.id,
-    "An unavailable destination should not change the draft calendar"
-  );
-
-  startSelection(3, false);
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 3, calendarId: second.id })
-  );
-
-  Assert.equal(
-    selectCurrentDraft(store.getState(), sessionKey).calendarId,
-    first.id,
-    "An operation without change permission should keep its draft calendar"
-  );
-  Assert.ok(
-    selectCalendarViewModel(store.getState(), sessionKey).disabled,
-    "The selector should be disabled when changes are denied"
-  );
-
-  store.dispatch(clearCalendarSelection({ sessionKey }));
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 3, calendarId: second.id })
-  );
-
-  Assert.equal(
-    selectCurrentDraft(store.getState(), sessionKey).calendarId,
-    first.id,
-    "A selection after state is cleared should not change the draft calendar"
   );
 });
 
@@ -376,9 +317,7 @@ add_task(function test_selectionCopiesData() {
     "Stored choices should not change with the action payload"
   );
 
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 5, calendarId: second.id })
-  );
+  store.dispatch(changeCalendar({ sessionKey, calendarId: second.id }));
   const { calendarEventCalendar, calendarEventDraft } = store.getState();
   const state = { calendarEventCalendar, calendarEventDraft };
 
@@ -408,9 +347,7 @@ add_task(function test_sessionsRemainIsolated() {
     calendar: first,
   });
 
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 6, calendarId: second.id })
-  );
+  store.dispatch(changeCalendar({ sessionKey, calendarId: second.id }));
 
   Assert.deepEqual(
     selectCurrentDraft(store.getState(), otherSessionKey),
@@ -443,9 +380,7 @@ add_task(function test_calendarSelectorsTrackRelevantChanges() {
   const control = selectCalendarControlViewModel(store.getState(), sessionKey);
   const options = selectCalendarOptions(store.getState(), sessionKey);
 
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 7, calendarId: second.id })
-  );
+  store.dispatch(changeCalendar({ sessionKey, calendarId: second.id }));
 
   const selected = selectCalendarControlViewModel(store.getState(), sessionKey);
 
@@ -562,9 +497,7 @@ add_task(function test_calendarOptionsIncludeUnavailableSelection() {
     "The options should display an unavailable selected calendar without offering it"
   );
 
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 9, calendarId: second.id })
-  );
+  store.dispatch(changeCalendar({ sessionKey, calendarId: second.id }));
 
   Assert.deepEqual(
     selectCalendarOptions(store.getState(), sessionKey),
@@ -628,7 +561,7 @@ add_task(function test_currentSelectionChecksState() {
   Assert.equal(
     selectCurrentDraft(store.getState(), sessionKey).calendarId,
     second.id,
-    "A choice without a request number should update the current draft"
+    "An available choice should update the current draft"
   );
 
   store.dispatch(changeCalendar({ sessionKey, calendarId: "missing" }));
@@ -639,38 +572,13 @@ add_task(function test_currentSelectionChecksState() {
     "An unavailable choice should not change the current draft"
   );
 
-  store.dispatch(
-    changeCalendar({ sessionKey, generation: 0, calendarId: first.id })
-  );
-
-  Assert.equal(
-    selectCurrentDraft(store.getState(), sessionKey).calendarId,
-    first.id,
-    "A matching request number of zero should permit a change"
-  );
-
-  const oldChoice = changeCalendar({
-    sessionKey,
-    generation: 0,
-    calendarId: second.id,
-  });
-
-  startSelection(1);
-  store.dispatch(oldChoice);
-
-  Assert.equal(
-    selectCurrentDraft(store.getState(), sessionKey).calendarId,
-    first.id,
-    "An old request number of zero should not change a replacement draft"
-  );
-
   startSelection(2, false);
   store.dispatch(changeCalendar({ sessionKey, calendarId: second.id }));
 
   Assert.equal(
     selectCurrentDraft(store.getState(), sessionKey).calendarId,
     first.id,
-    "A choice without a request number should still require change permission"
+    "A calendar choice should still require change permission"
   );
 
   store.dispatch(clearCalendarSelection({ sessionKey }));

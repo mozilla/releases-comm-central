@@ -712,42 +712,6 @@ add_task(async function test_reselectedCategoryLeavesDraftClean() {
   );
 });
 
-add_task(async function test_oldControlsCannotChangeReplacementEvent() {
-  await showCategories(firstEvent);
-
-  const oldAdd = dialog.querySelector(".calendar-event-add-category");
-  const oldRemove = dialog.querySelector(".calendar-event-remove-category");
-  const oldChoice = dialog.querySelector(
-    ".calendar-event-category-choices menuitem"
-  );
-
-  await showCategories(secondEvent);
-
-  oldRemove.click();
-  oldChoice.dispatchEvent(
-    new browser.contentWindow.Event("command", { bubbles: true })
-  );
-  oldAdd.click();
-
-  Assert.deepEqual(
-    selectEventState(dialog, "selectCurrentDraft").categories,
-    ["Personal"],
-    "Old category actions should preserve the replacement event draft"
-  );
-
-  Assert.ok(
-    BrowserTestUtils.isHidden(
-      dialog.querySelector(".calendar-event-category-choices")
-    ),
-    "An old disclosure button should not open the replacement event choices"
-  );
-
-  Assert.ok(
-    !selectEventState(dialog, "selectIsDirty"),
-    "Old category actions should leave the replacement baseline clean"
-  );
-});
-
 add_task(async function test_lateCategoryRenderingCannotReplaceCurrentEvent() {
   dialog.close();
 

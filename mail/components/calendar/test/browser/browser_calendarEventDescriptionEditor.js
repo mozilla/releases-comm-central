@@ -186,8 +186,16 @@ add_task(async function test_formattingAndBack() {
     "Long descriptions should preserve the dialog's size and position."
   );
 
+  const closed = BrowserTestUtils.waitForEvent(dialog, "close");
+
+  dialog.querySelector(".close-button").click();
+  await confirmDiscardEventChanges(dialog);
+  await closed;
+
   dialog.setCalendarEventRoute();
+
   const replaced = await dialog.show();
+
   Assert.ok(replaced, "The replacement route should become ready.");
   const replacement = await openEditor();
 
@@ -656,8 +664,14 @@ add_task(async function test_descriptionEditorInCalendarTab() {
     "Returning to Description should focus the retained editor input."
   );
 
-  createEditDialog.close();
   await window.showCalendarEventCreateEditDialog();
+  await confirmDiscardEventChanges(createEditDialog);
+  await TestUtils.waitForCondition(
+    () =>
+      createEditDialog.open &&
+      selectEventState(createEditDialog, "selectDialogMode") === "create",
+    "Discard should open the new event."
+  );
 
   Assert.equal(
     contentSlot.assignedElements().length,

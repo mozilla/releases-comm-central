@@ -1,0 +1,30 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+
+<template>
+  <div class="calendar-event-discard-overlay">
+    <section
+      class="calendar-event-discard-panel"
+      role="dialog"
+      aria-modal="true"
+    >
+      <h2 data-l10n-id="calendar-event-discard-title"></h2>
+      <p data-l10n-id="calendar-event-discard-description"></p>
+      <ul></ul>
+      <div class="calendar-event-discard-actions">
+        <button class="button calendar-event-discard-back" type="button">
+          <span
+            class="calendar-event-discard-back-label"
+            data-l10n-id="calendar-event-create-edit-dialog-back-button"
+          ></span>
+        </button>
+        <button
+          class="button destructive-button"
+          type="button"
+          data-l10n-id="calendar-event-discard-changes"
+        ></button>
+      </div>
+    </section>
+  </div>
+</template>

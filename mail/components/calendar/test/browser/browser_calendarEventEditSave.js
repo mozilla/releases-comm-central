@@ -5,7 +5,7 @@
 "use strict";
 
 /**
- * Tests edit Save with the production dialog in a separate test document.
+ * Tests edit Save with the Calendar editor in a separate test document.
  * That document has its own Redux store for unsaved values and Save progress.
  * Its `doTransaction` wrapper normally forwards writes to Thunderbird. Tests
  * can replace the wrapper's write function to pause or fail Save while checking
@@ -310,7 +310,7 @@ add_task(async function test_storeUpdatesBeforeConnection() {
   );
 });
 
-add_task(async function test_closeButtonDiscardsEditedDraft() {
+add_task(async function test_closeButtonConfirmsDiscardOfEditedDraft() {
   const original = await createEvent({ calendar, name: "Before Close" });
   const opener = doc.getElementById("menuCreate");
   for (const activation of ["mouse", "keyboard"]) {
@@ -325,9 +325,11 @@ add_task(async function test_closeButtonDiscardsEditedDraft() {
       button.focus();
       EventUtils.synthesizeKey("KEY_Enter", {}, browser.contentWindow);
     }
+
+    await confirmDiscardEventChanges(dialog);
     await closed;
 
-    Assert.ok(!dialog.open, "Close should dismiss the edited dialog.");
+    Assert.ok(!dialog.open, "Discard should dismiss the edited dialog.");
     Assert.equal(
       selectEventState(dialog, "selectCurrentDraft"),
       null,
@@ -937,11 +939,10 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
 });
 
 add_task(
-  async function test_pendingSaveLocksRouteAndFailureKeepsFocusAndDraft() {
-    // Pause a write that will fail. Check route changes, focus, and closing
-    // while Save is pending. Then fail the write and check that retry succeeds.
+  async function test_pendingEditSaveBlocksClosingAndKeepsDraftForRetry() {
+    // Pause the write to check focus and Close while Save is pending.
+    // Then fail the write and check that retry succeeds.
     const eventA = await createEvent({ calendar, name: "A" });
-    const eventB = await createEvent({ calendar, name: "B" });
     await edit(eventA);
     dialog.updateDraftSection("title", { title: "A edited" });
     const started = Promise.withResolvers();
@@ -1015,21 +1016,13 @@ add_task(
       "A duplicate Save should start no second transaction."
     );
 
-    dialog.setCalendarEventRoute({
-      calendarId: calendar.id,
-      eventId: eventB.id,
-    });
-    dialog.setAttribute("event-id", eventB.id);
-
-    Assert.equal(
-      dialog.getAttribute("event-id"),
-      eventA.id,
-      "Pending Save should reject route and attribute switches."
-    );
-
-    dialog.close();
+    dialog.querySelector(".close-button").click();
 
     Assert.ok(dialog.open, "Closing should wait for Save to finish.");
+    Assert.ok(
+      !dialog.querySelector(".calendar-event-discard-panel"),
+      "Close should skip confirmation while Save is pending."
+    );
 
     await doc.l10n.translateFragment(dialog);
     finish.resolve();
@@ -1601,9 +1594,9 @@ add_task(async function test_pendingStatusHasNoBusyAncestor() {
   }
 });
 
-add_task(async function test_escapeDismissesReadyAndFailedButNotPending() {
-  // Exercise native dismissal for a ready edit and after a failed Save.
-  // During the pending operation, Escape must leave the same draft open.
+add_task(async function test_escapeConfirmsReadyAndFailedButNotPending() {
+  // Escape opens the confirmation for a ready edit or after Save fails.
+  // While Save is pending, Escape keeps the draft open.
   const original = await createEvent({ calendar, name: "Escape" });
   const opener = doc.getElementById("menuCreate");
   const realTransaction = transaction;
@@ -1630,24 +1623,15 @@ add_task(async function test_escapeDismissesReadyAndFailedButNotPending() {
             "Pending Save should disable native close requests."
           );
 
-          const returnValue = dialog.returnValue;
-          dialog.requestClose("ignored");
-
-          Assert.ok(
-            dialog.open,
-            "A native close request should wait for pending Save."
-          );
-          Assert.equal(
-            dialog.returnValue,
-            returnValue,
-            "Pending Save should preserve the dialog result."
-          );
-
           dialog.focus();
           EventUtils.synthesizeKey("KEY_Escape", {}, browser.contentWindow);
           await TestUtils.waitForTick();
 
           Assert.ok(dialog.open, "Escape should keep a pending Save open.");
+          Assert.ok(
+            !dialog.querySelector(".calendar-event-discard-panel"),
+            "Escape should skip confirmation while Save is pending."
+          );
         } finally {
           finish.resolve();
 
@@ -1661,67 +1645,36 @@ add_task(async function test_escapeDismissesReadyAndFailedButNotPending() {
         }
       }
 
-      Assert.equal(
-        dialog.closedBy,
-        "closerequest",
-        "Ready and failed edits should allow native close requests."
-      );
-
       dialog.querySelector(".calendar-event-save").focus();
       EventUtils.synthesizeKey("KEY_Escape", {}, browser.contentWindow);
-      await TestUtils.waitForTick();
+      const closed = BrowserTestUtils.waitForEvent(dialog, "close");
+      await confirmDiscardEventChanges(dialog);
+      await closed;
 
-      Assert.ok(!dialog.open, "Escape should dismiss ready and failed edits.");
+      Assert.ok(!dialog.open, "Discard should dismiss ready and failed edits.");
       Assert.equal(
         doc.activeElement,
         opener,
-        "Escape should return focus to the opener."
+        "Discard should return focus to the opener."
       );
       Assert.equal(
         selectEventState(dialog, "selectCurrentDraft"),
         null,
-        "Escape should discard the draft."
+        "Discard should clear the draft."
       );
+
+      const storedEvent = await calendar.getItem(original.id);
+
       Assert.equal(
-        (await calendar.getItem(original.id)).title,
+        storedEvent.title,
         "Escape",
-        "Escape should preserve the stored event title."
+        "Discard should preserve the stored event title."
       );
     } finally {
       transaction = realTransaction;
       dialog.close();
     }
   }
-});
-
-add_task(async function test_nativeCloseRequestsKeepReturnValues() {
-  const original = await createEvent({ calendar, name: "Native close" });
-  await edit(original);
-  const closed = BrowserTestUtils.waitForEvent(dialog, "close");
-  dialog.requestClose("cancel");
-  await closed;
-
-  Assert.equal(
-    dialog.returnValue,
-    "cancel",
-    "Native close requests should keep the caller's return value."
-  );
-  Assert.equal(
-    selectEventState(dialog, "selectCurrentDraft"),
-    null,
-    "Native close requests should clear the draft."
-  );
-
-  await edit(original);
-  const closedAgain = BrowserTestUtils.waitForEvent(dialog, "close");
-  dialog.requestClose();
-  await closedAgain;
-
-  Assert.equal(
-    dialog.returnValue,
-    "cancel",
-    "An omitted result should preserve the prior return value."
-  );
 });
 
 add_task(async function test_loadFormattedDescriptionBeforeShow() {

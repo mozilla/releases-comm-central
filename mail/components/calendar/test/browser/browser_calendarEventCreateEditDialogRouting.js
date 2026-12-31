@@ -3,8 +3,9 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* globals createCalendar, createEvent, createEventWithDialog,
- * createTodoWithDialog, modifyEventWithDialog, selectEventState, CalendarTestUtils,
- * waitForRoutedCreateEditDialogOpen, assertDateTimeLayout */
+ * createTodoWithDialog, modifyEventWithDialog, openEventDialogForViewing,
+ * selectEventState, CalendarTestUtils, waitForRoutedCreateEditDialogOpen,
+ * assertDateTimeLayout */
 
 "use strict";
 
@@ -17,11 +18,13 @@ const { CalTodo } = ChromeUtils.importESModule(
 
 const CREATE_EDIT_DIALOG_PREF = "calendar.event.createEditDialog.enabled";
 const DELETE_PROMPT = "chrome://messenger/content/calendarPrompt.xhtml";
+const doTransaction = window.doTransaction;
 const tabmail = document.getElementById("tabmail");
 let calendar;
 let calendarEvent;
 let recurringEvent;
 let calendarTask;
+let releasePendingSave;
 
 add_setup(async function () {
   // Use a fixed regional format for assertions on displayed times.
@@ -52,10 +55,12 @@ add_setup(async function () {
   const axeWatcher = await startAxeMutationObserverInWindow(window, {
     autoFinish: false,
     container: document.querySelector(".calendar-dialog-root"),
-    message: "The routed create/edit dialog stayed axe-clean",
+    message: "The routed create/edit dialog should pass accessibility checks",
   });
 
   registerCleanupFunction(async () => {
+    releasePendingSave?.();
+    window.doTransaction = doTransaction;
     await axeWatcher.finish();
 
     const dialog = getCreateEditDialog();
@@ -132,6 +137,200 @@ async function closeLegacyEventDialog(dialogWindow) {
   dialogWindow.document.querySelector("dialog").getButton("cancel").click();
   await closed;
 }
+
+/**
+ * Replaces the title using the editor's text field.
+ *
+ * @param {HTMLDialogElement} dialog - The Calendar event editor.
+ * @param {string} title - The new title.
+ */
+function enterEventTitle(dialog, title) {
+  const input = dialog.querySelector(".event-title-input");
+
+  input.focus();
+  input.select();
+  EventUtils.sendString(title, window);
+}
+
+add_task(async function test_switchingEventsConfirmsDiscard() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  const replacementEvent = await createEvent({
+    calendar,
+    name: "Replacement event",
+  });
+  const dialogOpen = waitForRoutedCreateEditDialogOpen();
+
+  modifyEventWithDialog(calendarEvent, false);
+
+  const dialog = await dialogOpen;
+  const changedTitle = "Kept when going back";
+
+  enterEventTitle(dialog, changedTitle);
+  modifyEventWithDialog(recurringEvent, false);
+
+  const confirmation = await waitForEventDiscardConfirmation(dialog);
+
+  confirmation.querySelector(".calendar-event-discard-back").click();
+
+  Assert.equal(
+    dialog.getAttribute("event-id"),
+    calendarEvent.id,
+    "Back should keep editing the original event"
+  );
+  Assert.equal(
+    dialog.querySelector(".event-title-input").value,
+    changedTitle,
+    "Back should retain the original draft"
+  );
+
+  modifyEventWithDialog(replacementEvent, false);
+  await confirmDiscardEventChanges(dialog);
+  await TestUtils.waitForCondition(
+    () =>
+      dialog.open &&
+      dialog.getAttribute("event-id") === replacementEvent.id &&
+      dialog.querySelector(".event-title-input").value ===
+        replacementEvent.title,
+    "Discard should open the newly requested event with its own title"
+  );
+
+  enterEventTitle(dialog, "Changed before viewing another event");
+  openEventDialogForViewing(calendarEvent);
+  await waitForEventDiscardConfirmation(dialog);
+
+  Assert.ok(
+    dialog.isConnected,
+    "The dirty editor should stay in the dialog root"
+  );
+
+  await confirmDiscardEventChanges(dialog);
+
+  const readDialog = await TestUtils.waitForCondition(() => {
+    const element = document.getElementById("calendarDialog");
+
+    return element?.open ? element : null;
+  }, "Discard should allow the read dialog to open");
+
+  Assert.ok(
+    !dialog.isConnected,
+    "The read dialog should replace the discarded editor"
+  );
+  Assert.equal(
+    readDialog.querySelector(".calendar-dialog-title").textContent,
+    calendarEvent.title,
+    "The read dialog should show the requested event with its stored title"
+  );
+  Assert.equal(
+    selectEventState(dialog, "selectCurrentDraft"),
+    null,
+    "The replaced editor should have no draft"
+  );
+
+  readDialog.close();
+});
+
+add_task(async function test_pendingSaveBlocksClosingAndSwitching() {
+  await SpecialPowers.pushPrefEnv({
+    set: [
+      [CREATE_EDIT_DIALOG_PREF, true],
+      ["calendar.item.editInTab", false],
+    ],
+  });
+
+  for (const mode of ["create", "edit"]) {
+    const originalEvent = mode === "edit" ? calendarEvent : null;
+    const started = Promise.withResolvers();
+    const finish = Promise.withResolvers();
+    const dialogOpen = waitForRoutedCreateEditDialogOpen();
+
+    releasePendingSave = finish.resolve;
+    window.doTransaction = () => {
+      window.doTransaction = doTransaction;
+      started.resolve();
+
+      return finish.promise;
+    };
+
+    if (originalEvent) {
+      modifyEventWithDialog(originalEvent, false);
+    } else {
+      document.getElementById("sidePanelNewEvent").click();
+    }
+
+    const dialog = await dialogOpen;
+    const draftTitle = "Pending " + mode;
+
+    enterEventTitle(dialog, draftTitle);
+    dialog.querySelector(".calendar-event-save").focus();
+    EventUtils.synthesizeKey("KEY_Enter", {}, window);
+    await started.promise;
+
+    dialog.querySelector(".close-button").click();
+
+    Assert.ok(dialog.open, "Close should keep the editor open during Save.");
+    Assert.ok(
+      !dialog.querySelector(".calendar-event-discard-panel"),
+      "Close should skip confirmation during Save."
+    );
+
+    // Wait for the same route request that New Event or Edit starts.
+    await window.showCalendarEventCreateEditDialog(
+      originalEvent ? null : recurringEvent
+    );
+
+    Assert.equal(
+      dialog.getAttribute("event-id"),
+      originalEvent?.id ?? null,
+      "The Calendar command should leave the original route open during Save."
+    );
+    Assert.equal(
+      dialog.querySelector(".event-title-input").value,
+      draftTitle,
+      "The Calendar command should preserve the draft during Save."
+    );
+    Assert.ok(
+      !dialog.querySelector(".calendar-event-discard-panel"),
+      "The Calendar command should skip confirmation during Save."
+    );
+
+    dialog.setCalendarEventRoute({
+      calendarId: calendar.id,
+      eventId: recurringEvent.id,
+    });
+
+    Assert.equal(
+      dialog.getAttribute("event-id"),
+      originalEvent?.id ?? null,
+      "A direct route change should keep the original event ID during Save."
+    );
+
+    dialog.setAttribute("event-id", recurringEvent.id);
+
+    Assert.equal(
+      dialog.getAttribute("event-id"),
+      originalEvent?.id ?? null,
+      "An attribute change should keep the original event ID during Save."
+    );
+    Assert.equal(
+      dialog.querySelector(".event-title-input").value,
+      draftTitle,
+      "Direct route and attribute changes should preserve the draft during Save."
+    );
+
+    const closed = BrowserTestUtils.waitForEvent(dialog, "close");
+
+    finish.resolve();
+    await closed;
+
+    releasePendingSave = null;
+  }
+});
 
 add_task(async function test_prefEnabledRoutesEventsByIdentity() {
   await SpecialPowers.pushPrefEnv({

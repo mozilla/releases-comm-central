@@ -372,6 +372,35 @@ async function closeDialog(element) {
 }
 
 /**
+ * Waits for the unsaved changes confirmation and its initial focus.
+ *
+ * @param {HTMLDialogElement} dialog - The Calendar event editor.
+ * @returns {Promise<HTMLElement>} Resolves with the panel when Back has focus.
+ */
+function waitForEventDiscardConfirmation(dialog) {
+  return TestUtils.waitForCondition(() => {
+    const panel = dialog.querySelector(".calendar-event-discard-panel");
+    const backButton = panel?.querySelector(".calendar-event-discard-back");
+
+    return backButton && dialog.ownerDocument.activeElement === backButton
+      ? panel
+      : null;
+  }, "The unsaved changes confirmation should open and focus Back.");
+}
+
+/**
+ * Chooses Discard after the confirmation opens.
+ *
+ * @param {HTMLDialogElement} dialog - The Calendar event editor.
+ * @returns {Promise<void>} Resolves after activating Discard.
+ */
+async function confirmDiscardEventChanges(dialog) {
+  const panel = await waitForEventDiscardConfirmation(dialog);
+
+  panel.querySelector(".destructive-button").click();
+}
+
+/**
  * Opens an event on the calendar.
  *
  * @param {HTMLElement} eventBox - Event box element to interact with.
