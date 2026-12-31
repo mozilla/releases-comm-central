@@ -21,7 +21,12 @@ const DIALOG_MARGIN = 12;
 
 add_setup(async function () {
   await SpecialPowers.pushPrefEnv({
-    set: [["calendar.events.defaultTransparency.standard.transparent", false]],
+    set: [
+      ["calendar.events.defaultTransparency.standard.transparent", false],
+      ["calendar.alarms.onforevents", 1],
+      ["calendar.alarms.eventalarmlen", 15],
+      ["calendar.alarms.eventalarmunit", "minutes"],
+    ],
   });
 
   const tab = tabmail.openTab("contentTab", {
@@ -1171,6 +1176,17 @@ add_task(async function test_createAndEditDraftLifecycle() {
       videoUrl: "",
       location: "",
       privacy: "default",
+      reminders: [
+        {
+          id: selectEventState(dialog, "selectReminders")[0].id,
+          offset: {
+            amount: 15,
+            unit: "minutes",
+            relation: "before",
+            anchor: "start",
+          },
+        },
+      ],
     },
     "Create mode should start with the default draft values."
   );
@@ -1230,6 +1246,7 @@ add_task(async function test_createAndEditDraftLifecycle() {
       videoUrl: source.snapshot.event.videoUrl,
       location: source.snapshot.event.location,
       privacy: source.snapshot.event.privacy,
+      reminders: source.snapshot.event.reminders,
       enabledRows: { video: false, location: false },
     },
     "Edit mode should copy source data into a draft."
@@ -1293,6 +1310,17 @@ add_task(async function test_createAndEditDraftLifecycle() {
       videoUrl: "",
       location: "",
       privacy: "default",
+      reminders: [
+        {
+          id: selectEventState(dialog, "selectReminders")[0].id,
+          offset: {
+            amount: 15,
+            unit: "minutes",
+            relation: "before",
+            anchor: "start",
+          },
+        },
+      ],
     },
     "Clearing an edit route should restore the create defaults."
   );
@@ -2081,6 +2109,7 @@ add_task(async function test_saveButtonDisabledValidityState() {
       videoUrl: source.snapshot.event.videoUrl,
       location: source.snapshot.event.location,
       privacy: source.snapshot.event.privacy,
+      reminders: source.snapshot.event.reminders,
       enabledRows: { video: false, location: false },
     },
     "Edit mode should copy source data into a draft"

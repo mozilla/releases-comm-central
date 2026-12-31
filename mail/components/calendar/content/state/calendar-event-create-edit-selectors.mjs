@@ -1068,6 +1068,19 @@ export const selectLocationControlsDisabled = createSelector(
   (draft, operation) => !draft || operation?.status == "pending"
 );
 
+const EMPTY_REMINDERS = Object.freeze([]);
+
+/**
+ * Returns the reminders in the draft. Returns an empty array when the
+ * draft or the reminders are absent.
+ *
+ * @type {CalendarEventCreateEditSelector<CalendarEventReminderSnapshot[]>}
+ */
+export const selectReminders = createSelector(
+  [selectCurrentDraft],
+  draft => draft?.reminders ?? EMPTY_REMINDERS
+);
+
 /**
  * Returns the invited count and four response counts. Counts attendees with
  * other responses and an organizer outside the attendee list in the

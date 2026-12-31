@@ -116,6 +116,7 @@ function sourceSnapshot() {
       },
       title: "Original title",
       privacy: "default",
+      reminders: [],
     },
     identity: {
       calendarId: "calendar-id",
@@ -161,6 +162,7 @@ add_task(function test_sourceSnapshotStartsAnIsolatedDraft() {
       videoUrl: "",
       location: "",
       privacy: "default",
+      reminders: [],
       enabledRows: { video: false, location: false },
     },
     "The draft should copy editable source values"
@@ -576,8 +578,8 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
     initializeFields({
       sessionKey,
       defaults: {
-        enabledRows: { reminders: true },
-        reminders: ["-PT10M"],
+        enabledRows: { alerts: true },
+        alerts: ["-PT10M"],
       },
     })
   );
@@ -596,10 +598,10 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
     state,
     updateSection({
       sessionKey,
-      section: "reminders",
+      section: "alerts",
       patch: {
-        enabledRows: { reminders: true },
-        reminders: ["-PT10M"],
+        enabledRows: { alerts: true },
+        alerts: ["-PT10M"],
       },
     })
   );
@@ -611,7 +613,7 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
       video: false,
       location: false,
       notes: false,
-      reminders: true,
+      alerts: true,
     },
     "Updating one row should retain the other row's enabled state."
   );
@@ -621,7 +623,7 @@ add_task(function test_rowDefaultsAndDirtyStateStaySeparate() {
       video: false,
       location: false,
       notes: true,
-      reminders: true,
+      alerts: true,
     },
     "Row defaults should remain in the unchanged baseline."
   );

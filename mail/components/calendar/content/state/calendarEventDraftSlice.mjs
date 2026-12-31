@@ -48,6 +48,7 @@ import { rootReducer } from "moz-src:///comm/mail/base/content/state/store.mjs";
  *   while the user chooses different zones.
  * @property {?CalendarEventRepeatRule} [recurrenceRule] - The retained repeat
  *   rule. A series with explicit dates can have Repeat on without a rule.
+ * @property {CalendarEventReminderSnapshot[]} [reminders] - The event reminders.
  * @property {CalendarEventAttendeeSnapshot[]} [attendees] - The event attendees.
  * @property {?CalendarEventAttendeeSnapshot} [organizer] - The event organizer.
  */
@@ -148,6 +149,7 @@ export function cloneDraftFromSourceSnapshot(snapshot) {
     organizer = null,
     privacy = "default",
     recurrenceRule,
+    reminders = [],
     start,
     title,
     videoUrl = "",
@@ -163,8 +165,9 @@ export function cloneDraftFromSourceSnapshot(snapshot) {
     location: locationText,
     organizer,
     ...(recurrenceRule !== undefined && { recurrenceRule }),
-    start,
     privacy,
+    start,
+    reminders,
     title,
     videoUrl,
     enabledRows: {

@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { snapshotEventReminder } from "./calendar-event-reminder-data.mjs";
 import {
   canChangeEventCalendar,
   canMoveCalendarEvent,
@@ -70,6 +71,7 @@ const { cal } = ChromeUtils.importESModule(
  *   string. A CONFERENCE property without FEATURE=VIDEO gives an empty string.
  * @property {string} location - The LOCATION text, or an empty string.
  * @property {CalendarEventAttendeeSnapshot[]} attendees - The event attendees.
+ * @property {CalendarEventReminderSnapshot[]} reminders - The event reminders.
  * @property {?CalendarEventAttendeeSnapshot} organizer - The event organizer.
  */
 
@@ -208,6 +210,18 @@ function snapshotEvent(identity, event) {
     }
   }
 
+  const reminders = event.getAlarms().map(alarm => ({
+    alarm,
+    date: cal.alarms.calculateAlarmDate(event, alarm),
+  }));
+  reminders.sort((a, b) => {
+    if (!a.date || !b.date) {
+      return Number(!a.date) - Number(!b.date);
+    }
+
+    return b.date.compare(a.date);
+  });
+
   return {
     identity: { ...identity },
     calendar: snapshotCalendar(event.calendar),
@@ -234,6 +248,7 @@ function snapshotEvent(identity, event) {
       videoUrl: getEventVideoUrl(event),
       location: event.getProperty("LOCATION") ?? "",
       attendees: event.getAttendees().map(snapshotAttendee),
+      reminders: reminders.map(({ alarm }) => snapshotEventReminder(alarm)),
       organizer: event.organizer ? snapshotAttendee(event.organizer) : null,
     },
   };

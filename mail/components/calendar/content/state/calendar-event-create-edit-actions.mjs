@@ -2,6 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
+import { getDefaultEventReminders } from "../calendar-event-reminder-data.mjs";
 import { canChangeSourceCalendar } from "../calendar-event-calendar-options.mjs";
 import { saveCalendarEventCreate } from "../calendar-event-create-save.mjs";
 import { createDefaultWeeklyRule } from "../calendar-event-repeat.mjs";
@@ -215,7 +216,7 @@ export function initializeCreateCalendar({
     );
 
     // An observer can replace the route when the selection changes.
-    if (!calendar || !route.isCurrent()) {
+    if (!route.isCurrent()) {
       return;
     }
 
@@ -223,11 +224,14 @@ export function initializeCreateCalendar({
       initializeFields({
         sessionKey,
         defaults: {
-          calendarId: calendar.id,
-          enabledRows: { video: false, location: false },
-          videoUrl: "",
-          location: "",
-          privacy: "default",
+          ...(calendar && {
+            calendarId: calendar.id,
+            enabledRows: { video: false, location: false },
+            videoUrl: "",
+            location: "",
+            privacy: "default",
+          }),
+          reminders: getDefaultEventReminders(),
         },
       })
     );

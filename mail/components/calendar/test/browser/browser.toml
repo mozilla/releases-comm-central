@@ -88,6 +88,8 @@ subsuite = "thunderbird"
 
 ["browser_calendarEventCreateEditDialogPrivacy.js"]
 
+["browser_calendarEventCreateEditDialogReminders.js"]
+
 ["browser_calendarEventCreateEditDialogRouting.js"]
 
 ["browser_calendarEventCreateSave.js"]

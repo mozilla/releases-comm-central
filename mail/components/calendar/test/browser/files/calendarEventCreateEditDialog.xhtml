@@ -285,6 +285,20 @@
                   class="calendar-event-attachments-row"
                   subview-id="calendarEventCreateEditAttachmentsSubview"
                 ></calendar-event-attachments-row>
+                <calendar-event-create-edit-reminders-row>
+                  <img
+                    slot="icon"
+                    class="icon-reminder"
+                    src=""
+                    alt=""
+                  />
+                  <div slot="label">
+                    <span id="reminderCount" class="row-label"></span>
+                  </div>
+                  <div id="reminders" slot="content">
+                    <ul id="reminderList"></ul>
+                  </div>
+                </calendar-event-create-edit-reminders-row>
                 <calendar-event-category-row
                   class="calendar-event-category-row labelless full-width"
                 >

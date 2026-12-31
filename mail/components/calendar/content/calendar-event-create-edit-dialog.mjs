@@ -78,6 +78,7 @@ import "./calendar-event-category-row.mjs";
 import "./calendar-event-video-row.mjs";
 import "./calendar-event-attendees-row.mjs";
 import "./calendar-event-create-edit-location-row.mjs";
+import "./calendar-event-create-edit-reminders-row.mjs";
 import "./calendar-event-attachments-row.mjs";
 import "./calendar-event-date-time-row.mjs";
 import "./calendar-event-repeat-subview.mjs";
@@ -346,6 +347,9 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       this.querySelector("calendar-event-video-row").bindEventSession(
         this.calendarEventSessionKey
       );
+      this.querySelector(
+        "calendar-event-create-edit-reminders-row"
+      ).bindEventSession(this.calendarEventSessionKey);
       this.querySelector("calendar-event-description-subview").bindEventSession(
         this.calendarEventSessionKey
       );
@@ -1499,6 +1503,12 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
         defaultCalendar,
       })
     );
+
+    if (route.isCurrent()) {
+      await document.l10n.translateFragment(
+        this.querySelector("calendar-event-create-edit-reminders-row")
+      );
+    }
   }
 
   /**
