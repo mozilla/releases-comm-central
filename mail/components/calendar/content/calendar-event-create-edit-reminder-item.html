@@ -1,0 +1,94 @@
+<!-- This Source Code Form is subject to the terms of the Mozilla Public
+   - License, v. 2.0. If a copy of the MPL was not distributed with this
+   - file, You can obtain one at http://mozilla.org/MPL/2.0/. -->
+
+<template>
+  <li class="calendar-event-reminder">
+    <fieldset
+      class="calendar-event-reminder-controls"
+      data-l10n-id="calendar-dialog-reminder-controls"
+    >
+      <button
+        class="button button-flat calendar-event-reminder-summary"
+        type="button"
+        data-l10n-id="calendar-dialog-reminder-summary"
+      ></button>
+      <div class="calendar-event-reminder-fields" hidden>
+        <select
+          class="select"
+          name="amount-preset"
+          data-l10n-id="calendar-dialog-reminder-amount"
+        >
+          <option
+            value="custom"
+            data-l10n-id="calendar-dialog-reminder-custom-amount"
+          ></option>
+        </select>
+        <input
+          class="calendar-event-reminder-amount"
+          name="amount"
+          type="number"
+          min="0"
+          step="1"
+          required
+          hidden
+          data-l10n-id="calendar-dialog-reminder-amount"
+        />
+        <select
+          class="select"
+          name="unit"
+          data-l10n-id="calendar-dialog-reminder-unit"
+        >
+          <option
+            value="seconds"
+            data-l10n-id="calendar-dialog-reminder-unit-seconds"
+          ></option>
+          <option
+            value="minutes"
+            data-l10n-id="calendar-dialog-reminder-unit-minutes"
+          ></option>
+          <option
+            value="hours"
+            data-l10n-id="calendar-dialog-reminder-unit-hours"
+          ></option>
+          <option
+            value="days"
+            data-l10n-id="calendar-dialog-reminder-unit-days"
+          ></option>
+          <option
+            value="weeks"
+            data-l10n-id="calendar-dialog-reminder-unit-weeks"
+          ></option>
+        </select>
+        <select
+          class="select"
+          name="timing"
+          data-l10n-id="calendar-dialog-reminder-timing"
+        >
+          <option
+            value="before-start"
+            data-l10n-id="calendar-dialog-reminder-before-start"
+          ></option>
+          <option
+            value="after-start"
+            data-l10n-id="calendar-dialog-reminder-after-start"
+          ></option>
+          <option
+            value="before-end"
+            data-l10n-id="calendar-dialog-reminder-before-end"
+          ></option>
+          <option
+            value="after-end"
+            data-l10n-id="calendar-dialog-reminder-after-end"
+          ></option>
+        </select>
+      </div>
+      <span class="calendar-event-reminder-date" hidden></span>
+      <button
+        class="button button-flat icon-button icon-only calendar-event-remove-reminder"
+        type="button"
+        data-l10n-id="calendar-dialog-remove-reminder"
+      ></button>
+    </fieldset>
+  </li>
+</template>

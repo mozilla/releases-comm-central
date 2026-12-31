@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="chrome://messenger/skin/spacings.css" />
     <link rel="stylesheet" href="chrome://messenger/skin/widgets.css" />
     <link rel="stylesheet" href="chrome://messenger/skin/contextMenu.css" />
+    <link rel="stylesheet" href="chrome://messenger/skin/input-fields.css" />
     <link
       rel="stylesheet"
       href="chrome://messenger/skin/calendar/calendarDialog.css"
@@ -50,7 +51,7 @@
         position: absolute;
         inset: 100px auto auto 100px;
         width: 800px;
-        height: 600px;
+        height: min(600px, calc(100vh - 100px));
         overflow: auto;
       }
 
@@ -292,11 +293,28 @@
                     src=""
                     alt=""
                   />
-                  <div slot="label">
-                    <span id="reminderCount" class="row-label"></span>
+                  <div slot="label" class="calendar-event-reminders-heading">
+                    <span
+                      id="remindersLabel"
+                      class="row-label"
+                      data-l10n-id="calendar-dialog-reminders-label"
+                    ></span>
                   </div>
-                  <div id="reminders" slot="content">
-                    <ul id="reminderList"></ul>
+                  <div
+                    id="reminders"
+                    slot="content"
+                    class="calendar-event-reminders-content"
+                  >
+                    <ul
+                      id="reminderList"
+                      class="calendar-event-reminders-list"
+                    ></ul>
+                    <button
+                      class="button button-flat icon-button add-reminder-button"
+                      type="button"
+                      disabled="disabled"
+                      data-l10n-id="calendar-dialog-add-reminder-button"
+                    ></button>
                   </div>
                 </calendar-event-create-edit-reminders-row>
                 <calendar-event-category-row

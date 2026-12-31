@@ -231,7 +231,8 @@ export function initializeCreateCalendar({
             location: "",
             privacy: "default",
           }),
-          reminders: getDefaultEventReminders(),
+          reminders:
+            calendar?.maxReminderCount === 0 ? [] : getDefaultEventReminders(),
         },
       })
     );

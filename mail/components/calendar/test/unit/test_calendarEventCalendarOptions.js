@@ -102,7 +102,7 @@ add_setup(function () {
   };
 });
 
-add_task(function test_snapshotCopiesOnlyDisplayData() {
+add_task(function test_snapshotCopiesCalendarData() {
   const calendar = cal.manager.createCalendar(
     "memory",
     Services.io.newURI("moz-memory-calendar://")
@@ -116,23 +116,45 @@ add_task(function test_snapshotCopiesOnlyDisplayData() {
       id: calendar.id,
       name: "Snapshot calendar",
     },
-    "The snapshot should contain only the calendar ID and name"
+    "The snapshot should contain the ID and name for a calendar without a reminder limit"
   );
 
   calendar.setProperty("color", "#112233");
+  calendar.setProperty("capabilities.alarms.maxCount", 1);
   const snapshot = snapshotCalendar(calendar);
 
   // Later provider changes must not change the values already copied for Redux.
   calendar.name = "Changed calendar";
   calendar.setProperty("color", "#445566");
+  calendar.setProperty("capabilities.alarms.maxCount", 0);
 
   Assert.deepEqual(
     snapshot,
     {
       id: calendar.id,
       name: "Snapshot calendar",
+      maxReminderCount: 1,
     },
-    "The snapshot should keep copied display data after the calendar changes"
+    "The snapshot should retain the original name and reminder limit"
+  );
+  Assert.equal(
+    snapshotCalendar(calendar).maxReminderCount,
+    0,
+    "A calendar that supports no reminders should retain a limit of zero"
+  );
+
+  calendar.setProperty("capabilities.alarms.maxCount", "2");
+  Assert.equal(
+    snapshotCalendar(calendar).maxReminderCount,
+    2,
+    "A reminder limit stored as a numeric string should be copied as a number"
+  );
+
+  calendar.deleteProperty("capabilities.alarms.maxCount");
+  Assert.equal(
+    snapshotCalendar(calendar).maxReminderCount,
+    undefined,
+    "A calendar without a maximum should provide no reminder limit"
   );
 });
 

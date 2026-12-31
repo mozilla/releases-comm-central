@@ -32,6 +32,12 @@ add_setup(async function () {
   doc = browser.contentWindow.document;
   dialog = doc.querySelector('[is="calendar-event-create-edit-dialog"]');
   row = dialog.querySelector(".calendar-event-category-row");
+
+  // Leave room for the category pills to wrap before the dialog must scroll.
+  const container = doc.getElementById("calendarDisplayBox");
+  container.style.insetBlockStart = "0";
+  container.style.blockSize = "min(760px, 100vh)";
+
   // Keep another field below the category row to check that the pills stay in flow.
   followingRow = doc.createElement("div");
   followingRow.textContent = "Other event fields";
@@ -331,6 +337,12 @@ add_task(async function test_selectedCategoriesGrowAndScrollDialog() {
   const initialDialogRect = dialog.getBoundingClientRect();
   const initialFollowingOffset =
     followingRow.getBoundingClientRect().top - initialDialogRect.top;
+
+  Assert.less(
+    initialDialogRect.height,
+    parseFloat(dialog.style.maxHeight),
+    "The dialog should have room to grow before the pills wrap"
+  );
 
   const names = Array.from(
     { length: 12 },

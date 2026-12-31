@@ -155,6 +155,39 @@ calendar-dialog-delete-reminder-button =
 
 calendar-dialog-add-reminder-button = Add reminder
 
+calendar-dialog-reminders-label = Reminders
+
+calendar-dialog-reminder-controls =
+  .aria-label = Reminder
+
+calendar-dialog-reminder-amount =
+  .aria-label = Reminder offset
+
+calendar-dialog-reminder-custom-amount = Custom…
+
+calendar-dialog-reminder-unit =
+  .aria-label = Reminder time unit
+
+calendar-dialog-reminder-unit-seconds = Seconds
+calendar-dialog-reminder-unit-minutes = Minutes
+calendar-dialog-reminder-unit-hours = Hours
+calendar-dialog-reminder-unit-days = Days
+calendar-dialog-reminder-unit-weeks = Weeks
+
+calendar-dialog-reminder-timing =
+  .aria-label = Reminder timing
+
+calendar-dialog-reminder-before-start = Before the event starts
+calendar-dialog-reminder-after-start = After the event starts
+calendar-dialog-reminder-before-end = Before the event ends
+calendar-dialog-reminder-after-end = After the event ends
+
+calendar-dialog-reminder-summary =
+  .title = Edit reminder
+
+calendar-dialog-remove-reminder =
+  .aria-label = Remove reminder
+
 calendar-dialog-reminder-select =
   .aria-label = Select new reminder duration
 

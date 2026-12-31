@@ -519,6 +519,7 @@ add_task(async function test_rowsExpandAndCollapseWithinAvailableSpace() {
   details.append(summary, expandedContent);
   row.append(details);
   rows.append(row);
+  dialogContainer.style.blockSize = "760px";
 
   try {
     // Leave room for both the Date and time row and the expandable row.
@@ -551,6 +552,7 @@ add_task(async function test_rowsExpandAndCollapseWithinAvailableSpace() {
     );
   } finally {
     row.remove();
+    dialogContainer.style.removeProperty("block-size");
     dialogBody.scrollTop = 0;
     dialogContainer.style.removeProperty("block-size");
     dialog.close();
@@ -678,7 +680,14 @@ add_task(async function test_opensToLeftOfExistingEvent() {
       "The dialog should appear to the left of the existing calendar event"
     );
 
-    const expectedDialogTop = targetRect.top - DIALOG_MARGIN;
+    const maxDialogTop =
+      dialogContainer.getBoundingClientRect().bottom -
+      DIALOG_MARGIN -
+      dialogRect.height;
+    const expectedDialogTop = Math.min(
+      targetRect.top - DIALOG_MARGIN,
+      maxDialogTop
+    );
     Assert.equal(
       Math.round(dialogRect.top),
       Math.round(expectedDialogTop),
@@ -715,7 +724,14 @@ add_task(async function test_opensToRightOfCalendarCell() {
       "The dialog should appear to the right of the calendar cell"
     );
 
-    const expectedDialogTop = targetRect.top - DIALOG_MARGIN;
+    const maxDialogTop =
+      dialogContainer.getBoundingClientRect().bottom -
+      DIALOG_MARGIN -
+      dialogRect.height;
+    const expectedDialogTop = Math.min(
+      targetRect.top - DIALOG_MARGIN,
+      maxDialogTop
+    );
     Assert.equal(
       Math.round(dialogRect.top),
       Math.round(expectedDialogTop),

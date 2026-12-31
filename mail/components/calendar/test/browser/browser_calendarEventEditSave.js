@@ -612,6 +612,9 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
   const attendeesRow = dialog.querySelector("#attendeesNavigationRow");
   const descriptionRow = dialog.querySelector("#descriptionNavigationRow");
   const attachmentsRow = dialog.querySelector("calendar-event-attachments-row");
+  const addReminder = dialog.querySelector(
+    "calendar-event-create-edit-reminders-row .add-reminder-button"
+  );
   const availability = dialog.querySelector(".availability-selector");
   const privacySelect = dialog.querySelector("#privacySelect");
   const categoryRow = dialog.querySelector(".calendar-event-category-row");
@@ -704,6 +707,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, attendeesRow, "Tab should reach Attendees."],
     [{}, descriptionRow, "Tab should reach Description."],
     [{}, attachmentsRow, "Tab should reach Attachments."],
+    [{}, addReminder, "Tab should reach Add reminder."],
     [{}, addCategory, "Tab should reach Add category."],
     [{}, availability, "Tab should reach Availability."],
     [{}, privacySelect, "Tab should reach Privacy."],
@@ -718,6 +722,11 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
       { shiftKey: true },
       addCategory,
       "Shift+Tab should return to Add category.",
+    ],
+    [
+      { shiftKey: true },
+      addReminder,
+      "Shift+Tab should return to Add reminder.",
     ],
     [
       { shiftKey: true },
@@ -804,6 +813,7 @@ add_task(async function test_keyboardSaveClearsStateAndUpdatesCalendar() {
     [{}, attendeesRow, "Tab should reach Attendees again."],
     [{}, descriptionRow, "Tab should reach Description again."],
     [{}, attachmentsRow, "Tab should reach Attachments again."],
+    [{}, addReminder, "Tab should reach Add reminder again."],
     [{}, addCategory, "Tab should reach Add category again."],
     [{}, availability, "Tab should reach Availability again."],
     [{}, privacySelect, "Tab should reach Privacy again."],

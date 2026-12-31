@@ -900,6 +900,17 @@ export function selectCanCloseAfterSave(
 }
 
 /**
+ * Returns whether an input is unavailable during loading or Save.
+ *
+ * @type {CalendarEventCreateEditSelector<boolean>}
+ */
+export const selectInputDisabled = createSelector(
+  [selectCurrentDraft, selectCurrentOperation],
+  (draft, operation) =>
+    !draft || operation?.status == "pending" || operation?.status == "success"
+);
+
+/**
  * Returns stable values for the availability control and its draft lifetime.
  * The baseline is an identity token, not a source of availability defaults.
  *
@@ -1079,6 +1090,21 @@ const EMPTY_REMINDERS = Object.freeze([]);
 export const selectReminders = createSelector(
   [selectCurrentDraft],
   draft => draft?.reminders ?? EMPTY_REMINDERS
+);
+
+/**
+ * Returns whether the selected calendar allows another reminder.
+ * A calendar without a limit allows any number of reminders.
+ *
+ * @type {CalendarEventCreateEditSelector<boolean>}
+ */
+export const selectCanAddReminder = createSelector(
+  [selectSelectedCalendar, selectReminders],
+  (calendar, reminders) => {
+    const maxReminderCount = calendar?.maxReminderCount;
+
+    return maxReminderCount == null || reminders.length < maxReminderCount;
+  }
 );
 
 /**

@@ -249,6 +249,130 @@ calendar-dialog-date-row {
   margin-block-start: calc(3 * var(--space-step));
 }
 
+calendar-event-create-edit-reminders-row {
+  --calendar-dialog-row-content-gap: var(--space-base);
+  --reminder-control-height: 24px;
+  --reminder-line-height: 17px;
+  /* Keep the visible text spacing while giving each control a 24px hit area. */
+  --reminder-row-gap: max(0px, calc(var(--space-base) - var(--reminder-control-height) + var(--reminder-line-height)));
+  /* stylelint-disable-next-line declaration-property-unit-allowed-list -- Match the design's 13px text size. */
+  font-size: 13px;
+  line-height: var(--reminder-line-height);
+}
+
+.calendar-event-reminders-heading {
+  display: flex;
+  align-items: center;
+  min-block-size: var(--reminder-control-height);
+}
+
+.calendar-event-reminders-heading .row-label {
+  font-size: inherit;
+}
+
+.calendar-event-reminders-content {
+  display: flex;
+  flex-direction: column;
+  gap: var(--reminder-row-gap);
+  min-inline-size: 0;
+}
+
+.calendar-event-reminders-content .button.add-reminder-button {
+  --icon-size: 12px;
+  --button-padding: 0px;
+  align-self: start;
+  min-block-size: var(--reminder-control-height);
+  border: 0;
+  padding-inline-start: calc(var(--icon-size) + 2 * var(--space-step));
+  padding-inline-end: 0;
+  margin: 0;
+  font-weight: 500;
+  color: var(--color-text-highlight);
+}
+
+.calendar-event-reminders-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--reminder-row-gap);
+  max-block-size: calc(4 * (var(--button-min-height) + var(--space-base)));
+  overflow: auto;
+
+  &:empty {
+    display: none;
+  }
+}
+
+.calendar-event-reminder {
+  list-style: none;
+}
+
+.calendar-event-reminder-fields:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-step);
+  min-inline-size: 0;
+}
+
+.calendar-event-reminder-controls {
+  /* Keep focus outlines inside the scrollable list. */
+  --focus-outline-offset: -2px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-base);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.calendar-event-reminder-summary,
+.calendar-event-reminder-date {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.button.calendar-event-reminder-summary {
+  min-block-size: var(--reminder-control-height);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  text-align: start;
+  white-space: normal;
+}
+
+.button.icon-button.calendar-event-remove-reminder {
+  inline-size: var(--reminder-control-height);
+  block-size: var(--reminder-control-height);
+  margin: 0;
+  border: 0;
+  background-image: var(--icon-close-lg);
+
+  &:is(:dir(rtl), :-moz-locale-dir(rtl)) {
+    background-position-x: center;
+  }
+}
+
+.calendar-event-reminder-fields .select {
+  field-sizing: content;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin: 0;
+}
+
+input.calendar-event-reminder-amount {
+  appearance: textfield;
+  field-sizing: content;
+  box-sizing: border-box;
+  min-inline-size: calc(3ch + 2 * var(--space-step) + 2 * var(--button-border-size));
+  max-inline-size: 100%;
+  margin: 0;
+  padding-inline: var(--space-step);
+  font: inherit;
+}
+
 .create-reminder-form {
   display: flex;
   align-items: center;
@@ -535,6 +659,10 @@ li[is="calendar-dialog-attachment"] {
 
   .calendar-event-date-time-row {
     padding-block-end: var(--calendar-dialog-expanded-row-padding-block);
+  }
+
+  & .calendar-event-create-edit-dialog-rows > calendar-event-create-edit-reminders-row {
+    padding-block-end: calc(var(--space-base) - var(--space-step));
   }
 
   .calendar-event-description-preview {

@@ -7,25 +7,37 @@ const { cal } = ChromeUtils.importESModule(
 );
 
 /**
- * A copy of the calendar values used by the calendar control.
+ * A copy of the calendar values used by the dialog.
  * The Redux store holds these plain values. Calendar operations use the
  * original `calICalendar` object outside the store.
  *
  * @typedef {object} CalendarEventCalendarData
  * @property {string} id - The calendar ID.
  * @property {string} name - The calendar name.
+ * @property {number} [maxReminderCount] - The maximum number of reminders per
+ *   event, if the calendar specifies a limit.
  */
 
 /**
- * Returns a copy of the calendar ID and name for the control.
+ * Returns a copy of the calendar data for the dialog.
  *
  * @param {calICalendar} calendar - The calendar to read.
- * @returns {CalendarEventCalendarData} The calendar ID and name.
+ * @returns {CalendarEventCalendarData} The copied calendar data.
  */
 export function snapshotCalendar(calendar) {
+  const maxCount = calendar.getProperty("capabilities.alarms.maxCount");
+
+  // The legacy dialog also accepts limits stored as numeric strings.
+  const maxReminderCount =
+    typeof maxCount == "string" && maxCount.trim()
+      ? Number(maxCount)
+      : maxCount;
+
   return {
     id: calendar.id,
     name: calendar.name,
+    ...(Number.isInteger(maxReminderCount) &&
+      maxReminderCount >= 0 && { maxReminderCount }),
   };
 }
 

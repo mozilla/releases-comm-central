@@ -1309,13 +1309,111 @@ const tests = [
       y: `388px`,
     },
   },
+  {
+    label: "Vertical",
+    message: "Top offset provides enough space on the right",
+    trigger: {
+      height: 100,
+      width: 100,
+      left: 200,
+      top: 200,
+      bottom: 300,
+      right: 300,
+    },
+    container: {
+      height: 600,
+      width: 800,
+      left: 100,
+      top: 100,
+      bottom: 700,
+      right: 900,
+    },
+    dialog: {
+      triggerTopOffset: 12,
+      width: 436,
+      height: 495,
+      margin: 12,
+    },
+    result: {
+      x: `312px`,
+      y: `188px`,
+    },
+  },
+  {
+    label: "Vertical",
+    message: "Top offset provides enough space on the left",
+    trigger: {
+      height: 100,
+      width: 100,
+      left: 700,
+      top: 200,
+      bottom: 300,
+      right: 800,
+    },
+    container: {
+      height: 600,
+      width: 800,
+      left: 100,
+      top: 100,
+      bottom: 700,
+      right: 900,
+    },
+    dialog: {
+      triggerTopOffset: 12,
+      width: 436,
+      height: 490,
+      margin: 12,
+    },
+    result: {
+      x: `252px`,
+      y: `188px`,
+    },
+  },
+  {
+    label: "Vertical",
+    message: "Top offset leaves too little space for the dialog",
+    trigger: {
+      height: 100,
+      width: 100,
+      left: 200,
+      top: 200,
+      bottom: 300,
+      right: 300,
+    },
+    container: {
+      height: 600,
+      width: 800,
+      left: 100,
+      top: 100,
+      bottom: 700,
+      right: 900,
+    },
+    dialog: {
+      triggerTopOffset: 12,
+      width: 436,
+      height: 510,
+      margin: 12,
+    },
+    result: {
+      x: `312px`,
+      y: `178px`,
+    },
+  },
 ];
 
 add_task(function test_dialogPosition() {
   for (const { trigger, container, message, label, dialog, result } of tests) {
     const position = getIdealDialogPosition({ trigger, container, dialog });
 
-    Assert.equal(position.x, result.x, `${label} - ${message} x value`);
-    Assert.equal(position.y, result.y, `${label} - ${message} y value`);
+    Assert.equal(
+      position.x,
+      result.x,
+      `${label} - ${message} - The horizontal position should match the expected value`
+    );
+    Assert.equal(
+      position.y,
+      result.y,
+      `${label} - ${message} - The vertical position should match the expected value`
+    );
   }
 });

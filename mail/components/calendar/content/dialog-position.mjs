@@ -107,10 +107,15 @@ export function getIdealDialogPosition({ trigger, container, dialog }) {
   const hasSpaceEnd = endSpace >= fullDialogWidth;
   const hasHorizontalSpace = hasSpaceEnd || hasSpaceStart;
   const hasVerticalSpace = hasSpaceTop || hasSpaceBottom;
+
+  // Moving the dialog above the trigger can make room for a taller dialog.
+  const preferredDialogTop = Math.max(
+    trigger.top - (dialog.triggerTopOffset ?? 0),
+    container.top + dialog.margin
+  );
   const hasVerticalSpaceNextTo =
-    bottomSpace + trigger.height >= dialog.height + dialog.margin &&
-    trigger.top > container.top &&
-    trigger.top - container.top >= dialog.margin;
+    container.bottom - preferredDialogTop >= dialog.height + dialog.margin;
+
   const triggerCenter = trigger.left + trigger.width / 2;
   const halfDialogAffordance = dialog.width / 2 + dialog.margin;
   const canCenterOnTarget =
@@ -148,10 +153,7 @@ export function getIdealDialogPosition({ trigger, container, dialog }) {
 
   if (hasHorizontalSpace) {
     if (hasVerticalSpaceNextTo) {
-      y = `${Math.max(
-        trigger.top - (dialog.triggerTopOffset ?? 0),
-        container.top + dialog.margin
-      )}px`;
+      y = `${preferredDialogTop}px`;
     } else if (
       container.bottom <= trigger.top &&
       container.height >= fullDialogHeight

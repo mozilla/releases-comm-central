@@ -1000,6 +1000,14 @@ export class CalendarEventCreateEditDialog extends CalendarEventDialogSourceMixi
       return { status: "unavailable" };
     }
 
+    if (
+      !this.querySelector(
+        "calendar-event-create-edit-reminders-row"
+      ).reportValidity()
+    ) {
+      return { status: "invalid" };
+    }
+
     // The top-level Thunderbird window supplies doTransaction and the prompt
     // for editing one occurrence or its whole series. Use these functions to
     // preserve Calendar's Undo and meeting-message behavior.
