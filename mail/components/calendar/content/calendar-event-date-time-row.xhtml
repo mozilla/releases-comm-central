@@ -16,29 +16,30 @@
       aria-expanded="false"
       data-l10n-id="calendar-event-date-time-options"
     ></button>
-    <xul:menupopup class="calendar-event-date-time-options" nonnative="">
+    <xul:menupopup
+      class="calendar-event-date-time-options"
+      nonnative=""
+      needsgutter=""
+    >
       <xul:menuitem
-        class="menuitem-iconic"
         type="checkbox"
         data-date-option="allDay"
         data-l10n-id="calendar-event-all-day"
       />
       <xul:menuseparator />
       <xul:menuitem
-        class="menuitem-iconic"
         type="checkbox"
         data-date-option="multiDay"
         data-l10n-id="calendar-event-multi-day"
       />
       <xul:menuitem
-        class="menuitem-iconic"
         type="checkbox"
         data-date-option="separateTimezones"
         data-l10n-id="calendar-event-separate-timezones"
       />
       <xul:menuseparator />
       <xul:menuitem
-        class="menuitem-iconic calendar-event-repeat-action"
+        class="calendar-event-repeat-action"
         data-l10n-id="calendar-event-repeat-add"
       />
     </xul:menupopup>
