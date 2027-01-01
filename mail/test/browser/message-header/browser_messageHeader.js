@@ -300,6 +300,59 @@ add_task(async function test_a11y_attrs() {
 });
 
 /**
+ * Test that the message header toolbar has one tab stop, whichever buttons were
+ * shown for the previous messages.
+ */
+add_task(async function test_toolbarHasOneTabStop() {
+  await be_in_folder(folder);
+  const newsgroupHdr = folder.msgDatabase.getMsgHdrForMessageID(
+    gInterestingMessage.messageId
+  );
+  const regularHdr = [...folder.messages].find(
+    hdr => hdr.messageId != newsgroupHdr.messageId
+  );
+  const toolbar = aboutMessage.document.getElementById("header-view-toolbar");
+  const steps = [
+    {
+      name: "regular",
+      hdr: regularHdr,
+      firstButton: "#hdrReplyToSenderButton",
+    },
+    {
+      name: "newsgroup",
+      hdr: newsgroupHdr,
+      firstButton: "#hdrFollowupButton > toolbarbutton",
+    },
+    {
+      name: "second regular",
+      hdr: regularHdr,
+      firstButton: "#hdrReplyToSenderButton",
+    },
+  ];
+  for (const { name, hdr, firstButton } of steps) {
+    const message = await select_click_row(
+      about3Pane.gDBView.findIndexOfMsgHdr(hdr, false),
+      AccessibilityUtils
+    );
+    await assert_selected_and_displayed(window, message);
+
+    // Move back from the first field after the toolbar.
+    aboutMessage.document.getElementById("fromRecipient0").focus();
+    EventUtils.synthesizeKey("KEY_Tab", { shiftKey: true }, aboutMessage);
+    Assert.equal(
+      Services.focus.focusedElement,
+      toolbar.querySelector(firstButton),
+      `Shift+Tab should focus the first button for the ${name} message`
+    );
+    EventUtils.synthesizeKey("KEY_Tab", { shiftKey: true }, aboutMessage);
+    Assert.ok(
+      !toolbar.contains(Services.focus.focusedElement),
+      `Another Shift+Tab should leave the toolbar for the ${name} message`
+    );
+  }
+}).skip(AppConstants.platform == "macosx");
+
+/**
  * Test the keyboard accessibility of the toolbarbuttons on the message header.
  */
 add_task(async function enter_msg_hdr_toolbar() {

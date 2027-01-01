@@ -4407,13 +4407,18 @@ document.addEventListener("openpgpprocessed", () => {
  */
 var headerToolbarNavigation = {
   /**
-   * Get all currently clickable buttons of the message header toolbar.
+   * Get all currently clickable buttons of the message header toolbar. For
+   * menu buttons, these are the inner button and the dropmarker.
    *
-   * @returns {Array} An array of buttons.
+   * @returns {NodeList} The buttons.
    */
   get headerButtons() {
+    // Check the `hidden` attribute of the menu button instead of its inner
+    // button, which inherits changes of the attribute asynchronously.
     return this.headerToolbar.querySelectorAll(
-      `toolbarbutton:not([hidden],[disabled],[is="toolbarbutton-menu-button"]),toolbaritem[id="hdrSmartReplyButton"]>toolbarbutton:not([hidden])>dropmarker, button:not([hidden])`
+      `toolbarbutton:not([hidden],[disabled],[is="toolbarbutton-menu-button"],[is="toolbarbutton-menu-button"]>*),
+       toolbarbutton[is="toolbarbutton-menu-button"]:not([hidden],[disabled])>:is(toolbarbutton,dropmarker),
+       button:not([hidden])`
     );
   },
 
